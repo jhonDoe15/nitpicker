@@ -1,5 +1,6 @@
 //! Tests of the view.
-use super::table::{decode_references, has_valid_escapes};
+use super::table::decode_references;
+use super::text::has_valid_escapes;
 use super::*;
 use oxc_allocator::Allocator;
 use oxc_parser::Parser;

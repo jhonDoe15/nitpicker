@@ -1,17 +1,21 @@
 //! The node table both readers of the tree fill, and the values typescript-estree computes differently from oxc.
 use super::Value;
-use super::text::kept_unescape;
+use super::text::{has_valid_escapes, kept_unescape};
 use crate::typescript::strings::Halves;
+use rustc_hash::FxHashSet;
+use std::cell::RefCell;
 
 pub(super) const NONE: u32 = u32::MAX;
 
 pub(super) struct NodeData {
-    /// The `type`, as a range of `text`; empty for an object that is not a node.
-    pub kind: (u32, u32),
+    /// The `type`; empty for an object that is not a node.
+    pub kind: &'static str,
     pub start: u32,
     pub end: u32,
     pub parent: u32,
     pub fields: (u32, u32),
+    /// The range of `children` that holds the nodes right under this one.
+    pub children: (u32, u32),
     /// One past the index of the last node inside this one: nodes are kept in the order they open.
     pub last: u32,
 }
@@ -19,14 +23,31 @@ pub(super) struct NodeData {
 impl NodeData {
     pub fn open() -> NodeData {
         NodeData {
-            kind: (0, 0),
+            kind: "",
             start: 0,
             end: 0,
             parent: NONE,
             fields: (0, 0),
+            children: (0, 0),
             last: 0,
         }
     }
+}
+
+/// The types and keys of ESTree nodes are a small fixed set; each distinct one is kept once per thread for the life
+/// of the process.
+pub(super) fn interned(name: &str) -> &'static str {
+    thread_local! {
+        static NAMES: RefCell<FxHashSet<&'static str>> = RefCell::default();
+    }
+    NAMES.with_borrow_mut(|names| {
+        if let Some(found) = names.get(name) {
+            return *found;
+        }
+        let kept: &'static str = Box::leak(name.to_string().into_boxed_str());
+        names.insert(kept);
+        kept
+    })
 }
 
 #[derive(Clone, Copy)]
@@ -42,6 +63,10 @@ pub(super) struct Table {
     pub nodes: Vec<NodeData>,
     pub fields: Vec<Field>,
     pub items: Vec<Value>,
+    /// The typed nodes right under each node, one node after the other: its fields sorted by name, lists in order.
+    pub children: Vec<u32>,
+    /// The fields of the node being closed that hold nodes, kept for its room.
+    pub held: Vec<Field>,
 }
 
 impl Table {
@@ -50,47 +75,67 @@ impl Table {
     pub fn close(&mut self, index: u32, found: &[Field], parenthesized: bool) -> Value {
         let node = &mut self.nodes[index as usize];
         if parenthesized {
-            node.kind = (0, 0);
+            node.kind = "";
             return found
                 .iter()
                 .map(|field| field.value)
                 .find(|value| matches!(value, Value::Node(_)))
                 .unwrap_or(Value::Null);
         }
-        for field in found {
-            match field.value {
-                Value::Node(child) => self.nodes[child as usize].parent = index,
-                Value::List(start, end) => {
-                    for item in start..end {
-                        if let Value::Node(child) = self.items[item as usize] {
-                            self.nodes[child as usize].parent = index;
-                        }
-                    }
-                }
-                _ => {}
-            }
-        }
+        self.nodes[index as usize].children = self.adopt_all(index, found);
         let start = self.fields.len() as u32;
         self.fields.extend_from_slice(found);
         self.nodes[index as usize].fields = (start, self.fields.len() as u32);
         Value::Node(index)
     }
 
+    fn children_end(&self) -> u32 {
+        u32::try_from(self.children.len()).unwrap_or(NONE)
+    }
+
+    /// Makes the node the parent of the nodes the fields hold, and gives the range of `children` that lists them.
+    fn adopt_all(&mut self, index: u32, found: &[Field]) -> (u32, u32) {
+        let nodes_or_lists = |field: &&Field| matches!(field.value, Value::Node(_) | Value::List(..));
+        self.held.clear();
+        self.held.extend(found.iter().filter(nodes_or_lists));
+        self.held.sort_by_key(|field| field.key);
+        let first = self.children_end();
+        for at in 0..self.held.len() {
+            match self.held[at].value {
+                Value::Node(child) => self.adopt(index, child),
+                Value::List(start, end) => self.adopt_items(index, start, end),
+                _ => {}
+            }
+        }
+        (first, self.children_end())
+    }
+
+    fn adopt_items(&mut self, parent: u32, start: u32, end: u32) {
+        for item in start..end {
+            if let Value::Node(child) = self.items[item as usize] {
+                self.adopt(parent, child);
+            }
+        }
+    }
+
+    fn adopt(&mut self, parent: u32, child: u32) {
+        let node = &mut self.nodes[child as usize];
+        node.parent = parent;
+        if !node.kind.is_empty() {
+            self.children.push(child);
+        }
+    }
+
     /// The values typescript-estree computes differently from oxc, once every node is in.
     pub fn finish(&mut self, halves: Halves) {
         for index in 0..self.nodes.len() as u32 {
-            match self.kind(index) {
+            match self.nodes[index as usize].kind {
                 "TaggedTemplateExpression" => self.tagged_template_texts(index, halves),
                 "TSLiteralType" => self.type_template_texts(index, halves),
                 "JSXAttribute" => self.attribute_text(index, halves),
                 _ => {}
             }
         }
-    }
-
-    fn kind(&self, index: u32) -> &str {
-        let (start, end) = self.nodes[index as usize].kind;
-        &self.text[start as usize..end as usize]
     }
 
     /// The slot of a field of a node, in `fields`.
@@ -140,7 +185,7 @@ impl Table {
     fn type_template_texts(&mut self, literal_type: u32, halves: Halves) {
         let Some(literal) = self
             .child(literal_type, "literal")
-            .filter(|literal| self.kind(*literal) == "TemplateLiteral")
+            .filter(|literal| self.nodes[*literal as usize].kind == "TemplateLiteral")
         else {
             return;
         };
@@ -197,20 +242,6 @@ impl Table {
             self.fields[slot].value = self.appended(&decoded, halves);
         }
     }
-}
-
-/// typescript-estree's test of a tagged template part: `\u` must be followed by four hexadecimal digits or a brace,
-/// `\x` by two hexadecimal digits, wherever they appear (also after a backslash that is itself escaped).
-pub(super) fn has_valid_escapes(raw: &str) -> bool {
-    let units: Vec<char> = raw.chars().collect();
-    let hex = |at: usize, count: usize| {
-        units.len() >= at + count && units[at..at + count].iter().all(char::is_ascii_hexdigit)
-    };
-    !(0..units.len().saturating_sub(1)).any(|at| {
-        units[at] == '\\'
-            && (units[at + 1] == 'u' && !(hex(at + 2, 4) || units.get(at + 2) == Some(&'{'))
-                || units[at + 1] == 'x' && !hex(at + 2, 2))
-    })
 }
 
 /// `&name;`, `&#12;` and `&#xAB;` replaced by their characters, as typescript-estree does for JSX attribute strings;

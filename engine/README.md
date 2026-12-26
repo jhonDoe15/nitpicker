@@ -1489,6 +1489,12 @@ machine's cores run and the run's memory ledger leases room for its compiler (ha
 call that gets no room runs once room is leased or no other call runs. The run's server and its job lines are in
 `docs/internals/presets/typescript.md` (Shared typed server).
 
+The server also keeps three facts of a source file from call to call (`src/typescript/support/kept.rs`): the names it
+deprecates, whether it declares a `using`, and which of its exports return a generated value. A file whose size or
+modification time differs is read again, and a read that fails is not kept. A tool that rewrites a file during the run
+with the same size and puts the old time back is not noticed. The facts of a file are a few names, so they have no
+limit and go when the server ends with the run.
+
 A question costs more in the round trip than in the answer, so the checks ask in groups and keep what they learn
 (`src/typescript/types/`). The typed lint rules ask for one type at a time; after four such questions about the file
 being linted, the engine asks in one question for the types of the nodes rules mostly read: receivers, callees,

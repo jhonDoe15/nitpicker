@@ -2,10 +2,13 @@
 //! is used while the file's size and modification time are unchanged, the others are scanned here and recorded.
 use crate::typescript::import_scan::{Scanned, scanned};
 use rayon::prelude::*;
+use rustc_hash::FxHashMap;
+use serde::Deserialize;
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::borrow::Cow;
 use std::io::Read;
 use std::path::Path;
+use std::sync::Arc;
 use std::time::UNIX_EPOCH;
 
 const PART: &str = ".jsonl";
@@ -18,8 +21,24 @@ struct Stamp {
 struct Recorded {
     size: u64,
     mtime: Option<String>,
-    scan: Scanned,
+    scan: Arc<Scanned>,
 }
+
+/// A recorded line as this scan and Node's write it.
+#[derive(Deserialize)]
+struct Line<'l> {
+    #[serde(borrow)]
+    file: Cow<'l, str>,
+    size: u64,
+    #[serde(borrow)]
+    mtime: Cow<'l, str>,
+    #[serde(borrow)]
+    imports: Vec<Name<'l>>,
+    reexports: bool,
+}
+
+#[derive(Deserialize)]
+struct Name<'l>(#[serde(borrow)] Cow<'l, str>);
 
 fn stamp_of(metadata: &std::fs::Metadata) -> Option<Stamp> {
     let mtime = metadata
@@ -50,13 +69,30 @@ fn recorded_of(value: &Value) -> Option<(String, Recorded)> {
         Recorded {
             size,
             mtime,
-            scan: Scanned { imports, reexports },
+            scan: Arc::new(Scanned { imports, reexports }),
         },
     ))
 }
 
-fn recorded_scans(folder: &Path) -> HashMap<String, Recorded> {
-    let mut known = HashMap::new();
+fn recorded_line(line: &str) -> Option<(String, Recorded)> {
+    let written_here = line.starts_with('{').then(|| serde_json::from_str::<Line>(line));
+    let Some(Ok(found)) = written_here else {
+        return serde_json::from_str::<Value>(line).ok().as_ref().and_then(recorded_of);
+    };
+    let imports = found.imports.into_iter().map(|name| name.0.into_owned()).collect();
+    let recorded = Recorded {
+        size: found.size,
+        mtime: Some(found.mtime.into_owned()),
+        scan: Arc::new(Scanned {
+            imports,
+            reexports: found.reexports,
+        }),
+    };
+    Some((found.file.into_owned(), recorded))
+}
+
+fn recorded_scans(folder: &Path) -> FxHashMap<String, Recorded> {
+    let mut known = FxHashMap::default();
     let Ok(entries) = std::fs::read_dir(folder) else {
         return known;
     };
@@ -69,7 +105,7 @@ fn recorded_scans(folder: &Path) -> HashMap<String, Recorded> {
             continue;
         };
         for line in text.lines().filter(|line| !line.is_empty()) {
-            if let Some((file, recorded)) = serde_json::from_str::<Value>(line).ok().as_ref().and_then(recorded_of) {
+            if let Some((file, recorded)) = recorded_line(line) {
                 known.insert(file, recorded);
             }
         }
@@ -104,7 +140,7 @@ fn fresh_scan(file: &str) -> Fresh {
     }
 }
 
-fn record(folder: &Path, fresh: &[(&String, &Stamp, &Scanned)]) {
+fn record(folder: &Path, fresh: &[(&String, Stamp, Arc<Scanned>)]) {
     if fresh.is_empty() || std::fs::create_dir_all(folder).is_err() {
         return;
     }
@@ -125,53 +161,52 @@ fn record(folder: &Path, fresh: &[(&String, &Stamp, &Scanned)]) {
     }
 }
 
-/// Each existing file's scan, by file; an error names a file only Node can scan.
-pub fn scans_of(files: &[String], folder: Option<&Path>) -> Result<HashMap<String, Scanned>, String> {
-    let mut known = folder.map_or_default(recorded_scans);
-    let is_current = |file: &String, stamp: &Stamp| {
+enum Known {
+    Missing,
+    Stale,
+    Current(Arc<Scanned>),
+}
+
+/// Each file's scan, none for one that does not exist; an error names a file only Node can scan.
+pub fn scans_of(files: &[String], folder: Option<&Path>) -> Result<Vec<Option<Arc<Scanned>>>, String> {
+    let known = folder.map_or_default(recorded_scans);
+    let current = |file: &String, stamp: &Stamp| {
         known
             .get(file)
-            .is_some_and(|it| it.size == stamp.size && it.mtime.as_deref() == Some(stamp.mtime.as_str()))
+            .filter(|it| it.size == stamp.size && it.mtime.as_deref() == Some(stamp.mtime.as_str()))
+            .map(|it| it.scan.clone())
     };
-    let states: Vec<(&String, Option<bool>)> = files
+    let mut scans: Vec<Known> = files
         .par_iter()
-        .map(|file| match std::fs::metadata(file) {
-            Err(_) => (file, None),
-            Ok(metadata) => (
-                file,
-                Some(stamp_of(&metadata).is_some_and(|stamp| is_current(file, &stamp))),
-            ),
+        .map(|file| {
+            std::fs::metadata(file).map_or(Known::Missing, |metadata| {
+                let scan = stamp_of(&metadata).and_then(|stamp| current(file, &stamp));
+                scan.map_or(Known::Stale, Known::Current)
+            })
         })
         .collect();
-    let stale: Vec<&String> = states
-        .iter()
-        .filter(|(_, state)| *state == Some(false))
-        .map(|(file, _)| *file)
+    let stale: Vec<usize> = (0..files.len())
+        .filter(|at| matches!(scans[*at], Known::Stale))
         .collect();
-    let fresh: Vec<(&String, Fresh)> = stale.par_iter().map(|file| (*file, fresh_scan(file))).collect();
+    let fresh: Vec<(usize, Fresh)> = stale.par_iter().map(|at| (*at, fresh_scan(&files[*at]))).collect();
     let mut recorded = Vec::new();
-    for (file, outcome) in &fresh {
+    for (at, outcome) in fresh {
         match outcome {
             Fresh::Missing => {}
-            Fresh::Unread(reason) => return Err(reason.clone()),
-            Fresh::Scanned(stamp, scan) => recorded.push((*file, stamp, scan)),
+            Fresh::Unread(reason) => return Err(reason),
+            Fresh::Scanned(stamp, scan) => {
+                let scan = Arc::new(scan);
+                scans[at] = Known::Current(scan.clone());
+                recorded.push((&files[at], stamp, scan));
+            }
         }
     }
     if let Some(folder) = folder {
         record(folder, &recorded);
     }
-    let mut scans: HashMap<String, Scanned> = HashMap::new();
-    for (file, state) in &states {
-        if *state == Some(true)
-            && let Some(found) = known.remove(*file)
-        {
-            scans.insert((*file).clone(), found.scan);
-        }
-    }
-    for (file, outcome) in fresh {
-        if let Fresh::Scanned(_, scan) = outcome {
-            scans.insert(file.clone(), scan);
-        }
-    }
-    Ok(scans)
+    let found = scans.into_iter().map(|scan| match scan {
+        Known::Current(scan) => Some(scan),
+        Known::Missing | Known::Stale => None,
+    });
+    Ok(found.collect())
 }

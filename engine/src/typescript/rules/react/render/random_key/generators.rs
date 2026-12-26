@@ -3,10 +3,10 @@ use crate::typescript::resolve::{note_unread, with_side_parsed};
 use crate::typescript::rules::react::string_of;
 use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::view::{Node, View};
+use crate::typescript::support::kept::Kept;
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, LazyLock, Mutex};
-use std::time::SystemTime;
+use std::path::Path;
+use std::sync::Arc;
 
 const GLOBAL_GENERATORS: [&str; 11] = [
     "Math.random",
@@ -55,10 +55,10 @@ pub struct Binding {
     pub source: Option<String>,
 }
 
-type Stamped = (Option<SystemTime>, u64);
+/// The exported functions of a file that return a generated value; none when the file does not parse cleanly.
 type Exports = Option<Arc<HashSet<String>>>;
 
-static CACHE: LazyLock<Mutex<HashMap<PathBuf, (Stamped, Exports)>>> = LazyLock::new(Default::default);
+static KEPT: Kept<Exports> = Kept::new();
 
 pub fn is_generator_module(source: &str) -> bool {
     GENERATOR_MODULES.contains(&source)
@@ -298,32 +298,15 @@ fn generating_exports(file: &Path) -> Option<Option<HashSet<String>>> {
     Some(found)
 }
 
-fn stamp_of(file: &Path) -> Option<Stamped> {
-    let meta = std::fs::metadata(file).ok()?;
-    Some((meta.modified().ok(), meta.len()))
-}
-
 /// `exportGenerates`: whether the file exports a function of that name whose returned value is generated.
 pub fn export_generates(file: &Path, name: &str) -> bool {
-    let Some(stamp) = stamp_of(file) else { return false };
-    let cached = CACHE
-        .lock()
-        .expect("lock")
-        .get(file)
-        .filter(|(known, _)| *known == stamp)
-        .map(|(_, found)| found.clone());
-    let exports = cached.unwrap_or_else(|| {
-        let found = generating_exports(file)
-            .unwrap_or_else(|| Some(HashSet::new()))
-            .map(Arc::new);
-        CACHE
-            .lock()
-            .expect("lock")
-            .insert(file.to_path_buf(), (stamp, found.clone()));
-        found
-    });
-    if exports.is_none() {
-        note_unread(file);
+    let read = || generating_exports(file).map(|exports| exports.map(Arc::new));
+    match KEPT.of(file, read) {
+        Some(Some(exports)) => exports.contains(name),
+        Some(None) => {
+            note_unread(file);
+            false
+        }
+        None => false,
     }
-    exports.is_some_and(|exports| exports.contains(name))
 }
