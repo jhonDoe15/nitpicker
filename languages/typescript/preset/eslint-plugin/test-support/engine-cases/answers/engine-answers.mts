@@ -1,0 +1,132 @@
+import { createHash } from 'node:crypto';
+import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { findEngine } from '../../../../../../../shared/engine/engine-binary.mts';
+import {
+  engineFindings,
+  type EngineFinding,
+} from '../../../../../../../shared/engine/engine-rows.mts';
+import { runEngineSync } from '../../../../../../../shared/engine/engine-run.mts';
+import { HEAD_POLICY_ENV } from '../../../../../../../shared/head-policy.mts';
+import type { Environment } from '../../../../../../../shared/processes/environment.mts';
+import { parseJson, type Fields } from '../../../../../../../shared/values/readers.mts';
+import {
+  configuredCompiler,
+  nativeCompilerPath,
+} from '../../../../../adapters/typed-engine/compiler-binary.mts';
+import { conditionsHold, engineSettings } from '../../../engine/engine-requests.mts';
+import { placed, withWritten, type PlacedCase } from './case-files.mts';
+import type { EngineCase } from './engine-case.mts';
+
+export type Answer = {
+  readonly tested: EngineCase;
+  readonly findings: readonly EngineFinding[];
+};
+
+export type AskedRule = {
+  readonly rule: string;
+  readonly policy: Fields;
+};
+
+type Call = { readonly cases: readonly PlacedCase[]; readonly lines: readonly string[] };
+
+const TIMEOUT_MS = 60_000;
+
+function environmentWith(policy: Fields, scratch: string): Environment {
+  if (Object.keys(policy).length === 0) {
+    return process.env;
+  }
+  const text = JSON.stringify(policy);
+  const file = path.join(scratch, `${createHash('sha256').update(text).digest('hex')}.json`);
+  writeFileSync(file, text);
+  return { ...process.env, [HEAD_POLICY_ENV]: file };
+}
+
+function settingsOf(
+  { rule, policy }: AskedRule,
+  { tested, linted, root }: PlacedCase,
+  scratch: string,
+): string[] {
+  const id = `nitpicker/${rule}`;
+  return engineSettings({
+    rules: { [id]: ['error', ...tested.options] },
+    filename: linted,
+    chosen: new Set([id]),
+    project: {
+      root,
+      environment: environmentWith({ ...policy, ...tested.policy }, scratch),
+      globals: tested.globals,
+    },
+  });
+}
+
+function typeArguments(project: string | undefined): string[] {
+  const environment = process.env;
+  const compiler =
+    project === undefined
+      ? undefined
+      : nativeCompilerPath({ compiler: configuredCompiler(environment), environment });
+  return project === undefined || compiler === undefined
+    ? []
+    : ['--compiler', compiler, '--project', project];
+}
+
+function callsOf(cases: readonly PlacedCase[]): PlacedCase[][] {
+  const calls: { names: Set<string>; cases: PlacedCase[] }[] = [];
+  for (const one of cases) {
+    const key = JSON.stringify(one.project ?? '');
+    const call = calls.find(({ names }) => names.has(key) && !names.has(one.shown));
+    if (call === undefined) {
+      calls.push({ names: new Set([key, one.shown]), cases: [one] });
+    } else {
+      call.names.add(one.shown);
+      call.cases.push(one);
+    }
+  }
+  return calls.map((call) => call.cases);
+}
+
+function rowsOf({ rule }: AskedRule, { cases, lines }: Call, scratch: string): EngineFinding[] {
+  const list = path.join(scratch, 'files');
+  writeFileSync(list, '');
+  for (const line of lines) {
+    appendFileSync(list, `${line}\n`);
+  }
+  const types = typeArguments(cases[0]?.project);
+  const run = runEngineSync(['typescript-lint', '--files', list, '--rules', rule, ...types], {
+    binary: findEngine(process.env),
+    cwd: scratch,
+    timeoutMs: TIMEOUT_MS,
+    environment: process.env,
+  });
+  if (run.status !== 0) {
+    throw new Error(`The engine failed on the cases of ${rule}: ${run.stderr}`);
+  }
+  return engineFindings(parseJson(run.stdout));
+}
+
+function answersOf(asked: AskedRule, cases: readonly PlacedCase[], scratch: string): Answer[] {
+  const lines = cases.map((one) =>
+    withWritten([one], () => [one.file, one.shown, ...settingsOf(asked, one, scratch)].join('\t')),
+  );
+  const rows = withWritten(cases, () => rowsOf(asked, { cases, lines }, scratch));
+  return cases.map(({ tested, shown, linted }) => ({
+    tested,
+    findings: rows.filter(
+      (row) =>
+        row.file === shown && conditionsHold(`nitpicker/${asked.rule}`, row.conditions, linted),
+    ),
+  }));
+}
+
+export function engineAnswers(asked: AskedRule, cases: readonly EngineCase[]): Answer[] {
+  const scratch = mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-cases-'));
+  try {
+    return callsOf(cases.map((tested, index) => placed(tested, index, scratch))).flatMap((call) =>
+      answersOf(asked, call, scratch),
+    );
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}

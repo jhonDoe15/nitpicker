@@ -62,7 +62,7 @@ const EMPTY = [
   '1 > xs.length',
 ];
 
-tester.run('length check fix', rule, {
+tester.run('no-wasted-collection-step: length check fix', rule, {
   valid: [
     typed(program('xs.length > 0 && ro.some((x) => x.ok)')),
     typed(program('xs.length && xs.some((x) => x.ok)')),
@@ -118,7 +118,7 @@ tester.run('length check fix', rule, {
 
 const script = '/repo/src/main/features/billing/domain/totals.ts';
 
-untyped.run('length check fix without types', rule, {
+untyped.run('no-wasted-collection-step: length check fix without types', rule, {
   valid: [],
   invalid: [
     {

@@ -132,7 +132,7 @@ write(
 
 typescriptRuleTester({
   programs: [ts.createProgram([programCase], { strict: true, noEmit: true })],
-}).run('no-service-locator in a program made without a tsconfig', rule, {
+}).runWithoutEngine('no-service-locator in a program made without a tsconfig', rule, {
   valid: [],
   invalid: [
     {

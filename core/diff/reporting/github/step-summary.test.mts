@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { NO_ENGINE_REASON } from '../../../../shared/engine/notices/engine-notices.mts';
 import type { ReportEntry } from '../../../../shared/values/findings.mts';
 import { finding, report } from '../test-support/report-builders.mts';
 import { renderDiffSummary } from './diff-summary.mts';
@@ -240,6 +241,25 @@ describe('renderDiffSummary', () => {
       '### Notices (not failing)',
       '',
       '- 3 changed files are outside the checked roots',
+      '',
+    ]);
+  });
+
+  it('names the checks that did not run without the engine among the notices', () => {
+    const note = {
+      tool: 'go',
+      snapshot: 'head',
+      rule: 'run-note',
+      path: '.',
+      message: `The copy-paste search did not run: ${NO_ENGINE_REASON}. Install it.`,
+    };
+    const listed = lines(renderDiffSummary({ ...report(), notes: [note] }, context));
+
+    expect(listed.slice(listed.indexOf('### Notices (not failing)'))).toEqual([
+      '### Notices (not failing)',
+      '',
+      '- Not checked: the copy-paste search, because the engine is off \\(NITPICKER\\_ENGINE=off\\) ' +
+        'or has no binary for this platform.',
       '',
     ]);
   });

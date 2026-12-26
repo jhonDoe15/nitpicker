@@ -340,7 +340,7 @@ tester.run('no-lazy-relation-in-loop: rows the rule does not trace', rule, {
       `declare const feed: { list(): Promise<Order[]> };\n${inRun('for (const order of await feed.list()) { await order.customer; }')}`,
     ),
     typed(
-      `${HEADER}async function other(order: Order) { return await loaded[0]!.customer; }\nexport async function run() { for (const order of await orders.find()) { use(await other(order)); } }`,
+      `${HEADER}async function another(order: Order) { return await loaded[0]!.customer; }\nexport async function run() { for (const order of await orders.find()) { use(await another(order)); } }`,
     ),
     typed(
       `${HEADER}async function plain(order: Order) { return await base; }\nexport async function run() { for (const order of await orders.find()) { use(await plain(order)); } }`,

@@ -1,11 +1,10 @@
 //! `batchSuggestion`: the suggestion a per-item query offers, a batched form before the loop: one `findMany`,
 //! `find`/`findBy` with `In`, `mget`, bulk `update`/`delete` or `createMany`/`insert` per chunk.
-mod imports;
 mod lookups;
 pub(crate) mod loops;
 pub mod orm;
 mod redis;
-mod text;
+pub mod text;
 mod typed;
 mod writes;
 
@@ -28,7 +27,6 @@ pub struct Ask<'c, 'a, 'v> {
     pub state: &'c mut State,
     /// `sourceType === 'module'` as ESLint reads the file: every file but a `.cjs` one.
     pub module: bool,
-    pub program: Node<'v>,
 }
 
 /// A suggestion's message and edits.

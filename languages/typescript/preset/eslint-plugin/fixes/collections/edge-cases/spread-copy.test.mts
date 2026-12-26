@@ -25,7 +25,7 @@ const fixes = (before: string, after: string) => ({
   output: `${header}${inAsync(after)}`,
 });
 
-tester.run('copies of an awaited array in a bare slot', rule, {
+tester.run('no-wasted-collection-step: copies of an awaited array in a bare slot', rule, {
   valid: [typed(inAsync('return [...(await later)];'))],
   invalid: [
     fixes(`const a = [...(${awaited})]; return a;`, `const a = ${awaited}; return a;`),
@@ -52,7 +52,7 @@ const falsy = (declared: string) => {
   };
 };
 
-tester.run('fallbacks after values that are always spreadable when falsy', rule, {
+tester.run('no-wasted-collection-step: fallbacks of spreadable values', rule, {
   valid: [],
   invalid: [falsy('0n | { a: number }'), falsy("'' | 0 | false | { a: number }")],
 });
@@ -66,7 +66,7 @@ const taken = [
   },
 ];
 
-tester.run('spreads of calls and generics', rule, {
+tester.run('no-wasted-collection-step: spreads of calls and generics', rule, {
   valid: [],
   invalid: [
     {

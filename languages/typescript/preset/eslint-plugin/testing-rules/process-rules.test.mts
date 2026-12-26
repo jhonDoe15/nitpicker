@@ -339,7 +339,7 @@ ruleTester.run('no-server-or-worker-per-test', noServerOrWorkerPerTest, {
     },
   ],
 });
-ruleTester.run('unit tests remain independent of external executables', noExternalExecutables, {
+ruleTester.run('no-external-executables-in-unit-tests: executables', noExternalExecutables, {
   valid: [
     "import { readFile } from 'node:fs/promises';",
     'const dependency = { load: async () => value };',

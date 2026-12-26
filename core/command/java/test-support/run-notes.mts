@@ -87,3 +87,10 @@ export function sarifRunNotes(notes: RunNotes): string {
   );
   return entries.length === 0 ? '[]' : ['[', entries.join(',\n'), '          ]'].join('\n');
 }
+
+export function consoleRunNotes(notes: RunNotes): string {
+  const unchecked = ENGINE_STEPS.map(
+    ([, name]) => `${name.charAt(0).toLowerCase()}${name.slice(1)}`,
+  );
+  return notes === NO_NOTES ? '' : `Not checked: ${unchecked.join('; ')}, because ${ENGINE_OFF}.\n`;
+}

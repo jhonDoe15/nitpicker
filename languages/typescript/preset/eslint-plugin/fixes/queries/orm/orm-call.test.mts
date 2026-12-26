@@ -79,7 +79,7 @@ function found(project: typeof base, code: string, text: string) {
   return { ...project.typed(code), errors: [{ messageId: 'facts' as const, data: { text } }] };
 }
 
-base.tester.run('ormCall', rule, {
+base.tester.runWithoutEngine('ormCall', rule, {
   valid: [
     run(
       'class Fake { findOneBy(where: object) { return where; } } await new Fake().findOneBy({ id });',
@@ -205,7 +205,7 @@ base.tester.run('ormCall', rule, {
   ],
 });
 
-old.tester.run('ormCall version', rule, {
+old.tester.runWithoutEngine('ormCall version', rule, {
   valid: [],
   invalid: [
     found(
@@ -216,7 +216,7 @@ old.tester.run('ormCall version', rule, {
   ],
 });
 
-mysql.tester.run('ormCall on MySQL', rule, {
+mysql.tester.runWithoutEngine('ormCall on MySQL', rule, {
   valid: [],
   invalid: [
     found(
@@ -233,7 +233,7 @@ mysql.tester.run('ormCall on MySQL', rule, {
   ],
 });
 
-typescriptRuleTester().run('ormCall without type information', rule, {
+typescriptRuleTester().runWithoutEngine('ormCall without type information', rule, {
   valid: [
     repo('User', 'findOneBy({ id })'),
     run('await prisma.user.findUnique({ where: { id } });', PRISMA),

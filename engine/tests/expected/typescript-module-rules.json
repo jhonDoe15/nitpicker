@@ -2992,7 +2992,20 @@ null,
 45,
 "A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
 3,
-80
+80,
+null,
+null,
+[
+[
+"dropShell",
+[
+143,
+156,
+""
+],
+null
+]
+]
 ],
 [
 "no-shell-string-command/02.ts",
@@ -9981,7 +9994,20 @@ null,
 45,
 "A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
 3,
-80
+80,
+null,
+null,
+[
+[
+"dropShell",
+[
+143,
+156,
+""
+],
+null
+]
+]
 ],
 [
 "no-shell-string-command/02.ts",
@@ -16829,7 +16855,20 @@ null,
 45,
 "A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
 3,
-80
+80,
+null,
+null,
+[
+[
+"dropShell",
+[
+143,
+156,
+""
+],
+null
+]
+]
 ],
 [
 "no-shell-string-command/02.ts",
@@ -22651,7 +22690,20 @@ null
 45,
 "A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
 3,
-80
+80,
+null,
+null,
+[
+[
+"dropShell",
+[
+143,
+156,
+""
+],
+null
+]
+]
 ],
 [
 "no-shell-string-command/02.ts",

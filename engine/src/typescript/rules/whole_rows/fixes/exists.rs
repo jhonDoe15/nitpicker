@@ -2,11 +2,12 @@
 //! and rewrite the comparison that tests its result into a test of the boolean.
 use super::Existence;
 use super::method_of;
-use super::tests::{Polarity, count_polarity, negated, null_polarity, placed};
+use super::tests::{Polarity, count_polarity, negated, null_polarity};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::query_rows::calls::TYPEORM;
 use crate::typescript::rules::support::fixes::Edit;
 use crate::typescript::rules::support::fixes::edits::{has_comment_in, is_plain_object, key_name, text_of};
+use crate::typescript::rules::support::fixes::placement::placed;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use std::cell::RefCell;
@@ -49,14 +50,6 @@ fn target_of(method: &str) -> Option<Target> {
             counts: true,
             by_where: true,
         }),
-        _ => None,
-    }
-}
-
-fn owner_index(class: Option<&str>) -> Option<usize> {
-    match class? {
-        "Repository" => Some(0),
-        "EntityManager" => Some(1),
         _ => None,
     }
 }
@@ -155,8 +148,7 @@ fn inline_plan(context: &Context, existence: Existence, found: Applicable) -> Op
 fn applicable<'v>(types: &RefCell<Types>, call: Node<'v>) -> Option<Applicable<'v>> {
     let (callee, method) = method_of(call)?;
     let target = target_of(&method)?;
-    let class = types.borrow_mut().callee_class(call.start(), call.end());
-    let index = owner_index(class.as_deref())?;
+    let index = types.borrow_mut().finder_index(call.start(), call.end())?;
     if types.borrow_mut().callee_family(call.start(), call.end()) != Some(TYPEORM) {
         return None;
     }

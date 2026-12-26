@@ -1,4 +1,4 @@
-//! `shared/logic/encoding/numbers.mts`: which literals are exact numbers and which nodes are whole-valued.
+//! Which literals are exact numbers and which nodes are whole-valued.
 use crate::typescript::rules::logic_terms::{Term, ValueModel};
 
 const LARGEST_SAFE: &str = "9007199254740991";
@@ -46,7 +46,7 @@ pub struct Bounds {
     pub never_negative: bool,
 }
 
-/// `boundedModelOf`: the value models that say something about the number itself.
+/// The value models that say something about the number itself.
 pub fn bounds_of(node: &Term) -> Option<Bounds> {
     let plain = Bounds {
         whole: false,

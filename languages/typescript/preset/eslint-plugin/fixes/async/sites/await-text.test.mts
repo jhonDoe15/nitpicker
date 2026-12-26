@@ -2,7 +2,7 @@ import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { rule } from '../../../rules/async/no-sync-node-api-in-async.mts';
 import { declines, fixes, FS } from '../test-support/sync-fs-cases.mts';
 
-typescriptRuleTester().run('no-semicolon statements after a function body', rule, {
+typescriptRuleTester().run('no-sync-node-api-in-async: no semicolon after a body', rule, {
   valid: [],
   invalid: [
     declines(

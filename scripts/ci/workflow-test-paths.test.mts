@@ -17,7 +17,6 @@ describe('the test paths that the workflows and package scripts run', () => {
     const files = ['package.json', ...globSync('.github/workflows/*.yml', { cwd: ROOT })];
     const named = files.flatMap((file) => testPaths(readFileSync(path.join(ROOT, file), 'utf8')));
 
-    expect(named).toContain('shared/logic/decide.test.mts');
     expect(named).toContain(
       'languages/typescript/preset/unused-api/integration/test-only-exports.test.mts',
     );

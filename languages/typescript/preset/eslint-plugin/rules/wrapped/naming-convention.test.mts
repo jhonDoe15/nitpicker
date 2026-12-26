@@ -43,7 +43,7 @@ describe('nitpicker/naming-convention without type information', () => {
   });
 });
 
-typescriptRuleTester().run('nitpicker/naming-convention next to import-equals', rule, {
+typescriptRuleTester().run('naming-convention next to import-equals', rule, {
   valid: [
     {
       code: "import fs = require('node:fs'); export const total = fs;",
@@ -83,7 +83,7 @@ function pascalCase(codes: readonly string[], count = 1) {
   }));
 }
 
-typescriptRuleTester().run('nitpicker/naming-convention for schemas and components', rule, {
+typescriptRuleTester().run('naming-convention for schemas and components', rule, {
   valid: withOptions([
     `${ZOD} export const Order = z.object({});`,
     `${ZOD} const part = z.object({}); export const Order = part.extend({}) satisfies unknown;`,

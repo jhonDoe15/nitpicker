@@ -1,15 +1,19 @@
 //! `no-shell-string-command`: a `child_process` shell command built from a variable or template, a `shell` option
 //! on a call that takes an argument list, and `sh -c <built command>` through such a call.
+mod fixes;
+
 use crate::typescript::rules::Context;
 use crate::typescript::rules::contracts::infrastructure::interpolate;
 use crate::typescript::rules::runtime::processes::bindings::is_promisify;
 use crate::typescript::rules::security_values::{defs, resolve_constant, string_value};
+use crate::typescript::rules::support::fixes::Fixes;
 use crate::typescript::rules::support::nodes::is_key;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{
     ModuleBindings, imported_callee_name, module_bindings,
 };
+use fixes::{drop_shell_fix, exec_file_fix};
 
 const RULE: &str = "no-shell-string-command";
 const CHILD_PROCESS: &[&str] = &["child_process", "node:child_process"];
@@ -150,7 +154,8 @@ fn shell_command<'v>(scopes: &Scopes<'_, 'v>, call: Node<'v>) -> Option<ShellCom
     Some(ShellCommand { program, flag, command })
 }
 
-fn message(scopes: &Scopes, call: Node, bindings: &ModuleBindings) -> Option<String> {
+/// What to say about a call, and what to offer.
+fn finding(context: &Context, scopes: &Scopes, call: Node, bindings: &ModuleBindings) -> Option<(String, Fixes)> {
     let name = imported_callee_name(call.node("callee")?, bindings)?;
     let arguments = call.list("arguments");
     let command = arguments.first().copied().flatten();
@@ -163,16 +168,22 @@ fn message(scopes: &Scopes, call: Node, bindings: &ModuleBindings) -> Option<Str
             .skip(1)
             .flatten()
             .any(|options| enables_shell(scopes, *options));
-    if shell_string || shell_option {
-        return Some(SHELL_STRING.to_string());
+    if shell_string {
+        let edits = exec_file_fix(context, call, &name);
+        return Some((SHELL_STRING.to_string(), Fixes::suggesting("useExecFile", edits)));
+    }
+    if shell_option {
+        let edits = drop_shell_fix(context, call);
+        return Some((SHELL_STRING.to_string(), Fixes::suggesting("dropShell", edits)));
     }
     let shell = if argument_call {
         shell_command(scopes, call)
     } else {
         None
     }?;
-    (!is_fixed_command(scopes, shell.command))
-        .then(|| interpolate(SHELL_PROGRAM, &[("program", &shell.program), ("flag", &shell.flag)]))
+    let built = !is_fixed_command(scopes, shell.command);
+    let text = || interpolate(SHELL_PROGRAM, &[("program", &shell.program), ("flag", &shell.flag)]);
+    built.then(|| (text(), Fixes::default()))
 }
 
 pub fn check(context: &mut Context) {
@@ -182,12 +193,12 @@ pub fn check(context: &mut Context) {
     if bindings.is_empty() {
         return;
     }
-    let found: Vec<(u32, u32, String)> = view
+    let found: Vec<(Node, (String, Fixes))> = view
         .nodes()
         .filter(|node| node.is("CallExpression"))
-        .filter_map(|call| message(scopes, call, &bindings).map(|message| (call.start(), call.end(), message)))
+        .filter_map(|call| finding(context, scopes, call, &bindings).map(|found| (call, found)))
         .collect();
-    for (start, end, message) in found {
-        context.report_range(RULE, start, Some(end), message);
+    for (call, (message, fixes)) in found {
+        context.report_fixing(RULE, (call.start(), Some(call.end())), message, &fixes);
     }
 }

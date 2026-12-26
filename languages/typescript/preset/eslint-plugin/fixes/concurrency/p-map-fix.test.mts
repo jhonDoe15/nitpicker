@@ -19,7 +19,7 @@ function unchanged(code: string) {
   return { code: `${IMPORT}${code}`, errors: [{ messageId: 'unbounded' as const }] };
 }
 
-typescriptRuleTester().run('pMap concurrency suggestion', rule, {
+typescriptRuleTester().run('unbounded-fan-out: pMap concurrency suggestion', rule, {
   valid: [
     `${IMPORT}export const load = (ids: string[]) => pMap(ids, (id) => fetch(id), { ...base });`,
     `${IMPORT}export const load = (ids: string[]) => pMap(ids, (id) => fetch(id), options);`,

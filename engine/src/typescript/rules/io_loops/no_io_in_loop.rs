@@ -51,7 +51,6 @@ struct Element<'v> {
 
 struct Check<'c, 'a, 'v> {
     context: &'c Context<'a, 'v>,
-    program: Node<'v>,
     types: &'c RefCell<Types>,
     scopes: &'c Scopes<'a, 'v>,
     state: State,
@@ -98,7 +97,6 @@ impl<'a, 'v> Check<'_, 'a, 'v> {
             types: self.types,
             state: &mut self.state,
             module,
-            program: self.program,
         }
     }
 
@@ -331,7 +329,6 @@ pub fn no_io_in_loop(context: &mut Context) {
     state.with_tests(setting.as_deref());
     let mut check = Check {
         context: &*context,
-        program: view.program(),
         types,
         scopes,
         state,

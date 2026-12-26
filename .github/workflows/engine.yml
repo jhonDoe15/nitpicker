@@ -170,7 +170,7 @@ jobs:
         env:
           NITPICKER_NEAR_DUPLICATE_ENGINE: required
       - name: Fact-rule solver questions through the engine
-        run: npx vitest run --config vitest.config.mts shared/logic/sync shared/rules/decided shared/rules/shorter shared/rules/facts
+        run: npx vitest run --config vitest.config.mts shared/logic shared/near-duplicates/proof shared/rules/decided shared/rules/shorter shared/rules/facts
         env:
           NITPICKER_SOLVER_ENGINE: required
 

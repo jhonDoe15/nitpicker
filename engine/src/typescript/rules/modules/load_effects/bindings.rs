@@ -1,4 +1,5 @@
 //! `moduleBindings` and `importedCalleeName` for the modules whose `*Sync` calls do observable work.
+use crate::typescript::rules::support::nodes::imported_name;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::testing_library::nodes::string_literal;
 use std::borrow::Cow;
@@ -26,15 +27,6 @@ pub struct Bindings {
 
 fn text(node: Node, key: &str) -> Option<String> {
     node.text(key).map(Cow::into_owned)
-}
-
-fn imported_name(specifier: Node) -> Option<String> {
-    let imported = specifier.node("imported")?;
-    if imported.is("Identifier") {
-        text(imported, "name")
-    } else {
-        text(imported, "value")
-    }
 }
 
 fn add_import(statement: Node, bindings: &mut Bindings) {

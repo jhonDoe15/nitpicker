@@ -219,11 +219,4 @@ export const AUTOMATIC_SAMPLES: Readonly<Record<string, AutomaticSample>> = {
     input: 'export const set = /[[^\\d]&&\\w]/v;\n',
     output: 'export const set = /[\\w--\\d]/v;\n',
   },
-  'nitpicker/no-mutating-method-in-domain': {
-    path: 'src/main/features/orders/domain/mutating.ts',
-    input:
-      "export function sortedNames(names: readonly string[]): readonly string[] {\n  return [...names]['sort']();\n}\n",
-    output:
-      "export function sortedNames(names: readonly string[]): readonly string[] {\n  return [...names]['toSorted']();\n}\n",
-  },
 };

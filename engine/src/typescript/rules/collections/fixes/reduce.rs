@@ -1,5 +1,6 @@
 //! `concatReduceFix`: `items.reduce((acc, item) => acc.concat(value), [])` becomes `items.flatMap((item) => value)`,
-//! when the types prove both give the same list (`fixes/collections/reduce/`).
+//! when the types prove both give the same list (`fixes/collections/reduce/`), and the site every such rewrite starts
+//! from.
 use super::proofs::{has_dense_array_type, has_property, has_single_type, is_plain_concat_argument};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::signatures::is_function;
@@ -18,12 +19,14 @@ pub struct Facts<'c, 'a, 's> {
     pub types: &'c RefCell<Types>,
 }
 
-struct Site<'v> {
-    call: Node<'v>,
+/// `ReduceSite`: a `reduce` from an empty seed over a dense array whose callback reads the accumulator once.
+pub struct Site<'v> {
+    pub call: Node<'v>,
     callee: Node<'v>,
+    pub receiver: Node<'v>,
     callback: Node<'v>,
-    accumulator: Node<'v>,
-    result: Node<'v>,
+    pub accumulator: Node<'v>,
+    pub result: Node<'v>,
     result_range: (u32, u32),
     in_arrow_body: bool,
 }
@@ -65,7 +68,7 @@ fn reduce_call_of(callback: Node) -> Option<Node> {
 }
 
 /// `soleReturnedValue`: the expression body, or the argument of a body that is one `return`.
-fn sole_returned_value(callback: Node) -> Option<Node> {
+pub fn sole_returned_value(callback: Node) -> Option<Node> {
     let body = callback.node("body")?;
     if !body.is("BlockStatement") {
         return Some(body);
@@ -132,8 +135,29 @@ pub fn expression_text(context: &Context, node: Node) -> String {
     }
 }
 
+impl Site<'_> {
+    /// `asExpressionBody`: an object literal keeps parentheses as the body of an arrow function.
+    pub fn as_expression_body(&self, text: String) -> String {
+        if self.in_arrow_body && text.starts_with('{') {
+            format!("({text})")
+        } else {
+            text
+        }
+    }
+}
+
+fn is_empty_seed(seed: Node, kind: &str) -> bool {
+    let items = if kind == "ArrayExpression" {
+        "elements"
+    } else {
+        "properties"
+    };
+    seed.is(kind) && seed.list(items).is_empty()
+}
+
 impl<'s> Facts<'_, '_, 's> {
-    fn reduce_site(&self, callback: Node<'s>) -> Option<Site<'s>> {
+    /// `reduceSite`, for a seed that is an empty `ArrayExpression` or `ObjectExpression`.
+    pub fn reduce_site(&self, callback: Node<'s>, seed_kind: &str) -> Option<Site<'s>> {
         let call = reduce_call_of(callback)?;
         let callee = call.node("callee")?;
         let accumulator = callback.list("params").first().copied().flatten()?;
@@ -141,7 +165,8 @@ impl<'s> Facts<'_, '_, 's> {
         let result = sole_returned_value(callback)?;
         let arguments = call.list("arguments");
         let seed = arguments.get(1).copied().flatten();
-        let empty_seed = seed.is_some_and(|seed| seed.is("ArrayExpression") && seed.list("elements").is_empty());
+        let empty_seed = seed.is_some_and(|seed| is_empty_seed(seed, seed_kind));
+        let receiver = callee.node("object")?;
         let references = self.scopes.references(symbol);
         let [reference] = references.as_slice() else {
             return None;
@@ -150,7 +175,6 @@ impl<'s> Facts<'_, '_, 's> {
             || !empty_seed
             || !is_plain_callback(self.scopes, callback)
             || has_comment_in(self.context, call.start(), call.end())
-            || !has_dense_array_type(self.types, callee.node("object")?)
         {
             return None;
         }
@@ -163,6 +187,7 @@ impl<'s> Facts<'_, '_, 's> {
         Some(Site {
             call,
             callee,
+            receiver,
             callback,
             accumulator: reference.identifier,
             result,
@@ -173,7 +198,7 @@ impl<'s> Facts<'_, '_, 's> {
 
     /// The fix of a `concat` onto the accumulator of the `reduce` whose callback is `callback`.
     pub fn concat_reduce_fix(&self, callback: Node<'s>) -> Option<Edit> {
-        let site = self.reduce_site(callback)?;
+        let site = self.reduce_site(callback, "ArrayExpression")?;
         let result = site.result;
         let callee = result
             .node("callee")
@@ -187,26 +212,23 @@ impl<'s> Facts<'_, '_, 's> {
             && callee.node("object") == Some(site.accumulator)
             && !argument.is("SpreadElement");
         if !only_concat
+            || !has_dense_array_type(self.types, site.receiver)
             || !has_single_type(self.types, *argument)
             || !is_plain_concat_argument(self.types, *argument)
-            || !has_property(self.types, site.callee.node("object")?, "flatMap")
+            || !has_property(self.types, site.receiver, "flatMap")
         {
             return None;
         }
-        let text = expression_text(self.context, *argument);
-        let text = if site.in_arrow_body && text.starts_with('{') {
-            format!("({text})")
-        } else {
-            text
-        };
+        let text = site.as_expression_body(expression_text(self.context, *argument));
         Some(Edit::replace(
             site.call.start(),
             site.call.end(),
-            self.rewritten_call(&site, &text)?,
+            self.rewritten_call(&site, "flatMap", &text)?,
         ))
     }
 
-    fn rewritten_call(&self, site: &Site, result: &str) -> Option<String> {
+    /// `rewrittenCall`: the call of `method` instead of `reduce`, without the accumulator and its seed.
+    pub fn rewritten_call(&self, site: &Site, method: &str, result: &str) -> Option<String> {
         let source = self.context.file.text;
         let parameters = site.callback.list("params");
         let (first, next) = (
@@ -224,7 +246,7 @@ impl<'s> Facts<'_, '_, 's> {
         );
         let property = site.callee.node("property")?;
         Some(format!(
-            "{}flatMap({body})",
+            "{}{method}({body})",
             &source[site.call.start() as usize..property.start() as usize]
         ))
     }

@@ -49,12 +49,6 @@ const SAFE_INPUT = {
     '}',
     '',
   ].join('\n'),
-  'src/main/features/orders/domain/sorted.ts': [
-    'export function sortedNames(names: readonly string[]): readonly string[] {',
-    "  return [...names]['sort']();",
-    '}',
-    '',
-  ].join('\n'),
   'tests/sample.test.ts': [
     environmentDirective('jsdom'),
     "import { execFileSync } from 'node:child_process';",
@@ -108,12 +102,6 @@ const SAFE_OUTPUT = {
     '  } catch (error) {',
     "    throw new Error('failed', { cause: error });",
     '  }',
-    '}',
-    '',
-  ].join('\n'),
-  'src/main/features/orders/domain/sorted.ts': [
-    'export function sortedNames(names: readonly string[]): readonly string[] {',
-    "  return [...names]['toSorted']();",
     '}',
     '',
   ].join('\n'),

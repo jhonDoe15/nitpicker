@@ -41,7 +41,7 @@ const REWRITTEN = [
 `,
 ];
 
-project.tester.run('typeorm lookups', ioInLoop, {
+project.tester.run('no-io-in-loop: typeorm lookups', ioInLoop, {
   valid: REWRITTEN.map((code) => clean(code)),
   invalid: [
     ...[

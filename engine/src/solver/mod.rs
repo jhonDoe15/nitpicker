@@ -326,7 +326,7 @@ fn decided(conditions: &[Term], query: &Term, options: Options) -> Result<Verdic
     })
 }
 
-/// `decide` of `shared/logic/decide.mts`: what the conditions say about the query.
+/// What the conditions say about the query.
 pub fn decide(conditions: &[Term], query: &Term, options: Options) -> Verdict {
     decided(conditions, query, options).unwrap_or(Verdict::Open)
 }
@@ -345,7 +345,7 @@ fn explained(conditions: &[Term], query: &Term, options: Options) -> Result<Coun
     Ok(text.map_or(Counterexample::Unsettled, Counterexample::Found))
 }
 
-/// `counterexample` of `shared/logic/decide.mts`: values for which the conditions hold and the query does not.
+/// Values for which the conditions hold and the query does not.
 pub fn counterexample(conditions: &[Term], query: &Term, options: Options) -> Counterexample {
     explained(conditions, query, options).unwrap_or(Counterexample::Unsettled)
 }

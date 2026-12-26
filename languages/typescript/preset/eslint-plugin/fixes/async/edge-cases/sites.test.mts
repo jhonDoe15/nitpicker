@@ -7,7 +7,7 @@ const AWAITED = "await fs.promises.readFile('a')";
 const body = (text: string) => `${FS}export async function g(n: number) { ${text} }`;
 const rewrites = (before: string, after: string) => fixes(body(before), body(after));
 
-typescriptRuleTester().run('where a sync call sits', rule, {
+typescriptRuleTester().run('no-sync-node-api-in-async: where a sync call sits', rule, {
   valid: [],
   invalid: [
     rewrites(`return { a: ${READ} };`, `return { a: ${AWAITED} };`),
@@ -22,7 +22,7 @@ typescriptRuleTester().run('where a sync call sits', rule, {
   ],
 });
 
-typescriptRuleTester().run('shared objects around a sync call', rule, {
+typescriptRuleTester().run('no-sync-node-api-in-async: shared objects around a sync call', rule, {
   valid: [],
   invalid: [
     declines(`${FS}const cache = {};\nexport async function g() { cache.a = ${READ}; }`),
@@ -44,7 +44,7 @@ typescriptRuleTester().run('shared objects around a sync call', rule, {
   ],
 });
 
-typescriptRuleTester().run('arguments that may be descriptors', rule, {
+typescriptRuleTester().run('no-sync-node-api-in-async: arguments that may be descriptors', rule, {
   valid: [],
   invalid: [
     declines(`${FS}export async function g() { return fs.readFileSync(make()()); }`),
@@ -60,7 +60,7 @@ typescriptRuleTester().run('arguments that may be descriptors', rule, {
   ],
 });
 
-typescriptRuleTester().run('modules with no promise twin', rule, {
+typescriptRuleTester().run('no-sync-node-api-in-async: modules with no promise twin', rule, {
   valid: [],
   invalid: [
     declines("import fs from 'graceful-fs';\nexport async function g() { fs.readFileSync('a'); }"),
@@ -71,7 +71,11 @@ const handler = `${FS}const h = async () => { ${READ}; };`;
 const registered = (call: string) =>
   fixes(`${handler}\n${call}`, `${handler.replace(READ, AWAITED)}\n${call}`);
 
-typescriptRuleTester().run('handlers passed to calls that are not listeners', rule, {
-  valid: [],
-  invalid: [registered("subscribe('exit', h);"), registered("process['on']('exit', h);")],
-});
+typescriptRuleTester().run(
+  'no-sync-node-api-in-async: handlers of calls that are no listeners',
+  rule,
+  {
+    valid: [],
+    invalid: [registered("subscribe('exit', h);"), registered("process['on']('exit', h);")],
+  },
+);

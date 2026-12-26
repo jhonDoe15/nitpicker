@@ -217,6 +217,11 @@ tester.run('react-no-unstable-selector-result with stores it may not recognise',
       code: `import { 'other name' as useOther } from 'react-redux'; export function P() { useOther${picks}; return <div />; }`,
     },
   ],
+  invalid: [],
+});
+
+tester.runWithoutEngine('react-no-unstable-selector-result, unparsed store', rule, {
+  valid: [],
   invalid: [{ ...fromShapes('useParenthesized'), errors: [{ messageId: 'zustandSelector' }] }],
 });
 

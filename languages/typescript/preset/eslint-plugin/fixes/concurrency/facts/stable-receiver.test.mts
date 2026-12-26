@@ -38,7 +38,7 @@ function unstable(body: string) {
   return kept(`${DECLARE}export async function f() { ${body.replace('ALL', ALL)} }`);
 }
 
-project.tester.run('pMap needs a receiver that nothing changes while it runs', rule, {
+project.tester.run('unbounded-fan-out: pMap needs an unchanged receiver', rule, {
   valid: [],
   invalid: [
     stable('return ALL;', 'return PMAP;'),

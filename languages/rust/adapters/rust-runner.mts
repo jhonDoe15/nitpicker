@@ -7,6 +7,7 @@ import { sharedRouteRule } from '../../../shared/exceptions/routes.mts';
 import { describeError } from '../../../shared/messages/error-chain.mts';
 import { textOf } from '../../../shared/values/readers.mts';
 import { toolErrorRow } from '../../../core/tooling/runner-language/runner/runner-parts.mts';
+import { reportWithEngineNotices } from '../../../shared/engine/notices/notice-scope.mts';
 import { withInternalFrames } from '../../../shared/messages/crashes/internal-error.mts';
 import {
   CARGO_DENY_TOOL,
@@ -152,7 +153,9 @@ export function runRustCli({
 }): number {
   try {
     const { projectRoot, policy, part } = parseRustArguments(commandArguments);
-    const result = analyzeRustSnapshot({ projectRoot, policy, environment, part });
+    const result = reportWithEngineNotices(part, () =>
+      analyzeRustSnapshot({ projectRoot, policy, environment, part }),
+    );
     stdout.write(`${JSON.stringify(result)}\n`);
     return 0;
   } catch (error) {

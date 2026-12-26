@@ -5,6 +5,9 @@ use crate::typescript::types::server::{Signature, Symbol, Type};
 use serde_json::json;
 use std::rc::Rc;
 
+/// `TypeFormatFlags.NoTruncation`.
+const NO_TRUNCATION: u32 = 1;
+
 impl Types {
     /// `getTypeAtLocation` of a node the compiler named.
     pub fn type_of(&mut self, handle: &str) -> Option<Type> {
@@ -41,6 +44,15 @@ impl Types {
 
     pub fn type_text(&mut self, kind: &Type) -> String {
         let found: Result<String, String> = self.session.ask("typeToString", json!({ "type": kind.id }));
+        self.answered(found)
+    }
+
+    /// The type as written at a node, never shortened.
+    pub fn type_text_at(&mut self, kind: &Type, location: &str) -> String {
+        let found: Result<String, String> = self.session.ask(
+            "typeToString",
+            json!({ "type": kind.id, "location": location, "flags": NO_TRUNCATION }),
+        );
         self.answered(found)
     }
 

@@ -7,7 +7,7 @@ const { project, pair, clean } = insertCases(
   INSERT_HEAD,
 );
 
-project.tester.run('typeorm inserts per item', ioInLoop, {
+project.tester.run('no-io-in-loop: typeorm inserts per item', ioInLoop, {
   valid: [
     clean(`export async function run() {
   for (let index = 0; index < rows.length; index += 100) {
