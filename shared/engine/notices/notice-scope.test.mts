@@ -9,7 +9,7 @@ import {
   noteMissingEngine,
   withEngineNotices,
 } from './notice-scope.mts';
-import { noticeFor } from './engine-notices.mts';
+import { ENGINE_UNAVAILABLE_RULE, noticeFor } from './engine-notices.mts';
 
 const LINT = { step: 'lint', tool: 'eslint', label: 'ESLint', unchecked: 'The lint rules' };
 const STANDARDS = {
@@ -113,7 +113,7 @@ describe('reportWithEngineNotices', () => {
     });
 
     expect(report.runNotes?.map(({ tool }) => tool)).toEqual(['go']);
-    expect(report.findings.map(({ rule }) => rule)).toEqual(['own', 'engine-unavailable']);
+    expect(report.findings.map(({ rule }) => rule)).toEqual(['own', ENGINE_UNAVAILABLE_RULE]);
   });
 
   it('leaves the report of a run without notices as it is', () => {
