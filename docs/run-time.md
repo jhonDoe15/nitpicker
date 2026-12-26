@@ -41,7 +41,8 @@ that crate was not linted and the run would be longer on a machine where it can.
 - **CPU-s / 4** is the wall time of the same work if no core were ever idle.
 - **Floor** is what is left if everything except the compiler-based work cost nothing: for Java and Rust the
   project's own compile (and clippy), for TypeScript one type check and the typed lint rules. For Backstage one
-  `tsrs --noEmit` over the root `tsconfig.json` took 8.6 s and 12 CPU-s; typed lint adds at most about 25 s.
+  `tsrs --noEmit` over the root `tsconfig.json` took 8.6 s and 12 CPU-s; typed lint adds at most about 25 s (its 95 CPU-s in the profile,
+  divided by 4).
   Cal.com's configurations do not load in a plain `tsrs` run, so its floor stays a guess.
 - The plain builds, run without nitpicker on the same kind of machine: Spring Boot `gradle classes testClasses`
   208 s and 767 CPU-s, Kafka the same 178 s and about 520 core-seconds, Meilisearch `cargo clippy --all-targets`
@@ -134,7 +135,7 @@ is made cheaper. Full runs below are single runs on one day, on a machine where 
 - **Reuse between nitpicker runs works already.** With the compile tasks in Gradle's build cache the Spring Boot
   run took 331 s instead of 665 s, with identical findings (measured).
 - **A person's own build does not fill that cache.** After `gradle classes testClasses --build-cache`, nitpicker
-  reused 0 of 513 compile tasks. Why is not known yet (#7040).
+  took 3 of 585 compile tasks from it and ran 581 s. Why is not known yet (#7040).
 - **Compile with the fast JIT compiler alone.** `-XX:TieredStopAtLevel=1` took the Spring Boot run from 665 to
   531 s with identical findings, and its plain build from 246 to 289 s down to 179 to 189 s. Kafka's plain build
   did not change (#7056).
@@ -159,14 +160,16 @@ is made cheaper. Full runs below are single runs on one day, on a machine where 
 
 Each was measured once or twice on 4 cores. Do not repeat these without a new reason.
 
-| Idea                                                              | Result                                                                          |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Parallel GC for the Spring Boot build                             | 231 s against 246 to 289 s, and nothing on top of the fast JIT compiler (190 s) |
-| A JDK 25 AOT cache for the Spring Boot build                      | 256 s, inside the spread of the default; training it ran out of memory          |
-| Clippy without debug info                                         | 163 s against 158 s                                                             |
-| Clippy with `CARGO_INCREMENTAL=0`                                 | 152 s against 158 s                                                             |
-| One `git grep -F` over everything the sibling import search needs | that one search took 20 s (#7025)                                               |
-| Both Kafka projects at once (`--jobs 2`)                          | 570 s against 546 s; no gain seen, and `api-checker` failed both times          |
+| Idea                                                              | Result                                                                                                                          |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Parallel GC on every JVM of the plain Spring Boot build           | 231 s alone (one run); 190 s with the fast JIT compiler, which alone gives 179 to 189 s. The daemon alone is still open (#4849) |
+| Clippy without debug info                                         | 163 s against 158 s                                                                                                             |
+| Clippy with `CARGO_INCREMENTAL=0`                                 | 152 s against 158 s                                                                                                             |
+| One `git grep -F` over everything the sibling import search needs | that one search took 20 s (#7025)                                                                                               |
+
+Not settled: both Kafka projects at once (`--jobs 2`) took 570 s against 546 s, inside the spread of single
+runs, and `api-checker` failed both times (#7032). An AOT cache for the compile JVMs was not measured, because the
+JVMs rejected the cache that the trial wrote.
 
 ## Where the other work is filed
 
