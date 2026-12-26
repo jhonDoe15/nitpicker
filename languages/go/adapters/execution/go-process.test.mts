@@ -73,3 +73,28 @@ describe('what a failed Go command reports', () => {
     expect(messageOf(['golangci-lint', 'run'], { status: null, error })).toBe(expected);
   });
 });
+
+describe("the engine's log", () => {
+  it('is not passed to a Go tool, which runs the code of the project', () => {
+    const passed: unknown[] = [];
+    const context = createGoContext({
+      projectRoot: '/project',
+      settings: {},
+      policy: {},
+      reportRoot: '/report',
+      spawn: (
+        _program: string,
+        _args: unknown,
+        options: { env?: Readonly<Record<string, unknown>> | undefined },
+      ) => {
+        passed.push(options.env?.['NITPICKER_ENGINE_CRASHES']);
+        return { status: 0, stdout: '', stderr: '' };
+      },
+      environment: { NITPICKER_ENGINE_CRASHES: '/log' },
+    });
+
+    run(context, ['go', 'test'], { rule: 'go-test-failed' });
+
+    expect(passed).toEqual([undefined]);
+  });
+});

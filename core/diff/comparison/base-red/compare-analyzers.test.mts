@@ -419,3 +419,44 @@ describe('a rule that crashed on one function', () => {
     expect(result.newFindings).toEqual([]);
   });
 });
+
+describe('an engine step that failed, of a tool of the analyzer', () => {
+  const failed: Finding = {
+    tool: 'structure',
+    rule: 'engine-unavailable',
+    path: '.',
+    identity: 'engine-unavailable:rust-structure',
+    message: 'The structure checks did not run.',
+    classification: 'tool-error',
+  };
+  const structure = { ...COMPILE_ERROR, tool: 'structure', rule: 'too-long' };
+  const clippy = { ...COMPILE_ERROR, tool: 'clippy', rule: 'unwrap_used', identity: 'unwrap' };
+  const compared = (base: readonly Finding[], head: readonly Finding[]) => {
+    const { result, toolErrors } = comparedRuns(base, head);
+    return {
+      new: result.newFindings.map(({ rule }) => rule),
+      toolErrors: toolErrors.map(({ snapshot }) => textOf(snapshot)),
+    };
+  };
+
+  it('keeps the other findings when it failed on both sides', () => {
+    expect(compared([failed], [failed, clippy])).toEqual({
+      new: ['unwrap_used'],
+      toolErrors: ['base', 'head'],
+    });
+  });
+
+  it("does not count the tool's findings as new when it failed on the base only", () => {
+    expect(compared([failed], [structure, clippy])).toEqual({
+      new: ['unwrap_used'],
+      toolErrors: ['base'],
+    });
+  });
+
+  it('keeps the other findings when it failed on the head only', () => {
+    expect(compared([structure], [failed, clippy])).toEqual({
+      new: ['unwrap_used'],
+      toolErrors: ['head'],
+    });
+  });
+});

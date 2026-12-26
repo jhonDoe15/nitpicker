@@ -272,3 +272,24 @@ describe('testRerunArguments', () => {
     ]);
   });
 });
+
+describe("the engine's log", () => {
+  it('is not passed to Maven or a Java tool, which run the code of the project', () => {
+    vi.stubEnv('NITPICKER_ENGINE_CRASHES', '/log');
+    const passed: unknown[] = [];
+    const spawn = (
+      _command: string,
+      _args: readonly string[],
+      options?: { env?: Readonly<Record<string, string | undefined>> | undefined },
+    ) => {
+      passed.push(options?.env?.['NITPICKER_ENGINE_CRASHES'] ?? 'none');
+      return { pid: 1, output: [], status: 0, signal: null, stdout: '', stderr: '' };
+    };
+    const cwd = project();
+
+    runMaven({ projectRoot: cwd, args: ['test'], spawn });
+    runJava({ tool: 'PIT', java: 'java', args: [], cwd, spawn });
+
+    expect(passed).toEqual(['none', 'none']);
+  });
+});

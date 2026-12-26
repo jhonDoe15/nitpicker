@@ -4,6 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   clearEngineNotice,
+  ENGINE_UNAVAILABLE_RULE,
   engineFailureFindings,
   engineNoticesUnder,
   engineReasonOf,
@@ -76,7 +77,7 @@ describe('engine notices', () => {
     expect(engineFailureFindings([off, failed])).toEqual([
       {
         tool: 'cpd',
-        rule: 'engine-unavailable',
+        rule: ENGINE_UNAVAILABLE_RULE,
         path: '.',
         identity: 'engine-unavailable:cpd',
         message:

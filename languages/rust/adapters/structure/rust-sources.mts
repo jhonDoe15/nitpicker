@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { engineOutput, isListable } from '../../../../shared/engine/engine-files.mts';
+import { engineStepOutput, isListable } from '../../../../shared/engine/engine-files.mts';
+import { isUnanswered } from '../../../../shared/engine/notices/notice-scope.mts';
 import { containedPath } from '../../../../shared/paths/contained-path.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
@@ -128,6 +129,13 @@ function rustFiles(projectRoot: string): string[] {
   return found.toSorted();
 }
 
+const TEST_FILES_STEP = {
+  step: 'rust-test-files',
+  tool: 'structure',
+  label: 'the Rust analyzer',
+  unchecked: 'The search for Rust test modules declared in other files',
+};
+
 function declaredTests(
   projectRoot: string,
   paths: readonly string[],
@@ -136,12 +144,12 @@ function declaredTests(
   const files = paths
     .map((file) => ({ path: projectPath(projectRoot, file), display: file }))
     .filter(isListable);
-  const declared = engineOutput(
+  const declared = engineStepOutput(
     'rust-structure',
-    { files, environment, flags: ['--test-files'] },
+    { files, environment, flags: ['--test-files'], step: TEST_FILES_STEP },
     (out) => listOf(fieldOf(parseJson(readFileSync(out, 'utf8')), 'testFiles')).map(textOf),
   );
-  return new Set(declared);
+  return new Set(declared === undefined || isUnanswered(declared) ? [] : declared);
 }
 
 export function readRustSources(projectRoot: string, environment: Environment = {}): RustSource[] {

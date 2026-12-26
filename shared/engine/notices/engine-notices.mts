@@ -14,7 +14,7 @@ export type EngineNotice = {
   readonly advice?: string;
 };
 
-const ENGINE_UNAVAILABLE_RULE = 'engine-unavailable';
+export const ENGINE_UNAVAILABLE_RULE = 'engine-unavailable';
 export const ENGINE_ABSENT = 'is off (NITPICKER_ENGINE=off) or has no binary for this platform';
 export const NO_ENGINE_REASON = `the engine ${ENGINE_ABSENT}`;
 const DID_NOT_RUN = ' did not run: ';

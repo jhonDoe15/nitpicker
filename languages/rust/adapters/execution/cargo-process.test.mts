@@ -177,3 +177,20 @@ describe('failure', () => {
     ]);
   });
 });
+
+describe("the engine's log", () => {
+  it('is not passed to cargo, which runs the code of the project', () => {
+    const calls: unknown[] = [];
+    const context = {
+      ...contextOf((_program, _args, options) => {
+        calls.push(options.env?.['NITPICKER_ENGINE_CRASHES']);
+        return exited(0);
+      }),
+      environment: { NITPICKER_ENGINE_CRASHES: '/log' },
+    };
+
+    execute(context, ['cargo', 'test']);
+
+    expect(calls).toEqual([undefined]);
+  });
+});

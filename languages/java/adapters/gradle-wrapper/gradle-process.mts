@@ -3,6 +3,7 @@ import { spawnSyncWithOutputFile } from '../../../../core/tooling/output-file/ou
 import { fileURLToPath } from 'node:url';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { fieldOf, fieldsOf, textOf, optionalText } from '../../../../shared/values/readers.mts';
+import { runnerEnvironment } from '../../maven/parallel/calls/call-environment.config.mts';
 
 export type GradleResult = {
   readonly status?: unknown;
@@ -51,6 +52,7 @@ export function runGradle(
 ): GradleResult {
   const result = spawn(process.execPath, [SUPERVISOR], {
     input: JSON.stringify({ command, args, options }),
+    env: runnerEnvironment(),
     encoding: 'utf8',
     maxBuffer: options.maxBuffer * JSON_OVERHEAD + ENVELOPE_OVERHEAD_BYTES,
   });

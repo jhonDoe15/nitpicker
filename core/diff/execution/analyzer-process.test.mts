@@ -371,3 +371,18 @@ describe('analyzer process execution', () => {
     },
   );
 });
+
+describe('a failed engine step of a tool the analyzer does not list', () => {
+  it('is kept with the other findings instead of rejecting the report', () => {
+    const failed = {
+      tool: 'structure',
+      rule: 'engine-unavailable',
+      path: '.',
+      identity: 'engine-unavailable:x',
+      message: 'did not run',
+      classification: 'tool-error',
+    };
+
+    expect(wrapperReport([], failed).findings).toEqual([failed]);
+  });
+});

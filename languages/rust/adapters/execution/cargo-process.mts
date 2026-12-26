@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { diagnosticTail, minutesOf } from '../../../../shared/processes/process-failure.mts';
 import type { ProcessResult, RustContext, Spawn } from '../rust-types.mts';
+import { withoutEngineLog } from '../../../../shared/engine/notices/crashes/crash-log.mts';
 
 type ExecuteOptions = {
   readonly cwd?: string | undefined;
@@ -42,7 +43,9 @@ export function execute(
   { cwd, input, targetDirectory = 'shared' }: ExecuteOptions = {},
 ): ProcessResult {
   const [program = '', ...args] = command;
-  const { CARGO_TARGET_DIR: _projectTarget, ...environment } = context.environment;
+  const { CARGO_TARGET_DIR: _projectTarget, ...environment } = withoutEngineLog(
+    context.environment,
+  );
   return launch(context)(program, args, {
     cwd: cwd ?? context.projectRoot,
     ...(input === undefined ? {} : { input }),

@@ -15,6 +15,7 @@ import type { JavaSpawn, SpawnResult } from '../adapters/typed/java-values.mts';
 import { floorOf } from '../../../shared/support/versions.mts';
 import { shortRunEnvironment } from './parallel/slots/tool-slots.mts';
 import { mavenWrapperFailure } from './programs/wrapper/maven-wrapper.mts';
+import { withoutEngineLog } from '../../../shared/engine/notices/crashes/crash-log.mts';
 
 type SpawnTarget = { readonly command: string; readonly args: string[]; readonly shell: boolean };
 type MavenRunRequest = {
@@ -148,7 +149,7 @@ export function runMaven({
     encoding: 'utf8',
     maxBuffer: MAX_OUTPUT_BYTES,
     shell: target.shell,
-    ...(length === 'short' ? { env: shortRunEnvironment(environment) } : {}),
+    env: withoutEngineLog(length === 'short' ? shortRunEnvironment(environment) : environment),
     timeout: timeoutMs,
   });
   if (result.error !== undefined) {
@@ -234,6 +235,7 @@ export function runJava({
     writeFileSync(argumentFile, tokens.map(argumentFileToken).join('\n'));
     const result = spawn(java, [`@${argumentFile}`], {
       cwd,
+      env: withoutEngineLog(process.env),
       encoding: 'utf8',
       maxBuffer: MAX_OUTPUT_BYTES,
       timeout: timeoutMs,

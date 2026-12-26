@@ -45,6 +45,13 @@ function loggedLines(text: string): unknown[] {
     .map(parseJson);
 }
 
+export function withoutEngineLog(
+  environment: Readonly<Record<string, string | undefined>>,
+): Record<string, string | undefined> {
+  const { [CRASH_LOG_VARIABLE]: _log, ...rest } = environment;
+  return rest;
+}
+
 function crashOf(value: unknown): Crash {
   return {
     pass: textOf(fieldOf(value, 'pass')),

@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { diagnosticTail, minutesOf } from '../../../../shared/processes/process-failure.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import type { ProcessResult, Spawn, ToolContext } from '../go-types.mts';
+import { withoutEngineLog } from '../../../../shared/engine/notices/crashes/crash-log.mts';
 
 type RunOptions = {
   timeout?: number;
@@ -43,7 +44,7 @@ export function execute(
   return launch(program, args, {
     cwd: cwd ?? context.projectRoot,
     ...(input === undefined ? {} : { input }),
-    env: { ...context.environment, GOFLAGS: goFlags(context), ...env },
+    env: withoutEngineLog({ ...context.environment, GOFLAGS: goFlags(context), ...env }),
     encoding: 'utf8',
     maxBuffer: MAX_OUTPUT_BYTES,
     timeout,
