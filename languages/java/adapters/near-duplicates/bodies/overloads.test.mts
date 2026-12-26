@@ -1,18 +1,10 @@
-import { beforeAll, describe, expect, it } from 'vitest';
-import { javaParser, kotlinParser, type JvmParser } from '../test-support/parse-jvm.mts';
-import { present } from '../tree/nodes.mts';
-import { reportedSymbols } from '../tree/test-support/reported-symbols.mts';
+import { describe, expect, it } from 'vitest';
+import { useReportedSymbols } from '../tree/test-support/reported-symbols.mts';
 
-let java: JvmParser | undefined;
-let kotlin: JvmParser | undefined;
-
-beforeAll(async () => {
-  java = await javaParser();
-  kotlin = await kotlinParser();
-});
+const reportedSymbols = useReportedSymbols();
 
 function reported(...methods: readonly string[]): (string | undefined)[] {
-  return reportedSymbols(present(java), {
+  return reportedSymbols({
     'src/shop/Shelf.java': `package shop;\nfinal class Shelf {\n${methods.join('\n')}\n}\n`,
   });
 }
@@ -59,7 +51,7 @@ describe('overloads that only pass on the parameter whose type differs', () => {
     }`;
     const text = `package shop\nclass Shelf {\n${write('ByteArray')}\n${write('Text')}\n}\n`;
 
-    expect(reportedSymbols(present(kotlin), { 'src/shop/Shelf.kt': text })).toEqual([]);
+    expect(reportedSymbols({ 'src/shop/Shelf.kt': text })).toEqual([]);
   });
 
   it.each([

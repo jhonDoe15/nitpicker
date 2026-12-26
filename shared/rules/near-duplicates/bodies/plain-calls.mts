@@ -69,9 +69,10 @@ function areEqualForTheirClass({ finding, pair }: NearMatch): boolean {
 }
 
 function composesCalls(match: NearMatch): boolean {
-  const calls = Math.min(...match.pair.map(callsIn));
+  const calls = match.pair.map(callsIn);
   return (
-    calls >= CALLS_OF_A_CHAIN || (calls >= CALLS_WORTH_SHARING && areEqualForTheirClass(match))
+    calls.every((count) => count >= CALLS_OF_A_CHAIN) ||
+    (calls.every((count) => count >= CALLS_WORTH_SHARING) && areEqualForTheirClass(match))
   );
 }
 

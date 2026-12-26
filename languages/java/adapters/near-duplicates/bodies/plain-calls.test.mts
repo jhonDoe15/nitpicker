@@ -1,25 +1,17 @@
-import { beforeAll, describe, expect, it } from 'vitest';
-import { javaParser, kotlinParser, type JvmParser } from '../test-support/parse-jvm.mts';
-import { present } from '../tree/nodes.mts';
-import { reportedSymbols } from '../tree/test-support/reported-symbols.mts';
+import { describe, expect, it } from 'vitest';
+import { useReportedSymbols } from '../tree/test-support/reported-symbols.mts';
 
-let java: JvmParser | undefined;
-let kotlin: JvmParser | undefined;
-
-beforeAll(async () => {
-  java = await javaParser();
-  kotlin = await kotlinParser();
-});
+const reportedSymbols = useReportedSymbols();
 
 function reportedJava(first: string, second: string): (string | undefined)[] {
-  return reportedSymbols(present(java), {
+  return reportedSymbols({
     'src/shop/Orders.java': `package shop;\nfinal class Orders {\n${first}\n}\n`,
     'src/shop/Returns.java': `package shop;\nfinal class Returns {\n${second}\n}\n`,
   });
 }
 
 function reportedKotlin(first: string, second: string): (string | undefined)[] {
-  return reportedSymbols(present(kotlin), {
+  return reportedSymbols({
     'src/shop/Orders.kt': `package shop\nclass Orders {\n${first}\n}\n`,
     'src/shop/Returns.kt': `package shop\nclass Returns {\n${second}\n}\n`,
   });

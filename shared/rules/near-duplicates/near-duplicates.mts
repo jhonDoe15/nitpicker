@@ -132,7 +132,9 @@ export function nearDuplicateFindings(
   const matches = allMatches(units, { ...options, onSkipped: (pair) => skipped.push(pair) });
   const reported = matches.filter((match) => isReported(match, options));
   const wholeCopy = wholeCopyCheck(units);
-  const isWholeCopy = (first: string, other: string) => wholeCopy(first, other) !== undefined;
+  function isWholeCopy(first: string, other: string): boolean {
+    return wholeCopy(first, other) !== undefined;
+  }
   const groups = copyGroups(withoutOlderVersions(reported, isWholeCopy), (first, other) => {
     const match = wholeCopy(first, other);
     return match && isReported(match, { ...options, ...WITH_CLONES }) ? match : undefined;

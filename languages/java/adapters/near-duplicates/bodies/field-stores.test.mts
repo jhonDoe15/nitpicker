@@ -1,19 +1,11 @@
-import { beforeAll, describe, expect, it } from 'vitest';
-import { javaParser, kotlinParser, type JvmParser } from '../test-support/parse-jvm.mts';
-import { present } from '../tree/nodes.mts';
-import { reportedSymbols } from '../tree/test-support/reported-symbols.mts';
+import { describe, expect, it } from 'vitest';
+import { useReportedSymbols } from '../tree/test-support/reported-symbols.mts';
 
 const FIELDS = ['shop', 'lane', 'first', 'last', 'clock', 'limits'];
 const PARAMETERS = 'String shop, Lane lane, int first, int last, Clock clock, Limits limits';
 const SIGNATURE = '(String,Lane,int,int,Clock,Limits)';
 
-let java: JvmParser | undefined;
-let kotlin: JvmParser | undefined;
-
-beforeAll(async () => {
-  java = await javaParser();
-  kotlin = await kotlinParser();
-});
+const reportedSymbols = useReportedSymbols();
 
 function classOf(name: string, statements: readonly string[]): string {
   return `package shop;
@@ -30,7 +22,7 @@ function withOtherClock(statements: readonly string[]): string[] {
 }
 
 function reported(first: readonly string[], second = withOtherClock(first)) {
-  return reportedSymbols(present(java), {
+  return reportedSymbols({
     'src/shop/Orders.java': classOf('Orders', first),
     'src/shop/Returns.java': classOf('Returns', second),
   });
@@ -77,7 +69,7 @@ ${(name === 'Orders' ? stored() : withOtherClock(stored())).join('\n')}
       ]),
     );
 
-    expect(reportedSymbols(present(kotlin), files)).toEqual([]);
+    expect(reportedSymbols(files)).toEqual([]);
   });
 
   it.each([
@@ -107,7 +99,7 @@ ${(name === 'Orders' ? stored() : withOtherClock(stored())).join('\n')}
       .slice(2, -2);
     const file = classOf('Orders', stored()).replace(/\}\n$/u, `${second.join('\n')}\n}\n`);
 
-    expect(reportedSymbols(present(java), { 'src/shop/Orders.java': file })).toEqual([
+    expect(reportedSymbols({ 'src/shop/Orders.java': file })).toEqual([
       'Orders.<init>(String,Lane,int,int,Clock,Limits,Clock)',
     ]);
   });
@@ -120,6 +112,6 @@ ${(name === 'Orders' ? stored() : withOtherClock(stored())).join('\n')}
       'src/shop/Returns.java': returns.replace('  Returns(', '  void reset('),
     };
 
-    expect(reportedSymbols(present(java), files)).toEqual([`Returns.reset${SIGNATURE}`]);
+    expect(reportedSymbols(files)).toEqual([`Returns.reset${SIGNATURE}`]);
   });
 });
