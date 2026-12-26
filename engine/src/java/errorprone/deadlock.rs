@@ -7,6 +7,7 @@ use crate::engine::source::{children, named_children};
 use crate::java::errorprone::hierarchy::supers;
 use crate::java::helpers::{declarators, has_modifier};
 use crate::java::types::model::flag;
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 fn is_inner_non_static(context: &Context, name: &str) -> bool {
@@ -152,10 +153,11 @@ fn handle(context: &Context, class_node: Node, own: &str, at: Node, used: &str, 
     );
     if !found.iter().any(|name| name == used) {
         let names: Vec<String> = found.iter().map(|name| pretty(context, class_node, name)).collect();
-        message.push_str(&format!(
+        let _ = write!(
+            message,
             " (via {}, which can be initialized from outside the current file)",
             names.join(", ")
-        ));
+        );
     }
     context.report_fixed("ClassInitializationDeadlock", at, position, &message, &[]);
 }

@@ -100,7 +100,7 @@ impl Scan<'_> {
             self.declaration(
                 "field",
                 name,
-                Some(&*field.desc).filter(|_| field.access & ACC_SYNTHETIC == 0),
+                (field.access & ACC_SYNTHETIC == 0).then_some(&*field.desc),
             );
             let deprecated = self.deprecation(field.access, &format!("deprecation on field declaration of '{name}'"));
             self.annotations(

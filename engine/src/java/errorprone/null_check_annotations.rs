@@ -35,7 +35,9 @@ impl Said {
 /// What full or simple annotation names say: `Some(true)` non-null, `Some(false)` nullable, `None` nothing.
 pub(super) fn said(names: &[String]) -> Option<bool> {
     let mut found = Said::default();
-    names.iter().for_each(|name| found.add(simple_name(name)));
+    for name in names {
+        found.add(simple_name(name));
+    }
     found.answer()
 }
 

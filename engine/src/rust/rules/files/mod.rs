@@ -48,9 +48,8 @@ struct PerFile {
 #[derive(Default)]
 pub struct UnbufferedFileIo(Mutex<BTreeMap<String, PerFile>>);
 
-fn the_file(name: &Option<String>) -> String {
-    name.as_ref()
-        .map_or_else(|| "this file".to_string(), |name| format!("the file `{name}`"))
+fn the_file(name: Option<&str>) -> String {
+    name.map_or_else(|| "this file".to_string(), |name| format!("the file `{name}`"))
 }
 
 fn wrap(kind: Kind, writes: bool) -> String {
@@ -66,7 +65,7 @@ fn wrap(kind: Kind, writes: bool) -> String {
 }
 
 fn message(op: &Op, file: &File) -> String {
-    let named = the_file(&file.subject.name);
+    let named = the_file(file.subject.name.as_deref());
     let cost = match file.kind {
         Kind::Std => "is at least one system call",
         Kind::Tokio => "hands a few bytes to the blocking pool",
@@ -97,7 +96,7 @@ fn handed_message(handed: &Handed, takes: Takes) -> String {
     let does = if takes.writes { "writes to" } else { "reads" };
     format!(
         "`{helper}` {does} {} in small pieces without a buffer, so each is a system call. {}",
-        the_file(&handed.name),
+        the_file(handed.name.as_deref()),
         wrap(handed.kind, takes.writes)
     )
 }

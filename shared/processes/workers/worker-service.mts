@@ -28,16 +28,21 @@ export function serveBridge<Request>({ answer, end, errors }: Service<Request>):
     return;
   }
   const { parent, replies, signal } = channel;
+  let isServing = true;
 
   function died(): void {
+    isServing = false;
     end?.();
     signalFrom(signal, WORKER_DIED);
   }
 
-  async function reply(request: Request & { readonly id: number }): Promise<void> {
+  async function serve(request: Request & { readonly id: number }): Promise<void> {
     try {
-      replies.postMessage(await answer(request));
-      signalFrom(signal, request.id);
+      const reply = await answer(request);
+      if (isServing) {
+        replies.postMessage({ id: request.id, reply });
+        signalFrom(signal, request.id);
+      }
     } catch (error) {
       errors.write(`the worker cannot answer: ${messageOf(error)}\n`);
       died();
@@ -54,7 +59,9 @@ export function serveBridge<Request>({ answer, end, errors }: Service<Request>):
       replies.close();
       return;
     }
-    void reply(message);
+    if (isServing) {
+      void serve(message);
+    }
   });
   signalFrom(signal, WORKER_READY);
 }

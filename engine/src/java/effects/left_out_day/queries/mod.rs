@@ -57,15 +57,15 @@ impl<'a> Queries<'a> {
         for index in (0..flow.len()).filter(|index| flow.reached(*index)) {
             let Some(member) = flow.call(index) else { continue };
             let limits = self.of_a_call(flow, index, member);
-            found.extend(self.pairs(flow, limits));
+            found.extend(Self::pairs(flow, limits));
         }
-        found.extend(self.pairs(flow, self.set_one_by_one(flow)));
-        found.extend(self.pairs(flow, self.built(flow)));
-        found.extend(self.pairs(flow, self.compared(flow)));
+        found.extend(Self::pairs(flow, self.set_one_by_one(flow)));
+        found.extend(Self::pairs(flow, self.built(flow)));
+        found.extend(Self::pairs(flow, self.compared(flow)));
         found
     }
 
-    fn pairs(&self, flow: &Rc<MethodFlow>, limits: Vec<Limit>) -> Vec<Range> {
+    fn pairs(flow: &Rc<MethodFlow>, limits: Vec<Limit>) -> Vec<Range> {
         let mut found = Vec::new();
         for last in &limits {
             let Bound::Last { included } = last.bound else { continue };

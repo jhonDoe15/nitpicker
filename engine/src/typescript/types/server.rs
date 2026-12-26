@@ -96,12 +96,21 @@ impl Server {
     fn started(channel: std::io::Result<Channel>, executable: &Path) -> Result<Server, String> {
         let mut channel = channel.map_err(|error| format!("cannot start {}: {error}", executable.display()))?;
         channel.request("initialize", b"null")?;
-        Ok(Server {
+        Ok(Server::over(channel))
+    }
+
+    /// No server at all: every question fails.
+    pub fn absent() -> Server {
+        Server::over(Channel::absent())
+    }
+
+    fn over(channel: Channel) -> Server {
+        Server {
             channel,
             snapshot: 0,
             references: References::default(),
             project: 0,
-        })
+        }
     }
 
     fn ask(&mut self, method: &str, mut parameters: Value) -> Result<Value, String> {

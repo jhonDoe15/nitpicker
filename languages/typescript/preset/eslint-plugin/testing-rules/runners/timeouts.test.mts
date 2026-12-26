@@ -97,7 +97,7 @@ const namedProjectSettings = {
   },
 };
 
-ruleTester.run('named timeout tiers across runners', noRaisedTestTimeout, {
+ruleTester.run('no-raised-test-timeout: named timeout tiers across runners', noRaisedTestTimeout, {
   valid: [
     'jest.setTimeout(120_000);',
     "it('runs', () => {}).timeout(120_000);",

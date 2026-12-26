@@ -154,7 +154,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
                 .exported(self.module, source.value.as_str().unwrap_or_default(), None);
             return self.exported(found);
         }
-        if let Some(found) = self.global(name, arguments) {
+        if let Some(found) = Self::global(name, arguments) {
             return found;
         }
         if let Shape::Foreign { source, .. } = &function.shape {

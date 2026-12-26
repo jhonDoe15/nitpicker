@@ -110,7 +110,7 @@ fn owners(site: &Site, object: Option<Node>, node: Node) -> Option<Vec<String>> 
     };
     match site.resolver.receiver(object)? {
         Receiver::Static(owner) | Receiver::Value(Type::Class(owner, _)) => Some(vec![owner]),
-        _ => None,
+        Receiver::Value(_) => None,
     }
 }
 
@@ -119,10 +119,14 @@ fn refuse(
     found: &mut Found,
     name: &str,
     count: Option<usize>,
-    owners: Option<Vec<String>>,
+    owners: Option<&[String]>,
     reason: &'static str,
 ) {
-    if site.table.named(name).is_empty() || !found.asked.insert((name.to_string(), count, owners.clone(), reason)) {
+    if site.table.named(name).is_empty()
+        || !found
+            .asked
+            .insert((name.to_string(), count, owners.map(<[String]>::to_vec), reason))
+    {
         return;
     }
     let fits = |at: &usize| {
@@ -169,7 +173,14 @@ fn invocation(site: &Site, node: Node, found: &mut Found) {
     let Some(resolved) = site.resolver.resolve_call(node) else {
         let count = code_children(arguments).len();
         let owners = owners(site, node.field("object"), node);
-        refuse(site, found, name, Some(count), owners, "a call to it does not resolve");
+        refuse(
+            site,
+            found,
+            name,
+            Some(count),
+            owners.as_deref(),
+            "a call to it does not resolve",
+        );
         return;
     };
     let erased: Vec<String> = resolved.method.parameters.iter().map(Type::name).collect();
@@ -202,7 +213,7 @@ fn reference(site: &Site, node: Node, found: &mut Found) {
         Type::Class(owner, _) => Some(vec![owner]),
         _ => None,
     });
-    refuse(site, found, name, None, owners, "used as a value");
+    refuse(site, found, name, None, owners.as_deref(), "used as a value");
 }
 
 fn record_pattern(site: &Site, node: Node, found: &mut Found) {

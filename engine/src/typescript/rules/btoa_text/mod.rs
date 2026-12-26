@@ -1,5 +1,4 @@
 //! `no-btoa-on-runtime-text`: `btoa` called on text that can hold characters above U+00FF, which makes it throw.
-//! Run without type information, the value kinds of `value-kinds.mts` are never known.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::escaping::is_js_word;
 use crate::typescript::rules::security_values::leaves::write_exprs;
@@ -134,6 +133,7 @@ impl<'s> Check<'_, '_, 's> {
             || (node.is("CallExpression") && self.pushed_byte_text(node))
             || self.is_local_byte_call(node)
             || (node.is("MemberExpression") && member_name(node).as_deref() == Some("length"))
+            || self.scopes.ask(|types| types.value_kind(node)).is_fixed()
     }
 
     fn is_byte_value(&self, node: Node<'s>) -> bool {

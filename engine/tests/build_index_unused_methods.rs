@@ -90,7 +90,7 @@ impl<'a> Case<'a> {
             &root,
             "inbox",
             &requests,
-            json!([{ "id": "core" }, { "id": "web", "needs": ["core"] }]),
+            &json!([{ "id": "core" }, { "id": "web", "needs": ["core"] }]),
         );
         let _ = std::fs::remove_dir_all(&root);
         built.report["findings"].as_array().expect("rows").clone()

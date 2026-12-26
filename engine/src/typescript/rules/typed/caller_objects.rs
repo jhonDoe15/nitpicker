@@ -139,8 +139,8 @@ fn parts_when(types: &mut Types, kind: &Type, flag: u32) -> Vec<Type> {
     }
 }
 
-fn is_caller_type(types: &mut Types, kind: Type, property: Option<&str>) -> bool {
-    let Some(kind) = types.non_nullable(&kind).and_then(|kind| resolved(types, kind)) else {
+fn is_caller_type(types: &mut Types, kind: &Type, property: Option<&str>) -> bool {
+    let Some(kind) = types.non_nullable(kind).and_then(|kind| resolved(types, kind)) else {
         return false;
     };
     parts_when(types, &kind, type_flags::UNION)
@@ -168,7 +168,7 @@ pub fn is_caller_object(types: &mut Types, node: Node, property: Option<&str>) -
     if let Some(known) = types.kept.get(&key) {
         return *known;
     }
-    let verdict = is_caller_type(types, kind, property);
+    let verdict = is_caller_type(types, &kind, property);
     if types.refused.is_none() {
         types.kept.insert(key, verdict);
     }

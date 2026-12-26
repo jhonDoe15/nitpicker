@@ -4,6 +4,10 @@ import {
   TESTS_TIMED_OUT_RULE,
 } from '../../../../shared/rules/finding-parts.mts';
 import { NOT_CHECKED_PREFIX, RUN_NOTE_RULE } from '../../comparison/run-notes/run-notes.mts';
+import {
+  NO_ENGINE_REASON,
+  uncheckedWithoutEngine,
+} from '../../../../shared/engine/notices/engine-notices.mts';
 import type { ReportEntry } from '../../../../shared/values/findings.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 
@@ -41,12 +45,28 @@ function outcomeOf(failed: readonly ReportEntry[]): string {
   return timedOut === failed.length ? 'did not finish' : 'fail or did not finish';
 }
 
-function notCheckedLines(notes: readonly ReportEntry[]): string[] {
+function runNoteMessages(notes: readonly ReportEntry[]): string[] {
   const messages = notes
     .filter(({ rule }) => rule === RUN_NOTE_RULE)
-    .map(({ message }) => textOf(message))
-    .filter((message) => message.startsWith(NOT_CHECKED_PREFIX));
+    .map(({ message }) => textOf(message));
   return [...new Set(messages)];
+}
+
+export function withoutEngineLines(notes: readonly ReportEntry[] = []): string[] {
+  const unchecked = runNoteMessages(notes)
+    .map(uncheckedWithoutEngine)
+    .filter((name) => name !== undefined)
+    .map((name) => name.replace(/^[A-Z](?=[a-z])/u, (first) => first.toLowerCase()));
+  return unchecked.length === 0
+    ? []
+    : [`${NOT_CHECKED_PREFIX}${[...new Set(unchecked)].join('; ')}, because ${NO_ENGINE_REASON}.`];
+}
+
+function notCheckedLines(notes: readonly ReportEntry[]): string[] {
+  return [
+    ...runNoteMessages(notes).filter((message) => message.startsWith(NOT_CHECKED_PREFIX)),
+    ...withoutEngineLines(notes),
+  ];
 }
 
 function failedBaseLines(notes: readonly ReportEntry[]): string[] {

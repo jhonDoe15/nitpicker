@@ -80,7 +80,7 @@ impl ScopeNames {
 
     /// `heldUses`: the uses of a name and the functions that hold on to them; `None` when one runs forever.
     fn held_uses(&self, name: &str) -> Option<Rc<[At]>> {
-        let uses = self.used.get(name).map(Vec::as_slice).unwrap_or_default();
+        let uses = self.used.get(name).map_or_default(Vec::as_slice);
         if uses.iter().any(|used| is_in_endless_loop(used, &self.scope)) {
             return None;
         }

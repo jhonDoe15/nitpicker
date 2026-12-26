@@ -10,7 +10,7 @@ const ESTABLISHED: usize = 2;
 
 pub type Rows<'r> = HashMap<&'r str, &'r Row>;
 
-fn finding(row: (&str, &str, i64), message: String, subject: String) -> Value {
+fn finding(row: (&str, &str, i64), message: &str, subject: &str) -> Value {
     let (rule, file, line) = row;
     json!({
         "file": file,
@@ -36,7 +36,7 @@ fn spelled(rows: &Rows, matches: &[Match]) -> Vec<Value> {
             "Spells out `{}` of {}, which this file can call.",
             helper.name, helper.file
         );
-        Some(finding((SPELLED, &one.file, one.line), message, one.helper.clone()))
+        Some(finding((SPELLED, &one.file, one.line), &message, &one.helper))
     };
     matches.iter().filter(fitting).filter_map(told).collect()
 }

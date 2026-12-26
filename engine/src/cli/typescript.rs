@@ -172,8 +172,9 @@ pub fn structure(rest: &[String]) {
 /// A finding that holds only if the caller agrees has the `[kind, value]` questions to ask in `data.conditions`.
 /// `--testing-library-scope` has the engine decide both for every file without such settings, by following the file's
 /// imports as the preset does; `--end-to-end-root <folder>` names the folder of browser tests for that decision.
-/// Rules that ask about types run only with `--compiler` and `--project`, on the files of that program; every other
-/// file is handed back with `no-types`, and so does every file when the compiler's types are not available. With `--server`,
+/// Rules that ask about types get them with `--compiler` and `--project`, on the files of that program; every other
+/// file is handed back with `no-types`, and so is every file when the compiler's types are not available. There the rules that
+/// can answer from names, imports and syntax do so. With `--server`,
 /// the run's shared compiler server runs the rules that ask about types, when one listens there and no custom rule
 /// is given; otherwise up to `--typed-sessions` compilers of the call's own, 1 unless given, share the files out.
 pub fn lint(rest: &[String]) {
@@ -245,9 +246,9 @@ pub fn lint(rest: &[String]) {
     let rules = typescript::rules::selected(only.as_deref());
     let custom = !custom_paths.is_empty() || only.iter().flatten().any(|name| name.starts_with("custom/"));
     let findings = match (compiler, project) {
-        (Some(compiler), Some(project)) if rules.has_typed() => {
+        (Some(compiler), Some(project)) => {
             let server = server.filter(|_| !custom);
-            typescript::rules::lint_files_typed_by(&files, &rules, |typed| {
+            typescript::rules::lint_files_typed_by(&files, &rules, true, |typed| {
                 typescript::rules::typed::served::findings(
                     typed,
                     &rules,
@@ -265,7 +266,7 @@ pub fn lint(rest: &[String]) {
         .map(ToString::to_string)
         .collect();
     let written = typescript::rules::written(&findings, |findings| {
-        serde_json::to_string(&lint_report(findings, &typed, format)).expect("json")
+        serde_json::to_string(&lint_report(findings, (&typed, custom), format)).expect("json")
     });
     args::emit(out.as_deref(), &written);
     crate::custom::typescript::write_stats();
@@ -344,7 +345,7 @@ pub fn typed_serve(rest: &[String]) {
 /// `_HandBack` row the rules its message names.
 fn lint_report(
     findings: &[typescript::rules::Reported],
-    typed: &[String],
+    (typed, custom): (&[String], bool),
     format: report::Format,
 ) -> serde_json::Value {
     let mut hand_backs = report::HandBacks::default();
@@ -366,6 +367,7 @@ fn lint_report(
                     .map(String::from);
                 hand_backs.add(&found.file, rules, Reason::NotAnswered, None);
             }
+            "!types" if typed.is_empty() && !custom => {}
             "!types" => {
                 let rules = if typed.is_empty() {
                     vec![report::EVERY_RULE.to_string()]
@@ -408,6 +410,6 @@ fn lint_report(
     }
     match format {
         report::Format::Sarif => report::sarif(&listed, hand_backs.list()),
-        _ => report::report("typescript-lint", listed, hand_backs.list(), serde_json::Map::new()),
+        report::Format::Report => report::report("typescript-lint", listed, hand_backs.list(), serde_json::Map::new()),
     }
 }

@@ -64,7 +64,7 @@ pub fn workspace_plugins(dir: &Path, config: &Value, production: bool) -> Value 
             enabled(plugin, &workspace)
         };
         match state {
-            Enabled::No => continue,
+            Enabled::No => {}
             Enabled::Undecided => undecided.push(plugin.name.clone()),
             Enabled::Yes => {
                 let files = store.take(&plugin.name);

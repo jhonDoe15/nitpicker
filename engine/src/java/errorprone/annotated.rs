@@ -268,7 +268,7 @@ fn handle_with(
         (declaration.start_byte(), end),
         &annotations,
         at,
-        element,
+        element.as_ref(),
     );
 }
 
@@ -295,8 +295,7 @@ fn pattern(context: &Context, node: Node) {
     let annotations = annotations_in(written);
     let Some(inner) = children(written)
         .into_iter()
-        .filter(|part| part.is_named() && !annotations.contains(part))
-        .next_back()
+        .rfind(|part| part.is_named() && !annotations.contains(part))
     else {
         return;
     };
@@ -316,7 +315,7 @@ fn pattern(context: &Context, node: Node) {
         (start, inner.start_byte()),
         &annotations,
         name.start_byte(),
-        Some(element),
+        Some(&element),
     );
 }
 
@@ -329,7 +328,7 @@ fn check(
     span: (usize, usize),
     annotations: &[Node],
     at: usize,
-    element: Option<Element>,
+    element: Option<&Element>,
 ) {
     if annotations.is_empty() {
         return;
@@ -354,12 +353,7 @@ fn check(
     let last_modifier = marked.last().map_or(0, |token| token.end);
     let placed: Vec<(Node, Position)> = annotations
         .iter()
-        .map(|annotation| {
-            (
-                *annotation,
-                position(context, declaration, *annotation, element.as_ref()),
-            )
-        })
+        .map(|annotation| (*annotation, position(context, declaration, *annotation, element)))
         .collect();
     let before: Vec<Node> = placed
         .iter()

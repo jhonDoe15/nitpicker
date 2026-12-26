@@ -665,9 +665,6 @@ fn javac_qualified_name(class: &str) -> String {
 /// Whether a use names a class that the class around it could also see by that name: a qualified use always does,
 /// a simple name does when it is found from that class's own scope, which does not see the method-local classes inside.
 fn shadows(context: &Context, at: Node, written: &str) -> bool {
-    if CHAINS.contains(&at.kind()) {
-        return true;
-    }
     const CLASSES: &[&str] = &[
         "class_declaration",
         "interface_declaration",
@@ -675,6 +672,10 @@ fn shadows(context: &Context, at: Node, written: &str) -> bool {
         "record_declaration",
         "annotation_type_declaration",
     ];
+
+    if CHAINS.contains(&at.kind()) {
+        return true;
+    }
     let mut holder = crate::engine::source::parent(at);
     let body = loop {
         let Some(node) = holder else { return false };

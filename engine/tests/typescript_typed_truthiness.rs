@@ -36,9 +36,7 @@ fn lint(compiler: &Path, (name, project): (&str, &str), files: &[&str], options:
     let tag = format!("{name}-{}", std::process::id());
     let list = std::env::temp_dir().join(format!("nitpicker-engine-truthiness-{tag}.tsv"));
     let out = std::env::temp_dir().join(format!("nitpicker-engine-truthiness-{tag}.json"));
-    let setting = options
-        .map(|options| format!("\tstrict-boolean-expressions.options={options}"))
-        .unwrap_or_default();
+    let setting = options.map_or_default(|options| format!("\tstrict-boolean-expressions.options={options}"));
     let lines: Vec<String> = files
         .iter()
         .map(|file| format!("{}\t{file}{setting}", fixture.join(file).display()))

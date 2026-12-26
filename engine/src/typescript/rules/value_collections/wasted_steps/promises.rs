@@ -6,7 +6,6 @@ use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::value_collections::fixes::promises::{
     await_promise_fix, drop_await_fix, may_run_together,
 };
-use crate::typescript::rules::value_collections::fixes::suggesting;
 
 const PROMISE_METHODS: &[&str] = &["all", "allSettled", "any", "race"];
 
@@ -41,7 +40,8 @@ pub fn steps<'v>(context: &Context, call: Node<'v>) -> Vec<(Node<'v>, String, Fi
             "This `await` waits for its promise before `Promise.{method}` sees it, so the promises no longer run together. Pass the promise without `await`."
         );
         let together = method == "all" && may_run_together(context, call);
-        let offered = |node: Node| suggesting("dropAwait", if together { drop_await_fix(context, node) } else { None });
+        let offered =
+            |node: Node| Fixes::suggesting("dropAwait", if together { drop_await_fix(context, node) } else { None });
         return awaited
             .into_iter()
             .map(|node| (node, message.clone(), offered(node)))
@@ -58,7 +58,7 @@ pub fn steps<'v>(context: &Context, call: Node<'v>) -> Vec<(Node<'v>, String, Fi
             vec![(
                 call,
                 message,
-                suggesting("awaitPromise", await_promise_fix(context, call, *only)),
+                Fixes::suggesting("awaitPromise", await_promise_fix(context, call, *only)),
             )]
         }
         _ => Vec::new(),

@@ -148,7 +148,7 @@ fn named_property_ends(text: Text, index: usize) -> Vec<usize> {
 /// The word of one `namedColorDeclaration` match that starts at `start`, and where the match ends.
 fn named_match(text: Text, start: usize) -> Option<((usize, usize), usize)> {
     let opened = at(text, start).is_some_and(|code| is_opening(code) || super::text::is_space(code));
-    [Some(0).filter(|_| start == 0), Some(start + 1).filter(|_| opened)]
+    [(start == 0).then_some(0), opened.then_some(start + 1)]
         .into_iter()
         .flatten()
         .find_map(|property| {

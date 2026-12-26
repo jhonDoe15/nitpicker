@@ -5,9 +5,13 @@ use super::limits::{Limits, Source, from_zero, needed};
 use super::sat::{FALSE, Lit, TRUE};
 use crate::solver::formula::encode::Encoding;
 use crate::solver::formula::{Arith, Bool, Compare};
+use num_bigint::BigInt;
 use num_traits::Signed;
 use std::collections::HashMap;
 use std::rc::Rc;
+
+/// How many bits lie between the numbers two texts are given.
+const BETWEEN_TEXTS: usize = 8;
 
 pub struct Circuit<'a> {
     pub gates: Gates,
@@ -45,6 +49,17 @@ impl<'a> Circuit<'a> {
             circuit.sources.insert(*unknown, Source::Free(width.range()));
         }
         circuit
+    }
+
+    /// Gives every text its own number, far enough apart for others to lie between them. Texts are free otherwise, and
+    /// telling many of them apart bit by bit is most of the work of a question that has many.
+    pub fn with_numbered_texts(mut self) -> Circuit<'a> {
+        for (index, unknown) in self.encoding.literal_unknowns().enumerate() {
+            let number = BigInt::from(index + 1) << BETWEEN_TEXTS;
+            self.sources.insert(unknown, Source::Free((number.clone(), number)));
+            self.is_narrowed = true;
+        }
+        self
     }
 
     /// The low `width` bits of an expression, or fewer when the last of them is its sign already.

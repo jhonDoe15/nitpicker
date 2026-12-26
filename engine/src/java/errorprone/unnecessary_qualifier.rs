@@ -150,7 +150,7 @@ fn has_jukito_runner(context: &Context, class: Node) -> bool {
     })
 }
 
-fn delete_annotations(context: &Context, matched: Node, found: Vec<Node>) {
+fn delete_annotations(context: &Context, matched: Node, found: &[Node]) {
     let Some(first) = found.first() else { return };
     let plural = found.len() > 1;
     let names: Vec<String> = found
@@ -186,7 +186,7 @@ fn method_declaration(context: &Context, method: Node) {
     if interface || class_has_annotation(context, class, &EXEMPTING_CLASS_ANNOTATIONS) {
         return;
     }
-    delete_annotations(context, method, found);
+    delete_annotations(context, method, &found);
 }
 
 fn has_prefixed_annotation(context: &Context, declaration: Node) -> bool {
@@ -245,7 +245,7 @@ fn field_like(context: &Context, matched: Node, record: Option<Node>) {
     if !has_prefixed_annotation(context, matched)
         && !record.is_some_and(|record| injected_canonical_constructor(context, record))
     {
-        delete_annotations(context, matched, found.clone());
+        delete_annotations(context, matched, &found);
     }
     let compact = record
         .and_then(|record| record.child_by_field_name("body"))
@@ -269,7 +269,7 @@ fn parameter(context: &Context, node: Node) {
         .and_then(parent)
         .is_some_and(|holder| holder.kind() == "lambda_expression")
     {
-        return delete_annotations(context, node, found);
+        return delete_annotations(context, node, &found);
     }
     let Some(method) = list
         .and_then(parent)
@@ -301,7 +301,7 @@ fn method_parameter(context: &Context, node: Node, method: Node, found: Vec<Node
     if class_has_annotation(context, class, &EXEMPTING_CLASS_ANNOTATIONS) {
         return;
     }
-    delete_annotations(context, node, found);
+    delete_annotations(context, node, &found);
 }
 
 fn variable(context: &Context, node: Node) {
@@ -319,13 +319,13 @@ fn variable(context: &Context, node: Node) {
                 .into_iter()
                 .filter(|part| part.kind() == "variable_declarator")
             {
-                delete_annotations(context, node, qualifier_annotations(context, node));
+                delete_annotations(context, node, &qualifier_annotations(context, node));
             }
         }
         "enum_constant" | "catch_formal_parameter" | "resource" => {
-            delete_annotations(context, node, qualifier_annotations(context, node));
+            delete_annotations(context, node, &qualifier_annotations(context, node));
         }
-        "enhanced_for_statement" => delete_annotations(context, node, qualifier_annotations(context, node)),
+        "enhanced_for_statement" => delete_annotations(context, node, &qualifier_annotations(context, node)),
         "formal_parameter" | "spread_parameter" => match parent(node).and_then(parent) {
             Some(record) if record.kind() == "record_declaration" => field_like(context, node, Some(record)),
             _ => parameter(context, node),

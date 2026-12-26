@@ -23,8 +23,8 @@ pub const PATTERNS: &[&str] = &[
 
 /// Whether a comparison of values of these declared types may be one of these patterns: not two values of one
 /// class that has no subclasses.
-pub fn may_report(context: &Context, left: &Option<Type>, right: &Option<Type>) -> bool {
-    let reference = |kind: &Option<Type>| matches!(kind, Some(Type::Class(..) | Type::Array(_) | Type::Variable(_)));
+pub fn may_report(context: &Context, left: Option<&Type>, right: Option<&Type>) -> bool {
+    let reference = |kind: Option<&Type>| matches!(kind, Some(Type::Class(..) | Type::Array(_) | Type::Variable(_)));
     if !reference(left) || !reference(right) {
         return false;
     }
@@ -216,7 +216,7 @@ pub fn after_equals(
     calls: &[(Node, Option<Type>, Option<Type>)],
 ) -> bool {
     let wanted = |kind: &Option<Type>| match hit {
-        Hit::Strings(..) => super::kinds::is_string(kind),
+        Hit::Strings(..) => super::kinds::is_string(kind.as_ref()),
         Hit::Boxed(_) => kind
             .as_ref()
             .is_some_and(|kind| super::pairs::BOXES.contains(&kind.name().as_str())),

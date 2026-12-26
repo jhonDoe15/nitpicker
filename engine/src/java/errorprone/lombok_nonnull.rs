@@ -221,9 +221,8 @@ pub fn guarded_parameters<'t>(context: &Context, method: Node<'t>) -> Vec<Node<'
 /// `com.google.common.base.Preconditions`) outside its imports: Error Prone's `UnnecessarilyFullyQualified` fix then
 /// also rewrites the generated calls and prints one of them, which is not modelled.
 pub fn shares_qualified_name(context: &Context) -> bool {
-    let name = match super::lombok_config::null_check_class(&context.file.path) {
-        Some(name) => name,
-        None => return false,
+    let Some(name) = super::lombok_config::null_check_class(&context.file.path) else {
+        return false;
     };
     let text = &context.file.text;
     text.match_indices(name).any(|(at, _)| {

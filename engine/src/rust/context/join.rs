@@ -167,7 +167,9 @@ pub fn units(collected: Vec<Collected>) -> Vec<FileUnits> {
                 attach(&mut types, block, &found.package, &known);
             }
             unshared(&mut types);
-            types.iter_mut().for_each(|unit| settle(unit, &found.package, &known));
+            for unit in &mut types {
+                settle(unit, &found.package, &known);
+            }
             FileUnits {
                 file: found.file,
                 package: found.package,

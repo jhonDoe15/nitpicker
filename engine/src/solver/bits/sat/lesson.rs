@@ -36,7 +36,9 @@ impl Sat {
             reason = self.reasons[implied.variable()].expect("only the choice of a level has no reason");
         }
         met.sort_unstable_by_key(|variable| self.bumped[*variable]);
-        met.into_iter().for_each(|variable| self.bump(variable));
+        for variable in met {
+            self.bump(variable);
+        }
         let follows = |literal: &Lit| {
             let reason = self.reasons[literal.variable()];
             let known = |other: &Lit| seen[other.variable()] || self.levels[other.variable()] == 0;

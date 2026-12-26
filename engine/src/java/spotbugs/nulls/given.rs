@@ -180,7 +180,7 @@ fn dereferences(context: &Context, code: Node, local: Node) -> bool {
     let mut pending = vec![code];
     while let Some(node) = pending.pop() {
         match node.kind() {
-            "lambda_expression" | "class_body" | "switch_expression" => continue,
+            "lambda_expression" | "class_body" | "switch_expression" => {}
             "method_invocation" | "field_access" => {
                 let read = node.child_by_field_name("object").map(strip);
                 let of_local = |read: Node| read.kind() == "identifier" && same_local(context, read, local);

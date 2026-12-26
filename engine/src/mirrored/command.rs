@@ -14,8 +14,7 @@ type Methods = Vec<(String, usize, Option<Method>)>;
 pub fn in_tests(path: &str) -> bool {
     let folders: Vec<&str> = path.split('/').collect();
     folders.windows(2).any(|pair| {
-        pair[0] == "src" && (pair[1].ends_with("test") || pair[1].ends_with("Test"))
-            || pair[0] == "src" && pair[1] == "testFixtures"
+        pair[0] == "src" && (pair[1].ends_with("test") || pair[1].ends_with("Test") || pair[1] == "testFixtures")
     })
 }
 

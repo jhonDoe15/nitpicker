@@ -120,7 +120,10 @@ fn registration<'v>(call: Node<'v>, app: &str, parsers: &[String]) -> Option<Ste
             .and_then(|object| object.name())
             .is_some_and(|name| name == app);
     if on_app {
-        let method = callee.node("property")?.name()?;
+        let method = callee
+            .node("property")
+            .filter(|property| property.is("Identifier"))?
+            .name()?;
         let registers = METHODS.contains(&method.as_ref())
             && call.list("arguments").len() > usize::from(!matches!(method.as_ref(), "use" | "route"));
         return registers.then(|| step_of(call, &method, parsers));

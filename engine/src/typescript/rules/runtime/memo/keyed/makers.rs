@@ -76,7 +76,9 @@ impl HandedOut {
         } else {
             Vec::new()
         };
-        values.into_iter().for_each(|value| handed.add(value));
+        for value in values {
+            handed.add(value);
+        }
         handed
     }
 

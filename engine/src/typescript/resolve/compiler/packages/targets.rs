@@ -54,8 +54,8 @@ pub fn from_map(extensions: u8, name: &str, table: &Json, scope: &Package, impor
         if let Some(prefix) = key.strip_suffix('*').filter(|prefix| name.starts_with(*prefix)) {
             return from_target(extensions, target, &name[prefix.len()..], true, scope, imports, state);
         }
-        if name.starts_with(key) {
-            return from_target(extensions, target, &name[key.len()..], false, scope, imports, state);
+        if let Some(rest) = name.strip_prefix(key) {
+            return from_target(extensions, target, rest, false, scope, imports, state);
         }
     }
     None

@@ -4,7 +4,11 @@ use super::calls::{Scope, accepts_position, is_owner_this, is_value_declaration}
 use super::collaborators::is_asked_collaborator;
 use super::documented::is_script;
 use super::names::may_name_entry;
-use super::syntax::*;
+use super::syntax::{
+    T, accessed_name, declared_parameters, declared_type_of, enclosing_closure, expression, has_modifier, is_access,
+    is_closure, is_plain_assignment, is_statement, is_wrapper, line_of, name_of, operator_token, own_text, static_name,
+    text, unwrap, unwrap_value,
+};
 use super::targets::{symbol_of, target_site};
 use super::types::entry_of_symbol;
 use super::{At, Cx, Found};

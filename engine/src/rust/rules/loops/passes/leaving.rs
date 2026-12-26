@@ -84,7 +84,7 @@ fn never_returns(view: &View, call: u32) -> bool {
         return false;
     }
     let written = view.field(call, "function");
-    let path = written.map(|written| view.text(written)).unwrap_or_default();
+    let path = written.map_or_default(|written| view.text(written));
     let own = functions(view, name);
     let gives_nothing = |item: &u32| {
         view.field(*item, "return_type")

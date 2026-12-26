@@ -37,7 +37,7 @@ const mongo = insertCases(
   PRISMA_INSERT_HEAD,
 );
 
-postgres.project.tester.run('prisma creates per item', ioInLoop, {
+postgres.project.tester.run('no-io-in-loop: prisma creates per item', ioInLoop, {
   valid: [],
   invalid: [
     postgres.pair(
@@ -146,7 +146,7 @@ postgres.project.tester.run('prisma creates per item', ioInLoop, {
   ],
 });
 
-postgres.project.tester.run('prisma creates that stay as they are', ioInLoop, {
+postgres.project.tester.run('no-io-in-loop: prisma creates that stay as they are', ioInLoop, {
   valid: [],
   invalid: [
     postgres.declines(`export async function run() {
@@ -227,7 +227,7 @@ postgres.project.tester.run('prisma creates that stay as they are', ioInLoop, {
   ],
 });
 
-mysql.project.tester.run('prisma creates on MySQL', ioInLoop, {
+mysql.project.tester.run('no-io-in-loop: prisma creates on MySQL', ioInLoop, {
   valid: [],
   invalid: [
     mysql.pair(
@@ -243,27 +243,27 @@ mysql.project.tester.run('prisma creates on MySQL', ioInLoop, {
   ],
 });
 
-sqlite.project.tester.run('prisma creates on SQLite', ioInLoop, {
+sqlite.project.tester.run('no-io-in-loop: prisma creates on SQLite', ioInLoop, {
   valid: [],
   invalid: [sqlite.declines(body)],
 });
 
-sqlServer.project.tester.run('prisma creates on SQL Server', ioInLoop, {
+sqlServer.project.tester.run('no-io-in-loop: prisma creates on SQL Server', ioInLoop, {
   valid: [],
   invalid: [sqlServer.declines(body)],
 });
 
-mongo.project.tester.run('prisma creates on MongoDB', ioInLoop, {
+mongo.project.tester.run('no-io-in-loop: prisma creates on MongoDB', ioInLoop, {
   valid: [],
   invalid: [mongo.declines(body)],
 });
 
-prisma5.project.tester.run('prisma creates before Prisma 6', ioInLoop, {
+prisma5.project.tester.run('no-io-in-loop: prisma creates before Prisma 6', ioInLoop, {
   valid: [],
   invalid: [prisma5.declines(body)],
 });
 
-unversioned.project.tester.run('prisma creates with an unknown Prisma version', ioInLoop, {
+unversioned.project.tester.run('no-io-in-loop: creates, unknown Prisma version', ioInLoop, {
   valid: [],
   invalid: [unversioned.declines(body)],
 });

@@ -1,6 +1,6 @@
 //! Offsets as `appendOffsetId()` parses them (pattern `+HH:MM:ss`) and zone region ids as `appendZoneRegionId()` does.
-use super::super::tz_data::ZONE_IDS;
 use super::format::{Ctx, Field, Zone, digit};
+use crate::time_zones::ZONE_IDS;
 
 fn two_digits(text: &[u16], colon: bool, slot: usize, state: &mut [i64; 4]) -> bool {
     let mut at = state[0];

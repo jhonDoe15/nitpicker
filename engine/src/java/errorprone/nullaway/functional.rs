@@ -1,7 +1,7 @@
 //! A lambda or a method reference against the method of the functional interface it stands for: the same two
 //! rules as for an overriding method. Follows NullAway's `checkOverriding` and `checkParamOverriding`.
 use super::sites::{accepted, rows};
-use super::*;
+use super::{Call, ClassInfo, Context, Node, Type, annotated, children, fits, flag, models};
 use crate::java::types::model::Method;
 use crate::java::types::typemarks;
 

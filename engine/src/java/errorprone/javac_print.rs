@@ -8,6 +8,7 @@ use crate::engine::source::{SourceFile, children, parent};
 use crate::java::types::constant::{char_value, literal};
 use crate::java::types::expr::literal_text;
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 pub fn printed(file: &SourceFile, node: Node) -> String {
@@ -61,7 +62,9 @@ pub fn quoted(text: &str) -> String {
             0x27 => out.push_str("\\'"),
             0x5c => out.push_str("\\\\"),
             0x20..=0x7e => out.push(unit as u8 as char),
-            other => out.push_str(&format!("\\u{other:04x}")),
+            other => {
+                let _ = write!(out, "\\u{other:04x}");
+            }
         }
     }
     out
@@ -425,7 +428,7 @@ impl Printer<'_> {
                 out.push_str(", ");
             }
             if component.kind() == "record_pattern" {
-                self.record_pattern(component, out)
+                self.record_pattern(component, out);
             } else {
                 let inner = code_children(component);
                 match inner.as_slice() {
@@ -625,9 +628,9 @@ impl Printer<'_> {
             "unary_expression" | "update_expression" => {
                 for part in parts(node) {
                     if part.is_named() {
-                        self.expression(part, out)
+                        self.expression(part, out);
                     } else {
-                        out.push_str(part.kind())
+                        out.push_str(part.kind());
                     }
                 }
             }

@@ -2,6 +2,7 @@
 //! rule gives, then `${name}` replaced by the variable the finding is about or by a rule property.
 use super::ctx::Ctx;
 use crate::java::types::model::Type;
+use std::fmt::Write as _;
 
 pub(super) const EXPRESSIONS: &[&str] = &[
     "AmbiguousName",
@@ -49,7 +50,9 @@ pub fn formatted(pattern: &str, args: &[String]) -> String {
             let index = at[1..end].trim();
             match index.parse::<usize>().ok().and_then(|index| args.get(index)) {
                 Some(arg) => out.push_str(arg),
-                None => out.push_str(&format!("{{{index}}}")),
+                None => {
+                    let _ = write!(out, "{{{index}}}");
+                }
             }
             at = &at[end + 1..];
         } else {

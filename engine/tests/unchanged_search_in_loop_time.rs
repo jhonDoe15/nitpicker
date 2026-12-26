@@ -1,5 +1,7 @@
 //! Long chains and doubling paths that `unchanged-search-in-loop` has to get through quickly.
-#[allow(dead_code)]
+use std::fmt::Write as _;
+
+#[allow(dead_code, reason = "each test target uses only some of these helpers")]
 mod unchanged_search;
 
 use std::time::{Duration, Instant};
@@ -92,7 +94,7 @@ fn variables_that_are_all_set_from_each_other() {
     let mut before = format!("  let {};\n", names.join(", "));
     for name in &names {
         for other in names.iter().filter(|other| *other != name) {
-            before += &format!("  {name} = {other} ?? a0;\n");
+            let _ = writeln!(before, "  {name} = {other} ?? a0;");
         }
     }
     assert_eq!(found_in_time("each-other", &in_a_loop(&before, "v0")), 1);

@@ -113,7 +113,7 @@ impl<'w> World<'w> {
                 given: Some(Value::Parameter { parameter, path }),
                 ..plain
             }),
-            Callee::Own(function) if self.is_beside(function, start) => Some(Work {
+            Callee::Own(function) if Self::is_beside(function, start) => Some(Work {
                 body: Some(function),
                 ..plain
             }),
@@ -122,14 +122,14 @@ impl<'w> World<'w> {
     }
 
     /// A function that is called where it is written, or declared in the function that calls it.
-    fn is_beside(&self, function: At<'w>, call: At<'w>) -> bool {
+    fn is_beside(function: At<'w>, call: At<'w>) -> bool {
         let is_in_place = call.callee().is_some_and(|callee| callee == function);
         is_in_place || function.function().is_some_and(|around| around.holds(call))
     }
 
     /// The work that a function starts when a helper calls it.
     fn started(&self, function: At<'w>) -> Option<Work<'w>> {
-        let mut calls = self.returned(function).into_iter().map(At::awaited);
+        let mut calls = Self::returned(function).into_iter().map(At::awaited);
         let (only, more) = (calls.next(), calls.next());
         let is_single = more.is_none()
             && function

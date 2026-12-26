@@ -82,7 +82,7 @@ impl Keys {
                 {
                     format!("outer.{}", field.name)
                 }
-                _ => self.field(context, node),
+                _ => Self::field(context, node),
             },
             "field_access"
                 if node
@@ -100,7 +100,7 @@ impl Keys {
                             .map_or_default(|field| context.text(field));
                         format!("{}.{name}", self.of(context, object))
                     }
-                    _ => self.field(context, node),
+                    _ => Self::field(context, node),
                 }
             }
             "method_invocation" if self.fresh.contains(&node.id()) => format!("value@{}", node.id()),
@@ -114,7 +114,7 @@ impl Keys {
     pub fn is_outer(key: &str) -> bool {
         key == "outer" || key.starts_with("outer.")
     }
-    fn field(&self, context: &Context, node: Node) -> String {
+    fn field(context: &Context, node: Node) -> String {
         match super::super::fields::field_key(context, node) {
             Some((class, name)) => format!("field:{class}.{name}"),
             None => format!("value@{}", node.id()),
@@ -346,7 +346,7 @@ pub fn leaks<'t>(context: &Context, graph: &Cfg<'t>, resource: &dyn Resource) ->
                             if !opened[site].is_empty()
                                 && (opened[site] == inner || state.keys.covers(&inner, &opened[site]))
                             {
-                                opened[site] = outer.clone();
+                                opened[site].clone_from(&outer);
                                 leaks.at[site] = *step;
                             }
                         }

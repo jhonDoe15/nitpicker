@@ -48,7 +48,7 @@ fn file(row: &Row) -> &str {
 }
 
 /// The rows of the files no rule threw on, sorted, and the files some rule threw on or handed back.
-fn split(rows: Vec<Row>) -> (Vec<String>, Vec<String>) {
+fn split(rows: &[Row]) -> (Vec<String>, Vec<String>) {
     let mut left: Vec<String> = rows
         .iter()
         .filter(|row| rule(row).starts_with('!') || rule(row) == "_HandBack")
@@ -105,8 +105,8 @@ fn expected() -> Vec<Row> {
 fn jsx_a11y_rules_match_the_plugin() {
     assert_eq!(rules().len(), 35);
     let files: Vec<&str> = FILES.iter().chain(DIFFERENCES.iter()).copied().collect();
-    let (engine, left) = split(engine_rows(&files));
-    let (plugin, thrown) = split(expected());
+    let (engine, left) = split(&engine_rows(&files));
+    let (plugin, thrown) = split(&expected());
     assert_eq!(engine, plugin);
     assert_eq!(left, ["handback.tsx"]);
     assert_eq!(thrown, ["handback.tsx"]);

@@ -84,7 +84,7 @@ pub fn into_file(context: &Context, format: Node) -> bool {
     let index = context.resolver.index;
     let writer = context.resolver.type_of(object).map(|kind| kind.erased().name());
     writer.is_some_and(|class| {
-        let is = |of: &str| class == of || index.is_subtype(&class, of);
+        let is = |of: &str| class == *of || index.is_subtype(&class, of);
         !console(context, object) && is("java.io.Writer") && !NOT_FILES.iter().any(|excluded| is(excluded))
     })
 }

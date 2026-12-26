@@ -231,7 +231,7 @@ impl Elements {
 
     /// Whether code around the component `target` may read its prop. `known` are the components of the project.
     pub fn may_read(&self, target: usize, prop: &str, known: &HashSet<String>) -> bool {
-        let sites = self.sites.get(&target).map(Vec::as_slice).unwrap_or_default();
+        let sites = self.sites.get(&target).map_or_default(Vec::as_slice);
         sites.iter().any(|site| {
             let by_library = site.placement == Placement::Held
                 || site.parent().is_some_and(|tag| {

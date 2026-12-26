@@ -16,7 +16,7 @@ pub fn whole_weights(form: &Linear) -> Option<Linear> {
         .terms
         .values()
         .fold(BigInt::zero(), |divisor, weight| divisor.gcd(weight.numerator()));
-    (!divisor.is_zero()).then(|| scaled.scaled(&Rational::new(BigInt::one(), divisor)))
+    (!divisor.is_zero()).then(|| scaled.scaled(&Rational::new(&BigInt::one(), &divisor)))
 }
 
 /// The constraint as it stands for whole numbers, or nothing when no whole numbers can meet it.

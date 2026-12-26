@@ -52,7 +52,9 @@ impl Lower<'_> {
         if let Some((field, _)) = field.as_ref().filter(|_| !plain) {
             out.push(Step::Read(field.clone()));
         }
-        right.into_iter().for_each(|right| self.expression(right, out));
+        if let Some(right) = right {
+            self.expression(right, out);
+        }
         let value = right.filter(|_| plain).map_or(Value::Opaque, |right| self.value(right));
         let replaced = left.kind() == "unary_expression"
             && left

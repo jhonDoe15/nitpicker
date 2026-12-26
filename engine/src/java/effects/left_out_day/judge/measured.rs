@@ -1,7 +1,9 @@
 use super::super::eval::Eval;
 use super::super::exprs::{Expr, Id};
 use super::refused::{Outside, Test};
-use crate::java::bytecode::code::opcodes::*;
+use crate::java::bytecode::code::opcodes::{
+    IF_ICMPEQ, IF_ICMPGE, IF_ICMPGT, IF_ICMPLE, IF_ICMPLT, IF_ICMPNE, IFEQ, IFGE, IFGT, IFLE, IFLT, IFNE, LCMP,
+};
 use crate::java::effects::flow::method::MethodFlow;
 use std::rc::Rc;
 

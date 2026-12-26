@@ -35,9 +35,9 @@ fn answer(row: &Value) -> String {
 
 /// Each non-empty input line is `{"conditions":[Term..],"query":Term,"options":{..}}`; the answer to line N is
 /// output line N: `{"result":"true"|"false"|"open"|"unreachable"}`. With `"explain":true` the result is
-/// a counterexample as `counterexample` of `shared/logic/decide.mts` writes it, `none` when the engine proves there
+/// a counterexample, the values of the named unknowns that break the query, `none` when the engine proves there
 /// is none, and `open` when it cannot tell. A text of a question may hold half a surrogate pair, as `JSON.stringify`
-/// writes it, and an answer that shows it writes it the same way. `resourceLimit` is Z3's and is ignored.
+/// writes it, and an answer that shows it writes it the same way.
 pub fn run(args: &[String]) {
     let (input, out) = crate::cli::in_and_out("logic-decide", args);
     let text = crate::cli::args::read(&input);

@@ -37,6 +37,7 @@ import { createToolContext, runPythonTools } from './python-tools.mts';
 import { analyzerDeadlineMs } from '../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import { readHeadPolicyFile } from '../../../shared/head-policy.mts';
 import { runAdapterMain } from '../../../shared/processes/adapter-main.mts';
+import { reportWithEngineNotices } from '../../../shared/engine/notices/notice-scope.mts';
 import { withInternalFrames } from '../../../shared/messages/crashes/internal-error.mts';
 
 const UNEXPECTED_FAILURE_RULES: Readonly<Record<string, string>> = {
@@ -215,14 +216,16 @@ export function runPython(
   const headPolicy = readHeadPolicyFile(process.env);
   const { layout, history } = headPolicy;
   const conventions = fieldsOf(headPolicy['conventions']);
-  return analyzePythonSnapshot({
-    part,
-    projectRoot: realpathSync(projectRoot),
-    liveRoot: realpathSync(liveRoot),
-    settings,
-    policy: { ...policy, conventions, layout, history, headPolicy },
-    spawn,
-  });
+  return reportWithEngineNotices(part, () =>
+    analyzePythonSnapshot({
+      part,
+      projectRoot: realpathSync(projectRoot),
+      liveRoot: realpathSync(liveRoot),
+      settings,
+      policy: { ...policy, conventions, layout, history, headPolicy },
+      spawn,
+    }),
+  );
 }
 
 function main(runnerArguments: readonly string[]): void {

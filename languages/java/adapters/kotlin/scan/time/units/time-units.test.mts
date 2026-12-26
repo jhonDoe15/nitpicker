@@ -164,6 +164,13 @@ describe('timeUnitMismatches', () => {
     ]);
   });
 
+  it('cuts a long name before an emoji, not inside it', () => {
+    const name = 'n'.repeat(35);
+    const [message] = messages([`val timeoutMs: Long = \`${name}\u{1F600}s\`.timeoutSeconds`]);
+
+    expect(message).toContain(`gets \`\`${name}...\`, which`);
+  });
+
   it('checks kotlin.time units only where the extension is imported', () => {
     const line = 'fun ttl(ttlMs: Long) = ttlMs.seconds';
     expect(found([line], ['import kotlin.time.Duration.Companion.seconds'])).toEqual([1]);

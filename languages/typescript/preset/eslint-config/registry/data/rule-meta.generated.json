@@ -3024,7 +3024,6 @@
           "file": "rules/domain/no-mutating-method-in-domain.mjs",
           "meta": {
             "type": "problem",
-            "fixable": "code",
             "docs": {
               "description": "Disallow mutating methods of arrays, Set, Map, Date, typed arrays, Buffer and URLSearchParams in domain code",
               "requiresTypeChecking": true

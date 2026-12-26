@@ -1,5 +1,5 @@
 //! The code that makes a missing value or a hole.
-use super::*;
+use super::{Facts, Node, is_global, member_name, returns_of};
 use crate::typescript::types::tables::type_flags;
 
 /// `let first!: Line` or `let first: Line`, which other functions can read before it is written.

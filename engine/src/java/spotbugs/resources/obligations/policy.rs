@@ -147,7 +147,7 @@ fn checked(context: &Context, name: &str) -> bool {
     !is_a(context, name, "java.lang.RuntimeException") && !is_a(context, name, "java.lang.Error")
 }
 
-fn declared(context: &Context, listed: Vec<Type>) -> Option<Thrown> {
+fn declared(context: &Context, listed: &[Type]) -> Option<Thrown> {
     let names: Vec<String> = listed
         .iter()
         .map(|kind| kind.erased().name())
@@ -200,6 +200,7 @@ fn invocation(context: &Context, call: Node) -> Effect {
         thrown: context
             .resolver
             .call_throws(call)
+            .as_ref()
             .and_then(|listed| declared(context, listed)),
         ..Effect::default()
     };
@@ -231,7 +232,7 @@ fn creation(context: &Context, step: Node) -> Effect {
     let thrown = context
         .resolver
         .resolve_constructor(step)
-        .and_then(|called| declared(context, called.method.throws.clone()));
+        .and_then(|called| declared(context, &called.method.throws));
     let opened = made.as_deref().and_then(|made| {
         MADE.iter()
             .find(|(class, _)| is_a(context, made, class))
@@ -285,6 +286,7 @@ pub fn effect(context: &Context, step: Node) -> Effect {
             let thrown = context
                 .resolver
                 .call_throws(step)
+                .as_ref()
                 .and_then(|listed| declared(context, listed));
             Effect {
                 settled: handed(context, step, true),

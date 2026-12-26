@@ -119,7 +119,7 @@ impl Walk<'_> {
         }
     }
 
-    pub fn put_in(&mut self, list: &Value, value: Value) {
+    pub fn put_in(&mut self, list: &Value, value: &Value) {
         for way in list.ways() {
             if matches!(way, Value::Made(_)) {
                 self.lists.entry(way.clone()).or_default().push(value.clone());
@@ -129,7 +129,7 @@ impl Walk<'_> {
 
     pub fn list_of(&mut self, value: Value) -> Value {
         let list = self.make(None);
-        self.put_in(&list, value);
+        self.put_in(&list, &value);
         list
     }
 
@@ -137,10 +137,10 @@ impl Walk<'_> {
         self.lists.get(list)
     }
 
-    pub fn element(&self, list: &Value, place: Value) -> Value {
+    pub fn element(&self, list: &Value, place: &Value) -> Value {
         let one = |way: &Value| match self.contents(way) {
             Some(values) => Value::any(values.iter().cloned()),
-            None => way.item(place.clone()),
+            None => way.item(place),
         };
         Value::any(list.ways().iter().map(one))
     }

@@ -9,6 +9,7 @@
 //! - INT_BAD_COMPARISON_WITH_NONNEGATIVE_VALUE: a nonnegative value (by its type, or after a test that left it only
 //!   nonnegative numbers) with a negative `int` constant (priority 1),
 //!   or by `< 0` or `>= 0` with the 0 written second (priority 2).
+//!
 //! A constant is printed as `hexadecimal` says. The place of a bad comparison is the value's local variable, field
 //! or called method, else the method; a local captured by an anonymous or local class is its `val$` field. An `int`
 //! compared with a `long` constant names its local variable, else the method making the comparison, not a field or a

@@ -433,16 +433,15 @@ fn usages(context: &Context, root: Node, found: &mut [Candidate]) {
                 "method_invocation" => context.resolver.resolve_call(node),
                 _ => context.resolver.call_formals(node).map(|(resolved, _)| resolved),
             };
-            match resolved {
-                Some(resolved) => mark(found, &resolved.declaring, name, &resolved.method.parameters),
-                None => {
-                    let given = node.child_by_field_name("arguments").map_or_default(named_children);
-                    mark_named(
-                        found,
-                        name,
-                        Some(given.iter().filter(|part| !part.kind().ends_with("comment")).count()),
-                    );
-                }
+            if let Some(resolved) = resolved {
+                mark(found, &resolved.declaring, name, &resolved.method.parameters);
+            } else {
+                let given = node.child_by_field_name("arguments").map_or_default(named_children);
+                mark_named(
+                    found,
+                    name,
+                    Some(given.iter().filter(|part| !part.kind().ends_with("comment")).count()),
+                );
             }
         }
         "method_reference" => {

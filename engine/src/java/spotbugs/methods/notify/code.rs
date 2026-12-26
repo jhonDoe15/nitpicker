@@ -108,7 +108,7 @@ impl<'c, 'a> Code<'c, 'a> {
                 self.frames.pop();
                 self.place(next);
                 if let Some(true) = folds::fixed(self.context, field("condition")) {
-                    self.push(Op::Goto(AWAY))
+                    self.push(Op::Goto(AWAY));
                 } else {
                     self.value_of(field("condition"));
                     self.push(Op::Other);
@@ -242,7 +242,9 @@ impl<'c, 'a> Code<'c, 'a> {
         self.frames.pop();
         self.place(next);
         if body.is_none_or(|body| completes(self.context, body) || has(body, "continue_statement")) {
-            update.iter().for_each(|part| self.effect(*part));
+            for part in update {
+                self.effect(*part);
+            }
             self.push(Op::Goto(AWAY));
         }
         self.place(end);

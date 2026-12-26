@@ -200,7 +200,13 @@ impl<'a, 't> Machine<'a, 't> {
         let Some(order) = self.compare(left, right) else {
             let number = |item: &Item| matches!(item, Item::Whole(_) | Item::Real(_));
             if !(number(left) && number(right)) {
-                self.fail(|| format!("cannot compare {} with {}", self.kind_name(left), self.kind_name(right)));
+                self.fail(|| {
+                    format!(
+                        "cannot compare {} with {}",
+                        Self::kind_name(left),
+                        Self::kind_name(right)
+                    )
+                });
             }
             return cmp == Cmp::Ne;
         };
@@ -214,7 +220,7 @@ impl<'a, 't> Machine<'a, 't> {
         }
     }
 
-    fn kind_name(&self, item: &Item) -> &'static str {
+    fn kind_name(item: &Item) -> &'static str {
         match item {
             Item::Text(_) => "a string",
             Item::Flag(_) => "a boolean",
@@ -549,7 +555,7 @@ impl<'a, 't> Machine<'a, 't> {
                     );
                     self.eval(&lambda.body, &NOWHERE, &mut inner)
                 }
-                Function::Named(name) => self.call(name, arguments, &NOWHERE, env),
+                Function::Named(name) => self.call(name, &arguments, &NOWHERE, env),
             },
             Item::Map(entries) => {
                 let key = arguments.first().and_then(|key| self.atoms(key).into_iter().next());
@@ -731,7 +737,7 @@ impl<'a, 't> Machine<'a, 't> {
                     .iter()
                     .map(|argument| self.eval(argument, focus, env))
                     .collect();
-                self.call(name, values, focus, env)
+                self.call(name, &values, focus, env)
             }
             Expr::Dynamic(base, arguments) => {
                 let function = self.eval(base, focus, env);

@@ -64,9 +64,9 @@ mod tests {
             ),
             (r#"<property name="transactionIsolation""#, Level::Unknown),
         ];
-        known
-            .iter()
-            .for_each(|(text, expected)| assert_eq!(levels(text), [*expected], "{text}"));
+        for (text, expected) in &known {
+            assert_eq!(levels(text), [*expected], "{text}");
+        }
         assert_eq!(levels(r#"<property name="url" value="jdbc:mysql://db/shop"/>"#), []);
     }
 }

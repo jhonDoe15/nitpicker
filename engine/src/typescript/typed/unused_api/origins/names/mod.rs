@@ -233,7 +233,7 @@ impl Names {
         }
         let imported: Vec<Place> = exported
             .iter()
-            .flat_map(|name| self.imported.get(name))
+            .filter_map(|name| self.imported.get(name))
             .flatten()
             .cloned()
             .collect();
@@ -244,7 +244,7 @@ impl Names {
                 found.extend(named.iter().map(|node| local.at(*node)));
             }
         }
-        for member in exported.iter().flat_map(|name| self.members.get(name)).flatten() {
+        for member in exported.iter().filter_map(|name| self.members.get(name)).flatten() {
             if stands_for(analysis, member, &handle)? {
                 found.push(member.clone());
             }
@@ -257,7 +257,7 @@ impl Names {
     /// The identifiers of a file with this name that stand for a value, and not for its declaration.
     pub fn named_in(&mut self, table: &NodeTable, path: &Rc<str>, name: &str) -> &[u32] {
         let known = self.known.entry(path.clone()).or_insert_with(|| values_by_name(table));
-        known.get(name).map(Vec::as_slice).unwrap_or_default()
+        known.get(name).map_or_default(Vec::as_slice)
     }
 
     fn local_uses(

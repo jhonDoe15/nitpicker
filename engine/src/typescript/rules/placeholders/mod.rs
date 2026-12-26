@@ -131,12 +131,12 @@ fn punctuator(view: &View, tokens: &Tokens, start: u32) -> Option<char> {
 }
 
 /// `standInAt`: the stand-in statement around the token at `inside` that starts (or ends) where the token does.
-fn stand_in_at(view: &View, inside: u32, edge: Edge) -> Option<Found<'_>> {
+fn stand_in_at<'v>(view: &'v View, inside: u32, edge: &Edge) -> Option<Found<'v>> {
     let statement = statement_at(view, inside)?;
     let shape = stand_in_shape(statement)?;
     let edge_matches = match edge {
-        Edge::Start(start) => statement.start() == start,
-        Edge::End(end) => statement.end() == end,
+        Edge::Start(start) => statement.start() == *start,
+        Edge::End(end) => statement.end() == *end,
     };
     edge_matches.then_some(Found { node: statement, shape })
 }
@@ -188,14 +188,14 @@ fn stand_in_under<'v>(context: &Context, view: &'v View, tokens: &Tokens, index:
         && tokens.line(context, end) == tokens.line(context, comment.span.start)
         && punctuator(view, tokens, start) != Some('{')
     {
-        return stand_in_at(view, start, Edge::End(end));
+        return stand_in_at(view, start, &Edge::End(end));
     }
     let last = last_of_run(context, tokens, tokens.comments, index);
     let after = token_after(tokens.text, tokens.comments, last.span.end)?;
     if tokens.line(context, after) > tokens.line(context, last.span.end) + 1 {
         return None;
     }
-    empty_function(view, tokens, before_start, after).or_else(|| stand_in_at(view, after, Edge::Start(after)))
+    empty_function(view, tokens, before_start, after).or_else(|| stand_in_at(view, after, &Edge::Start(after)))
 }
 
 pub fn check(context: &mut Context) {

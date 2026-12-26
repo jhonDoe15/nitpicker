@@ -160,7 +160,7 @@ impl<'w> World<'w> {
                 _ => None,
             },
             Callee::Own(function) => {
-                let mut returned = self.returned(function).into_iter();
+                let mut returned = Self::returned(function).into_iter();
                 let found = returned.find_map(|value| self.thing(value));
                 found.filter(|found| found.lib != Lib::Controller)
             }
@@ -169,7 +169,7 @@ impl<'w> World<'w> {
     }
 
     /// The expressions that a function returns.
-    pub fn returned(&self, function: At<'w>) -> Vec<At<'w>> {
+    pub fn returned(function: At<'w>) -> Vec<At<'w>> {
         let Some(body) = function.body() else { return Vec::new() };
         if !matches!(body.kind(), AstKind::FunctionBody(_)) {
             return vec![body.bare()];
@@ -257,7 +257,7 @@ impl<'w> World<'w> {
                         TSTypeName::IdentifierReference(first) => (first, Some(name.right.name.as_str())),
                         _ => return None,
                     },
-                    _ => return None,
+                    TSTypeName::ThisExpression(_) => return None,
                 };
                 let whole = self.value(place.to(&**first));
                 let named = match rest {

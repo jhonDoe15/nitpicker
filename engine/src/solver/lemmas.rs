@@ -6,7 +6,12 @@ use std::collections::{HashMap, HashSet};
 
 pub type Seen = HashSet<(Definition, Rational, Rational)>;
 
-fn tangents(lowering: &mut Lowering, definition: Definition, point: (Rational, Rational), seen: &mut Seen) -> Vec<Nnf> {
+fn tangents(
+    lowering: &mut Lowering,
+    definition: Definition,
+    point: &(Rational, Rational),
+    seen: &mut Seen,
+) -> Vec<Nnf> {
     if seen.insert((definition, point.0.clone(), point.1.clone())) {
         lowering.tangent_lemmas(definition, &point.0, &point.1)
     } else {
@@ -42,7 +47,7 @@ pub fn standing(lowering: &mut Lowering, seen: &mut Seen) -> Vec<Nnf> {
                 (one.clone(), zero.clone()),
                 (one.neg(), zero),
             ] {
-                lemmas.extend(tangents(lowering, definition, point, seen));
+                lemmas.extend(tangents(lowering, definition, &point, seen));
             }
         }
     }
@@ -86,7 +91,7 @@ fn cornered(lowering: &mut Lowering, definition: Definition, constraints: &[Cons
     let mut lemmas = Vec::new();
     for first in left.iter().flatten() {
         for second in right.iter().flatten() {
-            lemmas.extend(tangents(lowering, definition, (first.clone(), second.clone()), seen));
+            lemmas.extend(tangents(lowering, definition, &(first.clone(), second.clone()), seen));
         }
     }
     lemmas
@@ -109,7 +114,7 @@ pub fn refined(
     lemmas.extend(tangents(
         lowering,
         definition,
-        (model[definition.left].clone(), model[definition.right].clone()),
+        &(model[definition.left].clone(), model[definition.right].clone()),
         seen,
     ));
     lemmas

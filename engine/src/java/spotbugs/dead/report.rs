@@ -55,7 +55,7 @@ fn stored(method: &Method, fate: &Fate, var: &Var) -> Value {
     };
     let dup = node.kind() == "assignment_expression" && value::used(node);
     value.filter(|_| !dup).map_or(Value::Other, |value| {
-        value::of(method.context, method.layout, value, &var.ty)
+        value::of(method.context, method.layout, value, var.ty.as_ref())
     })
 }
 
@@ -70,7 +70,7 @@ fn value_type(method: &Method, var: &Var) -> Option<Type> {
         .or_else(|| var.ty.clone())
 }
 
-fn small(kind: &Option<Type>) -> bool {
+fn small(kind: Option<&Type>) -> bool {
     match kind {
         Some(Type::Primitive(name)) => !matches!(*name, "long" | "double"),
         Some(Type::Class(name, _)) => name == "java.lang.String",
@@ -92,7 +92,7 @@ fn priority(method: &Method, fate: &Fate, var: &Var, value: Value, iinc: bool, s
         return 1;
     }
     let mut priority: i32 = if shadows || parameter { 1 } else { 2 };
-    let copy = matches!(value, Value::Copy(copied) if small(&value_type(method, &layout.vars[copied])));
+    let copy = matches!(value, Value::Copy(copied) if small(value_type(method, &layout.vars[copied]).as_ref()));
     match value {
         Value::Copy(copied) if copied == fate.var => {
             let lower = if parameter || shadows {
@@ -124,11 +124,11 @@ pub fn report(method: &Method) {
             || bound(var, fate.node)
             || !fate.dead
             || method.handlers.contains(&line(context, fate.node))
-            || (value::duplicated(fate.node, &var.ty) && !entry(method, var))
-            || value::narrowed(method.context, fate.node, &var.ty)
+            || (value::duplicated(fate.node, var.ty.as_ref()) && !entry(method, var))
+            || value::narrowed(method.context, fate.node, var.ty.as_ref())
             || (fate.killed
                 && (var.kind != Kind::Parameter || var.late)
-                && value::dup_constant(method.context, method.layout, fate.node, &var.ty))
+                && value::dup_constant(method.context, method.layout, fate.node, var.ty.as_ref()))
         {
             continue;
         }
@@ -171,7 +171,7 @@ pub fn report(method: &Method) {
         });
     }
     overwritten(method, &fates, &mut found);
-    emit(method, found);
+    emit(method, &found);
 }
 
 fn shared(layout: &Layout, var: usize) -> bool {
@@ -212,8 +212,8 @@ fn skipped(method: &Method, var: &Var) -> bool {
 /// of the same pattern is matched after it, or when another label of the `switch` matches the same record (javac
 /// then merges the labels and the store no longer ends the match).
 fn component_reported(method: &Method, var: &Var) -> bool {
-    let decl = var.decl;
     use crate::engine::source::{ancestor, children, walk};
+    let decl = var.decl;
     if decl.kind() != "record_pattern_component" {
         return false;
     }
@@ -297,11 +297,11 @@ fn overwritten<'a>(method: &Method<'_, 'a>, fates: &[&Fate<'a>], found: &mut Vec
     }
 }
 
-fn emit(method: &Method, found: Vec<Found>) {
+fn emit(method: &Method, found: &[Found]) {
     let context = method.context;
     let mut groups: BTreeMap<(&str, String, u8), &Found> = BTreeMap::new();
     let mut order = Vec::new();
-    for finding in &found {
+    for finding in found {
         let key = (
             finding.pattern,
             finding.name.clone(),

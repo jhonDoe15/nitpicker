@@ -1,7 +1,9 @@
 use super::super::columns::Column;
 use super::super::exprs::{Expr, Id};
 use super::{Bound, Limit, Queries};
-use crate::java::bytecode::code::opcodes::*;
+use crate::java::bytecode::code::opcodes::{
+    ASTORE, ATHROW, GOTO, ICONST_0, ICONST_1, IFEQ, IFNE, IINC, IRETURN, ISTORE, POP, POP2, PUTFIELD, PUTSTATIC,
+};
 use crate::java::bytecode::descriptor::returns;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::reach;

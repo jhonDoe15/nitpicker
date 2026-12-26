@@ -242,7 +242,7 @@ impl Resolver<'_> {
                 .filter(|child| child.kind() == "enum_body_declarations")
                 .flat_map(children),
         );
-        let public = Some(Some(1)).filter(|_| class.data || class.value);
+        let public = (class.data || class.value).then_some(Some(1));
         let chained = Type::class(&info.name);
         for member in members
             .into_iter()

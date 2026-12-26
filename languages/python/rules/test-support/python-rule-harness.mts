@@ -4,7 +4,7 @@ import path from 'node:path';
 import { ingestRulesReport } from '../../ingest/rules-report.mts';
 import {
   RULES_REPORT,
-  checkRules,
+  beginRules,
   readAllowances,
   readRegexSites,
   readTestFiles,
@@ -46,7 +46,7 @@ function read(reportRoot: string, name: string): string {
 
 const COLLECTORS: Record<string, Collector> = {
   ruff: (context, roots) => {
-    checkRules(context);
+    beginRules(context)();
     lint(context);
     return ruffFindings(readJson(read(context.reportRoot, RUFF_REPORT)), {
       roots,
@@ -56,7 +56,7 @@ const COLLECTORS: Record<string, Collector> = {
     });
   },
   'python-rules': (context) => {
-    checkRules(context);
+    beginRules(context)();
     return [
       ...ingestRulesReport(read(context.reportRoot, RULES_REPORT)),
       ...ingestRulesReport(readRegexSites(context.reportRoot)),

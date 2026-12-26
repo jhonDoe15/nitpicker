@@ -15,9 +15,9 @@ fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
     dir
 }
 
-pub(super) fn answer(name: &str, files: &[(&str, &str)], config: Value) -> Value {
+pub(super) fn answer(name: &str, files: &[(&str, &str)], config: &Value) -> Value {
     let dir = workspace(name, files);
-    let read = analysed(&dir, &config).and_then(|known| issues_in(&known, &config));
+    let read = analysed(&dir, config).and_then(|known| issues_in(&known, config));
     let answer = read.map_or_else(
         |reasons| json!({ "handBack": reasons }),
         |issues| json!({ "issues": issues }),
@@ -28,7 +28,7 @@ pub(super) fn answer(name: &str, files: &[(&str, &str)], config: Value) -> Value
 
 /// The names reported per file and issue type, without positions.
 pub(super) fn names(name: &str, files: &[(&str, &str)], config: Value) -> Value {
-    let found = answer(name, files, config);
+    let found = answer(name, files, &config);
     let Some(issues) = found["issues"].as_array() else {
         return found;
     };
@@ -61,7 +61,7 @@ fn name_of(item: &Value) -> Value {
 }
 
 fn hand_back(name: &str, files: &[(&str, &str)], config: Value) -> String {
-    let found = answer(name, files, config);
+    let found = answer(name, files, &config);
     found["handBack"][0].as_str().unwrap_or("none").to_string()
 }
 
@@ -89,7 +89,7 @@ fn issues_carry_knip_positions() {
         ("src/index.ts", "import './a';\n"),
         ("src/a.ts", "// é\nexport function f() {}\n"),
     ];
-    let found = answer("positions", &files, json!({}));
+    let found = answer("positions", &files, &json!({}));
     let expected = json!({ "file": "src/a.ts", "exports": [{ "name": "f", "line": 2, "col": 17, "pos": 21 }],
         "types": [], "enumMembers": [], "namespaceMembers": [], "duplicates": [] });
     assert_eq!(found, json!({ "issues": [expected] }));
@@ -269,7 +269,7 @@ fn unused_members_of_a_referenced_enum_are_reported() {
         ("src/index.ts", "import { E } from './a';\nconsole.log(E.A, E['B']);\n"),
         ("src/a.ts", "export enum E { A, B, C }\n"),
     ];
-    let found = answer("enum", &files, json!({}));
+    let found = answer("enum", &files, &json!({}));
     let member = json!({ "namespace": "E", "name": "C", "line": 1, "col": 23, "pos": 22 });
     assert_eq!(found["issues"][0]["enumMembers"], json!([member]));
     let whole = [
@@ -303,7 +303,7 @@ fn members_used_in_the_file_destructured_or_tagged_are_used() {
             "export enum E {\n  A,\n  B,\n  /** @public */ C,\n  D,\n}\nexport const d = E.D;\n",
         ),
     ];
-    let found = answer("enum-used", &files, json!({}));
+    let found = answer("enum-used", &files, &json!({}));
     let reported: Vec<&str> = found["issues"][0]["enumMembers"]
         .as_array()
         .into_iter()

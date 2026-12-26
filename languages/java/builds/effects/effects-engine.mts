@@ -1,3 +1,4 @@
+import { ENGINE_ABSENT } from '../../../../shared/engine/notices/engine-notices.mts';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
@@ -93,8 +94,7 @@ function notRun(modules: readonly EffectsModuleRun[], reason: string, failed = f
   }
 }
 
-const NO_ENGINE =
-  'they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off) or has no binary for this platform';
+const NO_ENGINE = `they run on the nitpicker engine, and it ${ENGINE_ABSENT}`;
 
 /** Waits for an effects run started earlier and leaves every module's `effects.json` written. */
 export type EffectsJoin = () => void;

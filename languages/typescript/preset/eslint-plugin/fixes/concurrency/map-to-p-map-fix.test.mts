@@ -17,7 +17,7 @@ function kept(code: string) {
   return typed(code, [{ messageId: 'unbounded' }]);
 }
 
-project.tester.run('Promise.all over map becomes pMap', rule, {
+project.tester.run('unbounded-fan-out: Promise.all over map becomes pMap', rule, {
   valid: [
     typed(
       `${IMPORT}declare const ids: string[];\nexport async function a() { return await pMap(ids, (id) => fetch(id), ${LIMIT}); }`,

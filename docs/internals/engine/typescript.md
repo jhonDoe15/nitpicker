@@ -629,6 +629,48 @@ runs a function with values of the rule's choosing, follows calls between files 
 number of steps, and keeps for each value where in the request it came from and whether the server stored it. A rule
 implements `Rules` to see calls, comparisons, unreadable calls and the names that are read.
 
+## Rules that ask about types (`engine/src/typescript/rules/typed/`)
+
+A rule asks the compiler through `Types`, which is in one of three states:
+
+- **With the compiler.** Files of the TypeScript project, in the typed pass.
+- **Deferring.** The untyped pass reads every file first, in parallel. When a rule of that pass asks a question that
+  types would decide, its findings for the file are dropped and the file goes to the typed pass with a
+  `deferred-rules=` setting that names the rule. A file whose findings no type can change costs no question.
+- **Blind.** A file outside the project, or a run without a compiler. Each question has a fixed answer for "unknown",
+  and the rule answers from names and imports: a call is a database, remote or message call by its receiver's name
+  and the module that is imported from (`effects/callees/written.rs`), a list is a list by how it is written. When a
+  typed rule is selected or the run has a compiler, the file also gets a `!types` row that says why it had no types.
+
+A rule calls `asks_types()` where its answer depends on types; the call also marks the rule as one to defer. `is_blind`
+and `is_deferred` are for the code that runs the passes. `Scopes::ask` gives `Default::default()` where nothing is
+known, so a question has to be worded so that the default is the answer for "unknown", also when it is negated.
+
+A rule that has nothing to say without types, such as `strict-boolean-expressions`, stays silent on such a file.
+
+What an imported file exports is unknown to a rule when that file does not parse. The importing file is still checked;
+the broken file has a `!parse` row of its own. When a rule has to resolve an import and the nearest
+`tsconfig.json` does not parse, the file gets a `!parse` row that names the config, because no import can be resolved
+without it.
+
+## Fixes and suggestions of our own rules
+
+A rule writes the change it offers beside its finding, as edits of byte ranges (`support/fixes/`). The code that builds
+them is in a `fixes/` folder next to the rule. `--fix` and `suggest` apply what the engine wrote and do not run the
+JavaScript version of the rule.
+
+- A change that needs types asks for them last, after every check that syntax can decide. In a blind file, or where the
+  compiler has no answer, the finding stays and nothing is offered.
+- A finding is never held back because its change cannot be written.
+- `--fix` runs the engine with the project's compiler. Without one (no native compiler for the platform, or
+  `NITPICKER_TYPED_LINT_ENGINE=off`) the rules still report, but the changes that need types are left out.
+- `reusable-object-per-call` moves a formatter to the module only when its constructor cannot throw. The engine knows
+  that from tables (`value_caches/reuse/hoist/`), not by running the constructor, so it offers nothing for a few rare
+  forms the constructor takes: `-x-` and `-t-` parts of a locale, options of another type than documented
+  (`minimumFractionDigits: '2'`), a `roundingIncrement` other than 1, and an option written twice.
+- `no-mutating-method-in-domain` offers no change: the only call it could rewrite was one through a quoted name on a
+  new array, such as `[...xs]['sort']()` (#3495).
+
 ## Tables built again for every item (`engine/src/typescript/rules/value_collections/costly_forms/tables/`)
 
 `no-costly-collection-form` reports a `Map`, a `Set` or a grouped object that is made again for every item from a list

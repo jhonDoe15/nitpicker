@@ -79,7 +79,7 @@ impl Queries<'_> {
         let optional = usize::from(descriptor::arguments(&member.desc).first() == Some(&"Z"));
         let of = self.eval.operands(flow, index);
         let column = self.wrapped_column(flow, index, optional, *of.get(1 + optional)?)?;
-        Some((column, of[2 + optional..].to_vec(), self.wrapper_of(flow, index)))
+        Some((column, of[2 + optional..].to_vec(), Self::wrapper_of(flow, index)))
     }
 
     fn criteria_path(&self, flow: &Rc<MethodFlow>, path: Id) -> Option<(Column, Id)> {

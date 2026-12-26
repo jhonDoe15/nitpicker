@@ -3,6 +3,8 @@
 //! `getNullness` for an expression gets. Facts are kept per access path (a local, a field chain), joined where paths
 //! meet; a value the engine cannot work out the way Error Prone does is marked unsure, and the caller hands the file
 //! back instead of guessing.
+use std::fmt::Write as _;
+
 mod calls;
 mod inference;
 mod paths;
@@ -191,6 +193,7 @@ pub fn nullness(context: &Context, expression: Node) -> Answer {
 /// With `--debug nullness=<file>`, appends the engine's answer for every expression of the file, in the shape the
 /// parity probe writes Error Prone's: path, line, start byte, end byte, node kind, answer.
 pub fn dump(context: &Context, root: Node) {
+    use std::io::Write;
     let Some(out) = crate::engine::settings::debug_value("nullness") else {
         return;
     };
@@ -205,15 +208,15 @@ pub fn dump(context: &Context, root: Node) {
             Answer::Unsure => "UNSURE",
         };
         let line = node.start_position().row + 1;
-        lines.push_str(&format!(
-            "{}\t{line}\t{}\t{}\t{}\t{shown}\n",
+        let _ = writeln!(
+            lines,
+            "{}\t{line}\t{}\t{}\t{}\t{shown}",
             context.file.path,
             node.start_byte(),
             node.end_byte(),
             node.kind()
-        ));
+        );
     });
-    use std::io::Write;
     if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(out) {
         let _ = file.write_all(lines.as_bytes());
     }

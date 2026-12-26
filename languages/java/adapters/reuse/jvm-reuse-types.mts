@@ -113,7 +113,6 @@ export type ReuseOptions = {
   readonly projects: readonly ReuseProject[];
   readonly kotlin?: true | false;
   readonly policy?: JavaPolicy;
-  readonly decisionWorkers?: number;
 };
 
 export type ReuseFactsOptions = {

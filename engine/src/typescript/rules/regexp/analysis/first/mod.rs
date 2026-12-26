@@ -162,7 +162,9 @@ impl FirstConsumed {
             [only] => Some((*only).clone()),
             many => {
                 let mut joined = CharUnion::new(max);
-                many.iter().for_each(|look| joined.add(&look.char, look.exact));
+                for look in many {
+                    joined.add(&look.char, look.exact);
+                }
                 Some(FirstLook {
                     char: joined.char(),
                     exact: joined.is_exact(),

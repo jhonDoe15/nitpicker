@@ -1,16 +1,18 @@
 import type { TreeNode } from '../../near-duplicates/tree/tree-types.mts';
 import { textOf } from '../../values/readers.mts';
 import { isArgumentAs, sameLibraryType, simpleName } from './contracts/argument.mts';
+import { onlyTreatsFields } from './contracts/plain-contract.mts';
 import { onlyCombinesFields } from './contracts/shared-lines.mts';
 import type { NearFinding, NearHole, NearPair, NearSide } from './near-types.mts';
+import { isJvmFile } from './unit-id.mts';
 
 const CONTRACT_METHOD = /^(?<owner>.+)\.(?<method>equals|hashCode|toString)\(/u;
-const JVM_FILE = /\.(?:java|kts?)$/u;
 
 type Contract = { readonly owner: string; readonly method: string; readonly tree: TreeNode };
 
-function contractOf({ file, name, tree }: NearSide): Contract | undefined {
-  const groups = JVM_FILE.test(file) ? CONTRACT_METHOD.exec(name)?.groups : undefined;
+function contractOf(side: NearSide): Contract | undefined {
+  const { name, tree } = side;
+  const groups = isJvmFile(side) ? CONTRACT_METHOD.exec(name)?.groups : undefined;
   const owner = groups?.['owner']?.split('.').at(-1);
   const method = groups?.['method'];
   return owner === undefined || method === undefined ? undefined : { owner, method, tree };
@@ -132,6 +134,12 @@ export function isObjectContractBoilerplate(finding: NearFinding, pair: NearPair
     return false;
   }
   const [left, right] = contracts;
+  if (
+    finding.verdict === 'parameterizable' &&
+    contracts.every(({ method, tree }) => onlyTreatsFields(method, tree))
+  ) {
+    return true;
+  }
   if (finding.verdict === 'parameterizable') {
     const holes = finding.parameters;
     const sides = sidesOf(holes, left, right);

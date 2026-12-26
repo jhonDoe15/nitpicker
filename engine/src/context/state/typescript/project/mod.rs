@@ -179,7 +179,9 @@ pub fn read(request: &Request) -> (Vec<(String, Vec<Declared>)>, Vec<Value>) {
     broken.extend(failed.map(|(file, _)| file.clone()));
     let mut reads: Vec<Read> = results.into_iter().map(Option::unwrap_or_default).collect();
     let mut joined = Joined::default();
-    reads.iter_mut().for_each(|read| joined.take(read));
+    for read in &mut reads {
+        joined.take(read);
+    }
     joined.inherited(&classes);
     let published = request.published.iter().map(String::as_str).collect();
     let unread = unread(request, &broken);

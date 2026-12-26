@@ -1,17 +1,16 @@
 //! `batchSuggestion`: the suggestion a per-item query offers, a batched form before the loop: one `findMany`,
 //! `find`/`findBy` with `In`, `mget`, bulk `update`/`delete` or `createMany`/`insert` per chunk.
-mod imports;
 mod lookups;
 pub(crate) mod loops;
 pub mod orm;
 mod redis;
-mod text;
+pub mod text;
 mod typed;
 mod writes;
 
 use crate::typescript::rules::Context;
+use crate::typescript::rules::effects::callees::written::effects_of;
 use crate::typescript::rules::effects::summaries::State;
-use crate::typescript::rules::held_scopes::owners::compiler_call;
 use crate::typescript::rules::support::fixes::{Edit, Fixes, Suggestion};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
@@ -28,7 +27,6 @@ pub struct Ask<'c, 'a, 'v> {
     pub state: &'c mut State,
     /// `sourceType === 'module'` as ESLint reads the file: every file but a `.cjs` one.
     pub module: bool,
-    pub program: Node<'v>,
 }
 
 /// A suggestion's message and edits.
@@ -45,8 +43,7 @@ impl<'v> Ask<'_, '_, 'v> {
     /// `callEffects(call).size !== 0`; `None` when the compiler refused.
     pub fn has_effects(&mut self, call: Node) -> Option<bool> {
         let mut types = self.types.borrow_mut();
-        let compiler = compiler_call(&mut types, call)?;
-        Some(!self.state.call_effects(&mut types, &compiler).is_empty())
+        effects_of(&mut types, self.state, self.scopes, call).map(|effects| !effects.is_empty())
     }
 
     fn batch(&mut self, call: Node<'v>) -> Option<Batch> {

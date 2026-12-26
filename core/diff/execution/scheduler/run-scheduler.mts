@@ -2,12 +2,9 @@ import { withSharedBuildDirectory } from '../../../tooling/build-once/build-once
 import { headPolicyEnvironment } from '../../../../shared/head-policy.mts';
 import { createProgressReporter, type RunTaskOptions, writeToStream } from '../progress.mts';
 import type { GraphResult, ProgressEvent } from '../graph/outcomes.mts';
-import { solverAnswersOnce } from './solver-answers.mts';
 import { scheduleTasks } from './schedule.mts';
 import { untilShutdown, withinDeadline } from './stopping.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
-
-const solverAnswers = solverAnswersOnce();
 
 const SCHEDULER_GRACE_MS = 60 * 1000;
 
@@ -47,7 +44,6 @@ export function runScheduler(
       ...process.env,
       ...(headPolicyFile === undefined ? {} : headPolicyEnvironment(textOf(headPolicyFile))),
       ...sharedEnvironment,
-      ...solverAnswers(),
     };
     const onSettled = progressReporter(tasks.length, progress);
     return untilShutdown((stop) =>

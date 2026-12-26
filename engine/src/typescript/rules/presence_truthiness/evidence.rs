@@ -2,6 +2,7 @@
 //! project writes `""`, `0` or `false` to what the value names.
 use super::falsy_sites::is_set_to_falsy;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::typed::items::is_false;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::server::{Symbol, Type};
 use crate::typescript::types::tables::type_flags as f;
@@ -50,11 +51,6 @@ fn present_parts(types: &mut Types, kind: &Type) -> (Vec<Type>, usize) {
 
 fn is_empty_text(part: &Type) -> bool {
     part.value.as_ref().and_then(|value| value.as_str()) == Some("")
-}
-
-fn is_false(part: &Type) -> bool {
-    part.intrinsic_name.as_deref() == Some("false")
-        || part.value.as_ref().and_then(serde_json::Value::as_bool) == Some(false)
 }
 
 /// `isUnconstrained`: a type parameter with no constraint, or `unknown` as its constraint.

@@ -87,11 +87,11 @@ pub fn method_returns_internal_array(ctx: &Ctx, out: &mut Vec<Hit>) {
                 continue;
             };
             let name = ctx.text(reference, "Name");
-            if field_of_this_instance(ctx, Some(reference)) {
-                out.push(hit_with(statement, &[&name]));
-            } else if field_flags(ctx, reference).is_some_and(|(fixed, public)| fixed && !public)
-                && !empty_constant(ctx, reference)
-            {
+            let hidden_constant = || {
+                field_flags(ctx, reference).is_some_and(|(fixed, public)| fixed && !public)
+                    && !empty_constant(ctx, reference)
+            };
+            if field_of_this_instance(ctx, Some(reference)) || hidden_constant() {
                 out.push(hit_with(statement, &[&name]));
             }
         }

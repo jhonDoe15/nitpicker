@@ -26,7 +26,7 @@ pub(super) fn union<'a>(values: &[Value<'a>]) -> Value<'a> {
 }
 
 impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
-    pub(super) fn global(&mut self, name: &str, arguments: &[Value<'a>]) -> Option<Value<'a>> {
+    pub(super) fn global(name: &str, arguments: &[Value<'a>]) -> Option<Value<'a>> {
         let first = || arguments.first().cloned().unwrap_or_default();
         if PASSING_FUNCTIONS.contains(&name) {
             return Some(first());
@@ -167,7 +167,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         if let Shape::Foreign { source, .. } = &receiver.shape
             && &**source == "zod"
         {
-            return self.zod(name, arguments);
+            return Self::zod(name, arguments);
         }
         let asks_member = MEMBERSHIP_METHODS.contains(&name) && receiver.reaching().is_empty();
         if asks_member || EQUALITY_METHODS.contains(&name) {

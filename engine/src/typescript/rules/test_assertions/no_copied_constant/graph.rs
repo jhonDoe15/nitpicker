@@ -2,13 +2,12 @@
 //! they export through re-exports. Whether a module is production code is a question of the project layout, which
 //! the caller answers: the walk is run once for each way those answers can go, and says which ones it asked.
 use super::module::{
-    DEFAULT_EXPORT, Key, MAX_REEXPORT_DEPTH, Module, Value, is_constant_path, module_of, relevant_files, renamed_head,
+    DEFAULT_EXPORT, Key, MAX_REEXPORT_DEPTH, Value, is_constant_path, module_of, relevant_files, renamed_head,
 };
 use crate::typescript::resolve::is_declaration;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::Arc;
 
 const MAX_LEAVES: usize = 64;
 
@@ -72,7 +71,6 @@ pub struct Eval<'r> {
     answers: HashMap<PathBuf, bool>,
     relevant: &'r HashSet<PathBuf>,
     pub asked: Vec<(String, bool)>,
-    pub unparsed: bool,
 }
 
 impl<'r> Eval<'r> {
@@ -83,14 +81,7 @@ impl<'r> Eval<'r> {
             answers: HashMap::new(),
             relevant,
             asked: Vec::new(),
-            unparsed: false,
         }
-    }
-
-    fn module(&mut self, file: &Path) -> Arc<Module> {
-        let module = module_of(file);
-        self.unparsed |= module.unparsed;
-        module
     }
 
     /// `isProductionModule`. A file whose answer cannot change what the test sees is production without asking.
@@ -123,7 +114,7 @@ impl<'r> Eval<'r> {
             if depth > MAX_REEXPORT_DEPTH || !self.is_production(&file) {
                 continue;
             }
-            let module = self.module(&file);
+            let module = module_of(&file);
             if module.defined.contains(&name) {
                 found.push(file);
                 continue;
@@ -162,7 +153,7 @@ impl<'r> Eval<'r> {
                 continue;
             }
             visited.insert(file.clone());
-            let module = self.module(&file);
+            let module = module_of(&file);
             let wanted = only.is_none_or(|only| depth == 0 || only.contains(&file));
             let fresh: Vec<(String, Value)> = module
                 .constants
@@ -172,7 +163,7 @@ impl<'r> Eval<'r> {
                 .collect();
             for (name, value) in fresh {
                 if let Some(place) = at.get(&name) {
-                    found[*place].1 = value
+                    found[*place].1 = value;
                 } else {
                     at.insert(name.clone(), found.len());
                     found.push((name, value));
@@ -252,9 +243,6 @@ pub fn leaves(root: &Path, loads: &[&Load], key: &Key) -> Outcome {
         }
         let mut eval = Eval::new(root, &prefix, &relevant);
         let entries = eval.entries(loads, key);
-        if eval.unparsed {
-            return Outcome::Undecided;
-        }
         let asked = eval.asked;
         for at in prefix.len()..asked.len() {
             let mut next: Vec<bool> = asked[..at].iter().map(|(_, answer)| *answer).collect();
@@ -269,6 +257,7 @@ pub fn leaves(root: &Path, loads: &[&Load], key: &Key) -> Outcome {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fmt::Write as _;
     use std::fs;
 
     /// A barrel of `modules` constant modules with one renaming re-export, and a load of the barrel.
@@ -285,7 +274,7 @@ mod tests {
                 format!("export const MOD_{number} = 'value-{number}';\n"),
             )
             .unwrap();
-            index.push_str(&format!("export * from './mod-{number}';\n"));
+            let _ = writeln!(index, "export * from './mod-{number}';");
         }
         index.push_str("export { MOD_1 as ALIAS_ONE } from './mod-1';\n");
         fs::write(root.join("index.ts"), index).unwrap();

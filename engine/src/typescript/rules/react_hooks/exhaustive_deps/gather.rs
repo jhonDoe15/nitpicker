@@ -230,7 +230,7 @@ impl<'s> Lint<'_, '_, 's> {
                 continue;
             }
             if let Some((_, entry)) = hook.dependencies.iter_mut().find(|(seen, _)| *seen == dependency) {
-                entry.references.push((reference, key))
+                entry.references.push((reference, key));
             } else {
                 let stable = self.known.stable(&self.variables, key)
                     || self.known.without_captures(&self.variables, key, &hook.pure);

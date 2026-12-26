@@ -7,12 +7,13 @@ use super::syntax::member_name;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::collections::loops::{Site, enclosing_loop};
 use crate::typescript::rules::contracts::infrastructure::interpolate;
+use crate::typescript::rules::effects::callees::written::effects_of;
 use crate::typescript::rules::effects::describe_path;
 use crate::typescript::rules::effects::summaries::State;
 use crate::typescript::rules::effects::tags::get;
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::held_scopes::estree_calls::calls_within;
-use crate::typescript::rules::held_scopes::owners::{compiler_call, compiler_node_at};
+use crate::typescript::rules::held_scopes::owners::compiler_node_at;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
@@ -70,8 +71,7 @@ impl Check<'_, '_, '_> {
 
     fn unsafe_path(&mut self, call: Node) -> Option<Vec<String>> {
         let mut types = self.types.borrow_mut();
-        let compiler = compiler_call(&mut types, call)?;
-        let effects = self.state.call_effects(&mut types, &compiler);
+        let effects = effects_of(&mut types, &mut self.state, self.scopes, call)?;
         get(&effects, UNSAFE).cloned()
     }
 
@@ -96,7 +96,7 @@ impl Check<'_, '_, '_> {
         ));
     }
 
-    fn check_scope(&mut self, node: Node, scope: RetryScope) {
+    fn check_scope(&mut self, node: Node, scope: &RetryScope) {
         let Some(retried) = scope.retried else { return };
         if is_callback(retried) {
             let Some(body) = retried.node("body") else { return };
@@ -130,7 +130,7 @@ impl Check<'_, '_, '_> {
     fn check(&mut self, node: Node) {
         let scope = retry_scope(&mut self.types.borrow_mut(), self.scopes, node, &self.bindings);
         match scope {
-            Some(scope) => self.check_scope(node, scope),
+            Some(scope) => self.check_scope(node, &scope),
             None => self.check_loop(node),
         }
     }

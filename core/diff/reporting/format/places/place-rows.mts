@@ -1,5 +1,6 @@
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import { addToGroup, smallest } from '../../../../../shared/lists/lists.mts';
+import { headOf } from '../../../../../shared/messages/cut/head-of.mts';
 import { areaOf } from '../rule-groups/finding-areas.mts';
 import { isStyleFinding } from '../rule-groups/finding-order.mts';
 import { type Advised, sentences } from './advice.mts';
@@ -96,10 +97,6 @@ function toldKey(label: string, sentence: string): string {
   return `${label}\0${sentence}`;
 }
 
-function wholeCharacters(cut: string): string {
-  return cut.replace(/[\uD800-\uDBFF]$/u, '');
-}
-
 function toldKeys({ labels, advice }: Row): string[] {
   return labels.flatMap((label) => advice.map((sentence) => toldKey(label, sentence)));
 }
@@ -110,8 +107,7 @@ function rowText(row: Row, { told, label, longest }: RowOptions): string {
   );
   const advice = row.text === '' && fresh.length === 0 ? row.advice.slice(0, 1) : fresh;
   const text = [row.text, ...advice].filter((part) => part !== '').join(' ');
-  const shown =
-    text.length > longest ? `${wholeCharacters(text.slice(0, longest))}… (cut short)` : text;
+  const shown = text.length > longest ? `${headOf(text, longest)}… (cut short)` : text;
   return `${lineList(row)}${shown} ${label(`[${row.labels.join(', ')}]`)}`;
 }
 

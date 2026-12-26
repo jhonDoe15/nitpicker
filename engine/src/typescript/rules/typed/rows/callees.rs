@@ -1,13 +1,15 @@
 //! What the existence suggestions ask about a query: the ORM family of the called method's declaration, the class
 //! that declares it, whether the receiver has a method, and the plain field a Prisma row is selected by.
+use crate::engine::encoding::read_typescript;
 use crate::typescript::rules::query_rows::calls::orm_family_of;
-use crate::typescript::rules::typed::types::Types;
+use crate::typescript::rules::typed::types::{Types, is_declaration_file};
 use crate::typescript::types::nodes::parse_handle;
 use crate::typescript::types::server::{Symbol, Type};
 use crate::typescript::types::tables::{kind, type_flags};
 use regex::Regex;
 use serde_json::json;
 use std::borrow::Cow;
+use std::path::Path;
 use std::sync::LazyLock;
 
 pub const PRISMA: &str = "prisma";
@@ -31,7 +33,7 @@ impl Types {
     }
 
     /// The name of the class declaration that declares the signature the call resolves to.
-    pub fn callee_class(&mut self, start: u32, end: u32) -> Option<String> {
+    fn callee_class(&mut self, start: u32, end: u32) -> Option<String> {
         let declaration = self.resolved_declaration(kind::CALL_EXPRESSION, start, end)?;
         let (index, _, path) = parse_handle(&declaration)?;
         let table = self.session.table(path);
@@ -42,6 +44,34 @@ impl Types {
         table
             .child(owner, "name")
             .and_then(|name| table.text(name).map(Cow::into_owned))
+    }
+
+    /// `ownerIndex`: which argument of a TypeORM finder holds its options, by the class that declares the finder.
+    pub fn finder_index(&mut self, start: u32, end: u32) -> Option<usize> {
+        match self.callee_class(start, end)?.as_str() {
+            "Repository" => Some(0),
+            "EntityManager" => Some(1),
+            _ => None,
+        }
+    }
+
+    /// `projectMentions`: a source file of the project has one of the texts, or the project is not known.
+    pub fn project_mentions(&mut self, texts: &[&str]) -> bool {
+        if !self.asks_types() {
+            return true;
+        }
+        let key = format!("project mentions {}", texts.join("|"));
+        if let Some(known) = self.kept.get(&key) {
+            return *known;
+        }
+        let mentioned = self
+            .program_files()
+            .iter()
+            .filter(|file| !is_declaration_file(file) && !file.contains("/node_modules/"))
+            .filter_map(|file| read_typescript(Path::new(file)).ok())
+            .any(|text| texts.iter().any(|token| text.contains(token)));
+        self.kept.insert(key, mentioned);
+        mentioned
     }
 
     /// `hasProperty`: the non-nullable type of the node with this extent has a property of this name.

@@ -65,10 +65,29 @@ pub fn date_method_problem(env: &Env, call: Node) -> Option<Problem> {
     }
     let report = date_method_report(&name, call)?;
     let property = callee.node("property")?;
-    env.types
-        .borrow_mut()
-        .is_library_date_member(property.start(), property.end())
-        .then_some(report)
+    let mut types = env.types.borrow_mut();
+    let is_date = if types.asks_types() {
+        types.is_library_date_member(property.start(), property.end())
+    } else {
+        is_date_construction(env, callee.node("object")?)
+    };
+    is_date.then_some(report)
+}
+
+/// `isDateConstruction` of a value or of what the variable it names starts with, for a file without types.
+fn is_date_construction<'s>(env: &Env<'_, '_, 's>, value: Node<'s>) -> bool {
+    let start = if value.is("Identifier") {
+        env.initializer(value)
+    } else {
+        Some(value)
+    };
+    start.is_some_and(|start| {
+        start.is("NewExpression")
+            && start
+                .node("callee")
+                .is_some_and(|callee| is_global(env, callee, "Date"))
+            && start.nodes("arguments").len() <= 1
+    })
 }
 
 fn is_intl_formatter(env: &Env, callee: Node) -> bool {

@@ -51,7 +51,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
             ends.push(Env::new());
         }
         let exits = ends.is_empty();
-        self.join(ends);
+        self.join(&ends);
         exits
     }
 
@@ -92,7 +92,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
                     let alternate = found.alternate.as_ref();
                     alternate.is_some_and(|alternate| machine.statement(alternate))
                 });
-                self.join(match (then_exits, other_exits) {
+                self.join(&match (then_exits, other_exits) {
                     (true, false) => vec![other],
                     (false, true) => vec![then],
                     _ => vec![then, other],
@@ -141,7 +141,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
                     let (changed, exited) = self.apart(|machine| machine.statements(&handler.body.body));
                     handled = exited;
                     if !handled {
-                        self.join(vec![Env::new(), changed]);
+                        self.join(&[Env::new(), changed]);
                     }
                 }
                 let finally = found

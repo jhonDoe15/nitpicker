@@ -52,14 +52,16 @@ impl<'w> Case<'_, 'w> {
 
     /// `select 1` and `select version(), now()` ask nothing but whether the database is there.
     fn is_ping(&self, site: At<'w>) -> bool {
-        let text = site.argument(0).and_then(|text| self.world.string(text));
+        static CHECKS: LazyLock<Regex> = LazyLock::new(|| {
+            Regex::new(r"(?i)health|heartbeat|^ping|^probe|isalive|liveness|readiness").expect("pattern")
+        });
+
         static ASKS: LazyLock<Regex> = LazyLock::new(|| {
             Regex::new(r"(?i)^\s*select\s+(?:1|now\(\)|version\(\)|current_\w+(?:\(\))?|\s|,|as\s+\w+)+;?\s*$")
                 .expect("pattern")
         });
-        static CHECKS: LazyLock<Regex> = LazyLock::new(|| {
-            Regex::new(r"(?i)health|heartbeat|^ping|^probe|isalive|liveness|readiness").expect("pattern")
-        });
+
+        let text = site.argument(0).and_then(|text| self.world.string(text));
         let is_check = || {
             site.ancestors()
                 .filter_map(super::name_of)
@@ -238,13 +240,13 @@ impl<'w> Case<'_, 'w> {
                     .then_some(End::Connection(name?, String::new()))
             }
             (Lib::Mutex | Lib::RedisLock, "release" | "unlock") => Some(End::Lock),
-            (Lib::Redis | Lib::RedisClient, "del" | "unlink") => self.is_simple_lock(call).then_some(End::Lock),
+            (Lib::Redis | Lib::RedisClient, "del" | "unlink") => Self::is_simple_lock(call).then_some(End::Lock),
             _ => None,
         }
     }
 
     /// `redis.set(key, .., 'NX')` earlier in the function that deletes the key.
-    fn is_simple_lock(&self, call: At<'w>) -> bool {
+    fn is_simple_lock(call: At<'w>) -> bool {
         let (Some(function), Some(key)) = (call.function(), call.argument(0)) else {
             return false;
         };

@@ -48,7 +48,7 @@ impl Parser<'_> {
             }
             let tok = &self.toks[index];
             if let Some(c) = tok.ch() {
-                push_char(&mut text, tok, c)
+                push_char(&mut text, tok, c);
             } else {
                 flush(&mut text, &mut inner);
                 inner.push(tok.node());

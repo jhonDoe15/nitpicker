@@ -4,6 +4,7 @@ use super::super::hierarchy::simple_name;
 use crate::engine::source::{children, named_children, parent};
 use crate::java::types::model::{OBJECT, Type};
 use crate::java::types::scope::type_parameter;
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 /// Where a type variable is declared: the start of its `type_parameter` node, or a class the file does not hold.
@@ -48,7 +49,7 @@ pub fn text(written: &Written) -> String {
             let mut current = written;
             while let Written::Array(element, annotations) = current {
                 if !annotations.is_empty() {
-                    dimensions.push_str(&format!(" {annotations} "));
+                    let _ = write!(dimensions, " {annotations} ");
                 }
                 dimensions.push_str("[]");
                 current = element;

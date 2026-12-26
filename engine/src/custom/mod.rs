@@ -350,9 +350,9 @@ pub fn check_rules(args: &[String]) {
     if args.is_empty() {
         crate::cli::fail("check-rules: needs a rule file or folder");
     }
-    args.iter().for_each(|arg| {
+    for arg in args {
         arguments.positional(arg.clone());
-    });
+    }
     let loaded = load(&args.iter().map(PathBuf::from).collect::<Vec<_>>());
     if json && loaded.problems.is_empty() {
         let rules = loaded.rules.iter().map(|(file, rule)| described(file, rule)).collect();

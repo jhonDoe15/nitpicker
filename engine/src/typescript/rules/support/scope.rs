@@ -2,9 +2,11 @@
 //! nodes of the ESTree-shaped view.
 use super::follow::{Evaluated, Followed};
 use super::view::{Node, Value, View};
+use crate::typescript::rules::typed::types::Types;
 use oxc_ast::AstKind;
 use oxc_semantic::{ReferenceId, ScopeId, Semantic, SymbolId};
 use oxc_span::GetSpan;
+use std::cell::RefCell;
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -51,6 +53,7 @@ enum Use {
 pub struct Scopes<'a, 's> {
     semantic: &'s Semantic<'a>,
     view: &'s View,
+    types: Option<&'s RefCell<Types>>,
     identifiers: HashMap<u32, u32>,
     blocks: HashMap<(u32, u32), u32>,
     uses: HashMap<u32, Use>,
@@ -90,6 +93,22 @@ const BLOCKS: [&str; 12] = [
 ];
 
 impl<'a, 's> Scopes<'a, 's> {
+    /// The same scopes for rules that ask about types too.
+    pub fn with_types(mut self, types: &'s RefCell<Types>) -> Scopes<'a, 's> {
+        self.types = Some(types);
+        self
+    }
+
+    /// The compiler's answers for the file, where a rule may ask for them.
+    pub fn types(&self) -> Option<&'s RefCell<Types>> {
+        self.types
+    }
+
+    /// The answer to a question about types, or the answer for "unknown" where nothing can be asked.
+    pub fn ask<T: Default>(&self, question: impl FnOnce(&mut Types) -> T) -> T {
+        self.types.map_or_default(|types| question(&mut types.borrow_mut()))
+    }
+
     pub fn of(semantic: &'s Semantic<'a>, view: &'s View) -> Scopes<'a, 's> {
         let mut identifiers = HashMap::new();
         let mut blocks = HashMap::new();
@@ -144,6 +163,7 @@ impl<'a, 's> Scopes<'a, 's> {
         Scopes {
             semantic,
             view,
+            types: None,
             identifiers,
             blocks,
             uses,
@@ -537,11 +557,6 @@ impl<'a, 's> Scopes<'a, 's> {
         let scoping = self.semantic.scoping();
         if container.is("Program") && self.semantic.source_type().is_module() {
             return Vec::new();
-        }
-        if container.is("FunctionExpression")
-            && let Some(id) = container.node("id")
-        {
-            return self.variable_named(id).into_iter().collect();
         }
         let scope = scoping
             .scope_descendants_from_root()

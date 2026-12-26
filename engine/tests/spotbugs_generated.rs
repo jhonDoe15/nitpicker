@@ -27,12 +27,12 @@ fn java_files(root: &Path, out: &mut Vec<PathBuf>) {
 /// The engine's rows over every source under `roots`, with `context` set as the generated folders when given and
 /// `classes` passed as the Lombok class files when given. Paths are cut to the part below `src` or `gen`.
 fn rows_of(roots: &[&str], context: Option<&str>, classes: Option<&str>) -> BTreeSet<Row> {
+    static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let mut files = Vec::new();
     for root in roots {
         java_files(&fixtures().join(root), &mut files);
     }
     files.sort();
-    static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let stem = std::env::temp_dir().join(format!(
         "nitpicker-engine-spotbugs-generated-{}-{run}",

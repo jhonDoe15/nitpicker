@@ -3,6 +3,8 @@ import { javascriptUnits } from '../../../near-duplicates/test-support/javascrip
 import type { FactUnit } from '../../facts/typed/fact-types.mts';
 import { nearDuplicateFindings } from '../near-duplicates.mts';
 
+const VERSIONS = /#versions$/u;
+
 type Copy = { readonly name?: string; readonly limit?: number; readonly table?: string };
 
 function copy({ name = 'loadRows', limit = 10, table = 'orders' }: Copy = {}): string {
@@ -27,9 +29,19 @@ function unitsIn(file: string, text: string): FactUnit[] {
   }));
 }
 
-function reported(...sources: readonly (readonly [string, string])[]): number {
+function identities(...sources: readonly (readonly [string, string])[]): string[] {
   const units = sources.flatMap(([file, text]) => unitsIn(file, text));
-  return nearDuplicateFindings(units, { analyzerName: 'reuse', isExcepted: () => false }).length;
+  return nearDuplicateFindings(units, { analyzerName: 'reuse', isExcepted: () => false }).map(
+    ({ identity }) => identity,
+  );
+}
+
+function reported(...sources: readonly (readonly [string, string])[]): number {
+  return identities(...sources).length;
+}
+
+function identitiesBetween(left: string, right: string): string[] {
+  return identities([left, copy()], [right, copy({ limit: 20 })]);
 }
 
 function reportedBetween(left: string, right: string): number {
@@ -44,8 +56,8 @@ describe('one module kept once per supported version', () => {
     ['http-ee9/src/ee9/Reader.js', 'http-ee10/src/ee10/Reader.js'],
     ['src/access/v1/Reader.js', 'src/access/v2/Reader.js'],
     ['src/dumps/scala_2.12/Reader.js', 'src/dumps/scala_2.13/Reader.js'],
-  ])('is not compared with its other version: %s and %s', (left, right) => {
-    expect(reportedBetween(left, right)).toBe(0);
+  ])('is one finding on the two modules: %s and %s', (left, right) => {
+    expect(identitiesBetween(left, right)).toEqual([expect.stringMatching(VERSIONS)]);
   });
 
   it.each([
@@ -60,7 +72,7 @@ describe('one module kept once per supported version', () => {
     ['a module and its old version', 'data/src/Reader.js', 'data-30/src/Reader.js'],
     ['folders of another depth', 'data-26/src/Reader.js', 'data-30/src/main/Reader.js'],
   ])('is still compared in %s', (_name, left, right) => {
-    expect(reportedBetween(left, right)).toBe(1);
+    expect(identitiesBetween(left, right)).toEqual([expect.not.stringMatching(VERSIONS)]);
   });
 });
 

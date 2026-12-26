@@ -85,13 +85,13 @@ impl Zod {
             Expression::Identifier(name) => plain(Ty::Inferred(name.name.to_string())),
             Expression::CallExpression(call) => match self.built(call)? {
                 (None, name) => self.started(name, &call.arguments).and_then(plain),
-                (Some(receiver), name) => self.chained(self.of(receiver)?, name, &call.arguments),
+                (Some(receiver), name) => Self::chained(self.of(receiver)?, name, &call.arguments),
             },
             _ => None,
         }
     }
 
-    fn chained(&self, held: Inferred, name: &str, arguments: &[Argument]) -> Option<Inferred> {
+    fn chained(held: Inferred, name: &str, arguments: &[Argument]) -> Option<Inferred> {
         let Inferred { ty, optional } = held;
         let nullable = |ty| Ty::Union(vec![ty, Ty::Word("null")]);
         let bare = arguments.is_empty();

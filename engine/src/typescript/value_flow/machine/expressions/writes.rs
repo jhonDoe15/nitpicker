@@ -28,8 +28,8 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         };
         let value = match (old, assignment.operator) {
             (None, _) => value,
-            (Some(old), AssignmentOperator::Multiplication | AssignmentOperator::Division) => scaled(old, value),
-            (Some(old), AssignmentOperator::LogicalOr | AssignmentOperator::LogicalNullish) => fallback(old, value),
+            (Some(old), AssignmentOperator::Multiplication | AssignmentOperator::Division) => scaled(&old, &value),
+            (Some(old), AssignmentOperator::LogicalOr | AssignmentOperator::LogicalNullish) => fallback(old, &value),
             (Some(old), _) => old.with(&value),
         };
         match &assignment.left {

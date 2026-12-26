@@ -56,7 +56,7 @@ describe('referencesOf', () => {
     }),
   };
 
-  tester.run('referencesOf probe', probe, {
+  tester.runWithoutEngine('referencesOf probe', probe, {
     valid: ['var known = 1; use(known, known);'],
     invalid: [],
   });

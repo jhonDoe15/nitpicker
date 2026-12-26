@@ -16,7 +16,7 @@ const rule = useRule(({ sourceCode, call }) => {
     : { imports: edit.present ? undefined : edit.plan, text: `In(${name})` };
 });
 
-typescriptRuleTester().run('fix edit helpers', rule, {
+typescriptRuleTester().runWithoutEngine('fix edit helpers', rule, {
   valid: [],
   invalid: [
     fixes('export const a = use();', "import { In } from 'typeorm';\nexport const a = In(byId);"),
@@ -96,7 +96,7 @@ typescriptRuleTester().run('fix edit helpers', rule, {
 
 configuredRuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'commonjs', parser: tseslint.parser },
-}).run('fix edit helpers in CommonJS', rule, {
+}).runWithoutEngine('fix edit helpers in CommonJS', rule, {
   valid: [],
   invalid: [declines("const typeorm = require('typeorm');\nmodule.exports = use();")],
 });

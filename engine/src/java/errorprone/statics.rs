@@ -14,9 +14,10 @@ use tree_sitter::Node;
 fn static_member(context: &Context, node: Node, object: Node) -> Option<(String, String, bool)> {
     if node.kind() == "field_access" {
         let name = context.text(node.child_by_field_name("field")?);
-        let class = match variable_bound(context, object, name).or_else(|| context.resolver.receiver(object))? {
-            Receiver::Static(owner) | Receiver::Value(Type::Class(owner, _)) => owner,
-            _ => return None,
+        let (Receiver::Static(class) | Receiver::Value(Type::Class(class, _))) =
+            variable_bound(context, object, name).or_else(|| context.resolver.receiver(object))?
+        else {
+            return None;
         };
         let (info, field) = context.resolver.index.field(&class, name)?;
         return (field.flags & flag::STATIC != 0 || info.is_interface)

@@ -55,7 +55,7 @@ fn fall_through_lines(name: &str, source: &str) -> Vec<u64> {
         .filter(|finding| finding["message"] == "Fall through from previous branch of the switch statement.")
         .map(|finding| finding["line"].as_u64().expect("line"))
         .collect();
-    lines.sort();
+    lines.sort_unstable();
     lines
 }
 

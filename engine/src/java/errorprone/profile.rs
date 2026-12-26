@@ -1,5 +1,6 @@
 //! Per-check cost of a run, for `--debug errorprone-profile`: the time each check spends over all files, largest first.
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::sync::Mutex;
 
 static SPENT: Mutex<Option<HashMap<&'static str, u128>>> = Mutex::new(None);
@@ -23,7 +24,7 @@ pub fn take() -> Option<String> {
         total as f64 / 1e6
     );
     for (check, nanos) in rows {
-        text.push_str(&format!("{:>10.1} ms  {check}\n", nanos as f64 / 1e6));
+        let _ = writeln!(text, "{:>10.1} ms  {check}", nanos as f64 / 1e6);
     }
     Some(text)
 }

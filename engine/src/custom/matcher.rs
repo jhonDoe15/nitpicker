@@ -356,15 +356,16 @@ fn plain(name: &str) -> bool {
 
 /// A dotted Java name: `java.util.Date`, `java.util.Map$Entry`, or a primitive like `int`.
 fn qualified(name: &str) -> bool {
+    const PRIMITIVES: &[&str] = &[
+        "boolean", "byte", "char", "short", "int", "long", "float", "double", "void",
+    ];
+
     let part = |part: &str| {
         part.starts_with(|first: char| first.is_alphabetic() || first == '_')
             && part
                 .chars()
                 .all(|letter| letter.is_alphanumeric() || letter == '_' || letter == '$')
     };
-    const PRIMITIVES: &[&str] = &[
-        "boolean", "byte", "char", "short", "int", "long", "float", "double", "void",
-    ];
     (name.contains('.') || PRIMITIVES.contains(&name)) && name.split('.').all(part)
 }
 

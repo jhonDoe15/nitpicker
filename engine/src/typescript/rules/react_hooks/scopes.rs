@@ -122,11 +122,11 @@ pub struct Tree {
 
 impl Tree {
     /// The innermost scope around a node that does not open a scope of its own: `reference.from` for a name.
-    pub fn scope_of<'v>(&self, node: Node<'v>) -> Scope<'v> {
+    pub fn scope_of(self, node: Node<'_>) -> Scope<'_> {
         self.outside(node, None)
     }
 
-    fn outside<'v>(&self, node: Node<'v>, skipped: Option<Node<'v>>) -> Scope<'v> {
+    fn outside<'v>(self, node: Node<'v>, skipped: Option<Node<'v>>) -> Scope<'v> {
         let mut child = node;
         for parent in node.ancestors() {
             if let Some(scope) = opened(parent, child, self.module).filter(|scope| Some(scope.block) != skipped) {
@@ -141,7 +141,7 @@ impl Tree {
     }
 
     /// `scope.upper`.
-    pub fn upper<'v>(&self, scope: Scope<'v>) -> Option<Scope<'v>> {
+    pub fn upper(self, scope: Scope<'_>) -> Option<Scope<'_>> {
         match scope.kind {
             Kind::Global => None,
             Kind::Module => Some(Scope {
@@ -158,7 +158,7 @@ impl Tree {
 
     /// `variable.scope.variableScope` around a node: the function, class field initializer, static block, namespace
     /// or program a `var` belongs to.
-    pub fn variable_scope<'v>(&self, node: Node<'v>) -> Scope<'v> {
+    pub fn variable_scope(self, node: Node<'_>) -> Scope<'_> {
         let mut scope = self.scope_of(node);
         while !matches!(
             scope.kind,
@@ -175,7 +175,7 @@ impl Tree {
     }
 
     /// `variable.scope`, from the variable's first definition.
-    pub fn of_definition<'v>(&self, def: &Def<'v>) -> Scope<'v> {
+    pub fn of_definition<'v>(self, def: &Def<'v>) -> Scope<'v> {
         let node = def.node;
         match def.kind {
             DefKind::Variable if node.parent().is_some_and(|declaration| !is_lexical(Some(declaration))) => {

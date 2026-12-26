@@ -25,13 +25,7 @@ const REWRITES: &[&str] = &[
 ];
 
 impl Walk<'_> {
-    pub(in super::super) fn call(
-        &mut self,
-        at: Site,
-        member: &Arc<Member>,
-        arguments: Vec<Value>,
-        opcode: u8,
-    ) -> Value {
+    pub(in super::super) fn call(&mut self, at: Site, member: &Arc<Member>, arguments: &[Value], opcode: u8) -> Value {
         let fixed = opcode == INVOKESTATIC;
         self.now = at;
         if let (false, Some(function @ Value::Function(_))) = (fixed, arguments.first())
@@ -40,30 +34,30 @@ impl Walk<'_> {
             let function = function.clone();
             return self.apply(at, &function, &arguments[1..]);
         }
-        if self.takes_a_lock(member, &arguments, fixed) {
+        if self.takes_a_lock(member, arguments, fixed) {
             self.locked = true;
         }
         if locks::manual_transaction(member) {
             self.context.hidden = true;
         }
-        if let Some(body) = self.body(member, &arguments, opcode) {
-            return self.inside(at, &body, &arguments);
+        if let Some(body) = self.body(member, arguments, opcode) {
+            return self.inside(at, &body, arguments);
         }
         if &*member.name == "<init>" {
-            self.built(member, &arguments);
-            self.defined(member, &arguments);
+            self.built(member, arguments);
+            self.defined(member, arguments);
             return Value::Unknown;
         }
-        if let Some(value) = self.data_call(at, member, &arguments, fixed) {
+        if let Some(value) = self.data_call(at, member, arguments, fixed) {
             return value;
         }
-        if let Some(value) = self.template(at, member, &arguments) {
+        if let Some(value) = self.template(at, member, arguments) {
             return value;
         }
-        if let Some(value) = self.library_call(at, member, &arguments, fixed) {
+        if let Some(value) = self.library_call(at, member, arguments, fixed) {
             return value;
         }
-        self.unknown_call(at, member, &arguments, fixed)
+        self.unknown_call(at, member, arguments, fixed)
     }
 
     fn unknown_call(&mut self, at: Site, member: &Member, arguments: &[Value], fixed: bool) -> Value {
@@ -239,7 +233,7 @@ impl Walk<'_> {
                 if &*member.name == "<init>" {
                     let made = self.make(Some(&member.owner));
                     all.insert(0, made.clone());
-                    self.call(at, &member, all, INVOKESPECIAL);
+                    self.call(at, &member, &all, INVOKESPECIAL);
                     return made;
                 }
                 let takes = descriptor::argument_count(&member.desc);
@@ -249,7 +243,7 @@ impl Walk<'_> {
                 });
                 all.resize(takes + usize::from(!fixed), Value::Unknown);
                 let opcode = if fixed { INVOKESTATIC } else { INVOKESPECIAL - 1 };
-                self.call(at, &member, all, opcode)
+                self.call(at, &member, &all, opcode)
             }
         }
     }

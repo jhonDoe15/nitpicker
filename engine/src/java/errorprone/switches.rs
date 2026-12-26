@@ -4,6 +4,7 @@ use super::tokens::tokens;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children, parent};
 use crate::java::types::model::{Type, flag};
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 const MAX_CASES_TO_PRINT: usize = 5;
@@ -141,7 +142,7 @@ fn describe(unhandled: &[String], prefix: &str) -> String {
     };
     let mut message = format!("{prefix}: {}", unhandled[..shown].join(", "));
     if shown < unhandled.len() {
-        message.push_str(&format!(", and {} others", unhandled.len() - shown));
+        let _ = write!(message, ", and {} others", unhandled.len() - shown);
     }
     message
 }

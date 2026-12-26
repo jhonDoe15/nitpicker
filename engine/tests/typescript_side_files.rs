@@ -1,15 +1,15 @@
 //! A rule that reads an imported file on the side reads it only when it parses cleanly, as the compiler would read
-//! it; else the linted file goes back to the JavaScript rules, whose parser recovers. The expected rows are what the
-//! ESLint rule reports (`parity/typescript-lint-expected.mts <list> <out> react-no-uncached-use-promise`).
+//! it; else what the imported file exports is unknown, and the linted file is still checked. The expected rows are what
+//! the ESLint rule, whose parser recovers, reports (`parity/typescript-lint-expected.mts <list> <out>
+//! react-no-uncached-use-promise`).
 mod lint_rows;
-use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
 const READ: [&str; 2] = ["src/use-clean.tsx", "src/use-typed.tsx"];
-const HANDED_BACK: [&str; 5] = [
+const UNKNOWN: [&str; 5] = [
     "src/use-annotation.tsx",
     "src/use-broken-value.tsx",
     "src/use-element.tsx",
@@ -18,12 +18,12 @@ const HANDED_BACK: [&str; 5] = [
 ];
 
 #[test]
-fn a_helper_that_does_not_parse_hands_the_importing_file_back() {
+fn a_helper_that_does_not_parse_leaves_its_exports_unknown() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let project = root.join("fixtures").join("typescript-side-files");
     let lines: Vec<String> = READ
         .iter()
-        .chain(&HANDED_BACK)
+        .chain(&UNKNOWN)
         .map(|name| format!("{}\t{name}", project.join(name).display()))
         .collect();
     let list = std::env::temp_dir().join(format!("nitpicker-engine-side-files-{}.tsv", std::process::id()));
@@ -41,21 +41,19 @@ fn a_helper_that_does_not_parse_hands_the_importing_file_back() {
         &std::fs::read_to_string(root.join("expected").join("typescript-side-files.json")).expect("rows"),
     )
     .expect("json");
-    let (handed, reported): (Vec<Row>, Vec<Row>) = found.into_iter().partition(|row| row[1] == "!parse");
-    let handed: BTreeSet<&str> = handed.iter().filter_map(|row| row[0].as_str()).collect();
-    assert_eq!(handed, BTreeSet::from(HANDED_BACK));
     let kept: Vec<Row> = expected
         .into_iter()
-        .filter(|row| row[0].as_str().is_some_and(|file| !handed.contains(file)))
+        .filter(|row| READ.iter().any(|name| row[0] == *name))
         .collect();
-    let plain: Vec<Row> = reported.into_iter().map(|row| row[..7].to_vec()).collect();
+    assert_eq!(kept.len(), READ.len());
+    let plain: Vec<Row> = found.into_iter().map(|row| row[..7].to_vec()).collect();
     assert_eq!(plain, kept);
 }
 
 /// `no-copied-constant` reads its helpers by the same rule: a helper whose only errors are left to the checker and a
 /// JavaScript helper holding TypeScript syntax are read, as the ESLint rule reads them (it reports both copies when
-/// the helpers are production code); a helper that does not parse hands the test back. Integers from -10 to 10 are
-/// counts and offsets, not copies.
+/// the helpers are production code); a helper that does not parse holds no constant, also behind a file that
+/// re-exports it. Integers from -10 to 10 are counts and offsets, not copies.
 #[test]
 fn copied_constants_read_helpers_as_the_other_side_file_rules_do() {
     let project = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -63,7 +61,7 @@ fn copied_constants_read_helpers_as_the_other_side_file_rules_do() {
         .join("fixtures")
         .join("typescript-side-files")
         .join("copied");
-    let lines: Vec<String> = ["a.test.ts", "b.test.ts"]
+    let lines: Vec<String> = ["a.test.ts", "b.test.ts", "c.test.ts"]
         .iter()
         .map(|name| format!("{}\t{name}", project.join(name).display()))
         .collect();
@@ -93,8 +91,8 @@ fn copied_constants_read_helpers_as_the_other_side_file_rules_do() {
     let expected = vec![
         ("a.test.ts".to_string(), copied.clone(), 4, 20),
         ("a.test.ts".to_string(), copied.clone(), 5, 20),
-        ("a.test.ts".to_string(), copied, 11, 20),
-        ("b.test.ts".to_string(), "!parse".to_string(), 1, 1),
+        ("a.test.ts".to_string(), copied.clone(), 11, 20),
+        ("c.test.ts".to_string(), copied, 3, 20),
     ];
     assert_eq!(places, expected);
 }

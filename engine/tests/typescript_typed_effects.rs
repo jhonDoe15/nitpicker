@@ -293,13 +293,16 @@ fn decided_condition_rule_matches_the_plugin_on_the_fixture_project() {
 }
 
 #[test]
-fn every_file_stays_with_the_plugin_without_the_compiler() {
+fn every_file_says_that_it_has_no_types_without_the_compiler() {
     let (root, files) = project("typescript-typed-effects", "missing");
     let missing = std::env::temp_dir().join("nitpicker-engine-no-such-compiler");
     let rows = lint(&REMOTE_CALLS, &root, &files, (&missing, 0));
     let _ = std::fs::remove_dir_all(&root);
-    assert_eq!(rows.len(), files.iter().filter(|file| file.contains("/case-")).count());
-    assert!(rows.iter().all(|row| row[1] == "!types"));
+    let without_types = rows.iter().filter(|row| row[1] == "!types").count();
+    assert_eq!(
+        without_types,
+        files.iter().filter(|file| file.contains("/case-")).count()
+    );
 }
 
 /// Questions about aliases and file origins are asked in batches, so the number of exchanges with the compiler

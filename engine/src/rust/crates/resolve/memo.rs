@@ -72,7 +72,7 @@ impl Trail {
         mark
     }
 
-    pub(super) fn leave(&mut self, lasting: &mut Lasting, key: Key, depth: usize, mark: Mark, found: &Lookup) {
+    pub(super) fn leave(&mut self, lasting: &mut Lasting, key: Key, depth: usize, mark: &Mark, found: &Lookup) {
         self.visiting.remove(&key);
         let below = self.deepest - depth;
         if !self.cut {

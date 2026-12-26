@@ -81,18 +81,18 @@ fn this_members<'a, 's>(owner: Node<'s>, fields: &'a mut Fields<'s>) -> &'a Hash
     })
 }
 
-fn declares_map_field(owner: Node, name: &Option<String>) -> bool {
+fn declares_map_field(owner: Node, name: Option<&str>) -> bool {
     let field = owner
         .nodes("body")
         .into_iter()
-        .find(|element| element.is("PropertyDefinition") && &name_of(element.node("key")) == name);
+        .find(|element| element.is("PropertyDefinition") && name_of(element.node("key")).as_deref() == name);
     field.is_some_and(|field| is_new_map(field.node("value")))
 }
 
 fn field_cache<'s>(member: Node<'s>, fields: &mut Fields<'s>) -> Option<Cache<'s>> {
     let name = name_of(member.node("property"));
     let owner = member.ancestors().find(|ancestor| ancestor.is("ClassBody"))?;
-    if !declares_map_field(owner, &name) {
+    if !declares_map_field(owner, name.as_deref()) {
         return None;
     }
     let accesses = this_members(owner, fields)

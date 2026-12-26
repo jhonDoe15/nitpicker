@@ -40,7 +40,7 @@ impl<'b> Reader<'_, 'b> {
                     return texts;
                 }
                 if declarator.id.get_binding_identifier().is_none() {
-                    return match (self.key_of(&declarator.id, symbol), looped, &declarator.init) {
+                    return match (Self::key_of(&declarator.id, symbol), looped, &declarator.init) {
                         (Some(key), Some(list), _) if assigned.is_empty() => self.entry(list, &key, depth),
                         (Some(key), None, Some(value)) if assigned.is_empty() => self.field(value, &key, depth),
                         _ => unknown(),
@@ -109,7 +109,7 @@ impl<'b> Reader<'_, 'b> {
             return texts;
         }
         let is_plain = parameter.pattern.get_binding_identifier().is_some();
-        let key = self.key_of(&parameter.pattern, symbol);
+        let key = Self::key_of(&parameter.pattern, symbol);
         if !is_plain && key.is_none() {
             return unknown();
         }

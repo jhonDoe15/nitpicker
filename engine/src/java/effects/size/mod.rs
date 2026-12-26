@@ -146,7 +146,7 @@ impl<'a> Sizes<'a> {
             return self.new_collection(frame, at, depth);
         }
         if flow.is(at, NEWARRAY) || flow.is(at, ANEWARRAY) {
-            return if self.constant(flow, flow.top(at)) {
+            return if Self::constant(flow, flow.top(at)) {
                 Size::Fixed
             } else {
                 Size::Unknown
@@ -174,7 +174,7 @@ impl<'a> Sizes<'a> {
         })
     }
 
-    fn constant(&self, flow: &MethodFlow, value: Option<Sources<'_>>) -> bool {
+    fn constant(flow: &MethodFlow, value: Option<Sources<'_>>) -> bool {
         let terminals = Origins::new(flow).identity(value).terminals;
         let [single] = terminals.items() else { return false };
         let at = *single as usize;

@@ -30,7 +30,7 @@ fn static_field(context: &Context, expression: Node) -> Option<(String, String)>
                     .field(&owner, name)
                     .filter(|(_, field)| field.flags & flag::STATIC != 0)
                     .map(|(info, field)| (info.name.clone(), field.name.clone())),
-                _ => None,
+                Receiver::Value(_) => None,
             }
         }
         _ => None,

@@ -8,6 +8,7 @@ use oxc_parser::Kind;
 use oxc_span::{GetSpan, Span};
 use oxc_syntax::symbol::SymbolId;
 use std::collections::{BTreeSet, HashMap};
+use std::fmt::Write as _;
 
 #[derive(Default)]
 pub struct Marks {
@@ -184,7 +185,7 @@ pub fn canonical(mut unordered: Vec<Vec<Piece>>, ordered: Vec<Vec<Piece>>) -> St
                 Piece::Text(text) => out.push_str(&text),
                 Piece::Own(symbol) => {
                     let next = numbers.len();
-                    out.push_str(&format!("\u{1e}{}", numbers.entry(symbol).or_insert(next)));
+                    let _ = write!(out, "\u{1e}{}", numbers.entry(symbol).or_insert(next));
                 }
             }
             out.push('\u{1f}');

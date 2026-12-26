@@ -11,7 +11,7 @@ function twin(name: string, args: string, output: string) {
   );
 }
 
-typescriptRuleTester().run('fs-extra fixes', rule, {
+typescriptRuleTester().run('no-sync-node-api-in-async: fs-extra fixes', rule, {
   valid: [],
   invalid: [
     twin('ensureDir', 'p', 'ensureDir'),
@@ -54,7 +54,7 @@ typescriptRuleTester().run('fs-extra fixes', rule, {
   ],
 });
 
-typescriptRuleTester().run('fs-extra declines', rule, {
+typescriptRuleTester().run('no-sync-node-api-in-async: fs-extra declines', rule, {
   valid: [],
   invalid: [
     declines(`${FSE}export async function f(p: string) { return fse.readFileSync(p); }`),

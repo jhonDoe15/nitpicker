@@ -8,6 +8,7 @@ use super::super::fixes::Fix;
 use super::Slot;
 use crate::engine::source::{children, parent};
 use crate::java::types::model::Type;
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 /// What the fix comes to.
@@ -415,7 +416,7 @@ fn fixed(chain: &Chain) -> Result<Option<Fix>, ()> {
     for pair in links.windows(2) {
         let (start, end) = (pair[0].end_byte(), pair[1].end_byte());
         let dot = first_dot(pair[1], start).filter(|dot| *dot < end).ok_or(())?;
-        replacement.push_str(&format!("{}builder{};", &text[start..dot], &text[dot..end]));
+        let _ = write!(replacement, "{}builder{};", &text[start..dot], &text[dot..end]);
     }
     if returned {
         let statement = enclosing.node.ok_or(())?;

@@ -7,8 +7,8 @@ import { jvmStatedValueFindings } from './source/jvm-stated-values.mts';
 import { pathInside, projectSourceFiles as sourceFilesOf } from '../review-rules/java-sources.mts';
 import { engineJavaFiles, type EngineJavaFile } from './units/engine-units.mts';
 import { javaUnitFacts } from './units/java-units.mts';
+import { testCodeOf } from './units/test-code.mts';
 import { isGeneratedJvm } from '../generated/generated-sources.mts';
-import { toolSlots } from '../../maven/parallel/slots/tool-slots.mts';
 import { definitionKey } from './jvm-definition-keys.mts';
 import { importFacts } from './jvm-reference-uses.mts';
 import { fileBindings, projectIndex, referenceScope } from './jvm-references.mts';
@@ -18,6 +18,7 @@ import {
   type BaselinePolicy,
   type BoundEntry,
   type Definition,
+  type Entry,
   type Parsed,
   type ReuseFacts,
   type ReuseFactsOptions,
@@ -109,15 +110,9 @@ function parsedOf(
 }
 
 function parsedFacts(
-  projectRoot: string,
-  options: ReuseFactsOptions & { owners: Map<string, ReuseProject> },
-  fromEngine: ReadonlyMap<string, EngineJavaFile> | undefined,
+  options: ReuseFactsOptions,
+  files: readonly Entry[],
 ): Omit<ReuseFacts, 'nearDuplicateUnits'> {
-  const files = [...options.owners].map(([file, project]) => ({
-    file,
-    module: project.qualifier ?? '',
-    parsed: parsedOf(projectRoot, file, fromEngine),
-  }));
   const index = projectIndex(files);
   const bound = files.map((entry) => ({
     ...entry,
@@ -154,14 +149,22 @@ function parsedFacts(
  */
 export function jvmReuseFacts(projectRoot: string, options: ReuseFactsOptions): ReuseFacts {
   const owners = projectSourceFiles(projectRoot, options);
-  const files = [...owners.keys()];
+  const paths = [...owners.keys()];
   const fromEngine = engineJavaFiles(
     projectRoot,
-    files.filter((file) => file.endsWith('.java')),
+    paths.filter((file) => file.endsWith('.java')),
   );
+  const files = Array.from(owners, ([file, project]) => ({
+    file,
+    module: project.qualifier ?? '',
+    parsed: parsedOf(projectRoot, file, fromEngine),
+  }));
+  const tests = testCodeOf(files);
   return {
-    ...parsedFacts(projectRoot, { ...options, owners }, fromEngine),
-    nearDuplicateUnits: javaUnitFacts(projectRoot, files, fromEngine),
+    ...parsedFacts(options, files),
+    nearDuplicateUnits: javaUnitFacts(projectRoot, paths, fromEngine).map((unit) =>
+      tests.has(unit['file']) ? { ...unit, test: true } : unit,
+    ),
   };
 }
 
@@ -212,7 +215,7 @@ function baselineOf(
 
 export function readReusePart(
   projectRoot: string,
-  { projects, kotlin = false, policy = {}, decisionWorkers = toolSlots() }: ReuseOptions,
+  { projects, kotlin = false, policy = {} }: ReuseOptions,
 ): ReusePart {
   const facts = jvmReuseFacts(projectRoot, {
     projects,
@@ -232,7 +235,6 @@ export function readReusePart(
         baseline: baselineOf(projectRoot, policy),
         collisionFixFor: (importer: string) =>
           importer.endsWith('.java') ? JAVA_COLLISION_FIX : undefined,
-        decisionWorkers,
       }),
     ],
     entryFindings: kotlin ? kotlinEntryPointFindings(facts, exceptions) : [],

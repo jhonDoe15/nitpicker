@@ -375,7 +375,9 @@ fn count_reads(expr: &Expr, name: u32, looped: bool, reads: &mut (usize, bool)) 
         | Expr::Root
         | Expr::Reference(..) => {}
         Expr::Sequence(parts) | Expr::Array(parts) | Expr::Call(_, parts) => {
-            parts.iter().for_each(|part| see(part, looped));
+            for part in parts {
+                see(part, looped);
+            }
         }
         Expr::Path(base, step) | Expr::Filter(base, step) | Expr::Each(base, step) => {
             see(base, looped);
@@ -384,7 +386,9 @@ fn count_reads(expr: &Expr, name: u32, looped: bool, reads: &mut (usize, bool)) 
         Expr::Step(_, _, predicates) => predicates.iter().for_each(|predicate| see(predicate, true)),
         Expr::Dynamic(function, arguments) => {
             see(function, looped);
-            arguments.iter().for_each(|argument| see(argument, looped));
+            for argument in arguments {
+                see(argument, looped);
+            }
         }
         Expr::Inline(lambda) => see(&lambda.body, true),
         Expr::Map(entries) => entries.iter().for_each(|(key, value)| {

@@ -71,7 +71,7 @@ impl<'w> World<'w> {
             .any(|region| closes_by_helper(self, *region, work, wait));
         closes
             || hands_over
-            || self.is_reused(wait, work)
+            || Self::is_reused(wait, work)
             || self.has_live_signal(wait, work)
             || self.handed_signal(work)
             || self.reads_flag(work)
@@ -103,7 +103,7 @@ impl<'w> World<'w> {
     }
 
     /// The variable that keeps the work is used once more.
-    fn is_reused(&self, wait: &Wait<'w>, work: &Work<'w>) -> bool {
+    fn is_reused(wait: &Wait<'w>, work: &Work<'w>) -> bool {
         work.kept.is_some_and(|name| {
             name.uses()
                 .into_iter()
@@ -113,7 +113,7 @@ impl<'w> World<'w> {
 
     fn has_live_signal(&self, wait: &Wait<'w>, work: &Work<'w>) -> bool {
         let limit = wait.limit.and_then(|limit| self.number(limit));
-        let read = work.body.map_or_default(|body| self.outer_names(body));
+        let read = work.body.map_or_default(Self::outer_names);
         let read = read.into_iter().filter(|name| self.is_signal(*name));
         let mut handed: Vec<At<'w>> = read.collect();
         let calls: Vec<At<'w>> = match work.body {
@@ -135,7 +135,7 @@ impl<'w> World<'w> {
     }
 
     /// The names that a function reads and does not declare.
-    fn outer_names(&self, body: At<'w>) -> Vec<At<'w>> {
+    fn outer_names(body: At<'w>) -> Vec<At<'w>> {
         let is_outer = |at: &At<'w>| at.name().is_some_and(|name| !body.holds(name.declaration()));
         body.all().filter(|at| at.is_name()).filter(is_outer).collect()
     }
@@ -202,20 +202,20 @@ impl<'w> World<'w> {
             }
             Value::Code(made) if self.thing(made).is_some_and(|thing| thing.lib == Lib::Controller) => held
                 .name()
-                .is_none_or(|name| name.uses().into_iter().any(|used| self.may_abort(used))),
+                .is_none_or(|name| name.uses().into_iter().any(Self::may_abort)),
             _ => true,
         }
     }
 
     /// A use of a controller that aborts it or hands it to code that may.
-    fn may_abort(&self, used: At<'w>) -> bool {
+    fn may_abort(used: At<'w>) -> bool {
         used.up().member().is_none_or(|(_, name)| name == "abort")
     }
 
     /// Work next to the wait that tests a variable which other code sets.
     fn reads_flag(&self, work: &Work<'w>) -> bool {
         let body = work.body.unwrap_or(work.site);
-        self.outer_names(body)
+        Self::outer_names(body)
             .into_iter()
             .filter(|at| is_tested(*at))
             .any(|at| {

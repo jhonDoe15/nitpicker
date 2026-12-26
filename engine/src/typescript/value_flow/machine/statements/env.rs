@@ -35,7 +35,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         (changed, exits)
     }
 
-    pub(super) fn join(&mut self, ends: Vec<Env<'a>>) {
+    pub(super) fn join(&mut self, ends: &[Env<'a>]) {
         let keys: HashSet<Key> = ends.iter().flat_map(|end| end.keys().copied()).collect();
         for key in keys {
             let start = self.env.get(&key);
@@ -48,6 +48,6 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
 
     pub(super) fn repeat(&mut self, body: &'a Statement<'a>) {
         let (changed, _) = self.apart(|machine| machine.statement(body));
-        self.join(vec![Env::new(), changed]);
+        self.join(&[Env::new(), changed]);
     }
 }

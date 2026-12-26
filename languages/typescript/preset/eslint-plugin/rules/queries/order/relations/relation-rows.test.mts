@@ -1,11 +1,18 @@
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { scratchTrees } from '../../../../../../../../shared/test-support/scratch-trees.mts';
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
 import { rule } from '../no-unordered-query.mts';
 
-const filename = path.resolve(
+const schema = path.resolve(
   import.meta.dirname,
-  '../../../../../../../../engine/tests/fixtures/typescript-data-rules/no-unordered-query/query.ts',
+  '../../../../../../../../engine/tests/fixtures/typescript-data-rules/prisma/schema.prisma',
 );
+const root = scratchTrees('nitpicker-relation-rows-')({
+  'package.json': '{}',
+  'prisma/schema.prisma': readFileSync(schema, 'utf8'),
+});
+const filename = path.join(root, 'src/query.ts');
 const find = (delegate: string, include: string) => ({
   filename,
   code: `export async function f(prisma, id, n) { return prisma${delegate}.findUnique({ where: { id }, include: ${include} }); }`,

@@ -83,7 +83,7 @@ impl<'w> Follow<'_, 'w> {
             AstKind::ReturnStatement(_) | AstKind::ArrowFunctionExpression(_) => self.returned(above, state),
             AstKind::VariableDeclarator(it) => {
                 let name = it.id.get_binding_identifier().and_then(|name| above.to(name).name());
-                let used = name.and_then(|name| name.uses().into_iter().find(|used| self.is_awaited(*used)));
+                let used = name.and_then(|name| name.uses().into_iter().find(|used| Self::is_awaited(*used)));
                 if let Some(used) = used {
                     self.settled(used, state);
                 }
@@ -104,14 +104,14 @@ impl<'w> Follow<'_, 'w> {
         }
     }
 
-    fn is_awaited(&self, used: At<'w>) -> bool {
+    fn is_awaited(used: At<'w>) -> bool {
         let above = used.up();
         matches!(above.kind(), AstKind::AwaitExpression(_) | AstKind::ReturnStatement(_)) || above.member().is_some()
     }
 
     fn returned(&mut self, end: At<'w>, state: State<'w>) {
         let function = if end.is_function() { Some(end) } else { end.function() };
-        if matches!(end.kind(), AstKind::ReturnStatement(_)) && state == State::Throws && self.awaits_returned(end) {
+        if matches!(end.kind(), AstKind::ReturnStatement(_)) && state == State::Throws && Self::awaits_returned(end) {
             return self.raised(end);
         }
         if let Some(function) = function {
@@ -120,7 +120,7 @@ impl<'w> Follow<'_, 'w> {
     }
 
     /// A promise that is returned without `await` is not caught by the `try` around it.
-    fn awaits_returned(&self, end: At<'w>) -> bool {
+    fn awaits_returned(end: At<'w>) -> bool {
         let AstKind::ReturnStatement(it) = end.kind() else {
             return false;
         };

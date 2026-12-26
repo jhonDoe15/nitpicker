@@ -64,7 +64,7 @@ impl<'s> Logs<'_, '_, 's> {
         let Some(callee) = call.node("callee").map(unwrap) else {
             return false;
         };
-        if callee.is("MemberExpression") && self.logger_call(callee) {
+        if callee.is("MemberExpression") && Self::logger_call(callee) {
             return true;
         }
         if callee.is("Identifier") && self.is_debug_function(callee) {
@@ -84,7 +84,7 @@ impl<'s> Logs<'_, '_, 's> {
         }
     }
 
-    fn logger_call(&self, callee: Node<'s>) -> bool {
+    fn logger_call(callee: Node<'s>) -> bool {
         let Some(object) = callee.node("object") else {
             return false;
         };

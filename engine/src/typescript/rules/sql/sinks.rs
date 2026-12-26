@@ -65,8 +65,8 @@ fn folded(name: &str) -> String {
     name.replace('\u{17F}', "s").replace('\u{212A}', "k")
 }
 
-fn has(names: &[&str], name: &Option<String>) -> bool {
-    name.as_deref().is_some_and(|name| names.contains(&name))
+fn has(names: &[&str], name: Option<&str>) -> bool {
+    name.is_some_and(|name| names.contains(&name))
 }
 
 fn builder_step<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Node<'s>> {
@@ -90,22 +90,25 @@ fn is_query_builder<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
     while let Some(next) = builder_step(scopes, last).filter(|_| seen.insert(last.index)) {
         last = next;
     }
-    if last.is("Identifier") {
-        return last.name().is_some_and(|name| BUILDER_NAME.is_match(&name));
-    }
     let callee = last.node("callee").filter(|_| last.is("CallExpression")).map(unwrapped);
-    callee.is_some_and(|callee| {
+    let created = callee.is_some_and(|callee| {
         callee.is("MemberExpression") && member_name(callee).as_deref() == Some("createQueryBuilder")
-    })
+    });
+    let named = last.is("Identifier") && last.name().is_some_and(|name| BUILDER_NAME.is_match(&name));
+    created
+        || named
+        || scopes
+            .ask(|types| types.symbol_name(last))
+            .is_some_and(|name| name.ends_with("QueryBuilder"))
 }
 
-fn builder_sink<'s>(scopes: &Scopes<'_, 's>, callee: Node<'s>, name: &Option<String>) -> Option<Sink> {
+fn builder_sink<'s>(scopes: &Scopes<'_, 's>, callee: Node<'s>, name: Option<&str>) -> Option<Sink> {
     if has(&RAW_METHODS, name) {
         return Some(Sink::Raw);
     }
     let owner = folded(&owner_name(callee).unwrap_or_default());
-    let raw = (name.as_deref() == Some("raw") && RAW_OWNER.is_match(&owner))
-        || (name.as_deref() == Some("literal") && LITERAL_OWNER.is_match(&owner));
+    let raw = (name == Some("raw") && RAW_OWNER.is_match(&owner))
+        || (name == Some("literal") && LITERAL_OWNER.is_match(&owner));
     if raw {
         return Some(Sink::Raw);
     }
@@ -125,7 +128,7 @@ fn sink_of<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>, argument: Node<'s>) -> O
     let name = callee_name(scopes, callee);
     let first = call.list("arguments").first().copied().flatten() == Some(argument);
     let builder = if first && callee.is("MemberExpression") {
-        builder_sink(scopes, callee, &name)
+        builder_sink(scopes, callee, name.as_deref())
     } else {
         None
     };

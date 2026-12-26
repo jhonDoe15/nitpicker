@@ -143,13 +143,17 @@ impl Reader<'_> {
         let wrapped = self.wrappers.get(&name);
         let mut members = if implements.is_some() {
             let mut members = self.callables(body, wrapped, |_| Visibility::Exported);
-            members.iter_mut().for_each(|member| member.overrides = true);
+            for member in &mut members {
+                member.overrides = true;
+            }
             members
         } else {
             self.callables(body, wrapped, |method| visibility(self.file, method))
         };
         if exposed(self.file, item) {
-            members.iter_mut().for_each(|member| member.entry = true);
+            for member in &mut members {
+                member.entry = true;
+            }
         }
         Some(Implementation {
             name,

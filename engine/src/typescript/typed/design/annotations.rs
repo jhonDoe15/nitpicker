@@ -12,8 +12,8 @@ pub fn is_made_from_tags(t: T, kind: u32) -> bool {
 /// The return type inside the function type documented for the variable or default export a function is
 /// the value of, as in `/** @type {(cart: Cart) => string} */ const label = (cart) => cart.name`.
 fn return_type_of_value(t: T, function: u32) -> Option<u32> {
-    let holder = Some(function)
-        .filter(|_| matches!(t.kind(function), K::ARROW_FUNCTION | K::FUNCTION_EXPRESSION))
+    let holder = matches!(t.kind(function), K::ARROW_FUNCTION | K::FUNCTION_EXPRESSION)
+        .then_some(function)
         .and_then(|function| t.parent(function));
     let kind = t.documented_child(
         holder.filter(|holder| matches!(t.kind(*holder), K::VARIABLE_DECLARATION | K::EXPORT_ASSIGNMENT))?,

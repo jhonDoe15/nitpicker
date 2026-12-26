@@ -3,12 +3,15 @@
 use super::Rust;
 use super::context::Listed;
 use crate::cli::args::{self, Args};
+use crate::engine;
 use crate::engine::report::{self, Reason};
-use crate::engine::{self, Language};
 use rayon::prelude::*;
 use std::io::Write;
 use std::path::PathBuf;
 use std::time::Instant;
+
+mod each;
+use each::each;
 
 /// Folders a walk leaves out: build output, dependencies and hidden folders.
 const SKIPPED_FOLDERS: &[&str] = &["target", "node_modules"];
@@ -199,7 +202,7 @@ pub fn run(rest: &[String]) {
             extra.insert("repeats".into(), repeats.into());
         }
         if graphed {
-            let (rows, modules) = imports(files, &tests);
+            let (rows, modules) = imports(&files, &tests);
             extra.insert("imports".into(), rows.into());
             extra.insert("modules".into(), modules.into());
         }
@@ -232,7 +235,7 @@ fn depth(listed: &[Listed], tests: &super::test_modules::TestModules) -> Vec<cra
 /// The module graph of the listed files: which file each `use` and path outside test code reaches, with the module
 /// paths of both ends when they are in one crate, and where each file sits in its crate.
 fn imports(
-    files: Vec<Listed>,
+    files: &[Listed],
     tests: &super::test_modules::TestModules,
 ) -> (Vec<serde_json::Value>, Vec<serde_json::Value>) {
     let shown: std::collections::HashMap<PathBuf, String> = files
@@ -266,34 +269,6 @@ fn imports(
         rows.into_iter().flatten().collect(),
         placed.into_iter().flatten().collect(),
     )
-}
-
-/// Each file parsed and checked against the guard, or why it is left out. A file is dropped when its work is done.
-fn each<T: Send>(
-    files: Vec<Listed>,
-    command: &'static str,
-    work: impl Fn(&engine::source::SourceFile, &str) -> T + Sync,
-) -> Vec<Result<T, (String, String)>> {
-    use rayon::prelude::*;
-    files
-        .into_par_iter()
-        .map(|listed| {
-            let shown = &listed.shown;
-            let parsed = || -> Result<T, String> {
-                let file = listed.file().ok_or("cannot read or parse")?;
-                if !engine::guard::within_limit(&file.tree) {
-                    return Err(engine::guard::TOO_DEEP.to_string());
-                }
-                if Rust.broken(file) {
-                    return Err("syntax error".to_string());
-                }
-                Ok(work(file, shown))
-            };
-            engine::guard::file(command, shown, parsed)
-                .and_then(|done| done)
-                .map_err(|reason| (shown.clone(), reason))
-        })
-        .collect()
 }
 
 /// `rust-structure <folder>... | --files <list> [--out <file>]`: `{summary, functions, unparsed}`, one entry per
@@ -363,10 +338,12 @@ struct ReuseLine<'r> {
 /// or `{path, unparsed}`.
 pub fn reuse(rest: &[String]) {
     let given = given("rust-reuse", rest, &[]);
-    let mut files = each(listed(&given.files), "rust-reuse", |file, shown| {
+    let held = listed(&given.files);
+    let mut files = each(&held, "rust-reuse", |file, shown| {
         (shown.to_string(), super::standing::read(file, shown))
     });
     super::standing::settle(&mut files.iter_mut().flatten().map(|(_, read)| read).collect::<Vec<_>>());
+    drop(held);
     let line = |file: Result<(String, super::standing::Read), (String, String)>| match file {
         Ok((path, read)) => serde_json::to_string(&ReuseLine {
             path: &path,

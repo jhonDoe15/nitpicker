@@ -91,7 +91,7 @@ struct Trace {
 impl Trace {
     fn record(&mut self, seen: Cow<'_, Seen>) {
         if let Some(Read::One(known)) = self.at.get(&seen.key).map(|at| &mut self.reads[*at]) {
-            known.len = known.len.min(seen.len)
+            known.len = known.len.min(seen.len);
         } else {
             self.at.insert(seen.key.clone(), self.reads.len());
             self.reads.push(Read::One(seen.into_owned()));

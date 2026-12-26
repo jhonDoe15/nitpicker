@@ -1,5 +1,7 @@
 //! One violation as forbiddenapis prints it: the description (several lines when a method descriptor holds several
 //! banned types), then `  in <class> (<where>)`, every line behind `ERROR: `.
+use std::fmt::Write as _;
+
 pub struct Violation {
     pub group: u32,
     pub target: Option<(String, String)>,
@@ -16,9 +18,9 @@ pub fn render(class: &str, source: Option<&str>, violation: &Violation) -> Strin
     };
     let mut text = String::new();
     for line in violation.message.split('\n') {
-        text.push_str(&format!("ERROR: {line}\n"));
+        let _ = writeln!(text, "ERROR: {line}");
     }
-    text.push_str(&format!("ERROR:   in {class} ({place})\n"));
+    let _ = writeln!(text, "ERROR:   in {class} ({place})");
     text
 }
 

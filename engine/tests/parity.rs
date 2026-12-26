@@ -487,7 +487,7 @@ fn override_lines(release: &str) -> Vec<u64> {
         .filter(|finding| finding["rule"] == "MissingOverride")
         .map(|finding| finding["line"].as_u64().expect("line"))
         .collect();
-    lines.sort();
+    lines.sort_unstable();
     lines
 }
 
@@ -804,9 +804,9 @@ fn null_away_reads_type_annotations_from_class_files() {
         for entry in std::fs::read_dir(folder).expect("library").flatten() {
             let path = entry.path();
             if path.is_dir() {
-                pending.push(path)
+                pending.push(path);
             } else {
-                sources.push(path)
+                sources.push(path);
             }
         }
     }

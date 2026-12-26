@@ -59,7 +59,7 @@ fn display_name(index: &ClassIndex, owner: &Loaded, method: &str) -> String {
     }
     if name.starts_with("lambda$") {
         let parts = dollar_parts(&name);
-        name = parts.get(1).map_or(name.clone(), |part| part.to_string());
+        name = parts.get(1).map_or(name.clone(), std::string::ToString::to_string);
     }
     for marker in ["$lambda", "$default", "$suspendImpl"] {
         if let Some(at) = name.find(marker).filter(|at| *at > 0) {

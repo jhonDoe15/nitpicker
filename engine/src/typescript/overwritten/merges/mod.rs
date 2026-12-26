@@ -102,7 +102,7 @@ fn restored<'b>(inputs: Inputs<'_, 'b>, later: &[Entry<'b>], name: &str, value: 
     })
 }
 
-fn message(inputs: &Inputs, key: &str, spread: &Expression, element: bool) -> String {
+fn message(inputs: Inputs, key: &str, spread: &Expression, element: bool) -> String {
     let held = inputs.nodes.text(spread.span()).replace("?.", ".").replace('!', "");
     let written = if element {
         format!("{{...{held}}}")
@@ -146,7 +146,7 @@ fn found(inputs: Inputs, entries: &[Entry], element: bool, rows: &mut Rows) {
             (lost && !restored(inputs, &later[after + 1..], name, value)).then_some(held)
         });
         if let Some(spread) = lost {
-            rows.insert(*at, message(&inputs, name, spread, element));
+            rows.insert(*at, message(inputs, name, spread, element));
         }
     }
 }

@@ -1,6 +1,9 @@
 //! ASM's `SourceInterpreter`: every value is the set of instructions that can have produced it.
 use super::{Analysed, Interpreter, Value};
-use crate::java::bytecode::code::opcodes::*;
+use crate::java::bytecode::code::opcodes::{
+    D2L, DADD, DALOAD, DCONST_0, DCONST_1, DDIV, DMUL, DNEG, DREM, DSUB, F2D, F2L, GETFIELD, GETSTATIC, I2D, I2L, L2D,
+    LADD, LALOAD, LAND, LCONST_0, LCONST_1, LDC, LDIV, LMUL, LNEG, LOR, LREM, LSHL, LSHR, LSUB, LUSHR, LXOR,
+};
 use crate::java::bytecode::code::{Insn, Operand};
 use crate::java::bytecode::descriptor;
 use std::sync::Arc;

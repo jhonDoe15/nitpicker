@@ -25,7 +25,7 @@ pub enum Pair {
     Unrelated(u8),
 }
 
-fn class_name(kind: &Option<Type>) -> Option<&str> {
+fn class_name(kind: Option<&Type>) -> Option<&str> {
     match kind {
         Some(Type::Class(name, _)) => Some(name),
         _ => None,
@@ -33,7 +33,7 @@ fn class_name(kind: &Option<Type>) -> Option<&str> {
 }
 
 /// The left side's type as SpotBugs names it in the message: a type variable as `Object`.
-fn named(kind: &Option<Type>) -> Type {
+fn named(kind: Option<&Type>) -> Type {
     match kind {
         Some(Type::Class(name, _)) => Type::class(name),
         Some(Type::Array(element)) => Type::Array(element.clone()),
@@ -41,15 +41,15 @@ fn named(kind: &Option<Type>) -> Type {
     }
 }
 
-pub fn classify(context: &Context, left: &Option<Type>, right: &Option<Type>) -> Option<Pair> {
+pub fn classify(context: &Context, left: Option<&Type>, right: Option<&Type>) -> Option<Pair> {
     let index = context.resolver.index;
-    let strings = |one: &Option<Type>, two: &Option<Type>| {
+    let strings = |one: Option<&Type>, two: Option<&Type>| {
         super::kinds::is_string(one) && super::kinds::holds_string(context, two)
     };
     if strings(left, right) || strings(right, left) {
         return Some(Pair::Strings);
     }
-    let boxed = |one: &Option<Type>, two: &Option<Type>| {
+    let boxed = |one: Option<&Type>, two: Option<&Type>| {
         let Some(name) = class_name(one).filter(|name| BOXES.contains(name)) else {
             return false;
         };
@@ -58,7 +58,7 @@ pub fn classify(context: &Context, left: &Option<Type>, right: &Option<Type>) ->
     if boxed(left, right) || boxed(right, left) {
         return Some(Pair::Boxed(named(left)));
     }
-    unrelated(context, left.as_ref()?, right.as_ref()?).map(Pair::Unrelated)
+    unrelated(context, left?, right?).map(Pair::Unrelated)
 }
 
 /// The first class above both classes, as SpotBugs types values that meet; `None` for an interface or an unknown class.
@@ -75,8 +75,8 @@ pub fn common_superclass(context: &Context, one: &str, two: &str) -> Option<Stri
 }
 
 /// The type of `c ? a : b` when both sides are numbers and of different types: javac unboxes and promotes them.
-pub fn numeric_conditional(first: &Option<Type>, second: &Option<Type>) -> Option<Type> {
-    let rank = |kind: &Option<Type>| -> Option<u8> {
+pub fn numeric_conditional(first: Option<&Type>, second: Option<&Type>) -> Option<Type> {
+    let rank = |kind: Option<&Type>| -> Option<u8> {
         let name = match kind {
             Some(Type::Primitive(name)) => *name,
             Some(Type::Class(name, _)) => BOXES
@@ -94,7 +94,7 @@ pub fn numeric_conditional(first: &Option<Type>, second: &Option<Type>) -> Optio
         })
     };
     let (one, two) = (rank(first)?, rank(second)?);
-    if first.as_ref().map(Type::name) == second.as_ref().map(Type::name) {
+    if first.map(Type::name) == second.map(Type::name) {
         return None;
     }
     Some(Type::Primitive(

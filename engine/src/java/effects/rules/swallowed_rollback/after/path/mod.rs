@@ -7,7 +7,7 @@ use super::calls::{Calls, Outcome};
 use super::effects::Effects;
 use super::values::{self, Locals, Value};
 use crate::java::bytecode::code::Operand;
-use crate::java::bytecode::code::opcodes::*;
+use crate::java::bytecode::code::opcodes::{ATHROW, GOTO, IRETURN, JSR, RETURN};
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::Program;

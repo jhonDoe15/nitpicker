@@ -137,10 +137,9 @@ pub fn blocks(count: usize, finals: &[usize], tails: &[usize], labels: &[usize],
         }
         blocks.split(&mut work);
         while block < blocks.set_count {
-            for at in blocks.first[block]..blocks.past[block] {
-                let state = blocks.elements[at];
-                for position in offset[state]..offset[state + 1] {
-                    cords.mark(&mut work, adjacent[position]);
+            for &state in &blocks.elements[blocks.first[block]..blocks.past[block]] {
+                for &neighbour in &adjacent[offset[state]..offset[state + 1]] {
+                    cords.mark(&mut work, neighbour);
                 }
             }
             cords.split(&mut work);

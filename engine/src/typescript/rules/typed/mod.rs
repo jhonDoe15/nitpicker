@@ -1,12 +1,14 @@
 //! Rules that ask the compiler about types. They run one file after another against one session of the
-//! compiler's API server, opened for the project's tsconfig; a file outside that program is left to the
-//! ESLint-plugin rule, which the caller learns from a `!types` row.
+//! compiler's API server, opened for the project's tsconfig; a file outside that program gets a
+//! `!types` row, and the rules of `TYPES_IF_AVAILABLE` answer there from names, imports and syntax.
 pub mod callbacks;
 pub mod caller_objects;
 pub mod contracts;
+pub mod deferred;
 pub mod effects;
 pub mod handles;
 pub mod immutability;
+pub mod items;
 pub mod lookups;
 pub mod numbers;
 pub mod offsets;
@@ -23,6 +25,7 @@ pub mod time;
 pub mod types;
 pub mod unions;
 pub mod unknown;
+pub mod values;
 pub mod versions;
 
 use super::Rule;
@@ -201,7 +204,28 @@ pub const TYPED: &[(&str, Rule)] = &[
 ];
 
 /// The typed rules that also answer without types, every type unknown, on a file outside the TypeScript project.
-pub const TYPES_IF_AVAILABLE: [&str; 2] = ["simpler-boolean-logic", "shorter-boolean-logic"];
+pub const TYPES_IF_AVAILABLE: [&str; 20] = [
+    "no-accumulator-concat",
+    "no-array-spread-arguments",
+    "no-dropped-delegate-result",
+    "no-dual-write",
+    "no-io-in-loop",
+    "no-known-value-widening",
+    "no-loaded-rows-saved-back",
+    "no-local-time-zone",
+    "no-lookup-per-element",
+    "no-query-per-parent",
+    "no-remote-call-in-transaction",
+    "no-remote-call-under-lock",
+    "no-retry-without-idempotency",
+    "no-service-locator",
+    "no-stale-retry-after-conflict",
+    "no-unisolated-job-loop",
+    "no-unknown-in-domain",
+    "no-whole-rows-for-one-value",
+    "shorter-boolean-logic",
+    "simpler-boolean-logic",
+];
 
 /// The parts of untyped rules that need types: they add findings where the compiler answers, and a file it does not
 /// answer for keeps the findings of the untyped part.

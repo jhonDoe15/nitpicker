@@ -114,7 +114,7 @@ const held = run(
   '  }',
 );
 
-project.tester.run('typeorm lookups in JavaScript carry no types', ioInLoop, {
+project.tester.run('no-io-in-loop: typeorm lookups in JavaScript carry no types', ioInLoop, {
   valid: [],
   invalid: [
     {
@@ -124,7 +124,7 @@ project.tester.run('typeorm lookups in JavaScript carry no types', ioInLoop, {
   ],
 });
 
-project.tester.run('batched suggestions in JavaScript carry no types', ioInLoop, {
+project.tester.run('no-io-in-loop: batched suggestions in JavaScript carry no types', ioInLoop, {
   valid: [],
   invalid: [
     {

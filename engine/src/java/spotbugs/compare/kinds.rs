@@ -85,7 +85,7 @@ pub const STRINGS: &str = "ES_COMPARING_STRINGS_WITH_EQ";
 pub const PARAMETER: &str = "ES_COMPARING_PARAMETER_STRING_WITH_EQ";
 
 /// Whether a value of this type may be a `String`: `String` itself or one of its supertypes, a type variable too.
-pub fn holds_string(context: &Context, kind: &Option<Type>) -> bool {
+pub fn holds_string(context: &Context, kind: Option<&Type>) -> bool {
     match kind {
         Some(Type::Variable(_)) => true,
         Some(Type::Class(name, _)) => context.resolver.index.is_subtype(super::values::STRING, name),
@@ -93,6 +93,6 @@ pub fn holds_string(context: &Context, kind: &Option<Type>) -> bool {
     }
 }
 
-pub fn is_string(kind: &Option<Type>) -> bool {
+pub fn is_string(kind: Option<&Type>) -> bool {
     matches!(kind, Some(Type::Class(name, _)) if name == super::values::STRING)
 }

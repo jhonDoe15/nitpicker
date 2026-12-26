@@ -2,7 +2,12 @@
 //! data and object identities through one method and records its stores, calls, lambdas and returns.
 use super::super::super::bytecode::analysis::{Analysed, Frame, Interpreter};
 use super::super::super::bytecode::class::{ACC_STATIC, Method};
-use super::super::super::bytecode::code::opcodes::*;
+use super::super::super::bytecode::code::opcodes::{
+    ANEWARRAY, ARETURN, ATHROW, CHECKCAST, D2L, DADD, DALOAD, DCONST_0, DCONST_1, DDIV, DMUL, DNEG, DREM, DSUB, F2D,
+    F2L, GETFIELD, GETSTATIC, I2D, I2L, IALOAD, IF_ACMPNE, IF_ICMPEQ, IFEQ, IFLE, IFNONNULL, IFNULL, INVOKEINTERFACE,
+    INVOKESTATIC, INVOKEVIRTUAL, L2D, LADD, LALOAD, LAND, LCONST_0, LCONST_1, LDC, LDIV, LMUL, LNEG, LOR, LREM, LSHL,
+    LSHR, LSUB, LUSHR, LXOR, MONITORENTER, MONITOREXIT, NEW, NEWARRAY, PUTFIELD, PUTSTATIC, SALOAD, TABLESWITCH,
+};
 use super::super::super::bytecode::code::{Insn, Operand, TryCatch};
 use super::super::super::bytecode::descriptor;
 use super::super::super::bytecode::pool::Const;

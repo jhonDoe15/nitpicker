@@ -178,6 +178,6 @@ impl Access<'_> {
             return self.without_body(next) || self.through(next, true, depth + 1);
         }
         held && (self.own_field(body, body.receiver(at))
-            || self.is_this(body, body.receiver(at)) && self.through(next, true, depth + 1))
+            || Self::is_this(body, body.receiver(at)) && self.through(next, true, depth + 1))
     }
 }

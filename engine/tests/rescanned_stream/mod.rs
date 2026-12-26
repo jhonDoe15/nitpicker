@@ -1,4 +1,4 @@
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test target uses only some of these helpers")]
 
 #[path = "../project_check/mod.rs"]
 mod project_check;

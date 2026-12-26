@@ -181,7 +181,7 @@ pub fn dead_stores<'a>(context: &Context<'a>, class: Node<'a>) {
                     .compiled()
                     .anonymous_constructor(context.resolver, class)
                     .iter()
-                    .map(|ty| if slots::wide(ty) { 2 } else { 1 })
+                    .map(|ty| if slots::wide(ty.as_ref()) { 2 } else { 1 })
                     .sum(),
                 _ => u16::from(inner(class)),
             };

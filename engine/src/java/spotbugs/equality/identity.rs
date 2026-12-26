@@ -189,7 +189,7 @@ fn read_in<'a>(context: &Context<'a>, class: Node<'a>, name: &str) -> Option<Rea
             _ => {}
         }
     });
-    reading.fields = held(context, class, &members, name, names, &reading.compared);
+    reading.fields = held(context, class, &members, name, &names, &reading.compared);
     closed.then_some(reading)
 }
 
@@ -232,7 +232,7 @@ fn held<'a>(
     class: Node<'a>,
     members: &[Node<'a>],
     name: &str,
-    names: Vec<String>,
+    names: &[String],
     compared: &HashSet<String>,
 ) -> HashMap<String, Held> {
     let index = context.resolver.index;

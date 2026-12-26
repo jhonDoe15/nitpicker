@@ -194,7 +194,7 @@ impl Machine<'_, '_> {
                 let made = self
                     .kids_named(declarator, "ConstructorCall")
                     .first()
-                    .and_then(|call| self.class_name(self.node_type(*call)));
+                    .and_then(|call| Self::class_name(self.node_type(*call)));
                 let collection = |id: u32| {
                     self.node_type_is(id, "java.util.Collection", false)
                         || self.node_type_is(id, "java.util.Map", false)
@@ -257,8 +257,8 @@ impl Machine<'_, '_> {
             "ClassLiteral" => {
                 let named = self
                     .first_kid(lock)
-                    .and_then(|kind| self.class_name(self.node_type(kind)))?;
-                (Some(named) == self.class_name(self.node_type(owner))).then_some(Monitor::Class(owner))
+                    .and_then(|kind| Self::class_name(self.node_type(kind)))?;
+                (Some(named) == Self::class_name(self.node_type(owner))).then_some(Monitor::Class(owner))
             }
             "VariableAccess" => {
                 let name = self.text_of(lock, "Name")?;

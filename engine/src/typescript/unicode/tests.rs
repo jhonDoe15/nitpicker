@@ -1,6 +1,7 @@
 use super::{Property, is_letter_or_number};
 use regex::Regex;
 use std::collections::BTreeSet;
+use std::fmt::Write as _;
 
 fn runs(codes: &BTreeSet<u32>) -> String {
     let mut found: Vec<(u32, u32)> = Vec::new();
@@ -58,10 +59,10 @@ fn write_properties() {
     let kept: BTreeSet<&str> = overlays.iter().map(|(key, _, _)| *key).collect();
     let mut out = String::new();
     for (spelling, key) in spellings.iter().filter(|(_, key)| kept.contains(key)) {
-        out.push_str(&format!("=\t{spelling}\t{key}\n"));
+        let _ = writeln!(out, "=\t{spelling}\t{key}");
     }
     for (key, kind, ranges) in &overlays {
-        out.push_str(&format!("{key}\t{kind}\t{ranges}\n"));
+        let _ = writeln!(out, "{key}\t{kind}\t{ranges}");
     }
     std::fs::write(
         concat!(env!("CARGO_MANIFEST_DIR"), "/src/typescript/unicode/properties.tsv"),

@@ -1,6 +1,12 @@
 //! ASM's `Frame`: the locals and the operand stack before an instruction, and the effect of each instruction on them.
 use super::{Analysed, Interpreter, Unanalyzable, Value};
-use crate::java::bytecode::code::opcodes::*;
+use crate::java::bytecode::code::opcodes::{
+    ACONST_NULL, ALOAD, ANEWARRAY, ARETURN, ARRAYLENGTH, ASTORE, ATHROW, CHECKCAST, DCMPG, DNEG, DREM, DUP, DUP_X1,
+    DUP_X2, DUP2, DUP2_X1, DUP2_X2, GETFIELD, GETSTATIC, GOTO, I2L, I2S, IADD, IALOAD, IASTORE, IF_ACMPNE, IF_ICMPEQ,
+    IFEQ, IFLE, IFNONNULL, IFNULL, IINC, ILOAD, INEG, INSTANCEOF, INVOKEDYNAMIC, INVOKESTATIC, INVOKEVIRTUAL, IRETURN,
+    ISHL, ISTORE, JSR, LCMP, LDC, LOOKUPSWITCH, LXOR, MONITORENTER, MONITOREXIT, MULTIANEWARRAY, NEW, NEWARRAY, NOP,
+    POP, POP2, PUTFIELD, PUTSTATIC, RET, RETURN, SALOAD, SASTORE, SWAP, TABLESWITCH,
+};
 use crate::java::bytecode::code::{Insn, Operand};
 use crate::java::bytecode::descriptor;
 

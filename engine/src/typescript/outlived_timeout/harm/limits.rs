@@ -31,14 +31,12 @@ impl<'w> Case<'_, 'w> {
         self.has_limit(site.argument(0), &["query_timeout"])
             || self.has_limit(options, &["statement_timeout", "query_timeout"])
             || self.is_in_options(options)
-            || self
-                .made_elsewhere(thing.made, site)
-                .is_some_and(|helper| self.sets_limit(helper, None))
+            || Self::made_elsewhere(thing.made, site).is_some_and(|helper| self.sets_limit(helper, None))
             || pool.is_some_and(|pool| self.greets_with_limit(pool.made))
     }
 
     /// The helper that takes the connection from the pool.
-    fn made_elsewhere(&self, made: At<'w>, site: At<'w>) -> Option<At<'w>> {
+    fn made_elsewhere(made: At<'w>, site: At<'w>) -> Option<At<'w>> {
         made.function().filter(|maker| site.function() != Some(*maker))
     }
 

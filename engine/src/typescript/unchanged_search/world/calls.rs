@@ -315,7 +315,7 @@ impl World {
             return false;
         }
         let owner = self.type_of(module, object);
-        self.holds_values(&owner.written, name)
+        Self::holds_values(&owner.written, name)
     }
 
     /// The object is what a function of an installed package gives, so its methods may be the package's own.
@@ -329,12 +329,12 @@ impl World {
         }
     }
 
-    fn holds_values(&self, written: &Type, name: &str) -> bool {
+    fn holds_values(written: &Type, name: &str) -> bool {
         match written {
             Type::Shape { members, .. } => members.iter().all(|(known, _)| known != name),
             Type::Named(known, _) => HOLDERS.contains(&known.as_str()),
             Type::Instance(_) | Type::Function(_) => false,
-            Type::Union(parts) => parts.iter().all(|part| self.holds_values(part, name)),
+            Type::Union(parts) => parts.iter().all(|part| Self::holds_values(part, name)),
             _ => true,
         }
     }

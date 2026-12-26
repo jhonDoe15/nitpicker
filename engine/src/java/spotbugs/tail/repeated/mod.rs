@@ -70,7 +70,7 @@ fn key(context: &Context, term: Node, allow_prefix: bool) -> Option<String> {
                 pending.push(target);
             }
             "assignment_expression" | "update_expression" | "object_creation_expression" => return None,
-            "line_comment" | "block_comment" => continue,
+            "line_comment" | "block_comment" => {}
             "field_access" if node.child_by_field_name("object")?.kind() == "this" => {
                 let field = node.child_by_field_name("field")?;
                 if matches!(

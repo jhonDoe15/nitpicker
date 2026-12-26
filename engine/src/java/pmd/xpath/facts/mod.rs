@@ -192,7 +192,7 @@ impl Machine<'_, '_> {
         id + 1..=self.tree.last[id as usize]
     }
 
-    fn class_name(&self, kind: Option<Type>) -> Option<String> {
+    fn class_name(kind: Option<Type>) -> Option<String> {
         match kind {
             Some(Type::Class(name, _)) => Some(name),
             _ => None,
@@ -201,8 +201,7 @@ impl Machine<'_, '_> {
 
     /// An annotation's full name with the annotations its type carries, two levels deep.
     fn annotation_names(&self, annotation: u32) -> Vec<String> {
-        self.class_name(self.node_type(annotation))
-            .map_or_else(Vec::new, |name| self.with_carried(name))
+        Self::class_name(self.node_type(annotation)).map_or_else(Vec::new, |name| self.with_carried(name))
     }
 
     fn with_carried(&self, name: String) -> Vec<String> {
@@ -252,7 +251,7 @@ impl Machine<'_, '_> {
             .flat_map(|annotation| self.below(annotation).collect::<Vec<_>>())
             .filter(|node| self.name(*node) == "ClassLiteral")
             .filter_map(|literal| self.tree.nodes[literal as usize].children.first().copied())
-            .filter_map(|kind| self.class_name(self.node_type(kind)))
+            .filter_map(|kind| Self::class_name(self.node_type(kind)))
             .collect();
         if !listed.is_empty() {
             return listed;
@@ -260,7 +259,7 @@ impl Machine<'_, '_> {
         self.kids_named(method, "FormalParameters")
             .into_iter()
             .flat_map(|parameters| self.kids_named(parameters, "FormalParameter"))
-            .filter_map(|parameter| self.class_name(self.node_type(parameter)))
+            .filter_map(|parameter| Self::class_name(self.node_type(parameter)))
             .collect()
     }
 
@@ -384,7 +383,7 @@ impl Machine<'_, '_> {
         } else {
             self.text_of(owner, "SimpleName")
         };
-        match (self.class_name(self.node_type(receiver)), simple) {
+        match (Self::class_name(self.node_type(receiver)), simple) {
             (Some(kind), Some(simple)) => kind.rsplit(['.', '$']).next() == Some(&*simple),
             _ => matches!(
                 self.name(receiver),

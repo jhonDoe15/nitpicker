@@ -6,6 +6,7 @@ use super::fixes::Fix;
 use super::junit_tests::is_test_case;
 use crate::engine::source::{named_children, walk};
 use std::collections::HashSet;
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 /// `SuggestedFixes.VariableNamer`: the names seen from the method, and each name it hands out.
@@ -124,7 +125,7 @@ pub fn try_fail_to_assert_throws(
             .filter(|part| part.kind() == "resource")
             .map(|part| context.text(part))
             .collect();
-        prefix.push_str(&format!("try ({}) {{\n", listed.join("\n")));
+        let _ = writeln!(prefix, "try ({}) {{", listed.join("\n"));
         suffix = "\n}";
     }
     for statement in hoisted {
@@ -137,12 +138,13 @@ pub fn try_fail_to_assert_throws(
         if new_name != name {
             fix = rename(context, body, name, &new_name, fix);
         }
-        prefix.push_str(&format!("var {new_name} = "));
+        let _ = write!(prefix, "var {new_name} = ");
     }
-    prefix.push_str(&format!(
+    let _ = write!(
+        prefix,
         "assertThrows({}.class, () -> ",
         context.text(catch_type(parameter)?)
-    ));
+    );
     let mut target = last.node;
     if target.kind() == "expression_statement" {
         target = target.named_child(0)?;

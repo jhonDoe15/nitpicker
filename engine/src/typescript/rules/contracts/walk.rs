@@ -58,7 +58,7 @@ pub fn find_in_type<Hit>(
         }
         seen.insert(kind.id);
         if let Some(hit) = matcher(types, &kind) {
-            found.push(hit)
+            found.push(hit);
         } else {
             let parts = parts_of(types, &kind);
             pending.extend(parts.into_iter().map(|part| (part, depth + 1)));

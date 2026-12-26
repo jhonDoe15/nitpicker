@@ -112,6 +112,8 @@ pub fn repeated(flow: &Flow) -> Vec<Repeated> {
     // Whoever makes the outer call once also makes the calls in its arguments once.
     let inside = |id: Id| judge.code.above(id).any(|above| found.contains_key(&above));
     let covered: Vec<Id> = found.keys().copied().filter(|id| inside(*id)).collect();
-    covered.iter().for_each(|id| drop(found.remove(id)));
+    for id in &covered {
+        drop(found.remove(id));
+    }
     found.into_values().collect()
 }

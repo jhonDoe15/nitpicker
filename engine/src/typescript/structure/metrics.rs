@@ -4,7 +4,7 @@ use super::shape::Shape;
 use super::{ClassEntry, FunctionEntry};
 use crate::engine::CONTROL_NESTING_LIMIT;
 use oxc_ast::AstKind;
-use oxc_ast::ast::*;
+use oxc_ast::ast::{Class, ClassElement, ClassType, ExportDefaultDeclarationKind};
 use oxc_span::{GetSpan, Span};
 use std::collections::HashMap;
 

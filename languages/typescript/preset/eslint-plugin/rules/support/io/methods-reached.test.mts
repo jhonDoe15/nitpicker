@@ -23,7 +23,7 @@ function reached(methods: string) {
 const HEADER = "import { loadRow } from './store';\ndeclare const unknown: any;\nlet id = 'a';\n";
 const { tester, typed } = typedIoProject('io-methods-reached', IO_STORE, IO_FILES);
 
-tester.run('methods reached with types', probe, {
+tester.runWithoutEngine('methods reached with types', probe, {
   valid: [],
   invalid: [
     { ...typed(`${HEADER}loadRow(id);`), ...reached('query') },
@@ -33,7 +33,7 @@ tester.run('methods reached with types', probe, {
   ],
 });
 
-typescriptRuleTester().run('methods reached without types', probe, {
+typescriptRuleTester().runWithoutEngine('methods reached without types', probe, {
   valid: [],
   invalid: [{ code: 'loadRow(id);', ...reached('') }],
 });

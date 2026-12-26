@@ -102,15 +102,14 @@ describe('fixReplay when the engine fails', () => {
 });
 
 describe('which fixable rules a fix run keeps in JavaScript', () => {
-  it('keeps code fixes the engine lacks and replays rules that only suggest', () => {
+  it('keeps the fixes of other plugins and replays our own rules', () => {
     const inJavaScript = fixesInJavaScript([]);
 
     expect([
-      inJavaScript('nitpicker/no-wasted-collection-step', 'code'),
+      inJavaScript('no-useless-escape', 'code'),
       inJavaScript('nitpicker/no-comments', 'code'),
-      inJavaScript('nitpicker/unbounded-fan-out', 'suggestions'),
       inJavaScript('nitpicker/require-http-timeout', 'suggestions'),
-    ]).toEqual([true, false, false, false]);
+    ]).toEqual([true, false, false]);
   });
 
   it('keeps the suggestions a plain fix run applies on its own', () => {
@@ -118,13 +117,12 @@ describe('which fixable rules a fix run keeps in JavaScript', () => {
   });
 
   it('keeps only the selected rules when the run fixes chosen rules', () => {
-    const inJavaScript = fixesInJavaScript(['nitpicker/unbounded-fan-out']);
+    const inJavaScript = fixesInJavaScript(['prefer-const']);
 
     expect([
-      inJavaScript('nitpicker/unbounded-fan-out', 'suggestions'),
-      inJavaScript('nitpicker/no-wasted-collection-step', 'code'),
+      inJavaScript('prefer-const', 'code'),
       inJavaScript('no-useless-escape', 'suggestions'),
-    ]).toEqual([true, false, false]);
+    ]).toEqual([true, false]);
   });
 
   it('replays a selected rule whose fixes are on the engine', () => {

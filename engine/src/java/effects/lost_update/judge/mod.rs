@@ -152,7 +152,7 @@ impl Walk<'_> {
         Some(self.read_field(object, &id, self.now)).filter(|id| id.ways().iter().any(Value::is_key))
     }
 
-    pub fn judge_query(&mut self, query: Query) {
+    pub fn judge_query(&mut self, query: &Query) {
         if !names::counted(&query.shown) || names::one_writer(&query.table) || self.guarded() {
             return;
         }
@@ -161,7 +161,7 @@ impl Walk<'_> {
         let target = Target {
             object: None,
             entity,
-            query: Some(&query),
+            query: Some(query),
             library,
             field,
             column,

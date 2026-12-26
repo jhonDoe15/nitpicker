@@ -110,7 +110,7 @@ impl JobLoops<'_> {
         if self.isolation.isolated(at, index) || swallowed {
             return false;
         }
-        let path = kinds.get(kind).map(|path| (**path).clone()).unwrap_or_default();
+        let path = kinds.get(kind).map_or_default(|path| (**path).clone());
         let detail = format!("{}|{}", entry.name(), path.join(">"));
         let extra = vec![("job", job.into()), ("kind", kind.into()), ("path", path.into())];
         report.add(RULE, at, index, detail, extra);

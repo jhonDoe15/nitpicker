@@ -36,7 +36,7 @@ fn effects(view: CallView<At>, effects: Effects, guessed: bool) -> Resolved {
     }
 }
 
-fn targets(view: CallView<At>, targets: Vec<At>) -> Resolved {
+fn targets(view: CallView<At>, targets: &[At]) -> Resolved {
     Resolved {
         view,
         effects: None,
@@ -138,7 +138,7 @@ fn project_call(
     if found.is_empty() {
         named_effects(types, call, view)
     } else {
-        targets(view, found)
+        targets(view, &found)
     }
 }
 
@@ -158,7 +158,7 @@ pub fn resolve_call(types: &mut Types, index: &mut dyn FnMut(&mut Types) -> Rc<I
     };
     let package = declaration_package(types, &declaration);
     if let Some(function) = function_like(&declaration).filter(|_| package.is_none()) {
-        return Some(targets(view, vec![function]));
+        return Some(targets(view, &[function]));
     }
     if package.as_deref() == Some("lib")
         && container_name(&declaration).is_some_and(|owner| PLAIN_VALUES.contains(&owner.as_str()))

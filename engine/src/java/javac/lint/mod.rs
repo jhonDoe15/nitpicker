@@ -158,11 +158,11 @@ impl Lint<'_> {
         if self.user_outermost_is(user, owner) {
             return;
         }
-        self.warn(line, user, removal, symbol, location);
+        self.warn(line, user, removal, &symbol, &location);
     }
 
     /// Reports a deprecated symbol as javac words it.
-    pub fn warn(&self, line: usize, user: Node, removal: bool, symbol: String, location: String) {
+    pub fn warn(&self, line: usize, user: Node, removal: bool, symbol: &str, location: &str) {
         if removal {
             self.report(
                 line,

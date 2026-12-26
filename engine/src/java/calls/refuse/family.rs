@@ -136,7 +136,9 @@ impl Families {
             let asynchronous = family.members.iter().any(|at| functions[*at].asynchronous);
             let head = &mut functions[family.head];
             if asynchronous {
-                calls.iter_mut().for_each(|call| call.catch = None);
+                for call in &mut calls {
+                    call.catch = None;
+                }
             }
             head.asynchronous = asynchronous;
             head.calls = calls;

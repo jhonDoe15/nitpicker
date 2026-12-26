@@ -141,7 +141,7 @@ impl<'c, 'a> Walk<'c, 'a> {
                     let declared = node
                         .child_by_field_name("type")
                         .and_then(|kind| self.context.resolver.type_node(kind));
-                    self.convert(value, &declared);
+                    self.convert(value, declared.as_ref());
                     let name = declarator
                         .child_by_field_name("name")
                         .map_or_default(|name| self.context.text(name).to_string());
@@ -198,9 +198,9 @@ impl<'c, 'a> Walk<'c, 'a> {
                 self.statement(field("body")?, Some(state))
             }
             "return_statement" | "throw_statement" | "yield_statement" => {
-                named_children(node)
-                    .into_iter()
-                    .for_each(|part| drop(self.expression(part, &mut state)));
+                for part in named_children(node) {
+                    drop(self.expression(part, &mut state));
+                }
                 if node.kind() == "yield_statement" {
                     self.leave(None, true, state);
                 }
@@ -211,7 +211,7 @@ impl<'c, 'a> Walk<'c, 'a> {
                     .into_iter()
                     .find(|part| part.kind() == "identifier")
                     .map(|part| self.context.text(part).to_string());
-                self.leave(label, false, state);
+                self.leave(label.as_deref(), false, state);
                 None
             }
             "continue_statement" => {
@@ -234,9 +234,9 @@ impl<'c, 'a> Walk<'c, 'a> {
                 None
             }
             "assert_statement" => {
-                named_children(node)
-                    .into_iter()
-                    .for_each(|part| drop(self.expression(part, &mut state)));
+                for part in named_children(node) {
+                    drop(self.expression(part, &mut state));
+                }
                 self.called();
                 Some(state)
             }
@@ -256,8 +256,8 @@ impl<'c, 'a> Walk<'c, 'a> {
         }
     }
 
-    fn leave(&mut self, label: Option<String>, from_switch: bool, state: State) {
-        let target = self.targets.iter_mut().rev().find(|target| match &label {
+    fn leave(&mut self, label: Option<&str>, from_switch: bool, state: State) {
+        let target = self.targets.iter_mut().rev().find(|target| match label {
             Some(label) => target.label.as_deref() == Some(label),
             None => target.breakable && (!from_switch || target.label.as_deref() == Some("switch")),
         });
@@ -330,7 +330,9 @@ impl<'c, 'a> Walk<'c, 'a> {
             self.invoked(calls);
         }
         if self.mode != Mode::Assign {
-            stores.iter().for_each(|field| self.stored(field));
+            for field in &stores {
+                self.stored(field);
+            }
         }
         for name in changed {
             if let std::collections::hash_map::Entry::Occupied(mut e) = state.locals.entry(name) {

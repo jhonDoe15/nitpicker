@@ -90,7 +90,7 @@ fn reach(method: Node) -> Reach {
 
 impl Shapes<'_> {
     fn built<'t>(&self, method: Node<'t>) -> Option<Node<'t>> {
-        let statements = children(self.field(method, "body")?);
+        let statements = children(Self::field(method, "body")?);
         let (last, before) = statements.split_last()?;
         let returned = children(*last)
             .first()
@@ -100,14 +100,10 @@ impl Shapes<'_> {
         let Some((first, rest)) = before.split_first() else {
             return Some(returned);
         };
-        let declarator = self
-            .field(*first, "declarator")
-            .filter(|_| first.kind() == "local_variable_declaration")?;
-        let variable = self.text(self.field(declarator, "name")?);
-        let created = self
-            .field(declarator, "value")
-            .filter(|held| held.kind() == "object_creation_expression")?;
-        let empty = self.field(created, "arguments")?.named_child_count() == 0;
+        let declarator = Self::field(*first, "declarator").filter(|_| first.kind() == "local_variable_declaration")?;
+        let variable = self.text(Self::field(declarator, "name")?);
+        let created = Self::field(declarator, "value").filter(|held| held.kind() == "object_creation_expression")?;
+        let empty = Self::field(created, "arguments")?.named_child_count() == 0;
         let only = rest.iter().all(|statement| {
             let call = children(*statement)
                 .first()
@@ -115,20 +111,15 @@ impl Shapes<'_> {
                 .filter(|held| held.kind() == "method_invocation");
             statement.kind() == "expression_statement"
                 && call.is_some_and(|held| {
-                    let object = self
-                        .field(held, "object")
-                        .is_some_and(|object| self.text(object) == variable);
-                    object
-                        && self
-                            .field(held, "name")
-                            .is_some_and(|name| self.text(name).starts_with("set"))
+                    let object = Self::field(held, "object").is_some_and(|object| self.text(object) == variable);
+                    object && Self::field(held, "name").is_some_and(|name| self.text(name).starts_with("set"))
                 })
         });
         (empty && only && self.text(returned) == variable).then_some(created)
     }
 
     fn plain(&self, method: Node) -> bool {
-        let generic = self.field(method, "type_parameters").is_some();
+        let generic = Self::field(method, "type_parameters").is_some();
         let marked = annotation_names(&self.unit.file, method)
             .iter()
             .any(|name| !HARMLESS.contains(&simple_name(name)));
@@ -144,8 +135,8 @@ impl Shapes<'_> {
         }
         let inherits = types_around(method).first().is_some_and(|held| {
             held.kind() == "interface_declaration"
-                || self.field(*held, "superclass").is_some()
-                || self.field(*held, "interfaces").is_some()
+                || Self::field(*held, "superclass").is_some()
+                || Self::field(*held, "interfaces").is_some()
         });
         inherits && !has_modifier(method, "static") && !has_modifier(method, "private")
     }
@@ -162,12 +153,12 @@ impl Shapes<'_> {
         if node.kind() != "method_declaration" || !self.plain(node) {
             return None;
         }
-        let parameters = children(self.field(node, "parameters")?);
+        let parameters = children(Self::field(node, "parameters")?);
         let [parameter] = parameters[..] else { return None };
-        let parameter = self.text(self.field(parameter, "name")?).to_string();
+        let parameter = self.text(Self::field(parameter, "name")?).to_string();
         let construction = self.construction(self.built(node)?)?;
         let source = construction.roots.get(&parameter)?.clone();
-        let Type::Class(returns, _) = self.resolver.type_node(self.field(node, "type")?)? else {
+        let Type::Class(returns, _) = self.resolver.type_node(Self::field(node, "type")?)? else {
             return None;
         };
         let mut writes = BTreeMap::new();

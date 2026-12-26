@@ -220,9 +220,9 @@ impl Collector<'_> {
                 continue;
             };
             if self.is_namespace(&name) {
-                self.add_opaque(&name)
+                self.add_opaque(&name);
             } else {
-                self.add_ref(&name, name.clone())
+                self.add_ref(&name, name.clone());
             }
             if let BindingPattern::BindingIdentifier(left) = &assigned.left {
                 self.aliases

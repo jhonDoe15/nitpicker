@@ -132,7 +132,9 @@ impl<'a> Queries<'a> {
                 .for_each(|node| add(fetched, node.clone()));
         }
         for text in annotations::strings(method.annotation(QUERY), "value") {
-            join_fetched(&text).into_iter().for_each(|name| add(fetched, name));
+            for name in join_fetched(&text) {
+                add(fetched, name);
+            }
         }
     }
 

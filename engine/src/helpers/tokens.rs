@@ -1,5 +1,6 @@
 use super::{Source, names};
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::fmt::Write as _;
 
 #[derive(Debug, PartialEq)]
 pub enum Token<'a> {
@@ -136,7 +137,7 @@ pub fn body(scope: &Scope, text: &str) -> Body {
                 } else if bound.contains(*name) {
                     let next = numbers.len();
                     let number = *numbers.entry(name).or_insert(next);
-                    key.push_str(&format!("${number}"));
+                    let _ = write!(key, "${number}");
                 } else if rust && verbatim(inner, at) {
                     key.push_str(name);
                 } else if let Some(origin) = names::origin(source, fallback.as_deref(), name) {

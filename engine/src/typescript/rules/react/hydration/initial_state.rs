@@ -121,9 +121,8 @@ pub fn browser_initial_value<'s>(browser: &Browser<'_, '_, 's>, call: Node<'s>) 
     }
     .unwrap_or_default();
     let initializer = call.list("arguments").first().copied().flatten()?;
-    let candidate = (hook == "useState" || hook == LAZY_ONLY)
-        && !(hook == LAZY_ONLY && !is_function(initializer))
-        && in_component_render(call);
+    let candidate =
+        (hook == "useState" || (hook == LAZY_ONLY && is_function(initializer))) && in_component_render(call);
     let binding = state_binding(call, &hook).filter(|_| candidate)?;
     if !deciding_parts(initializer)
         .into_iter()

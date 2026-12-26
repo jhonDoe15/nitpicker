@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { counterexample, decide } from '../decide.mts';
+import { counterexampleSync, decideSync } from '../sync/decide-sync.mts';
 import { term } from '../terms.mts';
 import { and, binary, name, not, or } from '../test-support/build.mts';
 import {
@@ -26,8 +26,8 @@ function long(value: number | string): Term {
   return constant(value, 'long');
 }
 
-async function holds(claim: Term): Promise<string> {
-  return decide([], claim);
+function holds(claim: Term): string {
+  return decideSync([], claim);
 }
 
 describe('int arithmetic follows Java', () => {
@@ -50,8 +50,8 @@ describe('int arithmetic follows Java', () => {
     ['5 | 3 is 7', equal(arithmetic('|', int(5), int(3)), int(7))],
     ['5 ^ 3 is 6', equal(arithmetic('^', int(5), int(3)), int(6))],
     ['~5 is -6', equal(negated(int(5), 'int', '~'), int(-6))],
-  ])('%s', async (_name, claim) => {
-    await expect(holds(claim)).resolves.toBe('true');
+  ])('%s', (_name, claim) => {
+    expect(holds(claim)).toBe('true');
   });
 
   it.each([
@@ -64,8 +64,8 @@ describe('int arithmetic follows Java', () => {
     ['-16 >> 2 is -4', arithmetic('>>', int(-16), int(2)), int(-4)],
     ['-16 >> 34 is -4', arithmetic('>>', int(-16), int(34)), int(-4)],
     ['-1 >>> 31 is 1', arithmetic('>>>', int(-1), int(31)), int(1)],
-  ])('shifts: %s', async (_name, shifted, expected) => {
-    await expect(holds(equal(shifted, expected))).resolves.toBe('true');
+  ])('shifts: %s', (_name, shifted, expected) => {
+    expect(holds(equal(shifted, expected))).toBe('true');
   });
 });
 
@@ -92,8 +92,8 @@ describe('long arithmetic follows Java', () => {
       'an int shifted by a long count masks it by 31',
       equal(arithmetic('<<', int(1), long(33)), int(2)),
     ],
-  ])('%s', async (_name, claim) => {
-    await expect(holds(claim)).resolves.toBe('true');
+  ])('%s', (_name, claim) => {
+    expect(holds(claim)).toBe('true');
   });
 });
 
@@ -112,23 +112,23 @@ describe('narrow types are promoted to int and casts wrap', () => {
       '(byte) 128 + (byte) 128 is -256',
       equal(arithmetic('+', cast(int(128), 'byte'), cast(int(128), 'byte')), int(-256)),
     ],
-  ])('%s', async (_name, claim) => {
-    await expect(holds(claim)).resolves.toBe('true');
+  ])('%s', (_name, claim) => {
+    expect(holds(claim)).toBe('true');
   });
 
-  it('adds byte values as int without wrapping', async () => {
+  it('adds byte values as int without wrapping', () => {
     const claim = binary('>', arithmetic('+', byteValue, int(1)), int(0));
     const facts = [equal(byteValue, int(127))];
 
-    await expect(decide(facts, claim)).resolves.toBe('true');
-    await expect(decide([], claim)).resolves.toBe('open');
+    expect(decideSync(facts, claim)).toBe('true');
+    expect(decideSync([], claim)).toBe('open');
   });
 
-  it('keeps a char unsigned and a short signed', async () => {
-    await expect(decide([], binary('>=', charValue, int(0)))).resolves.toBe('true');
-    await expect(decide([], binary('>=', shortValue, int(0)))).resolves.toBe('open');
-    await expect(decide([], binary('<=', charValue, int(65535)))).resolves.toBe('true');
-    await expect(decide([], binary('<=', byteValue, int(127)))).resolves.toBe('true');
+  it('keeps a char unsigned and a short signed', () => {
+    expect(decideSync([], binary('>=', charValue, int(0)))).toBe('true');
+    expect(decideSync([], binary('>=', shortValue, int(0)))).toBe('open');
+    expect(decideSync([], binary('<=', charValue, int(65535)))).toBe('true');
+    expect(decideSync([], binary('<=', byteValue, int(127)))).toBe('true');
   });
 });
 
@@ -136,35 +136,29 @@ describe('deciding conditions that contain arithmetic', () => {
   const n = variable('n');
   const guard = and(binary('>', n, int(0)), binary('<', n, int(100)));
 
-  it('proves a sum that cannot overflow in its guarded range', async () => {
-    await expect(decide([guard], binary('>', arithmetic('+', n, int(1)), int(0)))).resolves.toBe(
-      'true',
-    );
+  it('proves a sum that cannot overflow in its guarded range', () => {
+    expect(decideSync([guard], binary('>', arithmetic('+', n, int(1)), int(0)))).toBe('true');
   });
 
-  it('leaves the sum open when the range reaches MAX_VALUE', async () => {
+  it('leaves the sum open when the range reaches MAX_VALUE', () => {
     const wide = binary('>', n, int(0));
 
-    await expect(decide([wide], binary('>', arithmetic('+', n, int(1)), int(0)))).resolves.toBe(
-      'open',
-    );
+    expect(decideSync([wide], binary('>', arithmetic('+', n, int(1)), int(0)))).toBe('open');
   });
 
-  it('decides a long product that cannot overflow in its guarded range', async () => {
+  it('decides a long product that cannot overflow in its guarded range', () => {
     const big = variable('big', 'long');
     const range = and(binary('>', big, long(0)), binary('<', big, long(1000000)));
     const query = binary('<', arithmetic('*', big, big, 'long'), long(1000000000000));
 
-    await expect(decide([range], query)).resolves.toBe('true');
+    expect(decideSync([range], query)).toBe('true');
   });
 
-  it('knows that x % 2 is -1 or 0 or 1 and never 2', async () => {
+  it('knows that x % 2 is -1 or 0 or 1 and never 2', () => {
     const remainder = arithmetic('%', variable('x'), int(2));
 
-    await expect(holds(or(equal(remainder, int(2)), binary('<', remainder, int(2))))).resolves.toBe(
-      'true',
-    );
-    await expect(holds(not(equal(remainder, int(2))))).resolves.toBe('true');
+    expect(holds(or(equal(remainder, int(2)), binary('<', remainder, int(2))))).toBe('true');
+    expect(holds(not(equal(remainder, int(2))))).toBe('true');
   });
 });
 
@@ -177,35 +171,35 @@ describe('unsigned values and mixed operands', () => {
     signed: true,
   });
 
-  it('divides and compares unsigned operands without a sign', async () => {
+  it('divides and compares unsigned operands without a sign', () => {
     const quotient = arithmetic('/', big, constant(2, 'char'), 'char');
     const rest = arithmetic('%', big, constant(2, 'char'), 'char');
 
-    await expect(holds(binary('<=', quotient, int(32767)))).resolves.toBe('true');
-    await expect(holds(binary('<', rest, int(2)))).resolves.toBe('true');
-    await expect(holds(binary('>=', big, constant(0, 'char')))).resolves.toBe('true');
-    await expect(holds(binary('<', big, small))).resolves.toBe('open');
+    expect(holds(binary('<=', quotient, int(32767)))).toBe('true');
+    expect(holds(binary('<', rest, int(2)))).toBe('true');
+    expect(holds(binary('>=', big, constant(0, 'char')))).toBe('true');
+    expect(holds(binary('<', big, small))).toBe('open');
   });
 
-  it('leaves a unary plus unchanged', async () => {
-    await expect(holds(equal(negated(int(5), 'int', '+'), int(5)))).resolves.toBe('true');
+  it('leaves a unary plus unchanged', () => {
+    expect(holds(equal(negated(int(5), 'int', '+'), int(5)))).toBe('true');
   });
 
-  it('decides a choice between two fixed-width values', async () => {
-    await expect(holds(binary('<=', choice(int(1), int(2)), int(2)))).resolves.toBe('true');
-    await expect(holds(equal(choice(int(1), int(2)), int(1)))).resolves.toBe('open');
+  it('decides a choice between two fixed-width values', () => {
+    expect(holds(binary('<=', choice(int(1), int(2)), int(2)))).toBe('true');
+    expect(holds(equal(choice(int(1), int(2)), int(1)))).toBe('open');
   });
 
-  it('treats a choice with a branch without a width as unknown', async () => {
+  it('treats a choice with a branch without a width as unknown', () => {
     const claim = binary('<=', choice(int(1), name('p')), int(2));
     const sum = arithmetic('+', int(1), name('p'));
 
-    await expect(holds(claim)).resolves.toBe('open');
-    await expect(holds(equal(sum, int(3)))).resolves.toBe('open');
+    expect(holds(claim)).toBe('open');
+    expect(holds(equal(sum, int(3)))).toBe('open');
   });
 
-  it('shows an unsigned counterexample without a sign', async () => {
-    const found = await counterexample(
+  it('shows an unsigned counterexample without a sign', () => {
+    const found = counterexampleSync(
       [equal(big, constant(65000, 'char'))],
       binary('<', big, int(5)),
     );
@@ -215,19 +209,19 @@ describe('unsigned values and mixed operands', () => {
 });
 
 describe('counterexamples for fixed-width values', () => {
-  it('names the inputs where a difference disagrees with the comparison', async () => {
+  it('names the inputs where a difference disagrees with the comparison', () => {
     const a = variable('a');
     const b = variable('b');
     const same = or(
       and(binary('>', arithmetic('-', a, b), int(0)), binary('>', a, b)),
       and(not(binary('>', arithmetic('-', a, b), int(0))), not(binary('>', a, b))),
     );
-    const found = await counterexample([], same, { nonZeroDivisors: true });
+    const found = counterexampleSync([], same, { nonZeroDivisors: true });
 
     expect(found).toMatch(/^name:"a" = -?\d+, name:"b" = -?\d+$/u);
   });
 
-  it('has none when the difference cannot overflow', async () => {
+  it('has none when the difference cannot overflow', () => {
     const a = variable('a');
     const b = variable('b');
     const small = and(
@@ -239,7 +233,7 @@ describe('counterexamples for fixed-width values', () => {
       and(not(binary('>', arithmetic('-', a, b), int(0))), not(binary('>', a, b))),
     );
 
-    await expect(counterexample([small], same)).resolves.toBeUndefined();
+    expect(counterexampleSync([small], same)).toBeUndefined();
   });
 });
 
@@ -248,14 +242,14 @@ describe('one name read at two widths', () => {
     ['a plain number and an int', name('x'), variable('x')],
     ['an int and a plain number', variable('x'), name('x')],
     ['an int and a long', variable('x'), variable('x', 'long')],
-  ])('is left open for %s', async (_name, left, right) => {
-    await expect(holds(equal(left, right))).resolves.toBe('open');
-    await expect(counterexample([], equal(left, right))).resolves.toBeUndefined();
+  ])('is left open for %s', (_name, left, right) => {
+    expect(holds(equal(left, right))).toBe('open');
+    expect(counterexampleSync([], equal(left, right))).toBeUndefined();
   });
 
-  it('still fails for another reason', async () => {
+  it('is left open for a fraction among whole numbers', () => {
     const claim = binary('>', name('x'), term('literal', '1.5'));
 
-    await expect(decide([], claim, { integers: true })).rejects.toThrow('invalid rational value');
+    expect(decideSync([], claim, { integers: true })).toBe('open');
   });
 });

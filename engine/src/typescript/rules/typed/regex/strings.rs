@@ -7,17 +7,9 @@ use crate::typescript::types::tables::type_flags;
 const RUNTIME_STRING: u32 = type_flags::STRING | type_flags::TEMPLATE_LITERAL;
 
 impl Types {
-    /// The members of a union, or the type alone.
-    pub(super) fn union_members(&mut self, kind: &Type) -> Vec<Type> {
-        if kind.flags & type_flags::UNION == 0 {
-            return vec![kind.clone()];
-        }
-        self.parts(kind).to_vec()
-    }
-
     pub fn members_at(&mut self, start: u32, end: u32) -> Option<Vec<Type>> {
         let kind = self.type_at(start, end)?;
-        Some(self.union_members(&kind))
+        Some(self.union_parts(&kind))
     }
 
     /// Whether the type at a node is a string type, or a union of string types.
@@ -37,7 +29,7 @@ impl Types {
         let kind = self.type_at(start, end)?;
         let kind = self.base_constraint(&kind).unwrap_or(kind);
         Some(
-            self.union_members(&kind)
+            self.union_parts(&kind)
                 .iter()
                 .any(|member| member.flags & RUNTIME_STRING != 0),
         )

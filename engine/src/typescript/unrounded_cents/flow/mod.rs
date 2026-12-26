@@ -188,7 +188,7 @@ impl<'n, 'b> Flow<'n, 'b> {
                     BinaryOperator::BitwiseOR | BinaryOperator::ShiftRight if is_left && is_zero(other) => {
                         self.cut(walk, above_id, Way::Down, above.span(), here);
                     }
-                    operator if operator.is_equality() && self.is_paid(other) => walk.add(Way::Compared, here),
+                    operator if operator.is_equality() && Self::is_paid(other) => walk.add(Way::Compared, here),
                     _ => {}
                 }
             }

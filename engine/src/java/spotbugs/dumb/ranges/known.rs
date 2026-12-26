@@ -137,7 +137,7 @@ impl<'c, 'a> Known<'c, 'a> {
     }
 
     /// One answer when every value agrees, worked out by `of`.
-    fn agreed<T: PartialEq>(&self, values: Vec<Given<'a>>, of: &dyn Fn(Node<'a>) -> Option<T>) -> Option<T> {
+    fn agreed<T: PartialEq>(values: Vec<Given<'a>>, of: &dyn Fn(Node<'a>) -> Option<T>) -> Option<T> {
         let mut answers = values.into_iter().map(|given| match given {
             Given::Value(value) => of(value),
             Given::Default | Given::Unknown => None,
@@ -217,7 +217,7 @@ impl<'c, 'a> Known<'c, 'a> {
         }
         let next = |value: Node<'a>| of(value, depth + 1);
         match node.kind() {
-            "identifier" if local(self.context, node) => self.agreed(self.held(node)?, &next),
+            "identifier" if local(self.context, node) => Self::agreed(self.held(node)?, &next),
             "identifier" | "field_access" => {
                 let given = self.given(node, wide)?;
                 if given.iter().any(|given| matches!(given, Given::Default)) {
@@ -228,7 +228,7 @@ impl<'c, 'a> Known<'c, 'a> {
                     let value = default?;
                     return rest.into_iter().all(|given| matches!(given, Given::Value(found) if of(found, depth + 1).as_ref() == Some(&value))).then_some(value);
                 }
-                self.agreed(given, &next)
+                Self::agreed(given, &next)
             }
             "ternary_expression" => {
                 let (Some(yes), Some(no)) = (

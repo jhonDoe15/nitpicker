@@ -2,6 +2,7 @@
 use crate::java::pmd::coded::ctx::Ctx;
 use crate::java::pmd::coded::message::written_type;
 use crate::java::pmd::coded::redundant::{Need, needs};
+use std::fmt::Write as _;
 
 const MAX_ARG_LENGTH: usize = 20;
 const LITERALS: &[&str] = &[
@@ -106,7 +107,7 @@ fn lambda_parameters(ctx: &Ctx, list: u32, out: &mut String) {
         })
         .collect();
     if let [one] = names.as_slice() {
-        out.push_str(one)
+        out.push_str(one);
     } else {
         out.push('(');
         out.push_str(&names.join(", "));
@@ -158,7 +159,7 @@ fn print(ctx: &Ctx, node: u32, out: &mut String) {
         "InfixExpression" => {
             if let (Some(left), Some(right)) = (ctx.nth(node, 0), ctx.nth(node, 1)) {
                 operand(ctx, left, node, out);
-                out.push_str(&format!(" {} ", ctx.text(node, "Operator")));
+                let _ = write!(out, " {} ", ctx.text(node, "Operator"));
                 operand(ctx, right, node, out);
             }
         }
@@ -217,6 +218,8 @@ fn print(ctx: &Ctx, node: u32, out: &mut String) {
             type_arguments(ctx, node, out);
             out.push_str(&ctx.method_name(node));
         }
-        _ => out.push_str(&format!("<<NOT_IMPLEMENTED: {name}>>")),
+        _ => {
+            let _ = write!(out, "<<NOT_IMPLEMENTED: {name}>>");
+        }
     }
 }

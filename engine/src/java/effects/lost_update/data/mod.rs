@@ -215,7 +215,7 @@ impl Walk<'_> {
                 limited,
                 at,
             };
-            self.judge_query(query);
+            self.judge_query(&query);
         }
         self.hold_the_row(&statement, keys);
     }

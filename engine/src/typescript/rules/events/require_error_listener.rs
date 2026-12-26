@@ -1,6 +1,5 @@
-//! `require-error-listener`, as it runs where the checker is not available: streams, sockets, child processes and
-//! clients need an `error` listener. The type-based parts of the JavaScript rule (emitter classes found by their
-//! type, helpers followed through their declarations) are left out.
+//! `require-error-listener`: streams, sockets, child processes and clients need an `error` listener. Classes that
+//! extend an emitter, and helpers that take care of one, are found where types are known.
 use super::emitter_creations::{is_emitter_creation, is_server_creation};
 use super::emitter_modules::{is_connection_event, is_listen_method};
 use super::error_handling::{Outcome, references_outcome};

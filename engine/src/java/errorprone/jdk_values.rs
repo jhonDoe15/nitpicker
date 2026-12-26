@@ -148,7 +148,7 @@ pub fn period(text: &[u16]) -> Option<String> {
     }
     at += 1;
     let mut groups: [Option<(usize, usize)>; 4] = [None; 4];
-    for (slot, letter) in [b'Y', b'M', b'W', b'D'].into_iter().enumerate() {
+    for (slot, letter) in b"YMWD".iter().copied().enumerate() {
         if let Some((start, end, next)) = number(text, at, letter) {
             groups[slot] = Some((start, end));
             at = next;
@@ -270,7 +270,8 @@ const HEX: &str = "NullPointerException: Cannot throw exception because the retu
 
 /// Error Prone rethrows the cause of the `NumberFormatException` that `fromHex` throws, which is null.
 pub fn hex(text: &[u16]) -> Option<String> {
-    let valid = text.len() % 2 == 0 && text.iter().all(|unit| *unit < 128 && (*unit as u8).is_ascii_hexdigit());
+    let valid =
+        text.len().is_multiple_of(2) && text.iter().all(|unit| *unit < 128 && (*unit as u8).is_ascii_hexdigit());
     (!valid).then(|| HEX.into())
 }
 

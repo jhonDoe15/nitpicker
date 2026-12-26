@@ -76,11 +76,11 @@ impl FileRule for BooleanFlagParameter {
             }
         }
         let mut seen = self.0.lock().expect("lock");
-        seen.flags.append(&mut here.flags);
-        seen.written.append(&mut here.written);
-        seen.computed.append(&mut here.computed);
-        seen.escaped.append(&mut here.escaped);
-        seen.imported.append(&mut here.imported);
+        seen.flags.extend(here.flags);
+        seen.written.extend(here.written);
+        seen.computed.extend(here.computed);
+        seen.escaped.extend(here.escaped);
+        seen.imported.extend(here.imported);
         for (name, count) in here.declared {
             *seen.declared.entry(name).or_default() += count;
         }

@@ -150,7 +150,7 @@ fn a_fixed_width_value_is_shown_in_its_own_sign() {
 
 #[test]
 fn real_numbers_print_as_the_javascript_solver_prints_them() {
-    let ratio = |top: i64, bottom: i64| Rational::new(BigInt::from(top), BigInt::from(bottom));
+    let ratio = |top: i64, bottom: i64| Rational::new(&BigInt::from(top), &BigInt::from(bottom));
     assert_eq!(real(&ratio(2, 1)), "2.0");
     assert_eq!(real(&ratio(-1, 1)), "-1.0");
     assert_eq!(real(&ratio(3, 2)), "(/ 3.0 2.0)");

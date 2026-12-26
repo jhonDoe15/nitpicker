@@ -87,16 +87,16 @@ impl Resolver<'_> {
 
     /// Keeps an answer worked out while guards refused work: for every question when only guards raised inside it
     /// refused, otherwise for the questions asked while the outer guards that refused stand the same way.
-    pub(super) fn keep_guarded(&self, id: usize, mark: usize, kind: &Option<Type>) {
+    pub(super) fn keep_guarded(&self, id: usize, mark: usize, kind: Option<&Type>) {
         let outer = self.outer_refusals(mark);
         if outer.is_empty() {
-            self.cache.borrow_mut().insert(id, kind.clone());
+            self.cache.borrow_mut().insert(id, kind.cloned());
             return;
         }
         let mut guarded = self.guarded.borrow_mut();
         let kept = guarded.entry(id).or_default();
         if !kept.iter().any(|(guards, _)| *guards == outer) {
-            kept.push((outer, kind.clone()));
+            kept.push((outer, kind.cloned()));
         }
     }
 }

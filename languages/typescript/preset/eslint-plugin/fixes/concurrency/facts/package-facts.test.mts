@@ -36,7 +36,7 @@ afterAll(() => {
 
 for (const { range, project } of projects) {
   const accepted = ACCEPTED.includes(range);
-  project.tester.run(`p-map ${range} in a CommonJS project`, rule, {
+  project.tester.run(`unbounded-fan-out: p-map ${range} in a CommonJS project`, rule, {
     valid: [],
     invalid: [
       project.typed(CALL, [

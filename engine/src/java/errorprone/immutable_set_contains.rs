@@ -57,9 +57,10 @@ fn reference_key(context: &Context, node: Node) -> Option<(String, String)> {
         "field_access" => {
             let object = node.child_by_field_name("object")?;
             let name = context.text(node.child_by_field_name("field")?);
-            let owner = match context.resolver.receiver(object)? {
-                Receiver::Static(owner) | Receiver::Value(Type::Class(owner, _)) => owner,
-                _ => return None,
+            let (Receiver::Static(owner) | Receiver::Value(Type::Class(owner, _))) =
+                context.resolver.receiver(object)?
+            else {
+                return None;
             };
             let (info, field) = context.resolver.index.field(&owner, name)?;
             Some((info.name.clone(), field.name.clone()))
@@ -68,7 +69,7 @@ fn reference_key(context: &Context, node: Node) -> Option<(String, String)> {
     }
 }
 
-fn mark(candidates: &mut [Candidate], key: &Option<(String, String)>, usage: Usage) {
+fn mark(candidates: &mut [Candidate], key: Option<&(String, String)>, usage: Usage) {
     let Some(key) = key else { return };
     if let Some(found) = candidates.iter_mut().find(|candidate| candidate.key == *key)
         && found.usage != Usage::Disallowed
@@ -99,7 +100,7 @@ fn scan(context: &Context, node: Node, candidates: &mut Vec<Candidate>) {
                     .as_ref()
                     .is_some_and(|key| candidates.iter().any(|candidate| candidate.key == *key));
                 if is_candidate && allowed_call(context, node) {
-                    mark(candidates, &key, Usage::Allowed);
+                    mark(candidates, key.as_ref(), Usage::Allowed);
                 } else {
                     scan(context, object, candidates);
                 }
@@ -107,13 +108,15 @@ fn scan(context: &Context, node: Node, candidates: &mut Vec<Candidate>) {
             return;
         }
         "field_access" => {
-            mark(candidates, &reference_key(context, node), Usage::Disallowed);
+            mark(candidates, reference_key(context, node).as_ref(), Usage::Disallowed);
             if let Some(object) = node.child_by_field_name("object") {
                 scan(context, object, candidates);
             }
             return;
         }
-        "identifier" if is_variable_use(node) => mark(candidates, &reference_key(context, node), Usage::Disallowed),
+        "identifier" if is_variable_use(node) => {
+            mark(candidates, reference_key(context, node).as_ref(), Usage::Disallowed);
+        }
         _ => {}
     }
     for child in children(node) {

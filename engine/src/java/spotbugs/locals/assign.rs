@@ -135,15 +135,15 @@ fn walk<'a>(
             instance,
             constructor: false,
         };
-        children(node)
-            .into_iter()
-            .for_each(|part| walk(context, own, part, &lambda, fixed, found));
+        for part in children(node) {
+            walk(context, own, part, &lambda, fixed, found);
+        }
         return;
     }
     assigned(context, own, node, unit, found);
-    children(node)
-        .into_iter()
-        .for_each(|part| walk(context, own, part, unit, fixed, found));
+    for part in children(node) {
+        walk(context, own, part, unit, fixed, found);
+    }
 }
 
 fn assigned<'a>(context: &Context<'a>, own: &str, node: Node<'a>, unit: &Unit<'a>, found: &mut Vec<Found<'a>>) {
@@ -293,10 +293,9 @@ fn pattern_variable(context: &Context, unit: Node, name: &str) -> bool {
     while let Some(node) = visit.pop() {
         let declared = match node.kind() {
             "instanceof_expression" => node.child_by_field_name("name"),
-            "type_pattern" | "record_pattern_component" => children(node)
-                .into_iter()
-                .filter(|part| part.kind() == "identifier")
-                .next_back(),
+            "type_pattern" | "record_pattern_component" => {
+                children(node).into_iter().rfind(|part| part.kind() == "identifier")
+            }
             _ => None,
         };
         if declared.is_some_and(|declared| context.text(declared) == name) {
@@ -418,8 +417,7 @@ fn unreached(node: Node) -> bool {
         if body.kind() == "block" {
             named_children(body)
                 .into_iter()
-                .filter(|part| !part.kind().ends_with("comment"))
-                .next_back()
+                .rfind(|part| !part.kind().ends_with("comment"))
         } else {
             Some(body)
         }

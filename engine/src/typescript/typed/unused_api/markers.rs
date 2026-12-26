@@ -47,9 +47,7 @@ fn gives_other_tag(table: &NodeTable, call: u32) -> bool {
 /// Whether the tag says by a prop which component it is, as `<Wide as={Part}>` does.
 fn is_other_tag(table: &NodeTable, name: u32) -> bool {
     let attributes = table.parent(name).and_then(|tag| table.child(tag, "attributes"));
-    let attributes = attributes
-        .map(|attributes| table.listed(attributes, "properties"))
-        .unwrap_or_default();
+    let attributes = attributes.map_or_default(|attributes| table.listed(attributes, "properties"));
     attributes.into_iter().any(|attribute| {
         table
             .child(attribute, "name")

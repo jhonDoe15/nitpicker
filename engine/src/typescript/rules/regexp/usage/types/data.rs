@@ -84,8 +84,8 @@ pub fn tagged(items: Items<'_>, tag: u8) -> Ty<'_> {
 }
 
 /// `hasType`.
-pub fn has(ty: &Option<Ty>, name: &str) -> bool {
-    ty.as_ref().is_some_and(|ty| ty.has(name))
+pub fn has(ty: Option<&Ty>, name: &str) -> bool {
+    ty.is_some_and(|ty| ty.has(name))
 }
 
 /// `TypeUnionOrIntersection.buildType`: the one type when all are equal, else their union.
@@ -137,17 +137,21 @@ pub fn equals<'v>(typer: &dyn Typer<'v>, left: &Ty<'v>, right: &Ty<'v>) -> bool 
         (Ty::Object(a), Ty::Object(b)) => objects_equal(typer, a, b),
         (Ty::Array(_) | Ty::Set(_) | Ty::Iterable(_), _) => {
             std::mem::discriminant(left) == std::mem::discriminant(right)
-                && maybe_equal(typer, &left.iterate(typer), &right.iterate(typer))
+                && maybe_equal(typer, left.iterate(typer).as_ref(), right.iterate(typer).as_ref())
         }
-        (Ty::Map(_), Ty::Map(_)) => {
-            (0..2).all(|index| maybe_equal(typer, &left.param(typer, index), &right.param(typer, index)))
-        }
+        (Ty::Map(_), Ty::Map(_)) => (0..2).all(|index| {
+            maybe_equal(
+                typer,
+                left.param(typer, index).as_ref(),
+                right.param(typer, index).as_ref(),
+            )
+        }),
         (Ty::Union(a), Ty::Union(b)) => a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| equals(typer, x, y)),
         _ => std::mem::discriminant(left) == std::mem::discriminant(right),
     }
 }
 
-fn maybe_equal<'v>(typer: &dyn Typer<'v>, left: &Option<Ty<'v>>, right: &Option<Ty<'v>>) -> bool {
+fn maybe_equal<'v>(typer: &dyn Typer<'v>, left: Option<&Ty<'v>>, right: Option<&Ty<'v>>) -> bool {
     match (left, right) {
         (Some(a), Some(b)) => equals(typer, a, b),
         (None, None) => true,
@@ -180,7 +184,7 @@ fn objects_equal<'v>(typer: &dyn Typer<'v>, left: &Props<'v>, right: &Props<'v>)
             read += at + 1;
             theirs[read - 1].1.clone()
         };
-        if !maybe_equal(typer, &value(typer), &found(typer)) {
+        if !maybe_equal(typer, value(typer).as_ref(), found(typer).as_ref()) {
             return false;
         }
     }

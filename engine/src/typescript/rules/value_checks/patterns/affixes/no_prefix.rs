@@ -50,7 +50,7 @@ impl<'s> Env<'_, '_, 's> {
         string_value(Some(resolve_constant(self.scopes, node)))
     }
 
-    fn condition_root(&self, node: Node<'s>) -> Node<'s> {
+    fn condition_root(node: Node<'s>) -> Node<'s> {
         let mut current = node;
         while let Some(parent) = current.parent() {
             let test = parent.is("ConditionalExpression") && parent.node("test") == Some(current);
@@ -132,7 +132,7 @@ impl<'s> Env<'_, '_, 's> {
     }
 
     fn is_guarded(&self, call: Node<'s>, receiver: Node<'s>, arg: Node<'s>) -> bool {
-        let mut stack = vec![self.condition_root(call)];
+        let mut stack = vec![Self::condition_root(call)];
         while let Some(node) = stack.pop() {
             if self.guards(node, call, receiver, arg) {
                 return true;

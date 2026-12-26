@@ -1,5 +1,7 @@
 //! `list-rules [--language java|typescript|rust] [--json] [--custom-rules <path>]...`: every rule `--rules` can name, with
 //! its language, the group it runs in and what it needs besides the source text.
+use std::fmt::Write as _;
+
 mod descriptions;
 
 use super::args::{self, Args};
@@ -247,13 +249,14 @@ pub fn list(rest: &[String]) {
     } else {
         for entry in &entries {
             let description = entry.description.as_deref().unwrap_or("");
-            text.push_str(&format!(
-                "{}\t{}\t{}\t{}\t{description}\n",
+            let _ = writeln!(
+                text,
+                "{}\t{}\t{}\t{}\t{description}",
                 entry.id,
                 entry.language,
                 entry.group,
                 entry.needs.join(",")
-            ));
+            );
         }
     }
     let _ = std::io::Write::write_all(&mut std::io::stdout().lock(), text.as_bytes());

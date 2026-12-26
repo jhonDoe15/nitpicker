@@ -1,4 +1,5 @@
 //! `no-boolean-flag-parameter`: a boolean parameter that only steers a condition, on an exported function.
+mod documented;
 mod exported;
 mod usage;
 
@@ -10,6 +11,19 @@ const RULE: &str = "no-boolean-flag-parameter";
 
 fn is_boolean_literal(node: Node) -> bool {
     node.is("Literal") && matches!(node.get("value"), Value::Bool(_))
+}
+
+/// The parameter to look at: one typed or defaulted as a boolean, or one the documentation comment calls a boolean.
+fn flag_target<'v>(parameter: Node<'v>, tagged: &[String]) -> Option<Node<'v>> {
+    match as_parameter(parameter) {
+        Some((target, optional)) => (!optional).then_some(target),
+        None => Some(parameter).filter(|_| {
+            parameter.is("Identifier")
+                && parameter
+                    .name()
+                    .is_some_and(|name| tagged.iter().any(|tag| *tag == name))
+        }),
+    }
 }
 
 /// The identifier of a parameter typed `boolean` or defaulted to a boolean literal without a type, and whether it is optional.
@@ -29,6 +43,7 @@ fn as_parameter(parameter: Node) -> Option<(Node, bool)> {
 
 pub fn no_boolean_flag_parameter(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
+    let reads_comments = context.setting(&format!("{RULE}.jsdoc")) == Some("true");
     let mut found: Vec<(u32, u32, String)> = Vec::new();
     for node in view.nodes() {
         if !matches!(
@@ -37,14 +52,19 @@ pub fn no_boolean_flag_parameter(context: &mut Context) {
         ) {
             continue;
         }
-        let Some(owner) = exported::exported_function_name(node) else {
+        let Some(exported::Exported { owner, documented }) = exported::exported_function(node) else {
             continue;
         };
         if exported::is_factory_name(&owner) {
             continue;
         }
+        let tagged = if reads_comments {
+            documented::boolean_parameters(context.file, documented)
+        } else {
+            Vec::new()
+        };
         for parameter in node.nodes("params") {
-            let Some((target, false)) = as_parameter(parameter) else {
+            let Some(target) = flag_target(parameter, &tagged) else {
                 continue;
             };
             let Some(symbol) = scopes.variable_named(target) else {
@@ -52,7 +72,7 @@ pub fn no_boolean_flag_parameter(context: &mut Context) {
             };
             if usage::is_flag(scopes, symbol) {
                 let name = target.name().unwrap_or_default();
-                found.push((target.start(), target.end(), format!("{} is a boolean flag: `{owner}(x, true)` does not say what it switches. Split the function in two, one for each value of the flag, or take an options object (`{{ urgent: true }}`) or a union of string literals.", format!("`{name}`"))));
+                found.push((target.start(), target.end(), format!("`{name}` is a boolean flag: `{owner}(x, true)` does not say what it switches. Split the function in two, one for each value of the flag, or take an options object (`{{ urgent: true }}`) or a union of string literals.")));
             }
         }
     }

@@ -1,4 +1,4 @@
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test target uses only some of these helpers")]
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -65,7 +65,7 @@ impl Built {
     }
 }
 
-pub fn build(root: &Path, name: &str, requests: &[Value], modules: Value) -> Built {
+pub fn build(root: &Path, name: &str, requests: &[Value], modules: &Value) -> Built {
     let (inbox, report, answers) = (
         root.join(name),
         root.join(format!("{name}.json")),

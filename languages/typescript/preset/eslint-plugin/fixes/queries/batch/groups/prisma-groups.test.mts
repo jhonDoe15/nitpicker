@@ -4,7 +4,7 @@ import { prismaCases } from '../../../../test-support/queries/batch-cases.mts';
 
 const { project, pair, declines } = prismaCases(ormProject('prisma-groups'), 'batchGroups');
 
-project.tester.run('prisma lists grouped by key', ioInLoop, {
+project.tester.run('no-io-in-loop: prisma lists grouped by key', ioInLoop, {
   valid: [],
   invalid: [
     pair(

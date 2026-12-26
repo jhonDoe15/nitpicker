@@ -14,9 +14,9 @@ fn workspace(name: &str, files: &[(&str, &str)]) -> PathBuf {
     dir
 }
 
-fn answer(name: &str, files: &[(&str, &str)], config: Value) -> Value {
+fn answer(name: &str, files: &[(&str, &str)], config: &Value) -> Value {
     let dir = workspace(name, files);
-    let answer = workspace_plugins(&dir, &config, false);
+    let answer = workspace_plugins(&dir, config, false);
     std::fs::remove_dir_all(&dir).expect("clean");
     answer
 }
@@ -43,7 +43,7 @@ fn a_config_named_by_a_script_joins_its_plugin_and_what_it_extends_is_read_after
         ("tsconfig.build.json", r#"{"extends":"./base"}"#),
         ("base.json", r#"{"extends":"./missing.json"}"#),
     ];
-    let answer = answer("chain", &files, json!({}));
+    let answer = answer("chain", &files, &json!({}));
     assert_eq!(answer["pending"], json!([]));
     assert_eq!(entries(&answer), ["base.json", "tsconfig.build.json", "tsconfig.json"]);
 }
@@ -55,7 +55,7 @@ fn a_gitignored_config_is_left_to_knip() {
         ("tsconfig.build.json", "{}"),
         (".gitignore", "tsconfig.*.json"),
     ];
-    let answer = answer("ignored", &files, json!({}));
+    let answer = answer("ignored", &files, &json!({}));
     assert_eq!(answer["pending"], json!(["config file may be gitignored"]));
 }
 
@@ -65,7 +65,7 @@ fn a_config_outside_the_workspace_or_missing_is_dropped() {
         ("package.json", TYPESCRIPT),
         ("tsconfig.json", r#"{"extends":["../up.json","./nowhere.json"]}"#),
     ];
-    let answer = answer("outside", &files, json!({}));
+    let answer = answer("outside", &files, &json!({}));
     assert_eq!(answer["pending"], json!([]));
     assert_eq!(entries(&answer), ["tsconfig.json"]);
 }
@@ -76,7 +76,7 @@ fn a_plugin_turned_off_makes_its_stored_configs_entries() {
         ("package.json", TYPESCRIPT),
         ("tsconfig.build.json", r#"{"extends":"./base.json"}"#),
     ];
-    let answer = answer("off", &files, json!({ "typescript": false }));
+    let answer = answer("off", &files, &json!({ "typescript": false }));
     assert_eq!(answer["pending"], json!([]));
     assert_eq!(entries(&answer), ["tsconfig.build.json"]);
 }
@@ -88,13 +88,13 @@ fn package_names_end_when_listed_and_wait_for_knip_when_scoped_and_unlisted() {
         ("package.json", manifest),
         ("tsconfig.json", r#"{"extends":"@tsconfig/node20/tsconfig.json"}"#),
     ];
-    assert_eq!(answer("listed", &listed, json!({}))["pending"], json!([]));
+    assert_eq!(answer("listed", &listed, &json!({}))["pending"], json!([]));
     let unlisted = [
         ("package.json", manifest),
         ("tsconfig.json", r#"{"extends":"@company/tsconfig"}"#),
     ];
     assert_eq!(
-        answer("unlisted", &unlisted, json!({}))["pending"],
+        answer("unlisted", &unlisted, &json!({}))["pending"],
         json!(["config package that is not listed"])
     );
 }
@@ -107,13 +107,13 @@ fn an_unlisted_bare_name_that_is_a_local_file_is_read_unless_a_peer_may_cover_it
         ("tsconfig.base.json", r#"{"extends":"./more.json"}"#),
         ("more.json", "{}"),
     ];
-    let plain = answer("bare", &local, json!({}));
+    let plain = answer("bare", &local, &json!({}));
     assert_eq!(plain["pending"], json!([]));
     assert_eq!(entries(&plain), ["more.json", "tsconfig.base.json"]);
     let host = r#"{"peerDependencies":{"tsconfig.base.json":"*"}}"#;
     let covered = [local[0], local[1], ("node_modules/host/package.json", host)];
     assert_eq!(
-        answer("peer", &covered, json!({}))["pending"],
+        answer("peer", &covered, &json!({}))["pending"],
         json!(["config package that a peer may cover"])
     );
 }
@@ -126,7 +126,7 @@ fn a_workspace_with_workspaces_leaves_stored_configs_to_knip() {
         ("tsconfig.json", r#"{"extends":"./base.json"}"#),
         ("base.json", "{}"),
     ];
-    let answer = answer("monorepo", &files, json!({}));
+    let answer = answer("monorepo", &files, &json!({}));
     assert_eq!(
         answer["pending"],
         json!(["config files in a workspace with workspaces"])
@@ -172,10 +172,10 @@ fn builtins_inherited_keys_and_falsy_engines_follow_knips_lookups() {
     let manifest = r#"{"engines":{"local.json":""},"devDependencies":{"typescript":"5"},"scripts":{"a":"tsc -p os"}}"#;
     let builtin = [("package.json", manifest), ("os.json", "{}")];
     let pending = json!(["config name that may be a builtin or an inherited key"]);
-    assert_eq!(answer("builtin", &builtin, json!({}))["pending"], pending);
+    assert_eq!(answer("builtin", &builtin, &json!({}))["pending"], pending);
     let falsy = manifest.replace("tsc -p os", "tsc -p local.json");
     let engines = [("package.json", falsy.as_str()), ("local.json", "{}")];
-    assert_eq!(entries(&answer("engines", &engines, json!({}))), ["local.json"]);
+    assert_eq!(entries(&answer("engines", &engines, &json!({}))), ["local.json"]);
 }
 
 #[test]

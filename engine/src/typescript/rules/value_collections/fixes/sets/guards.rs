@@ -1,8 +1,9 @@
 //! `guards.mts`: a `push` that only runs when the array does not hold the item yet, so `add` keeps the same items.
+use super::super::is_simple_value;
 use super::membership::membership_of;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::patterns::syntax::operands_of;
-use crate::typescript::rules::repeated_runs::{member_chain, some_node, unwrapped};
+use crate::typescript::rules::repeated_runs::{some_node, unwrapped};
 use crate::typescript::rules::support::fixes::edits::text_of;
 use crate::typescript::rules::support::view::Node;
 
@@ -116,21 +117,6 @@ fn block_guard(context: &Context, guard: &Guard, statement: Node) -> bool {
             && is_exit(before.node("consequent"))
             && mentions(context, guard, before.node("test"), ("||", true))
     })
-}
-
-fn is_plain_member(node: &Node) -> bool {
-    !node.is("MemberExpression")
-        || !(node.flag("optional")
-            || (node.flag("computed") && !node.node("property").is_some_and(|property| property.is("Literal"))))
-}
-
-/// `isSimpleValue`: a name, `this` or a literal, perhaps under plain member reads.
-fn is_simple_value(node: Node) -> bool {
-    let chain = member_chain(node);
-    let base = chain
-        .last()
-        .is_some_and(|base| base.is("Identifier") || base.is("ThisExpression") || base.is("Literal"));
-    chain.iter().all(is_plain_member) && base
 }
 
 /// `isGuardedPush`.

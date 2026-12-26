@@ -105,7 +105,7 @@ impl Flow<'_, '_> {
         }
     }
 
-    pub fn is_paid(&self, other: &Expression) -> bool {
+    pub fn is_paid(other: &Expression) -> bool {
         match other.without_parentheses() {
             Expression::Identifier(name) => names::is_paid(name.name.as_str()),
             Expression::StaticMemberExpression(member) => names::is_paid(member.property.name.as_str()),

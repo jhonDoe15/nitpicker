@@ -15,7 +15,7 @@ fn operator_of<'c>(context: &'c Context, node: Node) -> &'c str {
         .map_or_default(|operator| context.text(operator))
 }
 
-fn is_zero(value: &Option<Const>) -> bool {
+fn is_zero(value: Option<&Const>) -> bool {
     matches!(value, Some(Const::Int(0) | Const::Long(0)))
 }
 
@@ -26,7 +26,7 @@ pub fn attempted_negative_zero(context: &Context, node: Node) {
     let Some(operand) = node.child_by_field_name("operand") else {
         return;
     };
-    if !is_zero(&constant(context, operand)) {
+    if !is_zero(constant(context, operand).as_ref()) {
         return;
     }
     let replacement = match target_type(context, node) {
@@ -51,7 +51,7 @@ pub fn erroneous_bitwise_expression(context: &Context, node: Node) {
     let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else {
         return;
     };
-    if !is_zero(&constant(context, node)) {
+    if !is_zero(constant(context, node).as_ref()) {
         return;
     }
     let fix = Fix::replace(left.end_byte(), right.start_byte(), " | ");
@@ -233,9 +233,8 @@ pub fn narrowing_compound_assignment(context: &Context, node: Node) {
     let Some(rhs) = expression_type(context, expression) else {
         return;
     };
-    let source = match rhs.clone().unboxed_or_same() {
-        Type::Primitive(source) => source,
-        _ => return,
+    let Type::Primitive(source) = rhs.clone().unboxed_or_same() else {
+        return;
     };
     if source == lhs || widens(source, lhs) {
         return;

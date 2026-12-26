@@ -232,9 +232,8 @@ pub fn optional_map_to_optional(context: &Context, node: Node) {
         }
         _ => None,
     };
-    let mapped_to = match (&constrained, found.as_slice()) {
-        (Some(only), [_]) | (None, [only]) => only,
-        _ => return,
+    let ((Some(mapped_to), [_]) | (None, [mapped_to])) = (&constrained, found.as_slice()) else {
+        return;
     };
     if matches!(mapped_to, Type::Class(name, _) if is_optional_descendant(context, name)) {
         let message = "Mapping to another Optional will yield a nested Optional. Did you mean flatMap?";

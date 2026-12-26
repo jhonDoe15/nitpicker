@@ -1,6 +1,6 @@
 //! Which files the engine's TypeScript lint leaves to ESLint as `!parse`: those typescript-estree refuses, listed by
 //! `parity/typescript-parse-expected.mts` over the same cases, and the few `stricter.txt` holds, which it parses but
-//! where ESLint's scope manager binds a name otherwise than oxc does, or oxc reports an error of its own.
+//! where oxc reports an error of its own: names declared twice, which the type checker rejects, and invalid syntax.
 mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -72,7 +72,7 @@ fn files_are_unparsed_exactly_when_typescript_estree_refuses_them() {
 }
 
 #[test]
-fn files_read_otherwise_than_eslint_reads_them_stay_unparsed() {
+fn files_with_errors_only_oxc_reports_stay_unparsed() {
     let names: Vec<String> = cases("stricter.txt").into_iter().map(|(name, _)| name).collect();
     assert_eq!(unparsed("stricter.txt"), names);
 }

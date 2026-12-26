@@ -155,7 +155,7 @@ fn accessed(context: &Context, node: Node) -> bool {
                 crate::java::types::expr::Receiver::Value(crate::java::types::model::Type::Class(owner, _)) => {
                     resolver.index.field(&owner, context.text(name))
                 }
-                _ => None,
+                crate::java::types::expr::Receiver::Value(_) => None,
             }),
             _ => None,
         };

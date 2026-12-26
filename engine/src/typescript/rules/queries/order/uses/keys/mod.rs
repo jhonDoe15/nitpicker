@@ -241,7 +241,7 @@ impl<'s> Tables<'_, '_, 's> {
             .node("object")
             .filter(|_| node.is("MemberExpression"))
             .map(unwrapped);
-        let named = Some(node).filter(|_| owner.is_some() || node.is("Identifier"));
+        let named = (owner.is_some() || node.is("Identifier")).then_some(node);
         let taken = self.taken_column(node).and_then(|column| column.owner);
         (taken.is_some() && self.known.contains(&taken))
             || named.into_iter().chain(owner).any(|name| {

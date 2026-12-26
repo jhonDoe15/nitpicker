@@ -1,5 +1,5 @@
 //! Where the file gives a value to a name, a field, a list or a call.
-use super::*;
+use super::{Facts, Node, called_member, is_function, member_name, variable_of};
 use oxc_semantic::SymbolId;
 use std::borrow::Cow;
 

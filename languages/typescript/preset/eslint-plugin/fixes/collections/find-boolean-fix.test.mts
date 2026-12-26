@@ -85,7 +85,7 @@ const unproven = [
   'list',
 ];
 
-tester.run('find as boolean fix', rule, {
+tester.run('no-wasted-collection-step: find as boolean fix', rule, {
   valid: [
     typed(program(`users.find(${CB})`)),
     typed(program(`users.find(${CB}) === users[0]`)),
@@ -125,7 +125,7 @@ tester.run('find as boolean fix', rule, {
 const shadowed = (head: string, body: string) =>
   `${PRE} export function run(${head}: any): unknown { return ${body}; }`;
 
-tester.run('find as boolean fix with shadowed names', rule, {
+tester.run('no-wasted-collection-step: find as boolean fix with shadowed names', rule, {
   valid: [],
   invalid: [
     ['undefined', `users.find(${CB}) !== undefined`],
@@ -135,7 +135,7 @@ tester.run('find as boolean fix with shadowed names', rule, {
 
 const script = '/repo/src/main/features/billing/domain/totals.ts';
 
-untyped.run('find as boolean fix without types', rule, {
+untyped.run('no-wasted-collection-step: find as boolean fix without types', rule, {
   valid: [],
   invalid: [
     'const has = !users.find((u) => u.ok);',

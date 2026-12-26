@@ -46,9 +46,9 @@ pub fn unread_parameters(view: &View) -> Vec<Value> {
         if found.is_empty() || !is_open_to_judgement(view, owner, &handed) || made_by_a_lambda(view, &lambdas, owner) {
             continue;
         }
-        found
-            .iter_mut()
-            .for_each(|unread| drop_named(view, &mut places, unread));
+        for unread in &mut found {
+            drop_named(view, &mut places, unread);
+        }
         let place = places
             .entry(source.to_path_buf())
             .or_insert_with(|| Places::read(source));
