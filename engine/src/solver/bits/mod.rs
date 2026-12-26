@@ -90,24 +90,47 @@ fn ruled_out(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: b
     }
 }
 
-/// Whether the facts and the query (or its negation, when `holds` is false) can all hold; unknown after `steps`.
-pub fn answered(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: bool, steps: u64) -> Answer {
-    let mut circuit = Circuit::new(encoding, Some(REACH));
-    let is_whole = required(&mut circuit, encoding, facts, asked, holds).is_some();
-    if is_whole && !circuit.gates.is_too_large() {
+/// What a circuit with every number between limits says; it only finds numbers when it `is_narrowed`.
+fn found(
+    mut circuit: Circuit,
+    encoding: &Encoding,
+    facts: &[Rc<Bool>],
+    asked: &Rc<Bool>,
+    holds: bool,
+    steps: u64,
+) -> Option<Answer> {
+    required(&mut circuit, encoding, facts, asked, holds)?;
+    if !circuit.gates.is_too_large() {
         let solved = circuit.gates.sat.solved(steps);
         if solved == Some(false) && !circuit.is_narrowed {
-            return (Outcome::Unsatisfiable, None);
+            return Some((Outcome::Unsatisfiable, None));
         }
         let model = model_of(&circuit, encoding).filter(|_| solved == Some(true));
         if let Some(model) = model.filter(|model| meets(model, facts, asked, holds)) {
-            return (Outcome::Satisfiable, Some(model));
+            return Some((Outcome::Satisfiable, Some(model)));
         }
     }
-    if is_whole && !circuit.is_narrowed {
-        return (Outcome::Unknown, None);
+    (!circuit.is_narrowed).then_some((Outcome::Unknown, None))
+}
+
+/// Whether the facts and the query (or its negation, when `holds` is false) can all hold; unknown after `steps`.
+pub fn answered(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: bool, steps: u64) -> Answer {
+    let wide = || Circuit::new(encoding, Some(REACH));
+    let look = |circuit| found(circuit, encoding, facts, asked, holds, steps);
+    let has_texts = encoding.literal_unknowns().next().is_some();
+    let first = if has_texts {
+        wide().with_numbered_texts()
+    } else {
+        wide()
+    };
+    if let Some(answer) = look(first) {
+        return answer;
     }
-    (ruled_out(encoding, facts, asked, holds, steps), None)
+    let outcome = ruled_out(encoding, facts, asked, holds, steps);
+    if outcome == Outcome::Unknown && has_texts {
+        return look(wide()).unwrap_or((outcome, None));
+    }
+    (outcome, None)
 }
 
 #[cfg(test)]

@@ -220,6 +220,49 @@ fn a_number_without_limits_is_found_but_never_ruled_out() {
     }
 }
 
+fn text(value: &str) -> Term {
+    Term::new("literal", Some(&format!("\"string:\\\"{value}\\\"\"")), Vec::new())
+}
+
+fn is_text(value: &str) -> Term {
+    binary("===", Term::new("name", Some("s"), Vec::new()), text(value))
+}
+
+#[test]
+fn many_pairs_of_a_text_and_a_number_take_few_steps() {
+    let pair = |index: i64| {
+        let count = binary("===", name("n", 32, true), literal(index, 32, true));
+        logical(Some("&&"), vec![is_text(&format!("k{index}")), count])
+    };
+    let known: Vec<Term> = (0..24).map(|index| not(pair(index))).collect();
+    for (claim, holds) in [(pair(24), true), (pair(24), false), (pair(3), false)] {
+        let (encoding, facts, asked) =
+            question(&known, &claim, Options::default(), &Work::new(WORK_LIMIT)).expect("encodes");
+        assert_eq!(
+            answered(&encoding, &facts, &asked, holds, 20_000).0,
+            Outcome::Satisfiable
+        );
+    }
+    assert_eq!(decide(&known, &pair(3), Options::default()), Verdict::False);
+}
+
+#[test]
+fn a_text_that_has_to_be_a_small_number_is_still_found() {
+    let known = [
+        binary("===", Term::new("name", Some("s"), Vec::new()), name("n", 8, true)),
+        is_text("k"),
+    ];
+    let small = binary("<", name("n", 8, true), literal(3, 8, true));
+    for holds in [true, false] {
+        let (encoding, facts, asked) =
+            question(&known, &small, Options::default(), &Work::new(WORK_LIMIT)).expect("encodes");
+        assert_eq!(
+            answered(&encoding, &facts, &asked, holds, STEPS).0,
+            Outcome::Satisfiable
+        );
+    }
+}
+
 #[test]
 fn a_decimal_beside_whole_numbers_leaves_them_to_the_bits() {
     let decimal = |value: &str| Term::new("literal", Some(value), Vec::new());
