@@ -210,7 +210,7 @@ impl<'a, 'f> Follower<'a, 'f> {
         if let Some(alternative) = view.field(holder, "alternative") {
             self.found.is_used = true;
             let is_good = matches!(view.text(pattern).split('(').next(), Some("Ok" | "Some" | "true"));
-            if is_good && !matches!(value, Value::Default | Value::Flag | Value::Handed) {
+            if is_good && !value.is_plain() {
                 let choice = super::Choice {
                     failed: vec![Some(alternative)],
                     worked: vec![None],

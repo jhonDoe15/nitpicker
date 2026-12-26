@@ -26,6 +26,16 @@ pub enum Side {
     OtherFailure,
 }
 
+impl Side {
+    pub fn can_fail(self) -> bool {
+        matches!(self, Side::Failed | Side::Either)
+    }
+
+    pub fn can_work(self) -> bool {
+        matches!(self, Side::Worked | Side::Either)
+    }
+}
+
 pub fn asks_about_the_database(text: &str) -> bool {
     let lower = text.to_ascii_lowercase();
     let mut words = lower.split(|letter: char| !letter.is_ascii_alphanumeric());
@@ -176,7 +186,7 @@ pub fn arms(file: &File, matched: u32, value: Value) -> Vec<Arm> {
             .copied()
             .find(|child| Some(*child) != guard);
         let mut side = inner.map_or(Side::Either, |inner| side_of(view, inner, value));
-        let fails = matches!(side, Side::Failed | Side::Either);
+        let fails = side.can_fail();
         if fails && guard.is_some_and(|guard| !asks_about_the_database(view.text(guard))) {
             side = if side == Side::Either {
                 Side::Worked

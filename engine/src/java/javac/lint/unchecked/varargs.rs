@@ -215,12 +215,7 @@ fn settled_receiver(unchecked: &Unchecked, call: Node, resolved: &Call) -> bool 
                 .lint
                 .index
                 .declared_arguments_as(&receiver, &resolved.declaring);
-            given.is_some_and(|given| {
-                !given.is_empty()
-                    && !given
-                        .iter()
-                        .any(|part| matches!(part, Type::Wildcard | Type::Bounded(..)))
-            })
+            given.is_some_and(|given| !given.is_empty() && !given.iter().any(|part| part.is_wildcard()))
         }
     }
 }

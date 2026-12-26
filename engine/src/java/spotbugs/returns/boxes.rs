@@ -129,7 +129,6 @@ fn boxed_by_place(context: &Context, node: Node, kind: &str) -> Option<&'static 
         inner = holder;
         holder = parent(holder)?;
     }
-    let reference = |kind: &Type| matches!(kind, Type::Class(..) | Type::Variable(_));
     let asked = match holder.kind() {
         "ternary_expression"
             if holder
@@ -139,13 +138,13 @@ fn boxed_by_place(context: &Context, node: Node, kind: &str) -> Option<&'static 
             return None;
         }
         "ternary_expression" if conditional(context, holder).is_some() => None,
-        "ternary_expression" => context.resolver.type_of(holder).filter(reference),
+        "ternary_expression" => context.resolver.type_of(holder).filter(Type::is_class_or_variable),
         "cast_expression" => holder
             .child_by_field_name("type")
             .and_then(|kind| context.resolver.type_node(kind))
-            .filter(reference),
+            .filter(Type::is_class_or_variable),
         "expression_statement" | "binary_expression" | "unary_expression" => None,
-        _ => context.resolver.expected(node).filter(reference),
+        _ => context.resolver.expected(node).filter(Type::is_class_or_variable),
     };
     asked.and_then(|_| box_of(kind))
 }

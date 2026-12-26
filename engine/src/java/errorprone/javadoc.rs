@@ -315,9 +315,7 @@ fn missing_summary(documented: &Documented, declaration: Node) {
     if super::naming::effectively_private(documented.node) {
         return;
     }
-    let returned = last_scanned(&documented.doc, &|tree| {
-        matches!(tree.kind, Kind::Block | Kind::Inline) && tree.name == "return"
-    });
+    let returned = last_scanned(&documented.doc, &|tree| tree.kind.is_tag() && tree.name == "return");
     let seen = last_scanned(&documented.doc, &|tree| tree.kind == Kind::Block && tree.name == "see");
     let instead = |tag: &str| {
         format!(

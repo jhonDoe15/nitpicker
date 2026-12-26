@@ -21,6 +21,20 @@ pub enum DefKind {
     Other,
 }
 
+impl DefKind {
+    pub fn is_binding(self) -> bool {
+        matches!(self, DefKind::Variable | DefKind::Parameter | DefKind::CatchClause)
+    }
+
+    pub fn is_declaration(self) -> bool {
+        matches!(self, DefKind::Variable | DefKind::FunctionName)
+    }
+
+    pub fn is_variable(self) -> bool {
+        matches!(self, DefKind::Variable | DefKind::Parameter)
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum ScopeKind {
     Global,
@@ -28,6 +42,16 @@ pub enum ScopeKind {
     Function,
     Class,
     Block,
+}
+
+impl ScopeKind {
+    pub fn is_top_level(self) -> bool {
+        matches!(self, ScopeKind::Module | ScopeKind::Global)
+    }
+
+    pub fn is_lasting(self) -> bool {
+        matches!(self, ScopeKind::Function | ScopeKind::Module | ScopeKind::Global)
+    }
 }
 
 pub struct Def<'v> {

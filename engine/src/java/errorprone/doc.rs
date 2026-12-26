@@ -23,6 +23,12 @@ pub enum Kind {
     Erroneous,
 }
 
+impl Kind {
+    pub fn is_tag(self) -> bool {
+        matches!(self, Kind::Block | Kind::Inline)
+    }
+}
+
 /// One part of a doc comment. Positions count characters of the comment text; `Comment::source_pos` gives the file offset.
 pub struct Tree {
     pub kind: Kind,

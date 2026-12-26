@@ -176,9 +176,7 @@ fn inferred(context: &Context, node: Node, method: &Method, name: &str, list: &[
 /// Whether the type has no wildcard among its arguments: a captured type prints in ways the engine does not follow.
 fn open_free(kind: &Type) -> bool {
     match kind {
-        Type::Class(_, given) => given
-            .iter()
-            .all(|part| !matches!(part, Type::Wildcard | Type::Bounded(..)) && open_free(part)),
+        Type::Class(_, given) => given.iter().all(|part| !part.is_wildcard() && open_free(part)),
         Type::Array(element) => open_free(element),
         Type::Wildcard | Type::Bounded(..) => false,
         _ => true,

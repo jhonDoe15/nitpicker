@@ -8,6 +8,7 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::typed::values::ValueKind;
 use crate::typescript::rules::urls::values::SPACE;
+use crate::wording::CASE_CHANGE;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -18,7 +19,6 @@ const SLICES: [&str; 3] = ["slice", "substring", "substr"];
 const MEASURES: [&str; 5] = ["bytelength", "byteoffset", "bytesread", "byteswritten", "bytesreceived"];
 const STRING_CALLS: [&str; 5] = ["stringify", "String", "trim", "toString", "toLowerCase"];
 
-static CAMEL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"([a-z0-9])([A-Z])").expect("pattern"));
 static SEPARATORS: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!(r"(?:{SPACE}|[_$-])+")).expect("pattern"));
 
 fn is_byte_name(name: Option<String>) -> bool {
@@ -26,7 +26,7 @@ fn is_byte_name(name: Option<String>) -> bool {
     if MEASURES.contains(&name.to_lowercase().as_str()) {
         return false;
     }
-    let spaced = CAMEL.replace_all(&name, "$1 $2");
+    let spaced = CASE_CHANGE.replace_all(&name, "$1 $2");
     SEPARATORS
         .split(&spaced)
         .any(|word| matches!(word.to_lowercase().as_str(), "byte" | "bytes"))

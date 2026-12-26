@@ -62,7 +62,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         name: &str,
         arguments: &[Value<'a>],
     ) -> Option<Value<'a>> {
-        let amount = matches!(receiver.shape, Shape::Plain | Shape::Caller);
+        let amount = receiver.shape.is_plain();
         if !amount || receiver.is_unsourced() {
             return None;
         }

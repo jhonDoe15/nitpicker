@@ -50,7 +50,7 @@ fn any(list: &[Sel], node: Node, ancestry: &[Node]) -> Answer {
 fn in_path(node: Node, current: &Got, path: &[&str]) -> bool {
     let mut current = current.clone();
     for (at, key) in path.iter().enumerate() {
-        if matches!(current, Got::Null | Got::Undefined) {
+        if current.is_nothing() {
             return false;
         }
         let field = step(&current, key);
@@ -177,7 +177,7 @@ fn attribute(name: &str, op: Option<AttrOp>, value: Option<&AttrValue>, node: No
     let path: Vec<&str> = name.split('.').collect();
     let got = get_path(node, &path);
     let (Some(op), Some(value)) = (op, value) else {
-        return Ok(!matches!(got, Got::Null | Got::Undefined));
+        return Ok(!got.is_nothing());
     };
     let wanted = match value {
         AttrValue::Text(text) => Js::Str(text.clone()),

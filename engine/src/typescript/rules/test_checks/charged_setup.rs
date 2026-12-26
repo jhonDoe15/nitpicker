@@ -3,7 +3,7 @@
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::nodes::is_identifier;
-use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
+use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::root_name;
 use crate::typescript::rules::test_quality::runner_words::runner_word;
@@ -24,9 +24,7 @@ fn is_module_level_mutable(scopes: &Scopes, identifier: Node) -> bool {
     let Some(variable) = variable_of(scopes, identifier) else {
         return false;
     };
-    let at_module = scopes
-        .scope_of(variable)
-        .is_some_and(|(kind, _)| matches!(kind, ScopeKind::Module | ScopeKind::Global));
+    let at_module = scopes.scope_of(variable).is_some_and(|(kind, _)| kind.is_top_level());
     let definitions = scopes.defs(variable);
     let [definition] = definitions.as_slice() else {
         return false;

@@ -85,10 +85,7 @@ impl Lower<'_> {
         let (Some(left), Some(right), Some(operator)) = parts else {
             return Value::Opaque;
         };
-        let known = matches!(
-            self.value(right),
-            Value::Null | Value::Literal { .. } | Value::Constant { .. }
-        );
+        let known = self.value(right).is_known();
         let compared = (known && COMPARISONS.contains(&operator.as_ref()))
             .then(|| How::Compare(format!("{operator} {}", self.source(right))));
         compared

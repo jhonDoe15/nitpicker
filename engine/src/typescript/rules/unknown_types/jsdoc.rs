@@ -1,6 +1,6 @@
 //! The documentation comments of `no-unknown-in-domain`: the tags whose type mentions `unknown` as a member, read
 //! as the plugin's JSDoc parser reads them (`unknownMemberTags`). Only the tags that can be selected are parsed.
-use crate::typescript::rules::comments::jsdoc::take_type;
+use crate::typescript::rules::comments::jsdoc::{take_type, without_strings};
 use crate::typescript::strings::is_space;
 use fancy_regex::{Error, Regex};
 use std::sync::LazyLock;
@@ -13,7 +13,6 @@ fn pattern(text: &str) -> Regex {
 }
 
 static NAME: LazyLock<Regex> = LazyLock::new(|| pattern(r"^(?:\[[^\]]*\]|[A-Za-z0-9_$.]+)"));
-static STRING_LITERAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"'[^']*'|"[^"]*"|`[^`]*`"#).expect("pattern"));
 static UNKNOWN_WORD: LazyLock<Regex> =
     LazyLock::new(|| pattern(r"(?<![A-Za-z0-9_$.])unknown(?![A-Za-z0-9_$])(?!SP*\??:)"));
 static TAG_LINE: LazyLock<Regex> = LazyLock::new(|| pattern(r"^SP*@(WD+)"));
@@ -32,10 +31,6 @@ struct Tag {
 
 fn trim(text: &str) -> &str {
     text.trim_matches(is_space)
-}
-
-fn without_strings(kind: &str) -> String {
-    STRING_LITERAL.replace_all(kind, "\"\"").into_owned()
 }
 
 fn parse_tag(tag: &str, body: &str) -> Result<Option<Tag>, Error> {

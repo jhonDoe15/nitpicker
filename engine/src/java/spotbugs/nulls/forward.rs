@@ -89,6 +89,12 @@ pub enum Kind {
     TestedHandled,
 }
 
+impl Kind {
+    pub fn is_tested(self) -> bool {
+        matches!(self, Kind::Tested | Kind::TestedByCall)
+    }
+}
+
 pub struct Origin {
     pub kind: Kind,
     pub name: Option<String>,

@@ -182,7 +182,7 @@ impl Walk<'_, '_> {
     /// The type a value of a declared type has when javac boxes a primitive into it, or unboxes a `Boolean`.
     pub fn boxed(&mut self, value: Value, target: Option<&Type>) -> Value {
         let primitive = matches!(value.1, Some(Type::Primitive("boolean")));
-        if primitive && target.is_some_and(|target| matches!(target, Type::Class(..) | Type::Variable(_))) {
+        if primitive && target.is_some_and(|target| target.is_class_or_variable()) {
             return (self.fresh(Origin::Boxed(value.0)), Some(Type::class(BOOLEAN)));
         }
         if let (Some(Type::Primitive(name)), Some(Type::Class(..) | Type::Variable(_))) = (&value.1, target)

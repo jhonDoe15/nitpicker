@@ -3,6 +3,7 @@
 use super::modules::{Family, ModuleScope, constructed_name};
 use super::options::{has_key, has_opaque_spread, is_orm_options, is_switched_on, object_of, property_key};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::queries::sql_sinks::SEQUELIZE_TEXT;
 use crate::typescript::rules::security_values::{defs, member_name, property_named, unwrapped};
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
@@ -18,7 +19,6 @@ const DATA_SOURCE_FACTORIES: [&str; 2] = ["createConnection", "initialize"];
 const ENSURE_OPTIONS: [&str; 2] = ["create", "clear"];
 const SYNC_KEYS: [&str; 2] = [SYNCHRONIZE, "dropSchema"];
 
-static SEQUELIZE_TEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)sequelize").expect("pattern"));
 static DATA_SOURCE_TEXT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)data_?source|connection|database|^(?:this\.)?db$").expect("pattern"));
 /// `\w` of a JavaScript `/iu` pattern: ASCII word characters, and the two that case-fold into them.

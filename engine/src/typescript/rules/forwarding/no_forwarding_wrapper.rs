@@ -3,7 +3,7 @@
 use super::callee::{has_same_function_signature, is_async_callee};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::nodes::is_pascal_case;
-use crate::typescript::rules::support::scope::{ScopeKind, Scopes};
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::tables::kind;
@@ -107,10 +107,7 @@ fn is_importable(scopes: &Scopes, callee: Node) -> bool {
     let Some(symbol) = scopes.declared_named(callee) else {
         return false;
     };
-    !scopes.defs(symbol).is_empty()
-        && scopes
-            .scope_of(symbol)
-            .is_some_and(|(scope, _)| matches!(scope, ScopeKind::Module | ScopeKind::Global))
+    !scopes.defs(symbol).is_empty() && scopes.scope_of(symbol).is_some_and(|(scope, _)| scope.is_top_level())
 }
 
 fn has_overloads(scopes: &Scopes, function: Node) -> bool {

@@ -78,12 +78,7 @@ pub fn string_charset(context: &Context, node: Node) {
             {
                 return;
             }
-            if !node.child_by_field_name("object").is_some_and(|object| {
-                matches!(
-                    context.resolver.type_of(object),
-                    Some(Type::Class(name, _)) if name == "java.lang.String"
-                )
-            }) {
+            if !is_class(context, node.child_by_field_name("object"), "java.lang.String") {
                 return;
             }
             args[0]

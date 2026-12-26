@@ -241,7 +241,7 @@ impl<'a> Value<'a> {
     }
 
     pub fn rename(&mut self, name: &str) {
-        if matches!(self.shape, Shape::Caller | Shape::Plain) {
+        if self.shape.is_plain() {
             for origin in &mut self.origins {
                 origin.name = name.to_string();
             }

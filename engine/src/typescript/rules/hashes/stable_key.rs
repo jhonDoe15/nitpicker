@@ -1,4 +1,5 @@
 //! `stable/stable-key.mts`: a digest that only derives a cache, shard or stable id is not a security use.
+use crate::typescript::rules::naming::forms::WORD;
 use crate::typescript::rules::security_values::is_function_node;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
@@ -15,7 +16,6 @@ static SECRET_WORD: LazyLock<Regex> = LazyLock::new(|| {
     ))
     .expect("pattern")
 });
-static WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[A-Za-z_][0-9A-Za-z_]*").expect("pattern"));
 
 fn function_name(function: Node) -> Option<String> {
     let named = if function.is("FunctionDeclaration") {

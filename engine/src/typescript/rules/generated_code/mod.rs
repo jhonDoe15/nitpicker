@@ -1,6 +1,7 @@
 //! `no-hand-quoted-generated-code`: a value placed between hand-written quotes in a template that builds source
 //! code.
 use crate::typescript::rules::Context;
+use crate::typescript::rules::naming::forms::LONG_CONSTANT_NAME;
 use crate::typescript::rules::security_values::{defs, member_name, resolve_constant, string_value, unwrapped};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
@@ -37,7 +38,6 @@ static FIXED_SOURCE: LazyLock<Regex> =
 static SAFE_CALL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)stringify|escape|quote").expect("pattern"));
 static SAFE_NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)^(?:i|j|n|index|count|length|size|line|column|col|port|id)$").expect("pattern"));
-static CONSTANT_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Z][A-Z0-9_]+$").expect("pattern"));
 static UNSAFE_TEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"["'\\\n\r`$]"#).expect("pattern"));
 static ERROR_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"Error$").expect("pattern"));
 
@@ -155,7 +155,7 @@ impl<'s> Check<'_, '_, 's> {
         plain.is("Identifier")
             && plain
                 .name()
-                .is_some_and(|name| SAFE_NAME.is_match(&name) || CONSTANT_NAME.is_match(&name))
+                .is_some_and(|name| SAFE_NAME.is_match(&name) || LONG_CONSTANT_NAME.is_match(&name))
     }
 }
 

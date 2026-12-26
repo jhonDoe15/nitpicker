@@ -1,5 +1,5 @@
 //! `fixed-values/fixed-expression.mts`: whether a schema reads only parts that never change.
-use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
+use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashSet;
 
@@ -109,7 +109,7 @@ fn is_fixed_name(scan: &Scan, node: Node) -> bool {
     if !scan
         .scopes
         .scope_of(symbol)
-        .is_some_and(|(kind, _)| matches!(kind, ScopeKind::Module | ScopeKind::Global))
+        .is_some_and(|(kind, _)| kind.is_top_level())
     {
         return false;
     }

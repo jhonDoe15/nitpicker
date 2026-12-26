@@ -383,10 +383,7 @@ impl Machine<'_, '_> {
         let receiver = source
             .child_by_field_name("object")
             .and_then(|object| resolver.type_of(object));
-        let wild = |kind: Option<&Type>| {
-            kind.filter(|kind| matches!(kind, Type::Bounded(..) | Type::Wildcard))
-                .cloned()
-        };
+        let wild = |kind: Option<&Type>| kind.filter(|kind| kind.is_wildcard()).cloned();
         let parameter_bound = |owner: &str, at: usize| {
             resolver
                 .index
@@ -1228,7 +1225,7 @@ impl Machine<'_, '_> {
             }
             ("sort", 1) => {
                 let mut all = self.atoms(&arguments[0]);
-                let numeric = all.iter().all(|atom| matches!(atom, Item::Whole(_) | Item::Real(_)));
+                let numeric = all.iter().all(|atom| atom.is_number());
                 if numeric {
                     all.sort_by(|a, b| self.number_of(a).total_cmp(&self.number_of(b)));
                 } else {

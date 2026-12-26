@@ -161,7 +161,7 @@ impl Reader<'_> {
                 }
             }
             "xpath" => self.problem(at, "`xpath` is for java rules only".into()),
-            "imports" if matches!(self.language, Language::TypeScript | Language::JavaScript) => self.imports(item),
+            "imports" if self.language.is_script() => self.imports(item),
             "imports" if self.language == Language::Rust => self.problem(at, "`imports` is for typescript and javascript rules; a rust rule matches the `use_declaration` with `pattern`".into()),
             "imports" => self.problem(at, "`imports` is for typescript and javascript rules; a java rule matches the class with `type`".into()),
             "type" | "subtypeOf" | "annotated" if self.language == Language::Java => {

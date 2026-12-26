@@ -50,6 +50,10 @@ static SUFFIX_NULLABLE: LazyLock<Fancy> =
 static ANY_WORD: LazyLock<Fancy> = LazyLock::new(|| word("any"));
 static NULL_WORD: LazyLock<Fancy> = LazyLock::new(|| word("null"));
 
+pub fn without_strings(kind: &str) -> String {
+    STRING_LITERAL.replace_all(kind, "\"\"").into_owned()
+}
+
 fn word(name: &str) -> Fancy {
     Fancy::new(&format!(r"(?<![0-9A-Za-z_$.]){name}(?![0-9A-Za-z_$])(?!{SPACE}*\??:)")).expect("pattern")
 }
@@ -171,14 +175,14 @@ fn parse_body(grammar: &Grammar, body: &str) -> Option<(Option<String>, Option<S
 }
 
 fn mentions_any(kind: &str) -> bool {
-    let text = STRING_LITERAL.replace_all(kind, "\"\"");
+    let text = without_strings(kind);
     ANY_WORD.is_match(&text).unwrap_or(false)
         || STAR_TYPE.is_match(&text).unwrap_or(false)
         || BARE_NULLABLE.is_match(&text).unwrap_or(false)
 }
 
 fn mentions_null(kind: &str) -> bool {
-    let text = STRING_LITERAL.replace_all(kind, "\"\"");
+    let text = without_strings(kind);
     NULL_WORD.is_match(&text).unwrap_or(false)
         || PREFIX_NULLABLE.is_match(&text).unwrap_or(false)
         || SUFFIX_NULLABLE.is_match(&text).unwrap_or(false)

@@ -1,6 +1,5 @@
+use super::PATTERN_START;
 use super::code::Code;
-use regex::Regex;
-use std::sync::LazyLock;
 
 const WHEN: &str = "when";
 
@@ -8,9 +7,8 @@ const WHEN: &str = "when";
 /// variable (`case String when ->`, `o instanceof Box(String when)`) its last letter becomes a `_`, and the rules
 /// read the name from the real text.
 pub(super) fn mask_variables_named_when(text: &str, code: &Code, bytes: &mut Option<Vec<u8>>) {
-    static OPENING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b(?:case|instanceof)\b").expect("pattern"));
     let code = code.bytes();
-    for opening in OPENING.find_iter(text).filter(|opening| code[opening.start()]) {
+    for opening in PATTERN_START.find_iter(text).filter(|opening| code[opening.start()]) {
         let mut reader = Reader {
             text,
             code,

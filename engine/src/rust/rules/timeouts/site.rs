@@ -52,6 +52,12 @@ pub enum Kind {
     Endpoint,
 }
 
+impl Kind {
+    pub fn makes_client(self) -> bool {
+        matches!(self, Kind::Client | Kind::Builder)
+    }
+}
+
 const NAMES: &[&str] = &[
     "agent",
     "builder",

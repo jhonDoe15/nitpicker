@@ -195,7 +195,7 @@ pub(super) fn method(scopes: &Scopes, node: Node, callee: Node, arguments: &[Js]
         return None;
     }
     let (object, optional) = evaluate(scopes, callee.node("object")?, depth + 1)?;
-    if matches!(object, Js::Undefined | Js::Null) && (optional || node.flag("optional")) {
+    if object.is_nullish() && (optional || node.flag("optional")) {
         return Some((Js::Undefined, true));
     }
     let name = property_key(scopes, callee, property, depth)?;

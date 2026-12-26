@@ -24,6 +24,10 @@ pub const OTHER: Value = Value {
 };
 
 impl Value {
+    pub fn is_due_failure(&self) -> bool {
+        matches!(self.what, What::Failed | What::Reason | What::Raised) && self.due
+    }
+
     pub fn due(what: What) -> Value {
         Value { what, due: true }
     }

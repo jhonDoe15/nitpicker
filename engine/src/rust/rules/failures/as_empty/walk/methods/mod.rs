@@ -75,10 +75,6 @@ fn is_silent_log(view: &View, call: u32, name: &str) -> bool {
     LOG_WORDS.contains(&first.as_str()) || is_logger
 }
 
-fn is_heavy(value: &Value) -> bool {
-    matches!(value.what, What::Failed | What::Reason | What::Raised) && value.due
-}
-
 impl Walk<'_, '_> {
     pub fn call(&mut self, node: u32) -> Value {
         let view = self.view;
@@ -111,7 +107,7 @@ impl Walk<'_, '_> {
             _ => {}
         }
         let values = self.given_values(node);
-        if values.iter().any(is_heavy) {
+        if values.iter().any(Value::is_due_failure) {
             if !(name == "Ok" && values[0].what == What::Reason) || self.state.is_hit {
                 self.keeps();
             }
@@ -166,7 +162,10 @@ impl Walk<'_, '_> {
                 OTHER
             }
             _ => {
-                let held = parts.iter().map(|part| self.mentioned(*part)).find(is_heavy);
+                let held = parts
+                    .iter()
+                    .map(|part| self.mentioned(*part))
+                    .find(Value::is_due_failure);
                 if let Some(held) = held {
                     let is_text = ["format", "anyhow", "eyre", "json", "format_args", "concat"].contains(&name);
                     if held.what == What::Failed || !is_text {
@@ -189,7 +188,7 @@ impl Walk<'_, '_> {
             .filter(|node| self.view.kind(*node) == "identifier");
         names
             .map(|node| self.state.get(self.view.text(node)))
-            .find(is_heavy)
+            .find(Value::is_due_failure)
             .unwrap_or(OTHER)
     }
 
@@ -235,7 +234,7 @@ impl Walk<'_, '_> {
             return if sign == "&&" { one.both(two) } else { one.either(two) };
         }
         let (one, two) = (self.eval(left), self.eval(right));
-        if is_heavy(&one) || is_heavy(&two) {
+        if one.is_due_failure() || two.is_due_failure() {
             self.keeps();
             return OTHER;
         }

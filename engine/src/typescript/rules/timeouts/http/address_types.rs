@@ -1,7 +1,7 @@
 //! `forms/address-types.mts`: an argument that the file itself shows to be an address and no options.
 use crate::typescript::rules::security_values::{defs, unwrapped};
 use crate::typescript::rules::support::nodes::unparenthesized_type;
-use crate::typescript::rules::support::scope::{DefKind, Scopes};
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 
 fn is_url(name: Option<Node>) -> bool {
@@ -26,8 +26,7 @@ pub fn is_written_address<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
     let [definition] = definitions.as_slice() else {
         return false;
     };
-    let declares =
-        matches!(definition.kind, DefKind::Parameter | DefKind::Variable) && definition.name.is("Identifier");
+    let declares = definition.kind.is_variable() && definition.name.is("Identifier");
     let stated = definition
         .name
         .node("typeAnnotation")

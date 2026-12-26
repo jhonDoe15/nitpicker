@@ -2,7 +2,7 @@
 use crate::typescript::rules::signatures::Scope;
 use crate::typescript::rules::support::nodes::unwrap;
 use crate::typescript::rules::support::scope::DefKind;
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::view::Node;
 use crate::typescript::types::tables::type_flags;
 use regex::Regex;
 use std::borrow::Cow;
@@ -40,7 +40,7 @@ pub fn key_name(property: Node) -> Option<String> {
 
 pub fn is_text_or_number(node: Node) -> bool {
     match node.kind() {
-        "Literal" => matches!(node.get("value"), Value::Text(..) | Value::Number(_)),
+        "Literal" => node.get("value").is_text_or_number(),
         "TemplateLiteral" => node.nodes("expressions").is_empty(),
         _ => false,
     }

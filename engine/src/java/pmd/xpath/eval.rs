@@ -198,8 +198,7 @@ impl<'a, 't> Machine<'a, 't> {
 
     pub fn holds(&self, cmp: Cmp, left: &Item, right: &Item) -> bool {
         let Some(order) = self.compare(left, right) else {
-            let number = |item: &Item| matches!(item, Item::Whole(_) | Item::Real(_));
-            if !(number(left) && number(right)) {
+            if !(left.is_number() && right.is_number()) {
                 self.fail(|| {
                     format!(
                         "cannot compare {} with {}",

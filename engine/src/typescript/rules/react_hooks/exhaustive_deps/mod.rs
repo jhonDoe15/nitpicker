@@ -168,7 +168,7 @@ impl<'s> Lint<'_, '_, 's> {
                         self.report(hook, unknown(&call.name));
                         return Ok(());
                     }
-                    if matches!(def.kind, DefKind::Variable | DefKind::FunctionName) {
+                    if def.kind.is_declaration() {
                         if def.node.is("FunctionDeclaration") {
                             return self.visit_function(def.node, &call);
                         }

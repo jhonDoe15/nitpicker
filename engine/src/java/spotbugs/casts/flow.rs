@@ -207,9 +207,7 @@ fn narrow(
 ) -> bool {
     let fact = value(context, unit, state, left);
     let never = fact.as_ref().zip(target.as_ref()).is_some_and(|(fact, target)| {
-        fact.kind == Type::Null
-            || (!matches!(fact.origin, Origin::Element | Origin::Hidden)
-                && super::judge::impossible(context, fact, target))
+        fact.kind == Type::Null || (!fact.origin.is_ignored() && super::judge::impossible(context, fact, target))
     });
     if never && local(context, left).is_some() {
         return false;

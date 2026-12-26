@@ -1,10 +1,11 @@
 //! `no-unencoded-url-part`: a query value, path segment or credential put into a URL template without encoding, a
 //! query appended to a URL that may have one, and a path starting the target of `new URL(path, base)`.
 use super::values::{
-    CONSTANT_NAME, SPACE, is_encoded_text, is_plain_value, is_url_constructor, last_name_of, leaf_names_of, quasi_text,
-    source, string_value,
+    SPACE, is_encoded_text, is_plain_value, is_url_constructor, last_name_of, leaf_names_of, quasi_text, source,
+    string_value,
 };
 use crate::typescript::rules::Context;
+use crate::typescript::rules::naming::forms::CONSTANT_NAME;
 use crate::typescript::rules::security_values::resolve_constant;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;

@@ -3,7 +3,7 @@
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::nodes::{fills, name_of};
-use crate::typescript::rules::support::scope::{ScopeKind, Scopes};
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use std::collections::{HashMap, HashSet};
 
@@ -45,7 +45,7 @@ fn private_map_declarator<'s>(scopes: &Scopes<'_, 's>, variable: oxc_semantic::S
 fn module_cache<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Cache<'s>> {
     let variable = variable_of(scopes, node)?;
     let (kind, _) = scopes.scope_of(variable)?;
-    if !matches!(kind, ScopeKind::Module | ScopeKind::Global) {
+    if !kind.is_top_level() {
         return None;
     }
     let declarator = private_map_declarator(scopes, variable)?;

@@ -104,7 +104,7 @@ fn redundant(resolver: &Resolver, cast: Node) -> Option<Option<Type>> {
 pub(super) fn captured(kind: &Type) -> bool {
     match kind {
         Type::Array(element) => captured(element),
-        other => matches!(other, Type::Wildcard | Type::Bounded(..)),
+        other => other.is_wildcard(),
     }
 }
 
@@ -129,9 +129,7 @@ pub(super) fn inferred(resolver: &Resolver, value: Node) -> bool {
 /// Has a wildcard among its own type arguments, which javac captures: `List<?>`, not `List<List<?>>`.
 fn wild(kind: &Type) -> bool {
     match kind {
-        Type::Class(_, arguments) => arguments
-            .iter()
-            .any(|argument| matches!(argument, Type::Wildcard | Type::Bounded(..))),
+        Type::Class(_, arguments) => arguments.iter().any(|argument| argument.is_wildcard()),
         _ => false,
     }
 }

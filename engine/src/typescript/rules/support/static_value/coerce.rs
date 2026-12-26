@@ -143,9 +143,8 @@ pub fn strictly_equal(left: &Js, right: &Js) -> Option<bool> {
 
 /// `==`: IsLooselyEqual.
 pub fn loosely_equal(left: &Js, right: &Js) -> Option<bool> {
-    let nullish = |value: &Js| matches!(value, Js::Undefined | Js::Null);
-    if nullish(left) || nullish(right) {
-        return Some(nullish(left) && nullish(right));
+    if left.is_nullish() || right.is_nullish() {
+        return Some(left.is_nullish() && right.is_nullish());
     }
     let object = |value: &Js| matches!(value, Js::Array(_) | Js::Object(_) | Js::Function(_) | Js::Regex(_));
     match (left, right) {

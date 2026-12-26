@@ -9,9 +9,8 @@ use crate::java::effects::classes::annotations::{self, Annotated};
 use crate::java::effects::classes::index::ClassIndex;
 use crate::java::effects::jdk;
 pub use crate::java::effects::scopes::simple;
-use regex::Regex;
+use crate::wording::CASE_CHANGE;
 use std::collections::HashMap;
-use std::sync::LazyLock;
 
 /// `SoftDelete.Flag`: the field that marks a row deleted and its column.
 #[derive(Debug, Clone)]
@@ -59,11 +58,10 @@ const RESTRICTIONS: &[&str] = &[
 ];
 const COLUMNS: &[&str] = &["Ljakarta/persistence/Column;", "Ljavax/persistence/Column;"];
 const TABLES: &[&str] = &["Ljakarta/persistence/Table;", "Ljavax/persistence/Table;"];
-static CAMEL: LazyLock<Regex> = LazyLock::new(|| Regex::new("([a-z0-9])([A-Z])").expect("pattern"));
 
 /// `SoftDelete.snake`.
 pub fn snake(name: &str) -> String {
-    CAMEL.replace_all(name, "${1}_${2}").to_lowercase()
+    CASE_CHANGE.replace_all(name, "${1}_${2}").to_lowercase()
 }
 
 fn normal(name: &str) -> String {

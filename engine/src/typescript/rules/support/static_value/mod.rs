@@ -30,6 +30,12 @@ pub enum Js {
     Regex(String),
 }
 
+impl Js {
+    pub fn is_nullish(&self) -> bool {
+        matches!(self, Js::Undefined | Js::Null)
+    }
+}
+
 const MAX_DEPTH: usize = 64;
 const MUTATING_METHODS: [&str; 9] = [
     "copyWithin",
@@ -240,7 +246,7 @@ fn logical(node: Node, next: impl Fn(Option<Node>) -> Option<Found>) -> Option<F
     let short = match node.text("operator").as_deref() {
         Some("||") => truthy(&left.0),
         Some("&&") => !truthy(&left.0),
-        Some("??") => !matches!(left.0, Js::Undefined | Js::Null),
+        Some("??") => !left.0.is_nullish(),
         _ => return None,
     };
     if short { Some(left) } else { next(node.node("right")) }
@@ -309,7 +315,7 @@ fn member(scopes: &Scopes, node: Node, depth: usize) -> Option<Found> {
         return None;
     }
     let (object, optional) = evaluate(scopes, node.node("object")?, depth + 1)?;
-    if matches!(object, Js::Undefined | Js::Null) && (optional || node.flag("optional")) {
+    if object.is_nullish() && (optional || node.flag("optional")) {
         return Some((Js::Undefined, true));
     }
     let key = property_key(scopes, node, property, depth)?;
@@ -358,7 +364,7 @@ fn call(scopes: &Scopes, node: Node, depth: usize) -> Option<Found> {
         return calls::method(scopes, node, callee, &arguments, depth);
     }
     let (function, _) = evaluate(scopes, callee, depth + 1)?;
-    if matches!(function, Js::Undefined | Js::Null) && node.flag("optional") {
+    if function.is_nullish() && node.flag("optional") {
         return Some((Js::Undefined, true));
     }
     let first = arguments.first();

@@ -195,7 +195,7 @@ impl<'t> Size<'_, '_, 't> {
         if given == formals.len()
             && last
                 .and_then(|last| self.kind(last))
-                .is_none_or(|kind| matches!(kind, Type::Array(_) | Type::Null))
+                .is_none_or(|kind| kind.fills_varargs())
         {
             return 0;
         }

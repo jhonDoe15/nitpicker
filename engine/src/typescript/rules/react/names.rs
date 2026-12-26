@@ -1,5 +1,6 @@
 //! Component and hook names, as `support/component-names.mts` reads them off a function.
 use super::{is_function, name_of};
+use crate::typescript::rules::naming::forms::HOOK_NAME;
 use crate::typescript::rules::support::nodes::unwrap;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
@@ -8,7 +9,6 @@ use std::sync::LazyLock;
 const COMPONENT_WRAPPERS: [&str; 3] = ["memo", "forwardRef", "observer"];
 const NULLISH_WRAPPERS: [&str; 3] = ["ChainExpression", "TSNonNullExpression", "TSAsExpression"];
 
-static HOOK_LABEL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^use[A-Z0-9]").expect("pattern"));
 static SERVER_FILE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:^|[/.-])server(?:[/.-]|$)").expect("pattern"));
 
 /// `unwrapped` of syntax-views: under optional chains, `!` and `as`.
@@ -25,7 +25,7 @@ pub fn is_component_name(label: Option<&str>) -> bool {
 
 /// `isHookName`.
 pub fn is_hook_name(label: Option<&str>) -> bool {
-    label.is_some_and(|label| HOOK_LABEL.is_match(label))
+    label.is_some_and(|label| HOOK_NAME.is_match(label))
 }
 
 /// `isServerFile`.

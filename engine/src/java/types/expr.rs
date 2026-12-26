@@ -1147,8 +1147,7 @@ impl<'a> Resolver<'a> {
                         && *primitive
                         && !matches!(method.returns, Type::Primitive(_))
                         && !matches!(method.generic_returns, Type::Variable(_));
-                    let declared = !method.generic_returns.mentions_variable()
-                        && matches!(method.returns, Type::Class(..) | Type::Array(_));
+                    let declared = !method.generic_returns.mentions_variable() && method.returns.is_class_or_array();
                     let taken = !declared || returned.iter().all(|result| self.takes(&method.returns, result));
                     let fitting = if method.returns == Type::Primitive("void") {
                         *plain
