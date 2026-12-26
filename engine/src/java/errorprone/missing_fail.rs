@@ -106,42 +106,10 @@ fn matches_try(context: &Context, tree: Node, block: Node) -> bool {
     if !parameter_named(context, tree, "expected") && !assert_in_catch {
         return false;
     }
-    let inapplicable = catches(tree)
-        .into_iter()
-        .filter_map(catch_parameter)
-        .filter_map(catch_type)
-        .any(|kind| {
-            let [one] = named_children(kind)[..] else { return false };
-            context
-                .resolver
-                .type_node(one)
-                .is_some_and(|found| INAPPLICABLE.contains(&found.name().as_str()))
-        });
-    let in_loop = ancestor(
-        tree,
-        &[
-            "for_statement",
-            "enhanced_for_statement",
-            "while_statement",
-            "do_statement",
-        ],
-    )
-    .is_some();
-    let while_true = contains(tree, &mut |node| {
-        node.kind() == "while_statement"
-            && node
-                .child_by_field_name("condition")
-                .is_some_and(|condition| strip(condition).kind() == "true")
-    });
-    if contains(tree, &mut |node| throw_or_fail(context, node))
+    if named_children(tree).iter().any(|part| part.kind() == "finally_clause")
+        || has_other_exit(context, tree)
         || inapplicable_method(context, tree)
-        || contains(tree, &mut |node| node.kind() == "return_statement")
-        || return_after(tree)
-        || inapplicable
-        || in_loop
-        || while_true
-        || contains(tree, &mut |node| node.kind() == "continue_statement")
-        || named_children(tree).iter().any(|part| part.kind() == "finally_clause")
+        || catches_inapplicable(context, tree)
     {
         return false;
     }
@@ -184,6 +152,39 @@ fn matches_try(context: &Context, tree: Node, block: Node) -> bool {
         return false;
     }
     !body.is_empty()
+}
+
+/// Whether the `try` already throws or fails, returns or continues, or stands in a loop.
+fn has_other_exit(context: &Context, tree: Node) -> bool {
+    let loops = [
+        "for_statement",
+        "enhanced_for_statement",
+        "while_statement",
+        "do_statement",
+    ];
+    let is_endless = |node: Node| {
+        let condition = node.child_by_field_name("condition");
+        node.kind() == "while_statement" && condition.is_some_and(|condition| strip(condition).kind() == "true")
+    };
+    return_after(tree)
+        || ancestor(tree, &loops).is_some()
+        || contains(tree, &mut |node| {
+            matches!(node.kind(), "return_statement" | "continue_statement")
+                || is_endless(node)
+                || throw_or_fail(context, node)
+        })
+}
+
+fn catches_inapplicable(context: &Context, tree: Node) -> bool {
+    let mut caught = catches(tree)
+        .into_iter()
+        .filter_map(catch_parameter)
+        .filter_map(catch_type);
+    caught.any(|kind| {
+        let [one] = named_children(kind)[..] else { return false };
+        let found = context.resolver.type_node(one);
+        found.is_some_and(|found| INAPPLICABLE.contains(&found.name().as_str()))
+    })
 }
 
 /// The scan does not enter nested classes: Error Prone matches their methods on their own.

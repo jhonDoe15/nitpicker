@@ -194,18 +194,7 @@ impl<'t> Flow<'_, 't> {
         if object.kind() != "identifier" {
             return None;
         }
-        let mut at = parent(object);
-        let (lambda, position) = loop {
-            let node = at?;
-            if node.kind() == "lambda_expression"
-                && let Some(position) = parameter_names(context, node)
-                    .iter()
-                    .position(|name| *name == context.text(object))
-            {
-                break (node, position);
-            }
-            at = parent(node);
-        };
+        let (lambda, position) = lambda_parameter(context, object)?;
         let outer = parent(lambda)
             .filter(|list| list.kind() == "argument_list")
             .and_then(parent)?;
@@ -233,30 +222,11 @@ impl<'t> Flow<'_, 't> {
         }
         let decides =
             |at: usize| matches!(method.generic_parameters.get(at), Some(Type::Variable(name)) if name == variable);
-        let body = given
-            .iter()
-            .enumerate()
-            .filter(|(at, _)| decides(*at))
-            .find_map(|(_, argument)| {
-                let argument = unwrap(*argument);
-                children(argument)
-                    .into_iter()
-                    .find(|part| part.kind() == "class_body")
-                    .filter(|_| argument.kind() == "object_creation_expression")
-            })?;
+        let mut deciding = given.iter().enumerate().filter(|(at, _)| decides(*at));
+        let body = deciding.find_map(|(_, argument)| anonymous_body(unwrap(*argument)))?;
         let name = context.text(call.child_by_field_name("name")?);
         let count = Self::arguments(call).len();
-        let formals = children(body)
-            .into_iter()
-            .filter(|member| member.kind() == "method_declaration")
-            .find_map(|member| {
-                let formals = crate::java::errorprone::hierarchy::formals(member);
-                let fits = member
-                    .child_by_field_name("name")
-                    .is_some_and(|written| context.text(written) == name)
-                    && formals.len() == count;
-                fits.then_some(formals)
-            })?;
+        let formals = method_formals(context, body, (name, count))?;
         let open = |formal: &Node| {
             let void = formal
                 .child_by_field_name("type")
@@ -265,4 +235,36 @@ impl<'t> Flow<'_, 't> {
         };
         Some(formals.iter().map(open).collect())
     }
+}
+
+/// The lambda that declares the variable, and the place of its parameter.
+fn lambda_parameter<'t>(context: &Context, variable: Node<'t>) -> Option<(Node<'t>, usize)> {
+    std::iter::successors(parent(variable), |at| parent(*at))
+        .filter(|node| node.kind() == "lambda_expression")
+        .find_map(|lambda| {
+            let names = parameter_names(context, lambda);
+            let position = names.iter().position(|name| *name == context.text(variable))?;
+            Some((lambda, position))
+        })
+}
+
+fn anonymous_body(creation: Node) -> Option<Node> {
+    let mut parts = children(creation).into_iter();
+    parts
+        .find(|part| part.kind() == "class_body")
+        .filter(|_| creation.kind() == "object_creation_expression")
+}
+
+/// The parameters of the first method in a class body with this name and number of parameters.
+fn method_formals<'t>(context: &Context, body: Node<'t>, (name, count): (&str, usize)) -> Option<Vec<Node<'t>>> {
+    let methods = children(body)
+        .into_iter()
+        .filter(|member| member.kind() == "method_declaration");
+    let mut named = methods.filter(|member| {
+        let written = member.child_by_field_name("name");
+        written.is_some_and(|written| context.text(written) == name)
+    });
+    named.find_map(|member| {
+        Some(crate::java::errorprone::hierarchy::formals(member)).filter(|found| found.len() == count)
+    })
 }

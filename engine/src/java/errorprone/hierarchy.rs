@@ -155,36 +155,37 @@ pub fn sub_signature(
     if seen == method.generic_parameters || seen.iter().map(Type::erased).eq(method.parameters.iter().cloned()) {
         return true;
     }
-    // A type variable of a class around the declaring class takes what the class around the overriding one gives it.
+    let outer = outer_variables(index, &origin.name, &declaring.name);
+    let is_nested = !outer.is_empty();
     let mut around = map;
-    let mut changed = false;
-    let mut outer = declaring.name.as_str();
-    while let Some((parent, _)) = outer.rsplit_once('.') {
-        outer = parent;
-        let Some(info) = index.get(parent).filter(|info| !info.type_parameters.is_empty()) else {
-            continue;
-        };
-        let mut inner = origin.name.as_str();
-        while let Some((child, _)) = inner.rsplit_once('.') {
-            inner = child;
-            if index.has(child) && index.is_subtype(child, parent) {
-                let given = index.member_map(&own_type(index, child), parent);
-                for (name, _) in &info.type_parameters {
-                    if let Some(kind) = given.get(name) {
-                        around.insert(name.clone(), kind.clone());
-                        changed = true;
-                    }
-                }
-                break;
-            }
-        }
-    }
-    changed
+    around.extend(outer);
+    is_nested
         && other
             .generic_parameters
             .iter()
             .map(|formal| formal.substitute(&around).erased())
             .eq(method.parameters.iter().cloned())
+}
+
+/// The type variables of the classes around `declaring`, as the classes around `origin` fill them in.
+fn outer_variables(index: &TypeIndex, origin: &str, declaring: &str) -> Vec<(String, Type)> {
+    let mut found = Vec::new();
+    for outer in outer_names(declaring) {
+        let Some(info) = index.get(outer).filter(|info| !info.type_parameters.is_empty()) else {
+            continue;
+        };
+        let mut around = outer_names(origin);
+        if let Some(inner) = around.find(|inner| index.has(inner) && index.is_subtype(inner, outer)) {
+            let given = index.member_map(&own_type(index, inner), outer);
+            let names = info.type_parameters.iter().map(|(name, _)| name);
+            found.extend(names.filter_map(|name| Some((name.clone(), given.get(name)?.clone()))));
+        }
+    }
+    found
+}
+
+fn outer_names(class: &str) -> impl Iterator<Item = &str> {
+    class.rmatch_indices('.').map(|(end, _)| &class[..end])
 }
 
 /// Every method in the supertypes that the method overrides, in the order of `ASTHelpers.streamSuperMethods`.

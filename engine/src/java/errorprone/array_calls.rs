@@ -124,27 +124,19 @@ fn parameter_bound(context: &Context, call: Node, object: Node) -> Option<Type> 
 
 /// The first written bound of a type parameter declared on an enclosing method or class.
 pub(super) fn variable_bound(context: &Context, usage: Node, name: &str) -> Option<Type> {
-    let mut current = parent(usage);
-    while let Some(node) = current {
-        if let Some(list) = node.child_by_field_name("type_parameters") {
-            for parameter in named_children(list)
-                .into_iter()
-                .filter(|part| part.kind() == "type_parameter")
-            {
-                let declared = children(parameter)
-                    .into_iter()
-                    .find(|part| part.kind() == "type_identifier" || part.kind() == "identifier");
-                if declared.is_some_and(|declared| context.text(declared) == name) {
-                    let bound = children(parameter)
-                        .into_iter()
-                        .find(|part| part.kind() == "type_bound")?;
-                    return context.resolver.type_node(*named_children(bound).first()?);
-                }
-            }
-        }
-        current = parent(node);
-    }
-    None
+    let declares = |parameter: &Node| {
+        let mut parts = children(*parameter).into_iter();
+        let declared = parts.find(|part| part.kind() == "type_identifier" || part.kind() == "identifier");
+        declared.is_some_and(|declared| context.text(declared) == name)
+    };
+    let parameter = std::iter::successors(parent(usage), |node| parent(*node))
+        .filter_map(|node| node.child_by_field_name("type_parameters"))
+        .flat_map(named_children)
+        .filter(|part| part.kind() == "type_parameter")
+        .find(declares)?;
+    let mut parts = children(parameter).into_iter();
+    let bound = parts.find(|part| part.kind() == "type_bound")?;
+    context.resolver.type_node(*named_children(bound).first()?)
 }
 
 /// A receiver that is a type variable has no resolved call: its first bound stands in.

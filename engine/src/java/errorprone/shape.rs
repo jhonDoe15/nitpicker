@@ -129,37 +129,27 @@ pub fn constant_text(context: &Context, node: Node) -> Option<String> {
     if node.kind() != "identifier" {
         return None;
     }
-    let mut current = node;
-    while let Some(holder) = crate::engine::source::parent(current) {
-        if matches!(
+    let is_final_local = |statement: &Node| {
+        statement.kind() == "local_variable_declaration" && crate::java::helpers::has_modifier(*statement, "final")
+    };
+    let is_named = |part: &Node| {
+        let written = part.child_by_field_name("name");
+        part.kind() == "variable_declarator" && written.is_some_and(|written| context.text(written) == name)
+    };
+    let around = std::iter::successors(crate::engine::source::parent(node), |at| {
+        crate::engine::source::parent(*at)
+    });
+    let blocks = around.filter(|holder| {
+        matches!(
             holder.kind(),
             "block" | "constructor_body" | "switch_block_statement_group"
-        ) {
-            for statement in children(holder) {
-                if statement.start_byte() >= node.start_byte() {
-                    break;
-                }
-                if statement.kind() != "local_variable_declaration"
-                    || !crate::java::helpers::has_modifier(statement, "final")
-                {
-                    continue;
-                }
-                for declarator in children(statement)
-                    .into_iter()
-                    .filter(|part| part.kind() == "variable_declarator")
-                {
-                    if declarator
-                        .child_by_field_name("name")
-                        .is_some_and(|found| context.text(found) == name)
-                    {
-                        return declarator
-                            .child_by_field_name("value")
-                            .and_then(|value| constant_text(context, value));
-                    }
-                }
-            }
-        }
-        current = holder;
-    }
-    None
+        )
+    });
+    let mut declared = blocks.flat_map(|holder| {
+        let before = children(holder)
+            .into_iter()
+            .take_while(|statement| statement.start_byte() < node.start_byte());
+        before.filter(is_final_local).flat_map(children).filter(is_named)
+    });
+    constant_text(context, declared.next()?.child_by_field_name("value")?)
 }

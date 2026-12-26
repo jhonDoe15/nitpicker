@@ -67,10 +67,8 @@ pub fn flogger_log_with_cause(context: &Context, clause: Node) {
     if clause.tag() != "catch_clause" {
         return;
     }
-    let Some(parameter) = children(clause)
-        .into_iter()
-        .find(|part| part.kind() == "catch_formal_parameter")
-    else {
+    let mut parts = children(clause).into_iter();
+    let Some(parameter) = parts.find(|part| part.kind() == "catch_formal_parameter") else {
         return;
     };
     let Some(block) = clause.child_by_field_name("body") else {
@@ -79,63 +77,55 @@ pub fn flogger_log_with_cause(context: &Context, clause: Node) {
     if context.suppressed("FloggerLogWithCause", parameter) {
         return;
     }
-    let statements: Vec<Node> = named_children(block)
-        .into_iter()
-        .filter(|part| !part.kind().ends_with("comment"))
-        .collect();
-    let [statement] = statements.as_slice() else { return };
-    if statement.kind() != "expression_statement" {
-        return;
-    }
-    let Some(expression) = statement
-        .named_child(0)
-        .filter(|part| part.kind() == "method_invocation")
-    else {
+    let Some(expression) = only_call(block).filter(|call| lacks_cause(context, *call)) else {
         return;
     };
-    if !on_descendant(context, expression, LOGGING_API, &["log"], false) {
-        return;
-    }
-    let mut high_level = false;
-    let mut current = Some(expression);
-    while let Some(call) = current.filter(|call| call.kind() == "method_invocation") {
-        if on_descendant(context, call, LOGGING_API, &["withCause"], false) {
-            return;
-        }
-        high_level |= on_descendant(context, call, ABSTRACT_LOGGER, &["atWarning", "atSevere"], false);
-        current = receiver_call(call);
-    }
-    if !high_level {
-        return;
-    }
-    let Some(name) = parameter.child_by_field_name("name") else {
+    let Some(name) = parameter.child_by_field_name("name").map(|name| context.text(name)) else {
         return;
     };
     let scopes = context.scopes();
     let mut used = false;
     crate::engine::source::walk(block, |part| {
-        if part.kind() == "identifier" && !used && context.text(part) == context.text(name) && is_use(part) {
+        if part.kind() == "identifier" && !used && context.text(part) == name && is_use(part) {
             used = matches!(
-                declaration(context.resolver, scopes, part, context.text(name)),
+                declaration(context.resolver, scopes, part, name),
                 Some(Found::Local(found)) if found.id() == parameter.id()
             );
         }
     });
-    if used {
-        return;
-    }
-    let Some(receiver) = receiver_call(expression) else {
+    let Some(receiver) = receiver_call(expression).filter(|_| !used) else {
         return;
     };
-    let fix = Fix::new().insert(receiver.end_byte(), format!(".withCause({})", context.text(name)));
+    let fix = Fix::new().insert(receiver.end_byte(), format!(".withCause({name})"));
     let message = "Setting the caught exception as the cause of the log message may provide more context for anyone debugging errors.";
-    context.report_fixed(
-        "FloggerLogWithCause",
-        expression,
-        preferred(context, expression),
-        message,
-        &[fix],
-    );
+    let at = preferred(context, expression);
+    context.report_fixed("FloggerLogWithCause", expression, at, message, &[fix]);
+}
+
+/// The call that is the only statement of a block.
+fn only_call(block: Node) -> Option<Node> {
+    let mut statements = named_children(block);
+    statements.retain(|part| !part.kind().ends_with("comment"));
+    let [statement] = statements[..] else { return None };
+    let expression = statement.named_child(0)?;
+    (statement.kind() == "expression_statement" && expression.kind() == "method_invocation").then_some(expression)
+}
+
+/// Whether a log call of a warning or an error is not given its cause.
+fn lacks_cause(context: &Context, expression: Node) -> bool {
+    if !on_descendant(context, expression, LOGGING_API, &["log"], false) {
+        return false;
+    }
+    let mut high_level = false;
+    let mut current = Some(expression);
+    while let Some(call) = current.filter(|call| call.kind() == "method_invocation") {
+        if on_descendant(context, call, LOGGING_API, &["withCause"], false) {
+            return false;
+        }
+        high_level |= on_descendant(context, call, ABSTRACT_LOGGER, &["atWarning", "atSevere"], false);
+        current = receiver_call(call);
+    }
+    high_level
 }
 
 const LEVELS: [&str; 7] = [

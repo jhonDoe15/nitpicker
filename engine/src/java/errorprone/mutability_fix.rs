@@ -209,42 +209,34 @@ pub fn fixes(context: &Context, method: Node, values: &[Node]) -> Vec<Fix> {
         else {
             continue;
         };
-        let plain = copy_of(context, *value, entry);
-        if value.kind() == "identifier" {
-            let built = match named(context, *value) {
-                Some(Named::Variable(declarator)) => builder_fix(context, method, declarator, entry),
-                _ => None,
-            };
-            any_builder |= built.is_some();
-            simple = simple.merged((plain).clone());
-            with_builders = with_builders.merged(built.as_ref().unwrap_or(&plain).clone());
-            continue;
-        }
-        let factory = value.kind() == "method_invocation"
-            && value.child_by_field_name("name").is_some_and(|name| {
-                ["emptyList", "emptyMap", "emptySet", "singleton", "singletonList"].contains(&context.text(name))
-            })
-            && context
-                .resolver
-                .resolve_call(*value)
-                .is_some_and(|call| call.method.is_static && call.declaring == "java.util.Collections");
-        if factory {
-            let mut fix = Fix::new();
-            let class = qualify_type(context, *value, entry.immutable, &mut fix);
-            let select_end = value
-                .child_by_field_name("name")
-                .map_or(value.end_byte(), |name| name.end_byte());
-            let fix = fix.and(value.start_byte(), select_end, format!("{class}.of"));
-            simple = simple.merged((fix).clone());
-            with_builders = with_builders.merged((fix).clone());
-            continue;
-        }
-        simple = simple.merged((plain).clone());
-        with_builders = with_builders.merged((plain).clone());
+        let built = match named(context, *value).filter(|_| value.kind() == "identifier") {
+            Some(Named::Variable(declarator)) => builder_fix(context, method, declarator, entry),
+            _ => None,
+        };
+        let plain = factory_fix(context, *value, entry).unwrap_or_else(|| copy_of(context, *value, entry));
+        any_builder |= built.is_some();
+        simple = simple.merged(plain.clone());
+        with_builders = with_builders.merged(built.unwrap_or(plain));
     }
     if any_builder {
         vec![simple, with_builders]
     } else {
         vec![simple]
     }
+}
+
+/// Turns a call such as `Collections.emptyList()` into one of the immutable type's own factory.
+fn factory_fix(context: &Context, value: Node, entry: &Details) -> Option<Fix> {
+    let name = value
+        .child_by_field_name("name")
+        .filter(|_| value.kind() == "method_invocation")?;
+    let factories = ["emptyList", "emptyMap", "emptySet", "singleton", "singletonList"];
+    let call = Some(value).filter(|_| factories.contains(&context.text(name)));
+    let call = context.resolver.resolve_call(call?)?;
+    if !call.method.is_static || call.declaring != "java.util.Collections" {
+        return None;
+    }
+    let mut fix = Fix::new();
+    let class = qualify_type(context, value, entry.immutable, &mut fix);
+    Some(fix.and(value.start_byte(), name.end_byte(), format!("{class}.of")))
 }

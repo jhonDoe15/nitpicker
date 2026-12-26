@@ -79,59 +79,46 @@ fn implied<'t>(context: &Context, instanceof: Node<'t>) -> Vec<Node<'t>> {
     let mut found = Vec::new();
     let mut last = instanceof;
     let mut negated = false;
-    let mut current = parent(instanceof);
-    while let Some(at) = current {
+    while let Some(at) = parent(last) {
+        let is_last = |field: &str| at.child_by_field_name(field).is_some_and(|part| part.id() == last.id());
         match at.kind() {
             "binary_expression" if matches!(operator(context, at), "&&" | "||") => {
                 if negated == (operator(context, at) == "&&") {
-                    return found;
+                    break;
                 }
-                if at
-                    .child_by_field_name("left")
-                    .is_some_and(|left| left.id() == last.id())
-                {
+                if is_last("left") {
                     found.extend(at.child_by_field_name("right"));
                 }
             }
             "parenthesized_expression" => {}
             "unary_expression" if operator(context, at) == "!" => negated = !negated,
-            "if_statement" => {
-                if at
-                    .child_by_field_name("condition")
-                    .is_none_or(|condition| condition.id() != last.id())
-                {
-                    return found;
+            "if_statement" if is_last("condition") => {
+                found.extend(at.child_by_field_name(if negated { "alternative" } else { "consequence" }));
+                let other = at.child_by_field_name(if negated { "consequence" } else { "alternative" });
+                if other.is_some_and(|other| !can_complete_normally(context, other)) {
+                    found.extend(statements_after(at));
                 }
-                let (positive, negative) = if negated {
-                    ("alternative", "consequence")
-                } else {
-                    ("consequence", "alternative")
-                };
-                found.extend(at.child_by_field_name(positive));
-                if let Some(other) = at.child_by_field_name(negative)
-                    && !can_complete_normally(context, other)
-                    && let Some(block) = parent(at).filter(|block| matches!(block.kind(), "block" | "constructor_body"))
-                {
-                    let statements: Vec<Node> = named_children(block)
-                        .into_iter()
-                        .filter(|part| !part.kind().ends_with("comment"))
-                        .collect();
-                    if let Some(index) = statements.iter().position(|statement| statement.id() == at.id()) {
-                        found.extend(statements[index + 1..].iter().copied());
-                    }
-                }
-                return found;
+                break;
             }
             "ternary_expression" => {
                 found.extend(at.child_by_field_name(if negated { "alternative" } else { "consequence" }));
-                return found;
+                break;
             }
-            _ => return found,
+            _ => break,
         }
         last = at;
-        current = parent(at);
     }
     found
+}
+
+fn statements_after(statement: Node) -> Vec<Node> {
+    let block = parent(statement).filter(|block| matches!(block.kind(), "block" | "constructor_body"));
+    let parts = block.map_or_default(named_children).into_iter();
+    parts
+        .skip_while(|part| part.id() != statement.id())
+        .skip(1)
+        .filter(|part| !part.kind().ends_with("comment"))
+        .collect()
 }
 
 /// Whether the parentheses around a cast stay when the cast is replaced by a name.
@@ -355,30 +342,71 @@ pub fn pattern_matching_instanceof(context: &Context, node: Node) {
     if trees.is_empty() {
         return;
     }
-    let constants = Constants::new(context);
-    let Some(constant) = constants.expression(value) else {
-        return;
-    };
     let Some(target) = context.resolver.type_node(written) else {
         return;
     };
+    let mut casts = casts_of(context, value, (written, &target), &trees);
+    let parameters = match &target {
+        Type::Class(name, _) => {
+            let info = context.resolver.index.get(name);
+            info.map_or(0, |info| info.type_parameters.len())
+        }
+        _ => 0,
+    };
+    if parameters != 0 && casts.iter().any(|cast| needs_raw(context, node, *cast)) {
+        return;
+    }
+    let mut fix = Fix::new();
+    let mut name = None;
+    let local = casts
+        .iter()
+        .enumerate()
+        .find_map(|(at, cast)| Some((at, assigned_local(context, *cast, &target)?)));
+    if let Some((at, (declarator, start, end))) = local {
+        fix = fix.delete(start, end);
+        let named = declarator.child_by_field_name("name");
+        name = named.map(|named| context.text(named).to_string());
+        casts.remove(at);
+    }
+    if casts.is_empty() && fix.is_empty() {
+        return;
+    }
+    let name = name.unwrap_or_else(|| variable_name(context, node, &target));
+    if parameters != 0 {
+        fix = fix.insert(written.end_byte(), format!("<{}>", vec!["?"; parameters].join(",")));
+    }
+    fix = fix.insert(node.end_byte(), format!(" {name}"));
+    for cast in &casts {
+        fix = fix.and(cast.start_byte(), cast.end_byte(), name.clone());
+    }
+    let message = "This code can be simplified to use a pattern-matching instanceof.";
+    context.report_fixed("PatternMatchingInstanceof", node, position(node), message, &[fix]);
+}
+
+/// The casts of `value` to the type `written` asks for, each where its result is used.
+fn casts_of<'t>(
+    context: &Context,
+    value: Node<'t>,
+    (written, target): (Node<'t>, &Type),
+    trees: &[Node<'t>],
+) -> Vec<Node<'t>> {
+    let constants = Constants::new(context);
     let mut casts: Vec<Node> = Vec::new();
-    for tree in &trees {
+    let Some(constant) = constants.expression(value) else {
+        return casts;
+    };
+    let is_same = |cast: Node<'t>| {
+        let kind = cast.child_by_field_name("type")?;
+        let found = constants.expression(cast.child_by_field_name("value")?)?;
+        let is_same = found.key == constant.key
+            && context.resolver.type_node(kind).as_ref() == Some(target)
+            && !names_type_variable(context, kind)
+            && outer_arguments(context, kind) == outer_arguments(context, written);
+        is_same.then_some(())
+    };
+    for tree in trees {
         walk(*tree, |inner| {
-            if inner.kind() != "cast_expression" {
-                return;
-            }
-            let (Some(kind), Some(castee)) = (inner.child_by_field_name("type"), inner.child_by_field_name("value"))
-            else {
-                return;
-            };
-            if constants
-                .expression(castee)
-                .is_some_and(|found| found.key == constant.key)
-                && context.resolver.type_node(kind).as_ref() == Some(&target)
-                && !names_type_variable(context, kind)
-                && outer_arguments(context, kind) == outer_arguments(context, written)
-            {
+            if inner.kind() == "cast_expression" && is_same(inner).is_some() {
                 let used = usage(inner);
                 if !casts.iter().any(|seen| seen.id() == used.id()) {
                     casts.push(used);
@@ -386,59 +414,14 @@ pub fn pattern_matching_instanceof(context: &Context, node: Node) {
             }
         });
     }
-    let parameters = match &target {
-        Type::Class(name, _) => context
-            .resolver
-            .index
-            .get(name)
-            .map_or(0, |info| info.type_parameters.len()),
-        _ => 0,
-    };
-    if parameters != 0
-        && casts
-            .iter()
-            .any(|cast| super::targets::target_type(context, *cast).is_some_and(|kind| !is_raw(context, &kind)))
-    {
-        return;
-    }
+    casts
+}
+
+/// Whether a cast to a raw type cannot become `List<?>` and its like.
+fn needs_raw(context: &Context, instanceof: Node, cast: Node) -> bool {
     // Error Prone leaves a raw `instanceof` alone when its raw cast is the iterable of an enhanced `for`:
     // `if (x instanceof List) { for (Object e : (List) x) ... }` would need `List<?>` only to be walked again.
-    if parameters != 0
-        && casts
-            .iter()
-            .any(|cast| iterated_raw(*cast) || conditional_branch(context, node, *cast))
-    {
-        return;
-    }
-    let mut fix = Fix::new();
-    let mut name = None;
-    if let Some(at) = casts
-        .iter()
-        .position(|cast| assigned_local(context, *cast, &target).is_some())
-    {
-        let (declarator, start, end) = assigned_local(context, casts[at], &target).unwrap();
-        fix = fix.delete(start, end);
-        name = declarator
-            .child_by_field_name("name")
-            .map(|named| context.text(named).to_string());
-        casts.remove(at);
-    }
-    if casts.is_empty() && fix.is_empty() {
-        return;
-    }
-    let name = name.unwrap_or_else(|| variable_name(context, node, &target));
-    if parameters != 0 && written.kind() != "generic_type" {
-        fix = fix.insert(written.end_byte(), format!("<{}>", vec!["?"; parameters].join(",")));
-    }
-    fix = fix.insert(node.end_byte(), format!(" {name}"));
-    for cast in &casts {
-        fix = fix.and(cast.start_byte(), cast.end_byte(), name.clone());
-    }
-    context.report_fixed(
-        "PatternMatchingInstanceof",
-        node,
-        position(node),
-        "This code can be simplified to use a pattern-matching instanceof.",
-        &[fix],
-    );
+    super::targets::target_type(context, cast).is_some_and(|kind| !is_raw(context, &kind))
+        || iterated_raw(cast)
+        || conditional_branch(context, instanceof, cast)
 }

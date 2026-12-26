@@ -234,20 +234,8 @@ impl Tags<'_, '_, '_, '_> {
         if KNOWN_INLINE.contains(&name) {
             return None;
         }
-        if name == "param" {
-            let file = &self.documented.context.file.text;
-            let from = self.documented.source(tree.pos);
-            let to = self.documented.source(tree.end).max(from);
-            if let Some(found) = file.get(from..to).and_then(|written| PARAM.captures(written)) {
-                let parameter = &found[1];
-                if self.parameters.iter().any(|known| known == parameter) {
-                    let text = format!(
-                        "@param cannot be used inline to refer to parameters; {{@code {parameter}}} is recommended"
-                    );
-                    self.report_at(tree.pos, &text, &[self.code_fix(tree, parameter)]);
-                }
-                return Some(true);
-            }
+        if name == "param" && self.inline_param(tree) {
+            return Some(true);
         }
         if self.parameters.iter().any(|parameter| parameter == name) {
             let text = format!(
@@ -272,18 +260,38 @@ impl Tags<'_, '_, '_, '_> {
             );
             return Some(true);
         }
-        let mut best: Option<(&str, usize)> = None;
-        for choice in self.inline {
-            let distance = edit_distance(name, choice);
-            if distance < 2 && best.is_none_or(|(_, least)| distance < least) {
-                best = Some((choice, distance));
-            }
+        self.unknown_tag(tree);
+        Some(true)
+    }
+
+    /// `{@param name}` in the middle of a text; reported when it names a parameter.
+    fn inline_param(&self, tree: &Tree) -> bool {
+        let from = self.documented.source(tree.pos);
+        let to = self.documented.source(tree.end).max(from);
+        let written = self.documented.context.file.text.get(from..to);
+        let Some(found) = written.and_then(|written| PARAM.captures(written)) else {
+            return false;
+        };
+        let parameter = &found[1];
+        if self.parameters.iter().any(|known| known == parameter) {
+            let text =
+                format!("@param cannot be used inline to refer to parameters; {{@code {parameter}}} is recommended");
+            self.report_at(tree.pos, &text, &[self.code_fix(tree, parameter)]);
         }
+        true
+    }
+
+    fn unknown_tag(&self, tree: &Tree) {
+        let name = tree.name.as_str();
+        let distances = self.inline.iter().map(|choice| (choice, edit_distance(name, choice)));
+        let nearest = distances
+            .filter(|(_, distance)| *distance < 2)
+            .min_by_key(|(_, distance)| *distance);
         let start = self.documented.source(tree.pos) + 2;
-        let (hint, fixes) = match best {
+        let (hint, fixes) = match nearest {
             Some((choice, _)) => (
                 format!(" Did you mean tag `{choice}`?"),
-                vec![Fix::replace(start, start + name.len(), choice)],
+                vec![Fix::replace(start, start + name.len(), *choice)],
             ),
             None => (
                 " If this is a commonly-used custom tag, please click 'not useful' and file a bug.".to_string(),
@@ -291,7 +299,6 @@ impl Tags<'_, '_, '_, '_> {
             ),
         };
         self.report_at(tree.pos, &format!("Tag name `{name}` is unknown.{hint}"), &fixes);
-        Some(true)
     }
 
     fn probably_type(&self, name: &str) -> bool {

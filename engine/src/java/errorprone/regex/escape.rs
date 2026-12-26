@@ -49,19 +49,13 @@ impl Parser {
         let c = self.raw();
         self.at += 1;
         let inside = place != Place::Sequence;
-        let boundary = |parser: &Parser| {
-            if inside {
-                parser.unsupported(start)
-            } else {
-                Ok(Escaped::Other(Node::Width(0, 0)))
-            }
-        };
         let Some(letter) = char::from_u32(c) else {
             return Ok(Escaped::Char(c));
         };
         match letter {
             '0' => self.octal(),
-            '1'..='9' if inside => self.unsupported(start),
+            // A reference, a boundary or a whole line break or character has no place in a class.
+            '1'..='9' | 'b' | 'B' | 'A' | 'G' | 'z' | 'Z' | 'R' | 'X' | 'k' if inside => self.unsupported(start),
             '1'..='9' => {
                 while super::parse::digit(self.peek()) {
                     self.at += 1;
@@ -80,22 +74,10 @@ impl Parser {
                 }
                 Ok(Escaped::Class)
             }
-            'b' => {
-                if inside {
-                    return self.unsupported(start);
-                }
-                if is(self.peek(), '{') && is(self.raw_at(self.at + 1), 'g') {
-                    self.at += 2;
-                    if !is(self.peek(), '}') {
-                        return self.unsupported(self.at);
-                    }
-                    self.at += 1;
-                }
-                Ok(Escaped::Other(Node::Width(0, 0)))
-            }
-            'B' | 'A' | 'G' | 'z' | 'Z' => boundary(self),
-            'R' if !inside => Ok(Escaped::Other(Node::LineBreak)),
-            'X' if !inside => Ok(Escaped::Other(Node::Grapheme)),
+            'b' => self.word_boundary(),
+            'B' | 'A' | 'G' | 'z' | 'Z' => Ok(Escaped::Other(Node::Width(0, 0))),
+            'R' => Ok(Escaped::Other(Node::LineBreak)),
+            'X' => Ok(Escaped::Other(Node::Grapheme)),
             'c' => {
                 if self.at >= self.length {
                     return fail("Illegal control escape sequence", self.at - 1);
@@ -104,7 +86,7 @@ impl Parser {
                 self.at += 1;
                 Ok(Escaped::Char(control))
             }
-            'k' if !inside => self.named_reference(),
+            'k' => self.named_reference(),
             'N' => self.character_name(),
             'p' | 'P' if place == Place::RangeEnd => self.unsupported(start),
             'p' | 'P' => {
@@ -120,6 +102,18 @@ impl Parser {
             _ if letter.is_ascii_alphanumeric() => self.unsupported(start),
             _ => Ok(Escaped::Char(c)),
         }
+    }
+
+    /// `\b`, or `\b{g}` between two characters as a reader sees them.
+    fn word_boundary(&mut self) -> Parsed<Escaped> {
+        if is(self.peek(), '{') && is(self.raw_at(self.at + 1), 'g') {
+            self.at += 2;
+            if !is(self.peek(), '}') {
+                return self.unsupported(self.at);
+            }
+            self.at += 1;
+        }
+        Ok(Escaped::Other(Node::Width(0, 0)))
     }
 
     /// The `}` after the `{` at `open`, skipping comments when they are ignored.

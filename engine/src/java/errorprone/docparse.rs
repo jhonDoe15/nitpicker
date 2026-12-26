@@ -329,40 +329,49 @@ impl<'c> Parser<'c> {
             }
             self.at += 1;
             self.skip_space();
-            if let Some(quote @ ('"' | '\'')) = self.peek() {
-                self.at += 1;
-                let value = self.at;
-                if snippet {
-                    while self.peek().is_some_and(|character| character != quote) {
-                        self.at += 1;
-                    }
-                    if self.at > value {
-                        attribute.children.push(Tree::text(value, self.at));
-                    }
-                } else {
-                    attribute.children = self.content(Until::Quote(quote)).0;
-                }
-                if self.peek() != Some(quote) {
-                    return Err("dc.no.content");
-                }
-                self.at += 1;
-            } else {
-                let value = self.at;
-                while let Some(character) = self.peek() {
-                    if is_space(character) || character == '>' || (snippet && matches!(character, '}' | ':')) {
-                        break;
-                    }
-                    if !snippet && matches!(character, '"' | '\'' | '<' | '=' | '`') {
-                        return Err("dc.malformed.html");
-                    }
-                    self.at += 1;
-                }
-                if self.at > value {
-                    attribute.children.push(Tree::text(value, self.at));
-                }
-            }
+            attribute.children = match self.peek() {
+                Some(quote @ ('"' | '\'')) => self.quoted_value(quote, snippet)?,
+                _ => self.bare_value(snippet)?,
+            };
             attribute.end = self.at;
             out.push(attribute);
         }
+    }
+
+    fn quoted_value(&mut self, quote: char, snippet: bool) -> Result<Vec<Tree>, &'static str> {
+        self.at += 1;
+        let found = if snippet {
+            let start = self.at;
+            while self.peek().is_some_and(|character| character != quote) {
+                self.at += 1;
+            }
+            self.text_since(start)
+        } else {
+            self.content(Until::Quote(quote)).0
+        };
+        if self.peek() != Some(quote) {
+            return Err("dc.no.content");
+        }
+        self.at += 1;
+        Ok(found)
+    }
+
+    fn bare_value(&mut self, snippet: bool) -> Result<Vec<Tree>, &'static str> {
+        let start = self.at;
+        while let Some(character) = self.peek() {
+            if is_space(character) || character == '>' || (snippet && matches!(character, '}' | ':')) {
+                break;
+            }
+            if !snippet && matches!(character, '"' | '\'' | '<' | '=' | '`') {
+                return Err("dc.malformed.html");
+            }
+            self.at += 1;
+        }
+        Ok(self.text_since(start))
+    }
+
+    fn text_since(&self, start: usize) -> Vec<Tree> {
+        let is_written = self.at > start;
+        is_written.then(|| Tree::text(start, self.at)).into_iter().collect()
     }
 }

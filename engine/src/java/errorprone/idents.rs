@@ -181,25 +181,14 @@ fn static_symbol(context: &Context, node: Node) -> bool {
 
 fn visible(context: &Context, leaf: Node, var: &Var, classes: &[String]) -> bool {
     match &var.kind {
-        Kind::Always => true,
-        Kind::Local(owner) => {
-            let Some(owner) = owner else { return true };
-            let mut current = up(leaf);
-            while let Some(at) = current {
-                if at.id() == *owner {
-                    return true;
-                }
-                let crosses = at.kind() == "lambda_expression"
-                    || (at.kind() == "object_creation_expression" && class_body(at).is_some())
-                    || (at.kind() == "class_declaration"
-                        && parent(at).is_some_and(|up| matches!(up.kind(), "block" | "constructor_body")));
-                if crosses {
-                    let reaches = std::iter::successors(up(at), |each| up(*each)).any(|each| each.id() == *owner);
-                    return !reaches || var.final_local;
-                }
-                current = up(at);
-            }
-            true
+        Kind::Always | Kind::Local(None) => true,
+        Kind::Local(Some(owner)) => {
+            let crosses = |at: &Node| at.id() == *owner || is_captured_in(*at);
+            let edge = std::iter::successors(up(leaf), |at| up(*at)).find(crosses);
+            let is_beyond = |edge: Node| {
+                edge.id() != *owner && std::iter::successors(up(edge), |at| up(*at)).any(|at| at.id() == *owner)
+            };
+            var.final_local || !edge.is_some_and(is_beyond)
         }
         Kind::Field {
             owner,
@@ -208,36 +197,43 @@ fn visible(context: &Context, leaf: Node, var: &Var, classes: &[String]) -> bool
             public_or_protected,
             package,
         } => {
-            if !is_static {
-                if in_static_context(leaf) {
-                    return false;
-                }
-                let mut current = up(leaf);
-                while let Some(at) = current {
-                    if is_class_tree(at) && context.resolver.scope.names.get(&at.id()) == Some(owner) {
-                        break;
-                    }
-                    if static_symbol(context, at) {
-                        let reaches = std::iter::successors(up(at), |each| up(*each)).any(|each| {
-                            is_class_tree(each) && context.resolver.scope.names.get(&each.id()) == Some(owner)
-                        });
-                        if reaches {
-                            return false;
-                        }
-                        break;
-                    }
-                    current = up(at);
-                }
+            if !is_static && (in_static_context(leaf) || is_behind_static(context, leaf, owner)) {
+                false
+            } else if classes.contains(owner) {
+                true
+            } else if *package == context.resolver.scope.package {
+                !is_private
+            } else {
+                *public_or_protected
             }
-            if classes.contains(owner) {
-                return true;
-            }
-            if *package == context.resolver.scope.package {
-                return !is_private;
-            }
-            *public_or_protected
         }
     }
+}
+
+/// Whether code inside sees only the final variables of the method around it.
+fn is_captured_in(node: Node) -> bool {
+    match node.kind() {
+        "lambda_expression" => true,
+        "object_creation_expression" => class_body(node).is_some(),
+        "class_declaration" => parent(node).is_some_and(|up| matches!(up.kind(), "block" | "constructor_body")),
+        _ => false,
+    }
+}
+
+/// Whether something static stands between the leaf and the class `owner` around it.
+fn is_behind_static(context: &Context, leaf: Node, owner: &str) -> bool {
+    let is_owner = |at: &Node| {
+        is_class_tree(*at)
+            && context
+                .resolver
+                .scope
+                .names
+                .get(&at.id())
+                .is_some_and(|name| name == owner)
+    };
+    let edge = std::iter::successors(up(leaf), |at| up(*at)).find(|at| is_owner(at) || static_symbol(context, *at));
+    edge.filter(|edge| !is_owner(edge))
+        .is_some_and(|edge| std::iter::successors(up(edge), |at| up(*at)).any(|at| is_owner(&at)))
 }
 
 /// The names of the variables visible at the node.

@@ -1,12 +1,15 @@
 //! AnnotationPosition: declaration annotations go before the modifiers, type annotations after them, and doc
 //! comments before both.
 use super::Context;
-use super::fixes::Fix;
-use super::tokens::{Tok, Token, tokens};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, parent};
 use crate::java::types::model::target;
 use tree_sitter::Node;
+
+mod placing;
+
+use placing::check;
+pub use placing::documented;
 
 const CHECK: &str = "AnnotationPosition";
 const TYPES: &[&str] = &[
@@ -27,17 +30,39 @@ const VARIABLES: &[&str] = &[
     "constant_declaration",
 ];
 
-#[derive(Clone, Copy, PartialEq)]
-enum Position {
-    Before,
-    After,
-    Either,
-}
-
 /// What the annotations are on: the element kinds of `@Target` that fit it, and whether a type annotation does.
+#[derive(Clone, Copy)]
 struct Element {
     declared: u16,
     typed: bool,
+}
+
+/// A declaration whose annotations and doc comment have a place to stand in.
+struct Declared<'a, 't> {
+    node: Node<'t>,
+    reported: Node<'t>,
+    name: Option<&'a str>,
+    /// Where its first token starts, and where the tokens end that may stand before its type or name.
+    start: usize,
+    end: usize,
+    /// Where it is reported.
+    at: usize,
+    /// None for a class, whose annotations all go before the modifiers.
+    element: Option<Element>,
+}
+
+impl<'a, 't> Declared<'a, 't> {
+    fn of(node: Node<'t>, name: Option<&'a str>, (end, at): (usize, usize), element: Option<Element>) -> Self {
+        Self {
+            node,
+            reported: node,
+            name,
+            start: node.start_byte(),
+            end,
+            at,
+            element,
+        }
+    }
 }
 
 pub fn annotation_position(context: &Context, node: Node) {
@@ -54,7 +79,7 @@ pub fn annotation_position(context: &Context, node: Node) {
         let at = keyword.map_or(node.start_byte(), |keyword| {
             keyword.start_byte() + usize::from(keyword.kind() == "@interface")
         });
-        return handle(context, node, node, name, end, at, None);
+        return handle(context, &Declared::of(node, name, (end, at), None), None);
     }
     match kind {
         "method_declaration" | "annotation_type_element_declaration" => {
@@ -67,14 +92,14 @@ pub fn annotation_position(context: &Context, node: Node) {
                 declared: target::bit("METHOD"),
                 typed,
             };
-            handle(
-                context,
-                node,
-                node,
-                name.map(|name| context.text(name)),
+            let place = (
                 returned.start_byte(),
                 name.map_or(node.start_byte(), |name| name.start_byte()),
-                Some(element),
+            );
+            handle(
+                context,
+                &Declared::of(node, name.map(|name| context.text(name)), place, Some(element)),
+                None,
             );
         }
         "constructor_declaration" | "compact_constructor_declaration" => {
@@ -100,17 +125,19 @@ pub fn annotation_position(context: &Context, node: Node) {
             let name = node
                 .child_by_field_name("name")
                 .map_or(node.start_byte(), |name| name.start_byte());
+            let place = (end, name);
             handle(
                 context,
-                node,
-                node,
+                &Declared::of(
+                    node,
+                    None,
+                    place,
+                    Some(Element {
+                        declared: target::bit("CONSTRUCTOR"),
+                        typed: true,
+                    }),
+                ),
                 None,
-                end,
-                name,
-                Some(Element {
-                    declared: target::bit("CONSTRUCTOR"),
-                    typed: true,
-                }),
             );
         }
         "instanceof_expression" => pattern(context, node),
@@ -121,14 +148,11 @@ pub fn annotation_position(context: &Context, node: Node) {
                 declared: target::bit("FIELD"),
                 typed: true,
             };
+            let place = (end, node.start_byte());
             handle(
                 context,
-                node,
-                node,
-                name.map(|name| context.text(name)),
-                end,
-                node.start_byte(),
-                Some(element),
+                &Declared::of(node, name.map(|name| context.text(name)), place, Some(element)),
+                None,
             );
         }
         _ if VARIABLES.contains(&kind) => variable(context, node),
@@ -216,60 +240,23 @@ fn variable(context: &Context, node: Node) {
         _ => node.child_by_field_name("name").into_iter().collect(),
     };
     for name in names {
-        let element = Element {
-            declared: element.declared,
-            typed: element.typed,
+        let place = (end, name.start_byte());
+        let declared = Declared {
+            reported: name,
+            ..Declared::of(node, Some(context.text(name)), place, Some(element))
         };
-        handle_with(
-            context,
-            node,
-            name,
-            Some(context.text(name)),
-            (end, name.start_byte()),
-            Some(element),
-            lombok_val,
-        );
+        handle(context, &declared, lombok_val);
     }
-}
-
-/// Error Prone's rule for one declaration. `element` is none for a class, whose annotations all go before.
-fn handle(
-    context: &Context,
-    declaration: Node,
-    reported: Node,
-    name: Option<&str>,
-    end: usize,
-    at: usize,
-    element: Option<Element>,
-) {
-    handle_with(context, declaration, reported, name, (end, at), element, None);
 }
 
 /// `lombok_val` is the type of a local Lombok's `val` declares: Lombok puts a `@val` annotation there, after the
 /// modifiers, so Error Prone sees one more declaration annotation, written as the type was.
-fn handle_with(
-    context: &Context,
-    declaration: Node,
-    reported: Node,
-    name: Option<&str>,
-    (end, at): (usize, usize),
-    element: Option<Element>,
-    lombok_val: Option<Node>,
-) {
+fn handle(context: &Context, declared: &Declared, lombok_val: Option<Node>) {
     // A method's annotations written after its type parameters are children of the declaration, not of its modifiers.
-    let mut annotations = crate::java::helpers::modifiers(declaration).map_or_default(annotations_in);
-    annotations.extend(annotations_in(declaration));
+    let mut annotations = crate::java::helpers::modifiers(declared.node).map_or_default(annotations_in);
+    annotations.extend(annotations_in(declared.node));
     annotations.extend(lombok_val);
-    check(
-        context,
-        declaration,
-        reported,
-        name,
-        (declaration.start_byte(), end),
-        &annotations,
-        at,
-        element.as_ref(),
-    );
+    check(context, declared, &annotations);
 }
 
 /// The type of a Lombok `val` local, standing for the `@val` annotation Lombok adds.
@@ -307,200 +294,11 @@ fn pattern(context: &Context, node: Node) {
         declared: target::bit("LOCAL_VARIABLE"),
         typed: true,
     };
-    check(
-        context,
-        node,
-        name,
-        Some(context.text(name)),
-        (start, inner.start_byte()),
-        &annotations,
-        name.start_byte(),
-        Some(&element),
-    );
-}
-
-#[allow(clippy::too_many_arguments)]
-fn check(
-    context: &Context,
-    declaration: Node,
-    reported: Node,
-    name: Option<&str>,
-    span: (usize, usize),
-    annotations: &[Node],
-    at: usize,
-    element: Option<&Element>,
-) {
-    if annotations.is_empty() {
-        return;
-    }
-    let (start, end) = span;
-    let found = tokens(&context.file.text, start, end.max(start));
-    let dangling = orphaned(&found, name);
-    let dangling = dangling.map(|(at, text)| {
-        (
-            at,
-            text,
-            context.file.text.as_bytes().get(at + text.len()) == Some(&b'\n'),
-        )
-    });
-    let marked: Vec<&Token> = found
-        .iter()
-        .filter(|token| {
-            token.kind == Tok::Modifier || (token.kind == Tok::Identifier && matches!(token.text, "sealed" | "non"))
-        })
-        .collect();
-    let first_modifier = marked.first().map_or(usize::MAX, |token| token.start);
-    let last_modifier = marked.last().map_or(0, |token| token.end);
-    let placed: Vec<(Node, Position)> = annotations
-        .iter()
-        .map(|annotation| (*annotation, position(context, declaration, *annotation, element)))
-        .collect();
-    let before: Vec<Node> = placed
-        .iter()
-        .filter(|(annotation, place)| {
-            *place == Position::Before || (*place == Position::Either && annotation.start_byte() < first_modifier)
-        })
-        .map(|(annotation, _)| *annotation)
-        .collect();
-    let after: Vec<Node> = placed
-        .iter()
-        .filter(|(annotation, place)| {
-            *place == Position::After || (*place == Position::Either && annotation.start_byte() > first_modifier)
-        })
-        .map(|(annotation, _)| *annotation)
-        .collect();
-    let last_declared = before.iter().map(Node::start_byte).fold(last_modifier, usize::max);
-    let first_typed = after.iter().map(Node::start_byte).fold(first_modifier, usize::min);
-    let move_before: Vec<Node> = before
-        .into_iter()
-        .filter(|annotation| annotation.start_byte() > first_typed)
-        .collect();
-    let move_after: Vec<Node> = after
-        .into_iter()
-        .filter(|annotation| annotation.start_byte() < last_declared)
-        .collect();
-    let names = |listed: &[Node]| -> (String, usize) {
-        let written: Vec<String> = listed
-            .iter()
-            .filter_map(|annotation| {
-                annotation
-                    .child_by_field_name("name")
-                    .or_else(|| is_val(*annotation).then_some(*annotation))
-            })
-            .map(|name| format!("@{}", context.text(name).rsplit('.').next().unwrap_or_default().trim()))
-            .collect();
-        (written.join(", "), written.len())
+    let place = (inner.start_byte(), name.start_byte());
+    let declared = Declared {
+        reported: name,
+        start,
+        ..Declared::of(node, Some(context.text(name)), place, Some(element))
     };
-    let mut messages = Vec::new();
-    if !move_before.is_empty() {
-        let (joined, count) = names(&move_before);
-        let is = if count > 1 {
-            "are not TYPE_USE annotations"
-        } else {
-            "is not a TYPE_USE annotation"
-        };
-        messages.push(format!(
-            "{joined} {is}, so should appear before any modifiers and after Javadocs."
-        ));
-    }
-    if !move_after.is_empty() {
-        let (joined, count) = names(&move_after);
-        let is = if count > 1 {
-            "are TYPE_USE annotations"
-        } else {
-            "is a TYPE_USE annotation"
-        };
-        messages.push(format!(
-            "{joined} {is}, so should appear after modifiers and directly before the type."
-        ));
-    }
-    if !messages.is_empty() {
-        let moved: Vec<Node> = move_before.iter().chain(&move_after).copied().collect();
-        let fix = moved.iter().fold(Fix::new(), |fix, annotation| {
-            fix.delete(annotation.start_byte(), annotation.end_byte())
-        });
-        let (fix, javadoc) = match dangling {
-            Some(found) => remove_javadoc(found, fix),
-            None => (fix, String::new()),
-        };
-        let source = |listed: &[Node]| {
-            listed
-                .iter()
-                .map(|annotation| context.text(*annotation))
-                .collect::<Vec<_>>()
-                .join(" ")
-        };
-        let fix = if last_modifier == 0 {
-            fix.insert(start, format!("{javadoc}{} ", source(&moved)))
-        } else {
-            fix.insert(first_modifier, format!("{javadoc}{} ", source(&move_before)))
-                .insert(last_modifier, format!(" {} ", source(&move_after)))
-        };
-        return context.report_fixed(CHECK, reported, at, &messages.join(" "), &[fix]);
-    }
-    if let Some(found) = dangling.filter(|_| !documented(context, declaration)) {
-        let (fix, javadoc) = remove_javadoc(found, Fix::new());
-        context.report_fixed(
-            CHECK,
-            reported,
-            at,
-            "Javadocs should appear before any modifiers or annotations.",
-            &[fix.insert(start, javadoc)],
-        );
-    }
-}
-
-/// Error Prone's removal of a misplaced doc comment, with the newline after it; the comment's text is what moves.
-fn remove_javadoc((at, text, newline): (usize, &str, bool), fix: Fix) -> (Fix, String) {
-    (fix.delete(at, at + text.len() + usize::from(newline)), text.to_string())
-}
-
-/// Whether a doc comment stands among the tokens before the declaration's name.
-fn orphaned<'f>(found: &[Token<'f>], name: Option<&str>) -> Option<(usize, &'f str)> {
-    for token in found {
-        if let Some(comment) = token.comments.iter().find(|(_, text)| text.starts_with("/**")) {
-            return Some(*comment);
-        }
-        if token.kind == Tok::Identifier && Some(token.text) == name {
-            return None;
-        }
-    }
-    None
-}
-
-/// Whether javac attaches a doc comment to the declaration: one among the comments before its first token.
-pub fn documented(context: &Context, declaration: Node) -> bool {
-    let mut current = declaration.prev_sibling();
-    while let Some(at) = current.filter(|at| matches!(at.kind(), "block_comment" | "line_comment")) {
-        if context.text(at).starts_with("/**") {
-            return true;
-        }
-        current = at.prev_sibling();
-    }
-    false
-}
-
-fn position(context: &Context, declaration: Node, annotation: Node, element: Option<&Element>) -> Position {
-    let Some(element) = element else {
-        return Position::Before;
-    };
-    let Some(name) = annotation.child_by_field_name("name") else {
-        return Position::Before;
-    };
-    let Some(full) = context.resolver.class_name(declaration, context.text(name)) else {
-        return Position::Before;
-    };
-    let Some(info) = context.resolver.index.get(&full) else {
-        return Position::Before;
-    };
-    let Some(bits) = info.targets else {
-        return Position::Before;
-    };
-    let declared = bits & element.declared != 0;
-    let typed = element.typed && bits & target::bit("TYPE_USE") != 0;
-    match (declared, typed) {
-        (true, false) => Position::Before,
-        (false, true) => Position::After,
-        _ => Position::Either,
-    }
+    check(context, &declared, &annotations);
 }

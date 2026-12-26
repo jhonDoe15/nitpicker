@@ -423,59 +423,42 @@ fn method_call(context: &Context, node: Node) {
     };
     let object = Type::class("java.lang.Object");
     let args = arguments(node);
-    let one_object = method.parameters == [object.clone()];
-    if !method.is_static
-        && matches!(name, "print" | "println")
-        && one_object
-        && is_descendant(context, &owner, &["java.io.PrintStream"])
-        || !method.is_static && name == "append" && one_object && owner == "java.lang.StringBuilder"
-    {
+    let one_object = method.parameters == [object];
+    let is_static = method.is_static;
+    let owned_by = |class: &str| is_descendant(context, &owner, &[class]);
+    let prints = match name {
+        "print" | "println" => one_object && owned_by("java.io.PrintStream"),
+        "append" => one_object && owner == "java.lang.StringBuilder",
+        "log" => owned_by("com.google.common.flogger.LoggingApi"),
+        _ => false,
+    };
+    if !is_static && prints {
         for argument in &args {
             handle_expression(context, node, *argument, Kind::Implicit);
         }
     }
-    if method.is_static && name == "valueOf" && owner == "java.lang.String" && one_object {
-        for argument in &args {
-            if let Some(kind) = context.resolver.type_of(*argument) {
-                handle(context, node, &kind, node, *argument, Kind::Explicit);
-            }
-        }
-    }
-    if !method.is_static
-        && name == "toString"
-        && method.parameters.is_empty()
-        && let Some(receiver) = node.child_by_field_name("object")
-        && let Some(kind) = context.resolver.type_of(receiver)
+    let shown = match name {
+        "valueOf" if is_static && owner == "java.lang.String" && one_object => args.first().copied(),
+        "toString" if !is_static && method.parameters.is_empty() => node.child_by_field_name("object"),
+        _ => None,
+    };
+    if let Some(shown) = shown
+        && let Some(kind) = context.resolver.type_of(shown)
     {
-        handle(context, node, &kind, node, receiver, Kind::Explicit);
+        handle(context, node, &kind, node, shown, Kind::Explicit);
     }
     let formal = &method.parameters;
-    if method
-        .detail
-        .annotations
-        .iter()
-        .any(|each| each == "com.google.errorprone.annotations.FormatMethod")
-    {
+    let is_marked = |each: &String| each == "com.google.errorprone.annotations.FormatMethod";
+    let is_format = method.detail.annotations.iter().any(is_marked)
+        || owner == "java.lang.String" && name == if is_static { "format" } else { "formatted" };
+    if is_format {
         for argument in &args {
             if element_of_varargs(context, node, *argument, formal, method.varargs) {
                 handle_expression(context, node, *argument, Kind::Implicit);
             }
         }
     }
-    let string_format = owner == "java.lang.String" && name == if method.is_static { "format" } else { "formatted" };
-    if string_format {
-        for argument in &args {
-            if element_of_varargs(context, node, *argument, formal, method.varargs) {
-                handle_expression(context, node, *argument, Kind::Implicit);
-            }
-        }
-    }
-    if !method.is_static && name == "log" && is_descendant(context, &owner, &["com.google.common.flogger.LoggingApi"]) {
-        for argument in &args {
-            handle_expression(context, node, *argument, Kind::Implicit);
-        }
-    }
-    if !method.is_static && name == "join" && is_descendant(context, &owner, &["com.google.common.base.Joiner"]) {
+    if !is_static && name == "join" && owned_by("com.google.common.base.Joiner") {
         joiner(context, node, &args, formal, method.varargs);
     }
 }

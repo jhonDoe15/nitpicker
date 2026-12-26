@@ -131,127 +131,28 @@ enum Variable<'t> {
 }
 
 fn declaration_of<'t>(context: &Context, usage: Node<'t>, name: &str) -> Option<Variable<'t>> {
+    let is_named = |local: &Local| {
+        let written = match local.declaration.kind() {
+            "identifier" => Some(context.text(local.declaration)),
+            "formal_parameter" | "spread_parameter" => parameter_name(context, local.declaration),
+            _ => local
+                .declaration
+                .child_by_field_name("name")
+                .map(|part| context.text(part)),
+        };
+        written == Some(name)
+    };
     let mut inner = usage;
-    let mut current = parent(usage);
-    while let Some(node) = current {
-        match node.kind() {
-            "block" | "constructor_body" | "switch_block_statement_group" => {
-                for statement in children(node).into_iter().filter(|statement| {
-                    statement.kind() == "local_variable_declaration" && statement.start_byte() < usage.start_byte()
-                }) {
-                    for declarator in crate::java::helpers::declarators(statement) {
-                        if declarator
-                            .child_by_field_name("name")
-                            .is_some_and(|part| context.text(part) == name)
-                        {
-                            let initialized = declarator.child_by_field_name("value").is_some();
-                            return Some(Variable::Local {
-                                declaration: declarator,
-                                region: node,
-                                is_final: has_modifier(statement, "final"),
-                                initialized,
-                            });
-                        }
-                    }
-                }
-            }
-            "for_statement" => {
-                for statement in children(node)
-                    .into_iter()
-                    .filter(|part| part.kind() == "local_variable_declaration")
-                {
-                    for declarator in crate::java::helpers::declarators(statement) {
-                        if declarator
-                            .child_by_field_name("name")
-                            .is_some_and(|part| context.text(part) == name)
-                        {
-                            return Some(Variable::Local {
-                                declaration: declarator,
-                                region: node,
-                                is_final: has_modifier(statement, "final"),
-                                initialized: true,
-                            });
-                        }
-                    }
-                }
-            }
-            "enhanced_for_statement"
-                if node
-                    .child_by_field_name("name")
-                    .is_some_and(|part| context.text(part) == name)
-                    && node.child_by_field_name("value") != Some(inner) =>
-            {
-                return Some(Variable::Local {
-                    declaration: node,
-                    region: node,
-                    is_final: has_modifier(node, "final"),
-                    initialized: true,
-                });
-            }
-            "catch_clause" => {
-                let parameter = children(node)
-                    .into_iter()
-                    .find(|part| part.kind() == "catch_formal_parameter")?;
-                if parameter
-                    .child_by_field_name("name")
-                    .is_some_and(|part| context.text(part) == name)
-                {
-                    return Some(Variable::Local {
-                        declaration: parameter,
-                        region: node,
-                        is_final: false,
-                        initialized: true,
-                    });
-                }
-            }
-            "try_with_resources_statement" => {
-                for resource in node
-                    .child_by_field_name("resources")
-                    .map_or_default(children)
-                    .into_iter()
-                    .filter(|part| part.kind() == "resource")
-                {
-                    if resource
-                        .child_by_field_name("name")
-                        .is_some_and(|part| context.text(part) == name)
-                        && resource.start_byte() < usage.start_byte()
-                    {
-                        return Some(Variable::Local {
-                            declaration: resource,
-                            region: node,
-                            is_final: true,
-                            initialized: true,
-                        });
-                    }
-                }
-            }
-            "method_declaration" | "constructor_declaration" | "lambda_expression" => {
-                let list = node.child_by_field_name("parameters");
-                let parameters: Vec<Node> = match list {
-                    Some(list) if list.kind() == "identifier" => vec![list],
-                    Some(list) => children(list),
-                    None => Vec::new(),
-                };
-                for parameter in parameters {
-                    let named = match parameter.kind() {
-                        "identifier" => context.text(parameter) == name,
-                        "formal_parameter" | "spread_parameter" => parameter_name(context, parameter) == Some(name),
-                        _ => false,
-                    };
-                    if named {
-                        return Some(Variable::Local {
-                            declaration: parameter,
-                            region: node,
-                            is_final: has_modifier(parameter, "final"),
-                            initialized: true,
-                        });
-                    }
-                }
-            }
-            _ => {}
+    while let Some(region) = parent(inner) {
+        if let Some(local) = locals_of(region, inner, usage.start_byte()).into_iter().find(is_named) {
+            return Some(Variable::Local {
+                declaration: local.declaration,
+                region,
+                is_final: local.is_final,
+                initialized: local.initialized,
+            });
         }
-        inner = node;
-        current = parent(node);
+        inner = region;
     }
     match context.resolver.binding(usage, name)? {
         Binding::Field(_, class, field) => Some(Variable::Field {
@@ -260,6 +161,71 @@ fn declaration_of<'t>(context: &Context, usage: Node<'t>, name: &str) -> Option<
             is_final: field.flags & flag::FINAL != 0,
         }),
         Binding::Local(_) => None,
+    }
+}
+
+struct Local<'t> {
+    declaration: Node<'t>,
+    is_final: bool,
+    initialized: bool,
+}
+
+/// The variables that `region` itself declares for a place at `before` in its part `inner`.
+fn locals_of<'t>(region: Node<'t>, inner: Node<'t>, before: usize) -> Vec<Local<'t>> {
+    let parts = |kind: &'static str| children(region).into_iter().filter(move |part| part.kind() == kind);
+    let given = |declaration: Node<'t>| Local {
+        declaration,
+        is_final: has_modifier(declaration, "final"),
+        initialized: true,
+    };
+    let declared = |statement: Node<'t>| {
+        let is_final = has_modifier(statement, "final");
+        let declarators = crate::java::helpers::declarators(statement).into_iter();
+        declarators.map(move |declaration| Local {
+            declaration,
+            is_final,
+            initialized: region.kind() == "for_statement" || declaration.child_by_field_name("value").is_some(),
+        })
+    };
+    match region.kind() {
+        "block" | "constructor_body" | "switch_block_statement_group" => parts("local_variable_declaration")
+            .filter(|statement| statement.start_byte() < before)
+            .flat_map(declared)
+            .collect(),
+        "for_statement" => parts("local_variable_declaration").flat_map(declared).collect(),
+        "enhanced_for_statement" if region.child_by_field_name("value") != Some(inner) => vec![given(region)],
+        "catch_clause" => parts("catch_formal_parameter")
+            .take(1)
+            .map(|declaration| Local {
+                declaration,
+                is_final: false,
+                initialized: true,
+            })
+            .collect(),
+        "try_with_resources_statement" => region
+            .child_by_field_name("resources")
+            .map_or_default(children)
+            .into_iter()
+            .filter(|part| part.kind() == "resource" && part.start_byte() < before)
+            .map(|declaration| Local {
+                declaration,
+                is_final: true,
+                initialized: true,
+            })
+            .collect(),
+        "method_declaration" | "constructor_declaration" | "lambda_expression" => {
+            let parameters = match region.child_by_field_name("parameters") {
+                Some(list) if list.kind() == "identifier" => vec![list],
+                Some(list) => children(list),
+                None => Vec::new(),
+            };
+            parameters
+                .into_iter()
+                .filter(|part| matches!(part.kind(), "identifier" | "formal_parameter" | "spread_parameter"))
+                .map(given)
+                .collect()
+        }
+        _ => Vec::new(),
     }
 }
 

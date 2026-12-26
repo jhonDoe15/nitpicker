@@ -19,85 +19,81 @@ pub fn inline_trivial_constant(context: &Context, root: Node) {
     if !EMPTY_NAMES.iter().any(|name| context.file.text.contains(name)) {
         return;
     }
-    let mut fields: Vec<(Node, Node, String)> = Vec::new();
+    let mut constants: Vec<Constant> = Vec::new();
     walk(root, |node| {
-        if node.kind() != "field_declaration"
-            || !has_modifier(node, "private")
-            || !has_modifier(node, "static")
-            || !has_modifier(node, "final")
-        {
-            return;
-        }
-        for declarator in declarators(node) {
-            let Some(name) = declarator.child_by_field_name("name").map(|name| context.text(name)) else {
-                continue;
-            };
-            if !EMPTY_NAMES.contains(&name)
-                || !declarator
-                    .child_by_field_name("value")
-                    .is_some_and(|value| empty_string_literal(context, value))
-            {
-                continue;
-            }
-            if !matches!(
-                context.resolver.declared_type(node, Some(declarator)),
-                Some(Type::Class(kind, _)) if kind == "java.lang.String"
-            ) || context.suppressed("InlineTrivialConstant", node)
-            {
-                continue;
-            }
-            let Some(owner) = crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, node)
-            else {
-                continue;
-            };
-            fields.push((node, declarator, owner));
+        let modifiers = ["private", "static", "final"];
+        if node.kind() == "field_declaration" && modifiers.iter().all(|word| has_modifier(node, word)) {
+            let found = declarators(node).into_iter();
+            constants.extend(found.filter_map(|declarator| Constant::of(context, node, declarator)));
         }
     });
-    if fields.is_empty() {
+    if constants.is_empty() {
         return;
     }
-    let mut uses: Vec<Vec<Node>> = vec![Vec::new(); fields.len()];
     walk(root, |node| {
-        if !matches!(node.kind(), "identifier" | "field_access") || !super::values::value_name(node) {
-            return;
-        }
-        let name = if node.kind() == "identifier" {
-            context.text(node)
-        } else {
-            node.child_by_field_name("field")
-                .map_or_default(|part| context.text(part))
+        let name = match node.kind() {
+            "identifier" => Some(node),
+            "field_access" => node.child_by_field_name("field"),
+            _ => return,
         };
-        if !EMPTY_NAMES.contains(&name) {
+        let is_named = name.is_some_and(|name| EMPTY_NAMES.contains(&context.text(name)));
+        if !is_named || !super::values::value_name(node) {
             return;
         }
         let Some((declaring, field)) = field_of(context, node) else {
             return;
         };
-        for (at, (_, declarator, owner)) in fields.iter().enumerate() {
-            if *owner == declaring.name
-                && declarator
-                    .child_by_field_name("name")
-                    .is_some_and(|part| context.text(part) == field.name)
-            {
-                uses[at].push(node);
+        for constant in &mut constants {
+            if constant.owner == declaring.name && context.text(constant.name) == field.name {
+                constant.uses.push(node);
             }
         }
     });
-    for (at, (declaration, declarator, _)) in fields.iter().enumerate() {
-        let mut fix = Fix::replace(declaration.start_byte(), declaration.end_byte(), "");
-        for used in &uses[at] {
-            fix = fix.and(used.start_byte(), used.end_byte(), "\"\"");
+    for Constant {
+        declaration,
+        name,
+        uses,
+        ..
+    } in constants
+    {
+        let removed = Fix::replace(declaration.start_byte(), declaration.end_byte(), "");
+        let fix = uses
+            .iter()
+            .fold(removed, |fix, used| fix.and(used.start_byte(), used.end_byte(), "\"\""));
+        let message = "Consider inlining this constant";
+        context.report_fixed("InlineTrivialConstant", declaration, name.start_byte(), message, &[fix]);
+    }
+}
+
+/// A private constant that holds the empty string, with the places that read it.
+struct Constant<'t> {
+    declaration: Node<'t>,
+    name: Node<'t>,
+    owner: String,
+    uses: Vec<Node<'t>>,
+}
+
+impl<'t> Constant<'t> {
+    fn of(context: &Context, declaration: Node<'t>, declarator: Node<'t>) -> Option<Self> {
+        let name = declarator.child_by_field_name("name")?;
+        if !EMPTY_NAMES.contains(&context.text(name))
+            || !empty_string_literal(context, declarator.child_by_field_name("value")?)
+        {
+            return None;
         }
-        let Some(name) = declarator.child_by_field_name("name") else {
-            continue;
-        };
-        context.report_fixed(
-            "InlineTrivialConstant",
-            *declaration,
-            name.start_byte(),
-            "Consider inlining this constant",
-            &[fix],
+        let is_string = matches!(
+            context.resolver.declared_type(declaration, Some(declarator)),
+            Some(Type::Class(kind, _)) if kind == "java.lang.String"
         );
+        if !is_string || context.suppressed("InlineTrivialConstant", declaration) {
+            return None;
+        }
+        Some(Self {
+            declaration,
+            name,
+            owner: crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, declaration)?,
+            uses: Vec::new(),
+        })
     }
 }
 

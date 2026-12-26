@@ -7,13 +7,17 @@ use super::parts::{enclosing_class, preferred};
 use super::qualify::qualify;
 use super::symbol_key::same_symbol as same_variable;
 use crate::engine::nodes::java_kinds::Tag;
-use crate::engine::nodes::sitter::ancestors;
-use crate::engine::source::{ancestor, children, named_children, parent, walk};
-use crate::java::helpers::{has_modifier, is_anonymous_body};
+use crate::engine::source::{ancestor, children, named_children, parent};
+use crate::java::helpers::has_modifier;
 use crate::java::types::expr::Binding;
 use crate::java::types::model::{Type, flag};
 use crate::java::types::scope::type_parameter;
 use tree_sitter::Node;
+
+mod outer;
+
+use outer::inner_member;
+pub(super) use outer::references_outer;
 
 fn type_parameter_name(context: &Context, object: Node<'_>) -> Option<Type> {
     if !matches!(object.kind(), "identifier" | "type_identifier") {
@@ -260,223 +264,6 @@ pub fn non_atomic_volatile_update(context: &Context, node: Node) {
     }
 }
 
-fn inner_member<'a>(context: &'a Context, name: &str) -> Option<&'a crate::java::types::model::ClassInfo> {
-    let index = context.resolver.index;
-    let info = index.get(name)?;
-    let (outer, _) = name.rsplit_once('.')?;
-    let outer_info = index.get(outer)?;
-    let is_static = info.flags & flag::STATIC != 0
-        || info.is_interface
-        || info.enum_constants.is_some()
-        || info.flags & (flag::RECORD | flag::ANNOTATION) != 0
-        || outer_info.is_interface;
-    (!is_static).then_some(info)
-}
-
-fn generic_inner(context: &Context, name: &str, own: &str) -> bool {
-    let index = context.resolver.index;
-    let mut current = name.to_string();
-    while inner_member(context, &current).is_some() {
-        let Some((outer, _)) = current.rsplit_once('.') else {
-            return false;
-        };
-        if index.get(outer).is_some_and(|info| !info.type_parameters.is_empty()) {
-            let mut around = Some(own.to_string());
-            while let Some(class) = around {
-                if index.is_subtype(&class, outer) {
-                    let variables = index.get(&class).map_or_default(|info| {
-                        info.type_parameters
-                            .iter()
-                            .map(|(variable, _)| Type::Variable(variable.clone()))
-                            .collect()
-                    });
-                    let site = Type::Class(class.clone(), variables);
-                    return class == outer
-                        || index
-                            .arguments_as(&site, outer)
-                            .is_some_and(|arguments| arguments.iter().any(Type::mentions_variable));
-                }
-                around = class
-                    .rsplit_once('.')
-                    .map(|(up, _)| up.to_string())
-                    .filter(|up| index.has(up));
-            }
-        }
-        current = outer.to_string();
-    }
-    false
-}
-
-fn member_of_enclosing(context: &Context, own: &str, inner: &str) -> bool {
-    let Some(info) = inner_member(context, inner) else {
-        return false;
-    };
-    let Some((outer, _)) = info.name.rsplit_once('.') else {
-        return false;
-    };
-    let index = context.resolver.index;
-    let mut current = Some(own.to_string());
-    while let Some(class) = current {
-        if index.is_subtype(&class, outer) {
-            return true;
-        }
-        current = class
-            .rsplit_once('.')
-            .map(|(up, _)| up.to_string())
-            .filter(|up| index.has(up));
-    }
-    false
-}
-
-/// The class a `this` belongs to: the nearest class declaration, or the body of an anonymous class or enum constant.
-fn holder(node: Node) -> Option<Node> {
-    ancestors(node).find(|up| {
-        is_anonymous_body(*up)
-            || matches!(
-                up.kind(),
-                "class_declaration" | "enum_declaration" | "record_declaration" | "interface_declaration"
-            )
-    })
-}
-pub(super) fn references_outer(context: &Context, class: Node, own: &str) -> bool {
-    let index = context.resolver.index;
-    let owned = |declaring: &str| declaring == own || index.is_subtype(own, declaring);
-    let mut found = false;
-    let mut skip_until = 0usize;
-    walk(class, |node| {
-        if found || node.start_byte() < skip_until {
-            return;
-        }
-        match node.kind() {
-            "annotation" | "marker_annotation" => skip_until = node.end_byte(),
-            "identifier" => {
-                let Some(above) = parent(node) else { return };
-                let value = match above.kind() {
-                    "method_invocation" => above
-                        .child_by_field_name("object")
-                        .is_some_and(|object| object.id() == node.id()),
-                    "field_access" => above
-                        .child_by_field_name("object")
-                        .is_some_and(|object| object.id() == node.id()),
-                    "variable_declarator" | "resource" | "enhanced_for_statement" => above
-                        .child_by_field_name("value")
-                        .is_some_and(|written| written.id() == node.id()),
-                    "formal_parameter"
-                    | "method_declaration"
-                    | "scoped_identifier"
-                    | "labeled_statement"
-                    | "break_statement"
-                    | "continue_statement"
-                    | "scoped_type_identifier"
-                    | "enum_constant"
-                    | "class_declaration"
-                    | "interface_declaration"
-                    | "import_declaration"
-                    | "package_declaration"
-                    | "inferred_parameters"
-                    | "catch_formal_parameter"
-                    | "switch_label"
-                    | "annotation_type_element_declaration"
-                    | "record_declaration"
-                    | "enum_declaration" => false,
-                    "lambda_expression" => above
-                        .child_by_field_name("parameters")
-                        .is_none_or(|list| list.id() != node.id()),
-                    _ => true,
-                };
-                if !value {
-                    return;
-                }
-                if let Some(Binding::Field(_, info, field)) = context.resolver.binding(node, context.text(node))
-                    && field.flags & flag::STATIC == 0
-                    && !info.is_interface
-                    && !owned(&info.name)
-                {
-                    found = true;
-                }
-            }
-            "method_invocation" => {
-                if node.child_by_field_name("object").is_none() {
-                    if let Some(call) = context.resolver.resolve_call(node)
-                        && !call.method.is_static
-                        && !owned(&call.declaring)
-                    {
-                        found = true;
-                    }
-                } else if node
-                    .child_by_field_name("object")
-                    .is_some_and(|object| context.text(object).ends_with(".super"))
-                {
-                    found = true;
-                }
-            }
-            "field_access" => {
-                if node
-                    .child_by_field_name("field")
-                    .is_some_and(|field| matches!(context.text(field), "this" | "super"))
-                {
-                    found = true;
-                }
-            }
-            "this"
-                if parent(node).is_none_or(|above| {
-                    !matches!(
-                        above.kind(),
-                        "explicit_constructor_invocation" | "receiver_parameter" | "formal_parameter"
-                    )
-                }) =>
-            {
-                found |= holder(node).is_some_and(|holder| holder.id() != class.id());
-            }
-            "object_creation_expression" => {
-                let anonymous = children(node).iter().any(|part| part.kind() == "class_body");
-                let first = named_children(node).into_iter().next();
-                let qualified = first.is_some_and(|first| {
-                    node.child_by_field_name("type")
-                        .is_some_and(|kind| kind.start_byte() > first.start_byte())
-                        && first.kind() != "type_arguments"
-                        && !first.kind().ends_with("annotation")
-                });
-                if anonymous && qualified {
-                    found = true;
-                }
-                if let Some(name) = super::parts::class_of(context, node)
-                    && node.child_by_field_name("object").is_none()
-                    && member_of_enclosing(context, own, &name)
-                {
-                    found = true;
-                }
-            }
-            "method_reference" => {
-                let parts = children(node);
-                if parts.last().is_some_and(|last| context.text(*last) == "new")
-                    && let Some(Type::Class(name, _)) =
-                        parts.first().and_then(|first| context.resolver.type_node(*first))
-                {
-                    found |= member_of_enclosing(context, own, &name);
-                }
-            }
-            "type_identifier" => {
-                let name = context.text(node);
-                if parent(node).is_some_and(|above| above.kind() == "type_parameter") {
-                } else if let Some(declared) = type_parameter(context.file, node, name) {
-                    let owner = parent(declared).and_then(parent);
-                    if owner.is_none_or(|owner| owner.id() != class.id()) {
-                        found = true;
-                    }
-                } else if parent(node).is_some_and(|above| above.kind() == "generic_type") {
-                } else if let Some(full) = context.resolver.class_name(node, name)
-                    && generic_inner(context, &full, own)
-                {
-                    found = true;
-                }
-            }
-            _ => {}
-        }
-    });
-    found
-}
-
 /// A constructor with a receiver parameter (`In(Outer Outer.this)`) names the enclosing instance, which a static class has none of.
 fn declares_receiver(class: Node) -> bool {
     let Some(body) = class.child_by_field_name("body") else {
@@ -506,36 +293,51 @@ fn inner_or_local(class: Node) -> bool {
 }
 
 pub fn class_can_be_static(context: &Context, node: Node) {
-    if node.tag() != "class_declaration" {
+    if node.tag() != "class_declaration" || has_modifier(node, "static") {
         return;
     }
-    let Some(mut body) = parent(node).filter(|body| matches!(body.kind(), "class_body" | "enum_body_declarations"))
-    else {
-        return;
-    };
-    if body.kind() == "enum_body_declarations" {
-        let Some(enum_body) = parent(body) else { return };
-        body = enum_body;
-    }
-    let Some(outer_decl) = parent(body) else { return };
-    if outer_decl.kind() == "object_creation_expression"
-        || outer_decl.kind() == "enum_constant"
-        || has_modifier(node, "static")
-    {
+    let holds_static = |outer: &Node| may_hold_static(*outer, context.resolver.index.source_level);
+    if outer_declaration(node).filter(holds_static).is_none() {
         return;
     }
-    let Some(own) = context.resolver.scope.names.get(&node.id()).cloned() else {
+    let Some(own) = context.resolver.scope.names.get(&node.id()) else {
         return;
     };
     let made_static = super::compiled::static_class(context, node);
-    if made_static && !super::compiled::class(context, &own).is_some_and(super::compiled::keeps_outer_instance)
-        || declares_receiver(node)
+    let compiled = || super::compiled::class(context, own);
+    if made_static && !compiled().is_some_and(super::compiled::keeps_outer_instance)
+        || needs_outer(context, node, own)
+        || compiled().is_some_and(|compiled| super::compiled::this_in_members(context, compiled))
+        || super::keep::should_keep(context, node, super::keep::CLASSES)
+        || is_refaster_template(context, node)
     {
         return;
     }
-    if outer_decl.kind() == "class_declaration"
-        && !matches!(
-            parent(outer_decl).map(|up| up.kind()),
+    let keyword = children(node).into_iter().find(|part| part.kind() == "class");
+    let at = keyword.unwrap_or(node).start_byte();
+    let message = "Inner class is non-static but does not reference enclosing class";
+    if made_static {
+        return context.report("ClassCanBeStatic", node, at, message);
+    }
+    let fix = add_modifiers(Fix::new(), node, &["static"]);
+    context.report_fixed("ClassCanBeStatic", node, at, message, &[fix]);
+}
+
+fn outer_declaration(class: Node) -> Option<Node> {
+    let body = parent(class)?;
+    match body.kind() {
+        "class_body" => parent(body),
+        "enum_body_declarations" => parent(parent(body)?),
+        _ => None,
+    }
+}
+
+/// Whether a member class of `outer` may be static.
+fn may_hold_static(outer: Node, source_level: u32) -> bool {
+    let is_known = match outer.kind() {
+        "enum_declaration" | "record_declaration" => true,
+        "class_declaration" => matches!(
+            parent(outer).map(|up| up.kind()),
             Some(
                 "program"
                     | "class_body"
@@ -546,54 +348,29 @@ pub fn class_can_be_static(context: &Context, node: Node) {
                     | "switch_block_statement_group"
                     | "constructor_body"
             )
-        )
-    {
-        return;
-    }
-    if outer_decl.kind() != "class_declaration"
-        && outer_decl.kind() != "enum_declaration"
-        && outer_decl.kind() != "record_declaration"
-    {
-        return;
-    }
-    if context.resolver.index.source_level < 16 && inner_or_local(outer_decl) {
-        return;
-    }
-    if let Some(extended) = node
+        ),
+        _ => false,
+    };
+    is_known && (source_level >= 16 || !inner_or_local(outer))
+}
+
+/// Whether the class names its enclosing instance, or extends a class that has one.
+fn needs_outer(context: &Context, class: Node, own: &str) -> bool {
+    let extended = class
         .child_by_field_name("superclass")
         .and_then(|clause| clause.named_child(0))
-        .and_then(|kind| context.resolver.type_node(kind))
-        && inner_member(context, &extended.name()).is_some()
-    {
-        return;
-    }
-    if references_outer(context, node, &own)
-        || super::compiled::class(context, &own)
-            .is_some_and(|compiled| super::compiled::this_in_members(context, compiled))
-    {
-        return;
-    }
-    if super::keep::should_keep(context, node, super::keep::CLASSES) {
-        return;
-    }
-    if named_children(body).iter().any(|member| {
-        context
-            .resolver
-            .annotation_names(*member)
-            .iter()
-            .any(|name| name == "com.google.errorprone.refaster.annotation.BeforeTemplate")
-    }) {
-        return;
-    }
-    let at = children(node)
-        .into_iter()
-        .find(|part| part.kind() == "class")
-        .map_or(node.start_byte(), |keyword| keyword.start_byte());
-    let message = "Inner class is non-static but does not reference enclosing class";
-    if made_static {
-        context.report("ClassCanBeStatic", node, at, message);
-        return;
-    }
-    let fix = add_modifiers(Fix::new(), node, &["static"]);
-    context.report_fixed("ClassCanBeStatic", node, at, message, &[fix]);
+        .and_then(|kind| context.resolver.type_node(kind));
+    declares_receiver(class)
+        || extended.is_some_and(|extended| inner_member(context, &extended.name()).is_some())
+        || references_outer(context, class, own)
+}
+
+fn is_refaster_template(context: &Context, class: Node) -> bool {
+    let template = "com.google.errorprone.refaster.annotation.BeforeTemplate";
+    let outer = outer_declaration(class).and_then(|outer| outer.child_by_field_name("body"));
+    let siblings = outer.map_or_default(named_children);
+    let mut annotations = siblings
+        .iter()
+        .flat_map(|member| context.resolver.annotation_names(*member));
+    annotations.any(|name| name == template)
 }

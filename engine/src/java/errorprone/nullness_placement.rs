@@ -227,118 +227,86 @@ pub(super) fn element(node: Node) -> Node {
 }
 
 fn annotated_types<'t>(context: &Context, node: Node<'t>) -> Vec<Annotated<'t>> {
-    let mut found = Vec::new();
+    let marked = |annotations: Vec<Mark<'t>>, offset: Option<usize>| Annotated {
+        at: node,
+        offset: offset.unwrap_or_else(|| annotations[0].start),
+        annotations,
+        primitive: false,
+        wildcard: None,
+    };
     match node.tag() {
         "annotated_type" => {
-            let annotations = annotations_in(context, node);
-            if let Some(kind) = named_children(node).into_iter().find(|part| !is_annotation(*part)) {
-                found.push(Annotated {
-                    at: node,
-                    offset: node.start_byte(),
-                    annotations,
-                    primitive: PRIMITIVES.contains(&element(kind).kind()),
-                    wildcard: None,
-                });
-            }
-        }
-        "wildcard" => {
-            let annotations = annotations_in(context, node);
-            if !annotations.is_empty() {
-                found.push(Annotated {
-                    at: node,
-                    offset: node.start_byte(),
-                    annotations,
-                    primitive: false,
-                    wildcard: Some(node),
-                });
-            }
-        }
-        "dimensions" => {
-            let first_at_annotation = parent(node).is_some_and(|owner| {
-                matches!(owner.kind(), "array_type" | "array_creation_expression")
-                    && owner
-                        .child_by_field_name(if owner.kind() == "array_type" {
-                            "element"
-                        } else {
-                            "type"
-                        })
-                        .is_some_and(|kind| !PRIMITIVES.contains(&kind.kind()))
+            let kind = named_children(node).into_iter().find(|part| !is_annotation(*part));
+            let found = kind.map(|kind| Annotated {
+                primitive: PRIMITIVES.contains(&element(kind).kind()),
+                ..marked(annotations_in(context, node), Some(node.start_byte()))
             });
-            let creation = parent(node).is_some_and(|owner| owner.kind() == "array_creation_expression");
-            for (index, (group, bracket)) in bracket_groups(node).into_iter().enumerate() {
-                if !group.is_empty() && !(creation && index == 0) {
-                    let at = if index == 0 && first_at_annotation {
-                        group[0]
-                    } else {
-                        bracket
-                    };
-                    let annotations = group.into_iter().map(|part| Mark::of(context, part)).collect();
-                    found.push(Annotated {
-                        at,
-                        offset: at.start_byte(),
-                        annotations,
-                        primitive: false,
-                        wildcard: None,
-                    });
-                }
-            }
+            return found.into_iter().collect();
         }
-        "scoped_type_identifier" => {
-            let annotations = annotations_in(context, node);
-            if let Some(first) = annotations.first() {
-                found.push(Annotated {
-                    at: node,
-                    offset: first.start,
-                    annotations,
-                    primitive: false,
-                    wildcard: None,
-                });
-            }
-        }
-        "array_creation_expression" => {
-            let annotations = annotations_in(context, node);
-            if let (Some(first), Some(kind)) = (annotations.first(), node.child_by_field_name("type")) {
-                let primitive = PRIMITIVES.contains(&kind.kind());
-                let offset = if primitive { kind.start_byte() } else { first.start };
-                found.push(Annotated {
-                    at: node,
-                    offset,
-                    annotations,
-                    primitive,
-                    wildcard: None,
-                });
-            }
-        }
+        "dimensions" => return annotated_brackets(context, node),
         "catch_type" => {
-            for (written, _) in crate::java::grammar::catches::alternative_annotations(&context.file.text, node) {
-                let annotations: Vec<Mark> = written
-                    .iter()
-                    .map(|written| Mark::written(context, node, written))
-                    .collect();
-                found.push(Annotated {
-                    at: node,
-                    offset: written[0].start,
-                    annotations,
-                    primitive: false,
-                    wildcard: None,
-                });
-            }
+            let alternatives = crate::java::grammar::catches::alternative_annotations(&context.file.text, node);
+            let marks = alternatives.into_iter().map(|(written, _)| {
+                let marks = written.iter().map(|written| Mark::written(context, node, written));
+                marked(marks.collect(), Some(written[0].start))
+            });
+            return marks.collect();
         }
-        "spread_parameter" => {
-            let annotations = spread_marks(context, node);
-            if let Some(first) = annotations.first() {
-                found.push(Annotated {
-                    at: node,
-                    offset: first.start,
-                    annotations,
-                    primitive: false,
-                    wildcard: None,
-                });
-            }
-        }
-        _ => {}
+        "wildcard" | "scoped_type_identifier" | "array_creation_expression" | "spread_parameter" => {}
+        _ => return Vec::new(),
     }
-    found
+    let annotations = if node.kind() == "spread_parameter" {
+        spread_marks(context, node)
+    } else {
+        annotations_in(context, node)
+    };
+    if annotations.is_empty() {
+        return Vec::new();
+    }
+    let found = match node.kind() {
+        "wildcard" => Some(Annotated {
+            wildcard: Some(node),
+            ..marked(annotations, Some(node.start_byte()))
+        }),
+        "array_creation_expression" => node.child_by_field_name("type").map(|kind| {
+            let primitive = PRIMITIVES.contains(&kind.kind());
+            Annotated {
+                primitive,
+                ..marked(annotations, primitive.then(|| kind.start_byte()))
+            }
+        }),
+        _ => Some(marked(annotations, None)),
+    };
+    found.into_iter().collect()
+}
+
+/// The annotations before each `[]` of an array type.
+fn annotated_brackets<'t>(context: &Context, dimensions: Node<'t>) -> Vec<Annotated<'t>> {
+    let owner = parent(dimensions);
+    let element = owner.and_then(|owner| match owner.kind() {
+        "array_type" => owner.child_by_field_name("element"),
+        "array_creation_expression" => owner.child_by_field_name("type"),
+        _ => None,
+    });
+    let first_at_annotation = element.is_some_and(|kind| !PRIMITIVES.contains(&kind.kind()));
+    let is_creation = owner.is_some_and(|owner| owner.kind() == "array_creation_expression");
+    let groups = bracket_groups(dimensions).into_iter().enumerate();
+    let annotated = groups.filter(|(index, (group, _))| !group.is_empty() && !(is_creation && *index == 0));
+    let marked = annotated.map(|(index, (group, bracket))| {
+        let at = if index == 0 && first_at_annotation {
+            group[0]
+        } else {
+            bracket
+        };
+        Annotated {
+            at,
+            offset: at.start_byte(),
+            annotations: group.into_iter().map(|part| Mark::of(context, part)).collect(),
+            primitive: false,
+            wildcard: None,
+        }
+    });
+    marked.collect()
 }
 
 pub(super) fn conflicting(context: &Context, annotations: &[Mark], node: Node, offset: usize) {

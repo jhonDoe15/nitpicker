@@ -257,12 +257,10 @@ fn local_type(context: &Context, declared: Node, usage: Node) -> Option<Written>
 
 /// Reports what the lambda or class `tree` closes over; `function` is the `@Immutable` interface it implements.
 pub fn closed_types(context: &Context, tree: Node, function: &str, _unused: &[String]) {
+    use super::super::super::hierarchy::simple_name;
+    use super::super::classes::{declaration_name, keyword, scan_root};
     let lambda = tree.kind() == "lambda_expression";
-    let own = if lambda {
-        None
-    } else {
-        super::super::classes::declaration_name(context, tree)
-    };
+    let own = (!lambda).then(|| declaration_name(context, tree)).flatten();
     let containers = own
         .as_deref()
         .map_or_default(|class| container_parameters(context, class));
@@ -274,72 +272,65 @@ pub fn closed_types(context: &Context, tree: Node, function: &str, _unused: &[St
         methods: Vec::new(),
         unsure: false,
     };
-    let root = if lambda {
-        tree
+    if lambda {
+        scan.scan(tree, Some(function));
     } else {
-        super::super::classes::scan_root(tree)
-    };
-    let own_name = if lambda {
-        Some(function.to_string())
-    } else {
-        own.clone()
-    };
-    scan.scan(root, own_name.as_deref());
+        scan.scan(scan_root(tree), own.as_deref());
+    }
     if scan.unsure {
         return context.hand_back(NAME, tree);
     }
-    let simple = super::super::super::hierarchy::simple_name(function);
-    let reason = format!(
-        "This {} implements @Immutable interface '{simple}'",
-        if lambda { "lambda" } else { "anonymous class" }
-    );
-    let at = if lambda {
-        tree.start_byte()
+    let (what, at) = if lambda {
+        ("lambda", tree.start_byte())
     } else {
-        super::super::classes::keyword(tree)
+        ("anonymous class", keyword(tree))
     };
+    let reason = format!(
+        "This {what} implements @Immutable interface '{}'",
+        simple_name(function)
+    );
     let mut found = Vec::new();
     for closed in &scan.closed {
-        let (name, why) = match closed {
-            Closed::Local(declared, name, usage) => {
-                let Some(kind) = local_type(context, *declared, *usage) else {
-                    return context.hand_back(NAME, tree);
-                };
-                (
-                    name.clone(),
-                    thread_safe(context, false, &containers, &kind, &mut Vec::new()),
-                )
-            }
-            Closed::Field(owner, name) => (
-                name.clone(),
-                index_field_quiet(context, &[NAME], owner, name, &containers),
-            ),
-            Closed::Own(class, word) => (word.to_string(), own_field(context, class, word, &containers)),
+        let Some((name, why)) = why_mutable(context, closed, &containers) else {
+            return context.hand_back(NAME, tree);
         };
         if let Some(why) = why {
+            let why = why.join(", ");
             found.push(format!(
-                "{reason}, but closes over '{name}', which is not @Immutable because {}",
-                why.join(", ")
+                "{reason}, but closes over '{name}', which is not @Immutable because {why}"
             ));
         }
     }
     for (class, methods) in &scan.methods {
         if !type_or_super_immutable(context, class) {
-            let simple = super::super::super::hierarchy::simple_name(class);
-            let simple = if simple.is_empty() || simple.chars().all(|part| part.is_ascii_digit()) {
-                ""
-            } else {
-                simple
-            };
+            let simple = simple_name(class);
+            let is_anonymous = simple.chars().all(|part| part.is_ascii_digit());
+            let simple = if is_anonymous { "" } else { simple };
+            let methods = methods.join(", ");
             found.push(format!(
-                "{reason}, but accesses instance method(s) '{}' on '{simple}' which is not @Immutable.",
-                methods.join(", ")
+                "{reason}, but accesses instance method(s) '{methods}' on '{simple}' which is not @Immutable."
             ));
         }
     }
     for message in found {
         context.report_always(NAME, at, &message);
     }
+}
+
+/// The name of what is closed over, and why it is not immutable when it is not; none when its type is not known.
+fn why_mutable(context: &Context, closed: &Closed, containers: &[String]) -> Option<(String, Option<Vec<String>>)> {
+    Some(match closed {
+        Closed::Local(declared, name, usage) => {
+            let kind = local_type(context, *declared, *usage)?;
+            let why = thread_safe(context, false, containers, &kind, &mut Vec::new());
+            (name.clone(), why)
+        }
+        Closed::Field(owner, name) => {
+            let why = index_field_quiet(context, &[NAME], owner, name, containers);
+            (name.clone(), why)
+        }
+        Closed::Own(class, word) => (word.to_string(), own_field(context, class, word, containers)),
+    })
 }
 
 /// `isFieldImmutable` for the `this` or `super` javac keeps as a final field of the class.

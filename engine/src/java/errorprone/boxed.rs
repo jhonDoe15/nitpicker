@@ -258,23 +258,7 @@ impl<'t> Usages<'_, '_, 't> {
         match holder.kind() {
             "array_access" => Some(field("index")),
             "assert_statement" => Some(holder.named_child(0).is_some_and(|first| first.id() == inner.id())),
-            "assignment_expression" => {
-                let left = typed(holder.child_by_field_name("left"));
-                match holder
-                    .child_by_field_name("operator")
-                    .map(|operator| self.context.text(operator))
-                {
-                    Some("=") => Some(primitive(left.as_ref())),
-                    Some("<<=" | ">>=" | ">>>=") => Some(true),
-                    Some("+=") => Some(!left.is_some_and(|kind| {
-                        matches!(
-                            &kind,
-                            Type::Class(name, _) if resolver.index.is_subtype("java.lang.String", name)
-                        )
-                    })),
-                    _ => Some(true),
-                }
-            }
+            "assignment_expression" => Some(self.assigns_primitive(holder)),
             "enhanced_for_statement" => field("value").then_some(false),
             "instanceof_expression"
             | "synchronized_statement"
@@ -297,31 +281,11 @@ impl<'t> Usages<'_, '_, 't> {
                 };
                 Some(primitive(kind.as_ref()))
             }
-            "unary_expression" => Some(true),
-            "binary_expression" => {
-                let operator = self.context.text(holder.child_by_field_name("operator")?);
-                let left = typed(holder.child_by_field_name("left"));
-                let right = typed(holder.child_by_field_name("right"));
-                let string = |kind: &Option<Type>| kind.as_ref().is_some_and(|kind| kind.name() == "java.lang.String");
-                match operator {
-                    "+" if string(&left) || string(&right) => Some(false),
-                    "==" | "!=" => {
-                        let open = |kind: &Option<Type>| kind.clone().map(Type::unboxed_or_same);
-                        let boolean = |kind: &Option<Type>| matches!(kind, Some(Type::Primitive("boolean")));
-                        let numbers = (numeric(left.as_ref()) && numeric(right.as_ref()))
-                            || (numeric(left.as_ref()) != numeric(right.as_ref())
-                                && (numeric(open(&left).as_ref()) || numeric(open(&right).as_ref())));
-                        let booleans = (boolean(&left) && boolean(&right))
-                            || (boolean(&left) != boolean(&right) && (boolean(&open(&left)) || boolean(&open(&right))));
-                        Some(numbers || booleans)
-                    }
-                    _ => Some(true),
-                }
-            }
+            "binary_expression" => self.operates_on_primitives(holder),
             "ternary_expression" => Some(field("condition") || primitive(typed(Some(holder)).as_ref())),
-            "if_statement" | "while_statement" | "do_statement" | "switch_expression" => Some(true),
+            "unary_expression" | "if_statement" | "while_statement" | "do_statement" | "switch_expression"
+            | "dimensions_expr" => Some(true),
             "for_statement" => field("condition").then_some(true),
-            "dimensions_expr" => Some(true),
             "lambda_expression" => field("body").then(expected).flatten(),
             "argument_list" | "return_statement" | "array_initializer" => expected(),
             "yield_statement" => {
@@ -331,6 +295,47 @@ impl<'t> Usages<'_, '_, 't> {
             }
             _ => None,
         }
+    }
+
+    /// Whether an assignment unboxes the value on its right.
+    fn assigns_primitive(&self, assignment: Node) -> bool {
+        let part = |name: &str| assignment.child_by_field_name(name);
+        let left = || part("left").and_then(|left| kind_of(self.context, left));
+        match part("operator").map(|operator| self.context.text(operator)) {
+            Some("=") => primitive(left().as_ref()),
+            Some("+=") => !matches!(
+                left(),
+                Some(Type::Class(name, _)) if self.context.resolver.index.is_subtype("java.lang.String", &name)
+            ),
+            _ => true,
+        }
+    }
+
+    /// Whether a binary operator unboxes its operands.
+    fn operates_on_primitives(&self, operation: Node) -> Option<bool> {
+        let operator = self.context.text(operation.child_by_field_name("operator")?);
+        if !matches!(operator, "+" | "==" | "!=") {
+            return Some(true);
+        }
+        let [left, right] = ["left", "right"].map(|side| {
+            let operand = operation.child_by_field_name(side);
+            operand.and_then(|operand| kind_of(self.context, operand))
+        });
+        if operator == "+" {
+            let is_string = |kind: &Option<Type>| kind.as_ref().is_some_and(|kind| kind.name() == "java.lang.String");
+            return Some(!is_string(&left) && !is_string(&right));
+        }
+        let boolean = |kind: Option<&Type>| matches!(kind, Some(Type::Primitive("boolean")));
+        // Two values of wrapper types are compared as objects.
+        let compares = |is_kind: &dyn Fn(Option<&Type>) -> bool| {
+            let unboxed = |kind: &Option<Type>| is_kind(kind.clone().map(Type::unboxed_or_same).as_ref());
+            match (is_kind(left.as_ref()), is_kind(right.as_ref())) {
+                (true, true) => true,
+                (false, false) => false,
+                _ => unboxed(&left) || unboxed(&right),
+            }
+        };
+        Some(compares(&numeric) || compares(&boolean))
     }
 
     fn identifier(&mut self, node: Node<'t>) {
@@ -414,32 +419,7 @@ impl<'t> Usages<'_, '_, 't> {
     fn scan(&mut self, node: Node<'t>) {
         match node.tag() {
             "assignment_expression" => {
-                let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right"))
-                else {
-                    return;
-                };
-                if node
-                    .child_by_field_name("operator")
-                    .is_none_or(|operator| self.context.text(operator) != "=")
-                {
-                    return self.scan(right);
-                }
-                let kind = kind_of(self.context, right);
-                let made = self.value_of(right) || right.kind() == "object_creation_expression";
-                let plain = primitive(kind.as_ref()) || (kind.is_some() && made);
-                if let Some(symbol) = self.symbol(left) {
-                    self.edits.entry(symbol).or_default().push(Pending::Assignment(right));
-                    if plain {
-                        return self.scan(right);
-                    }
-                    self.boxed.insert(symbol);
-                    return;
-                }
-                // Error Prone skips the boxed value written into any variable of a wrapper type, a field of another
-                // object or a parameter too: `bin.height = height` is no use that needs `height` boxed. An array
-                // element has no variable symbol, so `slots[0] = height` still scans the value as a use.
-                let variable = matches!(left.kind(), "identifier" | "field_access");
-                if !plain && variable && wrapper(kind_of(self.context, left).as_ref()) {
+                if self.is_scanned_assignment(node) {
                     return;
                 }
             }
@@ -476,6 +456,35 @@ impl<'t> Usages<'_, '_, 't> {
         for child in children(node) {
             self.scan(child);
         }
+    }
+
+    /// Scans the value of an assignment, and says whether nothing is left to scan in it.
+    fn is_scanned_assignment(&mut self, node: Node<'t>) -> bool {
+        let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else {
+            return true;
+        };
+        let operator = node.child_by_field_name("operator");
+        if operator.is_none_or(|operator| self.context.text(operator) != "=") {
+            self.scan(right);
+            return true;
+        }
+        let kind = kind_of(self.context, right);
+        let made = self.value_of(right) || right.kind() == "object_creation_expression";
+        let plain = primitive(kind.as_ref()) || (kind.is_some() && made);
+        if let Some(symbol) = self.symbol(left) {
+            self.edits.entry(symbol).or_default().push(Pending::Assignment(right));
+            if plain {
+                self.scan(right);
+            } else {
+                self.boxed.insert(symbol);
+            }
+            return true;
+        }
+        // Error Prone skips the boxed value written into any variable of a wrapper type, a field of another
+        // object or a parameter too: `bin.height = height` is no use that needs `height` boxed. An array
+        // element has no variable symbol, so `slots[0] = height` still scans the value as a use.
+        let variable = matches!(left.kind(), "identifier" | "field_access");
+        !plain && variable && wrapper(kind_of(self.context, left).as_ref())
     }
 }
 
@@ -549,6 +558,72 @@ fn can_change_signature(context: &Context, method: Node) -> bool {
     !super::hierarchy::overrides(context, method)
 }
 
+impl Usages<'_, '_, '_> {
+    /// The fix that gives a variable the primitive type of `kind`.
+    fn unboxed(&self, declaration: Node, symbol: usize, value: Option<Node>, kind: Option<Type>) -> Fix {
+        let is_wrapped = value.is_some_and(|value| is_value_of(self.context, value));
+        let name = primitive_name(kind).unwrap_or_default();
+        variable_fix(
+            self.context,
+            declaration,
+            name,
+            value,
+            is_wrapped,
+            &self.edits_of(symbol),
+        )
+    }
+
+    fn check_declared(&self, node: Node, declarator: Node) {
+        let context = self.context;
+        let is_field = node.kind() != "local_variable_declaration";
+        let declared = declared(context, node, Some(declarator));
+        if !wrapper(declared.as_ref()) || self.boxed.contains(&declarator.id()) {
+            return;
+        }
+        let value = declarator.child_by_field_name("value");
+        let kind = value.and_then(|value| kind_of(context, value));
+        let fits = if is_field {
+            let fixed =
+                node.kind() == "constant_declaration" || (has_modifier(node, "static") && has_modifier(node, "final"));
+            fixed && effectively_private(node) && primitive(kind.as_ref()) && !should_keep(context, node, VARIABLES)
+        } else {
+            value.is_none_or(|value| primitive(kind.as_ref()) || (kind.is_some() && self.value_of(value)))
+        };
+        if fits {
+            let fix = self.unboxed(node, declarator.id(), value, declared);
+            report(context, node, declarator.child_by_field_name("name"), is_field, fix);
+        }
+    }
+
+    fn check_loop(&self, node: Node) {
+        let over = node
+            .child_by_field_name("value")
+            .and_then(|value| self.context.resolver.type_of(value));
+        let fits = matches!(&over, Some(Type::Array(element)) if matches!(**element, Type::Primitive(_)));
+        let declared = declared(self.context, node, None).filter(|kind| fits && wrapper(Some(kind)));
+        if declared.is_some() && !self.boxed.contains(&node.id()) {
+            let fix = self.unboxed(node, node.id(), None, declared);
+            report(self.context, node, node.child_by_field_name("name"), false, fix);
+        }
+    }
+
+    fn check_parameter(&self, node: Node) {
+        let Some(method) = parent(node).and_then(parent) else {
+            return;
+        };
+        let kind = self.context.resolver.declared_type(node, None);
+        if matches!(method.kind(), "method_declaration" | "constructor_declaration")
+            && wrapper(kind.as_ref())
+            && self.dereferenced.contains(&node.id())
+            && !self.boxed.contains(&node.id())
+            && can_change_signature(self.context, method)
+        {
+            let fix = self.unboxed(node, node.id(), None, kind);
+            report(self.context, node, node.child_by_field_name("name"), false, fix);
+        }
+    }
+}
+
 fn report(context: &Context, declaration: Node, name: Option<Node>, field: bool, fix: Fix) {
     let Some(name) = name else { return };
     let message = match (has_annotation(context, declaration, "Nullable"), field) {
@@ -571,11 +646,8 @@ fn declared(context: &Context, declaration: Node, declarator: Option<Node>) -> O
 }
 
 pub fn unnecessary_boxed_variable(context: &Context, root: Node) {
-    if root.kind() != "program"
-        || !WRAPPERS
-            .iter()
-            .any(|name| context.file.text.contains(name.rsplit('.').next().unwrap_or(name)))
-    {
+    let is_written = |name: &&str| context.file.text.contains(name.rsplit('.').next().unwrap_or(name));
+    if root.kind() != "program" || !WRAPPERS.iter().any(is_written) {
         return;
     }
     let mut bodies = std::collections::HashMap::new();
@@ -591,88 +663,18 @@ pub fn unnecessary_boxed_variable(context: &Context, root: Node) {
         boxed: HashSet::new(),
         dereferenced: HashSet::new(),
         bodies,
-        inferred: Default::default(),
-        edits: Default::default(),
+        inferred: std::cell::RefCell::default(),
+        edits: std::collections::HashMap::default(),
     };
     usages.scan(root);
-    let resolver = context.resolver;
     walk(root, |node| match node.tag() {
         "local_variable_declaration" | "field_declaration" | "constant_declaration" => {
-            let field = node.kind() != "local_variable_declaration";
             for declarator in declarators(node) {
-                if !wrapper(declared(context, node, Some(declarator)).as_ref())
-                    || usages.boxed.contains(&declarator.id())
-                {
-                    continue;
-                }
-                let value = declarator.child_by_field_name("value");
-                let kind = value.and_then(|value| kind_of(context, value));
-                let fits = if field {
-                    let fixed = node.kind() == "constant_declaration"
-                        || (has_modifier(node, "static") && has_modifier(node, "final"));
-                    fixed
-                        && effectively_private(node)
-                        && primitive(kind.as_ref())
-                        && !should_keep(context, node, VARIABLES)
-                } else {
-                    value.is_none_or(|value| primitive(kind.as_ref()) || (kind.is_some() && usages.value_of(value)))
-                };
-                if fits {
-                    let unboxed = primitive_name(declared(context, node, Some(declarator))).unwrap_or_default();
-                    let edits = &usages.edits_of(declarator.id());
-                    let fix = variable_fix(
-                        context,
-                        node,
-                        unboxed,
-                        value,
-                        value.is_some_and(|value| is_value_of(context, value)),
-                        edits,
-                    );
-                    report(context, node, declarator.child_by_field_name("name"), field, fix);
-                }
+                usages.check_declared(node, declarator);
             }
         }
-        "enhanced_for_statement" => {
-            let over = node
-                .child_by_field_name("value")
-                .and_then(|value| resolver.type_of(value));
-            let fits = matches!(&over, Some(Type::Array(element)) if matches!(**element, Type::Primitive(_)));
-            if fits && wrapper(declared(context, node, None).as_ref()) && !usages.boxed.contains(&node.id()) {
-                let unboxed = primitive_name(declared(context, node, None)).unwrap_or_default();
-                let edits = &usages.edits_of(node.id());
-                report(
-                    context,
-                    node,
-                    node.child_by_field_name("name"),
-                    false,
-                    variable_fix(context, node, unboxed, None, false, edits),
-                );
-            }
-        }
-        "formal_parameter" => {
-            let Some(method) = parent(node).and_then(parent) else {
-                return;
-            };
-            if !matches!(method.kind(), "method_declaration" | "constructor_declaration")
-                || !wrapper(resolver.declared_type(node, None).as_ref())
-            {
-                return;
-            }
-            if usages.dereferenced.contains(&node.id())
-                && !usages.boxed.contains(&node.id())
-                && can_change_signature(context, method)
-            {
-                let unboxed = primitive_name(resolver.declared_type(node, None)).unwrap_or_default();
-                let edits = &usages.edits_of(node.id());
-                report(
-                    context,
-                    node,
-                    node.child_by_field_name("name"),
-                    false,
-                    variable_fix(context, node, unboxed, None, false, edits),
-                );
-            }
-        }
+        "enhanced_for_statement" => usages.check_loop(node),
+        "formal_parameter" => usages.check_parameter(node),
         _ => {}
     });
 }

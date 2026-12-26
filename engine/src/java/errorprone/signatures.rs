@@ -112,85 +112,74 @@ pub fn exposed_private_type(context: &Context, node: Node) {
     } else {
         enclosing_type(context.file, scope, node)
     };
-    if owner.as_deref().is_none_or(|owner| hidden_class(context, owner)) {
+    let Some(owner) = owner.filter(|owner| !hidden_class(context, owner)) else {
         return;
-    }
+    };
     let mut found = Vec::new();
-    if field {
-        if let Some(written) = node.child_by_field_name("type") {
-            uses(context, written, &mut found);
-        }
-    } else if class {
-        for part in children(node)
-            .into_iter()
-            .filter(|part| matches!(part.kind(), "superclass" | "super_interfaces" | "extends_interfaces"))
-        {
-            uses(context, part, &mut found);
-        }
-        if let Some(list) = node.child_by_field_name("type_parameters") {
-            uses(context, list, &mut found);
-        }
-    } else {
-        if let Some(written) = node.child_by_field_name("type") {
-            uses(context, written, &mut found);
-        }
-        let record = Some(node)
-            .filter(|node| node.kind() == "compact_constructor_declaration")
-            .and_then(parent)
-            .and_then(parent);
-        for parameter in formals(record.unwrap_or(node)) {
-            for part in named_children(parameter)
-                .into_iter()
-                .filter(|part| part.kind() != "modifiers" && Some(*part) != parameter.child_by_field_name("name"))
-            {
-                if part.kind() != "variable_declarator" {
-                    uses(context, part, &mut found);
-                }
-            }
-        }
-        for part in children(node).into_iter().filter(|part| part.kind() == "throws") {
-            uses(context, part, &mut found);
-        }
-        let list = node
-            .child_by_field_name("type_parameters")
-            .or_else(|| children(node).into_iter().find(|part| part.kind() == "type_parameters"));
-        if let Some(list) = list {
-            uses(context, list, &mut found);
-        }
+    for part in signature(node, class) {
+        uses(context, part, &mut found);
     }
     let Some(at) = found.first().map(|(at, _)| *at) else {
         return;
     };
-    let mut classes: Vec<&str> = Vec::new();
     let mut seen: Vec<&String> = Vec::new();
     for (_, name) in &found {
         if !seen.contains(&name) {
             seen.push(name);
-            classes.push(simple_name(name));
         }
     }
-    let owner_name = owner.as_deref().map_or_default(simple_name);
+    let classes: Vec<&str> = seen.iter().map(|name| simple_name(name)).collect();
+    let own_name = |declared: Node| declared.child_by_field_name("name").map(|name| context.text(name));
     let names: Vec<&str> = if field {
-        declarators(node)
-            .into_iter()
-            .filter_map(|declarator| declarator.child_by_field_name("name"))
-            .map(|name| context.text(name))
-            .collect()
-    } else if node.kind() == "method_declaration" || node.kind() == "annotation_type_element_declaration" || class {
-        node.child_by_field_name("name")
-            .map(|name| context.text(name))
-            .into_iter()
-            .collect()
+        declarators(node).into_iter().filter_map(own_name).collect()
+    } else if class
+        || matches!(
+            node.kind(),
+            "method_declaration" | "annotation_type_element_declaration"
+        )
+    {
+        own_name(node).into_iter().collect()
     } else {
-        vec![owner_name]
+        vec![simple_name(&owner)]
     };
     let fixes = super::exposed_fixes::fixes(context, node, &seen);
     for name in names {
         let message = format!(
-            "Signature of non-private member '{}' should not reference private classes: {}",
-            name,
+            "Signature of non-private member '{name}' should not reference private classes: {}",
             classes.join(", ")
         );
         context.report_fixed("ExposedPrivateType", node, at, &message, &fixes);
     }
+}
+
+/// The parts of a declaration that name the types others see.
+fn signature(node: Node, class: bool) -> Vec<Node> {
+    if class {
+        let is_supertype =
+            |part: &Node| matches!(part.kind(), "superclass" | "super_interfaces" | "extends_interfaces");
+        let supertypes = children(node).into_iter().filter(is_supertype);
+        return supertypes.chain(node.child_by_field_name("type_parameters")).collect();
+    }
+    let written = node.child_by_field_name("type").into_iter();
+    if !is_method(node) {
+        return written.collect();
+    }
+    let record = Some(node)
+        .filter(|node| node.kind() == "compact_constructor_declaration")
+        .and_then(parent)
+        .and_then(parent);
+    let parameters = formals(record.unwrap_or(node)).into_iter().flat_map(|parameter| {
+        let name = parameter.child_by_field_name("name");
+        let parts = named_children(parameter).into_iter();
+        parts.filter(move |part| !matches!(part.kind(), "modifiers" | "variable_declarator") && Some(*part) != name)
+    });
+    let of_kind = |kind: &'static str| children(node).into_iter().filter(move |part| part.kind() == kind);
+    let listed = node
+        .child_by_field_name("type_parameters")
+        .or_else(|| of_kind("type_parameters").next());
+    written
+        .chain(parameters)
+        .chain(of_kind("throws"))
+        .chain(listed)
+        .collect()
 }

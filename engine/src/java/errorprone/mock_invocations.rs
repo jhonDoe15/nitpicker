@@ -322,29 +322,16 @@ impl Scan<'_, '_> {
     fn visit_call(&mut self, call: Node) -> bool {
         let context = self.context;
         if is_then_call_real_method(context, call) {
-            if let Some(receiver) = call
-                .child_by_field_name("object")
-                .filter(|receiver| is_when(context, *receiver))
-            {
-                let first = arguments(receiver).first().copied();
-                let symbol = first.and_then(|first| match first.kind() {
-                    "method_invocation" => symbol_of(context, first),
-                    "object_creation_expression" => context
-                        .resolver
-                        .resolve_constructor(first)
-                        .map(|made| (made.declaring, made.method.name.clone(), made.method.parameters.clone())),
-                    _ => None,
-                });
-                self.real.extend(symbol);
-            }
+            let when = call.child_by_field_name("object");
+            let stubbed = when.filter(|when| is_when(context, *when));
+            self.real.extend(stubbed.and_then(|when| stubbed_method(context, when)));
             return true;
         }
         if is_do_call_real_method(context, call) {
-            if let Some(outer) = parent(call).filter(|outer| {
-                outer.kind() == "method_invocation" && outer.child_by_field_name("object") == Some(call)
-            }) {
-                self.real.extend(symbol_of(context, outer));
-            }
+            let is_called =
+                |outer: &Node| outer.kind() == "method_invocation" && outer.child_by_field_name("object") == Some(call);
+            let outer = parent(call).filter(is_called);
+            self.real.extend(outer.and_then(|outer| symbol_of(context, outer)));
             return true;
         }
         let Some(resolved) = context.resolver.resolve_call(call) else {
@@ -367,28 +354,7 @@ impl Scan<'_, '_> {
         if !self.is_mock(receiver) || guarded {
             return true;
         }
-        let shown = if receiver.kind() == "field_access" {
-            receiver
-                .child_by_field_name("field")
-                .map_or("", |field| context.text(field))
-        } else {
-            context.text(receiver)
-        };
-        let message = format!(
-            "Methods should not be directly invoked on the mock `{shown}`. Should this be part of a verify(..) call?"
-        );
-        let mut fixes = Vec::new();
-        if parent(call).is_some_and(|up| up.kind() == "expression_statement") {
-            let mut fix = Fix::new();
-            let verify = qualify_static_import(context, call, "org.mockito.Mockito.verify", &mut fix);
-            fixes.push(fix.and(
-                receiver.start_byte(),
-                receiver.end_byte(),
-                format!("{verify}({})", context.text(receiver)),
-            ));
-            fixes.push(Fix::new().delete(call.start_byte(), call.end_byte()));
-        }
-        context.report_fixed(NAME, call, preferred(context, call), &message, &fixes);
+        report_invocation(context, call, receiver);
         true
     }
 }
@@ -408,4 +374,38 @@ pub fn direct_invocation_on_mock(context: &Context, root: Node) {
     if may_hand_back || scan.calls_a_mock(root) {
         scan.visit(root);
     }
+}
+
+/// The method or constructor called inside a `when(…)`.
+fn stubbed_method(context: &Context, when: Node) -> Option<Symbol> {
+    let first = *arguments(when).first()?;
+    match first.kind() {
+        "method_invocation" => symbol_of(context, first),
+        "object_creation_expression" => {
+            let made = context.resolver.resolve_constructor(first)?;
+            Some((made.declaring, made.method.name.clone(), made.method.parameters.clone()))
+        }
+        _ => None,
+    }
+}
+
+fn report_invocation(context: &Context, call: Node, receiver: Node) {
+    let shown = if receiver.kind() == "field_access" {
+        let field = receiver.child_by_field_name("field");
+        field.map_or("", |field| context.text(field))
+    } else {
+        context.text(receiver)
+    };
+    let message = format!(
+        "Methods should not be directly invoked on the mock `{shown}`. Should this be part of a verify(..) call?"
+    );
+    let mut fixes = Vec::new();
+    if parent(call).is_some_and(|up| up.kind() == "expression_statement") {
+        let mut fix = Fix::new();
+        let verify = qualify_static_import(context, call, "org.mockito.Mockito.verify", &mut fix);
+        let verified = format!("{verify}({})", context.text(receiver));
+        fixes.push(fix.and(receiver.start_byte(), receiver.end_byte(), verified));
+        fixes.push(Fix::new().delete(call.start_byte(), call.end_byte()));
+    }
+    context.report_fixed(NAME, call, preferred(context, call), &message, &fixes);
 }

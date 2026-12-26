@@ -231,117 +231,79 @@ fn is_identity_map(context: &Context, expression: Node) -> Option<bool> {
 }
 
 pub fn identity_hash_map_usage(context: &Context, node: Node) {
-    match node.tag() {
-        "method_invocation" => {
-            if !matches!(name_text(context, node), "equals" | "putAll") || node.child_by_field_name("object").is_none()
-            {
-                return;
-            }
-            let name = name_text(context, node);
-            if !context
-                .resolver
-                .matches_sig(node, &format!("{IDENTITY_HASH_MAP}#{name}(_*)"))
-            {
-                return;
-            }
-            let Some(call) = context.resolver.resolve_call(node) else {
-                return;
-            };
-            let Some(argument) = only_argument(node) else { return };
-            if call.receiver.name() != IDENTITY_HASH_MAP || call.method.is_static {
-                return;
-            }
-            if is_identity_map(context, argument) == Some(false) {
-                context.report_fixed("IdentityHashMapUsage", node, open_paren(node), IDENTITY_MESSAGE, &[]);
-            }
-        }
-        "assignment_expression" => {
-            let (Some(left), Some(right), Some(operator)) = (
-                node.child_by_field_name("left"),
-                node.child_by_field_name("right"),
-                node.child_by_field_name("operator"),
-            ) else {
-                return;
-            };
-            if context.text(operator) != "=" || is_identity_map(context, right) != Some(true) {
-                return;
-            }
-            if is_identity_map(context, left) == Some(false) {
-                context.report_fixed(
-                    "IdentityHashMapUsage",
-                    node,
-                    operator.start_byte(),
-                    IDENTITY_MESSAGE,
-                    &[],
-                );
-            }
-        }
-        "variable_declarator" => {
-            let (Some(value), Some(name)) = (node.child_by_field_name("value"), node.child_by_field_name("name"))
-            else {
-                return;
-            };
-            let Some(declaration) = crate::engine::source::parent(node)
-                .filter(|d| matches!(d.kind(), "local_variable_declaration" | "field_declaration"))
-            else {
-                return;
-            };
-            let Some(written) = declaration.child_by_field_name("type") else {
-                return;
-            };
-            let Some(declared) = context.resolver.declared_type(declaration, Some(node)) else {
-                return;
-            };
-            if matches!(&declared, Type::Class(own, _) if own == IDENTITY_HASH_MAP)
-                || value.kind() == "array_initializer"
-            {
-                return;
-            }
-            let Some(mut kind) = context.resolver.type_of(value) else {
-                return;
-            };
-            let diamond = value.kind() == "object_creation_expression"
-                && value
-                    .child_by_field_name("type")
-                    .is_some_and(|written| context.text(written).replace(char::is_whitespace, "").ends_with("<>"));
-            if let (true, true, Some(Type::Class(_, arguments))) = (
-                diamond,
-                matches!(&kind, Type::Class(own, _) if own == IDENTITY_HASH_MAP),
-                context.resolver.symbolic().declared_type(declaration, Some(node)),
-            ) && arguments.len() == 2
-            {
-                kind = Type::Class(IDENTITY_HASH_MAP.to_string(), arguments);
-            }
-            if matches!(&kind, Type::Class(own, _) if own == IDENTITY_HASH_MAP) {
-                let fix = Fix::replace(
-                    written.start_byte(),
-                    written.end_byte(),
-                    qualify_type(context, node, &kind),
-                );
-                context.report_fixed(
-                    "IdentityHashMapUsage",
-                    node,
-                    name.start_byte(),
-                    IDENTITY_MESSAGE,
-                    &[fix],
-                );
-            }
-        }
-        "object_creation_expression" => {
-            if class_of(context, node).is_none_or(|name| name != IDENTITY_HASH_MAP) {
-                return;
-            }
-            let Some(argument) = only_argument(node) else { return };
-            let Some((call, _)) = context.resolver.call_formals(node) else {
-                return;
-            };
-            if call.method.parameters.len() == 1
-                && call.method.parameters[0].name() == "java.util.Map"
-                && is_identity_map(context, argument) == Some(false)
-            {
-                context.report_fixed("IdentityHashMapUsage", node, new_keyword(node), IDENTITY_MESSAGE, &[]);
-            }
-        }
-        _ => {}
+    let found = match node.tag() {
+        "method_invocation" => identity_map_call(context, node),
+        "assignment_expression" => identity_map_assignment(context, node),
+        "variable_declarator" => identity_map_variable(context, node),
+        "object_creation_expression" => identity_map_copy(context, node),
+        _ => return,
+    };
+    if let Some((at, fix)) = found {
+        let fixes: Vec<Fix> = fix.into_iter().collect();
+        context.report_fixed("IdentityHashMapUsage", node, at, IDENTITY_MESSAGE, &fixes);
     }
+}
+
+fn identity_map_call(context: &Context, node: Node) -> Option<(usize, Option<Fix>)> {
+    let name = name_text(context, node);
+    node.child_by_field_name("object")?;
+    let is_wanted = matches!(name, "equals" | "putAll")
+        && context
+            .resolver
+            .matches_sig(node, &format!("{IDENTITY_HASH_MAP}#{name}(_*)"));
+    let call = Some(node)
+        .filter(|_| is_wanted)
+        .and_then(|node| context.resolver.resolve_call(node))?;
+    let argument = only_argument(node)?;
+    let is_misused = call.receiver.name() == IDENTITY_HASH_MAP
+        && !call.method.is_static
+        && is_identity_map(context, argument) == Some(false);
+    is_misused.then(|| (open_paren(node), None))
+}
+
+fn identity_map_assignment(context: &Context, node: Node) -> Option<(usize, Option<Fix>)> {
+    let left = node.child_by_field_name("left")?;
+    let right = node.child_by_field_name("right")?;
+    let operator = node.child_by_field_name("operator")?;
+    let is_misused = context.text(operator) == "="
+        && is_identity_map(context, right) == Some(true)
+        && is_identity_map(context, left) == Some(false);
+    is_misused.then(|| (operator.start_byte(), None))
+}
+
+fn identity_map_variable(context: &Context, node: Node) -> Option<(usize, Option<Fix>)> {
+    let is_identity = |kind: &Type| matches!(kind, Type::Class(own, _) if own == IDENTITY_HASH_MAP);
+    let value = node.child_by_field_name("value")?;
+    let name = node.child_by_field_name("name")?;
+    let declaration = crate::engine::source::parent(node)
+        .filter(|holder| matches!(holder.kind(), "local_variable_declaration" | "field_declaration"))?;
+    let written = declaration.child_by_field_name("type")?;
+    let declared = context.resolver.declared_type(declaration, Some(node))?;
+    if is_identity(&declared) || value.kind() == "array_initializer" {
+        return None;
+    }
+    let mut kind = context.resolver.type_of(value).filter(is_identity)?;
+    let is_diamond = |created: Node| {
+        let text = context.text(created).replace(char::is_whitespace, "");
+        text.ends_with("<>")
+    };
+    if value.kind() == "object_creation_expression"
+        && value.child_by_field_name("type").is_some_and(is_diamond)
+        && let Some(Type::Class(_, arguments)) = context.resolver.symbolic().declared_type(declaration, Some(node))
+        && arguments.len() == 2
+    {
+        kind = Type::Class(IDENTITY_HASH_MAP.to_string(), arguments);
+    }
+    let qualified = qualify_type(context, node, &kind);
+    let fix = Fix::replace(written.start_byte(), written.end_byte(), qualified);
+    Some((name.start_byte(), Some(fix)))
+}
+
+fn identity_map_copy(context: &Context, node: Node) -> Option<(usize, Option<Fix>)> {
+    class_of(context, node).filter(|name| name == IDENTITY_HASH_MAP)?;
+    let argument = only_argument(node)?;
+    let (call, _) = context.resolver.call_formals(node)?;
+    let takes_map = matches!(&call.method.parameters[..], [map] if map.name() == "java.util.Map");
+    let is_misused = takes_map && is_identity_map(context, argument) == Some(false);
+    is_misused.then(|| (new_keyword(node), None))
 }

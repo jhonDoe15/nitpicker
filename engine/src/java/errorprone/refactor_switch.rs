@@ -126,37 +126,23 @@ pub fn refactor_switch(context: &Context, node: Node) {
         return;
     }
     let has_default = all.iter().any(|case| is_default(context, *case));
-    let covers = || {
-        let Some(selector) = node
-            .child_by_field_name("condition")
-            .and_then(|condition| condition.named_child(0))
-        else {
-            return Answer::Maybe;
-        };
-        match default_removable(context, selector, &label_names(context, &all)) {
-            Removable::Yes => Answer::Yes,
-            Removable::No => Answer::No,
-            Removable::Unknown => Answer::Maybe,
+    let covers = || covers_enum(context, node, &all);
+    // The assignment switch must be exhaustive, which a default, a pattern or an enum covered in full makes it.
+    let assignment = if !assigns {
+        Answer::No
+    } else {
+        let is_exhaustive = has_default || all.iter().any(|case| has_pattern(*case));
+        let exhaustive = if is_exhaustive { Answer::Yes } else { covers() };
+        match exhaustive {
+            Answer::Yes if assigned.unsure => Answer::Maybe,
+            exhaustive => exhaustive,
         }
     };
-    // The assignment switch must be exhaustive, which a default, a pattern or an enum covered in full makes it.
-    let assignment = match (assigns, has_default || all.iter().any(|case| has_pattern(*case))) {
-        (false, _) => Answer::No,
-        (true, true) => Answer::Yes,
-        (true, false) => covers(),
-    };
-    let assignment = if assignment == Answer::Yes && assigned.unsure {
-        Answer::Maybe
-    } else {
-        assignment
-    };
+    let completes = |case: &Node| rule_body(*case).is_none_or(|body| can_complete_normally(context, body));
     // A return switch needs a switch that cannot complete normally, or an enum covered in full whose cases cannot.
     let returning = if !returns || !can_complete_normally(context, node) {
         Answer::of(returns)
-    } else if all
-        .iter()
-        .any(|case| rule_body(*case).is_none_or(|body| can_complete_normally(context, body)))
-    {
+    } else if all.iter().any(completes) {
         Answer::No
     } else {
         covers()
@@ -188,6 +174,19 @@ pub fn refactor_switch(context: &Context, node: Node) {
     ) {
         Ok(found) => context.report_fixed(CHECK, node, node.start_byte(), MESSAGE, &found),
         Err(()) => context.hand_back(CHECK, node),
+    }
+}
+
+/// Whether the cases name every constant of the enum switched on.
+fn covers_enum(context: &Context, node: Node, all: &[Node]) -> Answer {
+    let condition = node.child_by_field_name("condition");
+    let Some(selector) = condition.and_then(|condition| condition.named_child(0)) else {
+        return Answer::Maybe;
+    };
+    match default_removable(context, selector, &label_names(context, all)) {
+        Removable::Yes => Answer::Yes,
+        Removable::No => Answer::No,
+        Removable::Unknown => Answer::Maybe,
     }
 }
 

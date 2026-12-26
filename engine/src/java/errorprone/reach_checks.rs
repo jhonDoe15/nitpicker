@@ -225,74 +225,60 @@ pub fn switch_default(context: &Context, node: Node) {
         return;
     }
     let all = cases(node);
-    let Some(default) = all.iter().copied().find(|case| is_default(context, *case)) else {
+    let Some(index) = all.iter().position(|case| is_default(context, *case)) else {
         return;
     };
-    let mut group: Vec<Node> = Vec::new();
-    let mut at = 0;
-    while at < all.len() {
-        let mut case = all[at];
-        at += 1;
-        group.push(case);
-        if is_default(context, case) {
-            while at < all.len() && empty(case) {
-                case = all[at];
-                at += 1;
-                group.push(case);
-            }
-            break;
-        }
-        if !empty(case) {
-            group.clear();
-        }
-    }
-    let Some(index) = group.iter().position(|case| case.id() == default.id()) else {
+    let is_filled = |case: &Node| !empty(*case);
+    let start = all[..index].iter().rposition(is_filled).map_or(0, |at| at + 1);
+    let end = all[index..]
+        .iter()
+        .position(is_filled)
+        .map_or(all.len(), |at| index + at + 1);
+    let group = &all[start..end];
+    let default = all[index];
+    let is_last = index + 1 == end;
+    let fix = if end < all.len() {
+        moved_to_end(context, group, default, all[all.len() - 1])
+    } else if is_last {
         return;
-    };
-    let text = context.file.text.as_str();
-    let last_of_group = *group.last().unwrap();
-    let mut fix = Fix::new();
-    if at < all.len() {
-        if !can_fall_through(context, last_of_group) {
-            let start = case_start(group[0]);
-            let end = case_end(last_of_group);
-            let mut replacement = if index == group.len() - 1 {
-                text[start..end].to_string()
-            } else {
-                let body_start = case_statements(last_of_group).first().map_or(end, Node::start_byte);
-                let (cut_start, cut_end) = (case_start(default), case_end(default));
-                format!(
-                    "{}{}\n{}{}",
-                    &text[start..cut_start],
-                    &text[cut_end..body_start],
-                    &text[cut_start..cut_end],
-                    &text[body_start..end]
-                )
-            };
-            let last = *all.last().unwrap();
-            if is_default(context, last) || can_fall_through(context, last) {
-                replacement = format!("break;\n{replacement}");
-            }
-            fix = Fix::replace(start, end, "").insert(case_end(last), replacement);
-        }
-    } else if index != group.len() - 1 {
-        let shown = &text[case_start(default)..case_end(default)];
-        fix = Fix::new().delete(case_start(default), case_end(default));
-        fix = match case_statements(last_of_group).first() {
-            Some(first) => fix.insert(first.start_byte(), shown),
-            None => fix.insert(case_end(last_of_group), shown),
-        };
     } else {
-        return;
+        let shown = &context.file.text[case_start(default)..case_end(default)];
+        let last = group[group.len() - 1];
+        let at = case_statements(last).first().map_or(case_end(last), Node::start_byte);
+        let fix = Fix::new().delete(case_start(default), case_end(default));
+        Some(fix.insert(at, shown))
+    };
+    let fixes: Vec<Fix> = fix.into_iter().collect();
+    let message = "The default case of a switch should appear at the end of the last statement group";
+    context.report_fixed("SwitchDefault", group[0], case_start(group[0]), message, &fixes);
+}
+
+/// Moves the group of the default case after `last`, the last case of the switch, with the default at its end; none
+/// when the group falls through into the next.
+fn moved_to_end(context: &Context, group: &[Node], default: Node, last: Node) -> Option<Fix> {
+    let last_of_group = group[group.len() - 1];
+    if can_fall_through(context, last_of_group) {
+        return None;
     }
-    let fixes: Vec<Fix> = if fix.is_empty() { Vec::new() } else { vec![fix] };
-    context.report_fixed(
-        "SwitchDefault",
-        group[0],
-        case_start(group[0]),
-        "The default case of a switch should appear at the end of the last statement group",
-        &fixes,
-    );
+    let text = context.file.text.as_str();
+    let (start, end) = (case_start(group[0]), case_end(last_of_group));
+    let mut moved = if last_of_group.id() == default.id() {
+        text[start..end].to_string()
+    } else {
+        let body_start = case_statements(last_of_group).first().map_or(end, Node::start_byte);
+        let (cut_start, cut_end) = (case_start(default), case_end(default));
+        format!(
+            "{}{}\n{}{}",
+            &text[start..cut_start],
+            &text[cut_end..body_start],
+            &text[cut_start..cut_end],
+            &text[body_start..end]
+        )
+    };
+    if is_default(context, last) || can_fall_through(context, last) {
+        moved = format!("break;\n{moved}");
+    }
+    Some(Fix::replace(start, end, "").insert(case_end(last), moved))
 }
 
 pub fn reachability_fence_usage(context: &Context, node: Node) {

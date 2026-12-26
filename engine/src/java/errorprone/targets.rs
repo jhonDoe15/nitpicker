@@ -179,64 +179,63 @@ fn bound_from_argument(context: &Context, node: Node) -> bool {
         return false;
     };
     let method = &resolved.method;
-    let arguments: Vec<Node> = crate::engine::source::named_children(list)
-        .into_iter()
-        .filter(|part| !part.kind().ends_with("comment"))
-        .collect();
+    let mut arguments = crate::engine::source::named_children(list);
+    arguments.retain(|part| !part.kind().ends_with("comment"));
     let Some(position) = arguments.iter().position(|part| part.id() == node.id()) else {
         return false;
     };
     if call.child_by_field_name("type_arguments").is_some() {
         return false;
     }
-    let last = method.generic_parameters.len().saturating_sub(1);
-    if method.varargs && position >= last && arguments.len() > method.generic_parameters.len() {
+    let formals = &method.generic_parameters;
+    let last = formals.len().saturating_sub(1);
+    let is_spread = method.varargs && position >= last;
+    let is_beyond = !method.varargs && position > last;
+    if is_beyond || is_spread && arguments.len() > formals.len() {
         return false;
     }
-    let formal = if method.varargs && position >= last {
-        match method.generic_parameters.get(last) {
-            Some(Type::Array(element))
-                if arguments.len() != method.generic_parameters.len()
-                    || !matches!(context.resolver.type_of(node), Some(Type::Array(_))) =>
-            {
-                Some(element.as_ref())
-            }
-            other => other,
-        }
-    } else {
-        method.generic_parameters.get(position)
-    };
     let position = position.min(last);
+    let is_array = || matches!(context.resolver.type_of(node), Some(Type::Array(_)));
+    let formal = match formals.get(position) {
+        Some(Type::Array(element)) if is_spread && (arguments.len() != formals.len() || !is_array()) => {
+            Some(element.as_ref())
+        }
+        formal => formal,
+    };
     let Some(Type::Variable(name)) = formal else {
         return false;
     };
-    if !method.type_parameters.contains(name)
-        || method
-            .generic_parameters
-            .iter()
-            .enumerate()
-            .any(|(at, kind)| at != position && mentions(kind, name))
-    {
-        return false;
-    }
-    let slot = match &method.generic_returns {
-        Type::Variable(returned) if returned == name => return true,
-        Type::Class(_, given) => given
-            .iter()
-            .position(|argument| matches!(argument, Type::Variable(own) if own == name)),
-        _ => None,
-    };
-    if !mentions(&method.generic_returns, name) {
+    let mut others = formals.iter().enumerate().filter(|(at, _)| *at != position);
+    method.type_parameters.contains(name)
+        && !others.any(|(_, kind)| mentions(kind, name))
+        && return_allows(context, call, (&method.generic_returns, name))
+}
+
+/// Whether the use of a call's value still allows another type for the type variable `name` of its method.
+fn return_allows(context: &Context, call: Node, (returns, name): (&Type, &str)) -> bool {
+    if !mentions(returns, name) {
         return true;
     }
-    if let Type::Array(element) = &method.generic_returns {
-        let mut element = element.as_ref();
-        while let Type::Array(inner) = element {
-            element = inner.as_ref();
+    let is_named = |kind: &Type| matches!(kind, Type::Variable(own) if own == name);
+    match returns {
+        Type::Variable(_) => true,
+        Type::Array(element) => {
+            let mut element = element.as_ref();
+            while let Type::Array(inner) = element {
+                element = inner.as_ref();
+            }
+            matches!(element, Type::Variable(_))
         }
-        return matches!(element, Type::Variable(_));
+        Type::Class(_, given) => given
+            .iter()
+            .position(is_named)
+            .is_some_and(|slot| target_allows(context, call, slot)),
+        _ => false,
     }
-    let Some(slot) = slot else { return false };
+}
+
+/// Whether the type written for the call's value leaves its type argument at `slot` open.
+fn target_allows(context: &Context, call: Node, slot: usize) -> bool {
     let Some(target) = written_target(context, call) else {
         return false;
     };
@@ -244,7 +243,8 @@ fn bound_from_argument(context: &Context, node: Node) -> bool {
     let target = target.trim();
     let Some(open) = target.find('<') else { return true };
     let inner = &target[open + 1..target.rfind('>').unwrap_or(target.len())];
-    split_top(inner)
+    let written = split_top(inner);
+    written
         .get(slot)
         .is_some_and(|argument| argument.trim().starts_with('?'))
 }

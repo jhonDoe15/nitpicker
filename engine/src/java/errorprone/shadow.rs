@@ -166,122 +166,79 @@ fn typed(context: &Context, declaration: Node, name: Node, kind: Option<Node>, d
 }
 
 pub fn variable_name_same_as_type(context: &Context, node: Node) {
+    let field = |name: &str| node.child_by_field_name(name);
     match node.tag() {
         "variable_declarator" => {
-            let Some(holder) = parent(node).filter(|holder| {
+            let is_declaration = |holder: &Node| {
                 matches!(
                     holder.kind(),
                     "field_declaration" | "local_variable_declaration" | "constant_declaration"
                 )
-            }) else {
-                return;
             };
-            let (Some(name), kind) = (node.child_by_field_name("name"), holder.child_by_field_name("type")) else {
-                return;
-            };
-            typed(context, holder, name, kind, dimension_count(context, node));
+            if let (Some(name), Some(holder)) = (field("name"), parent(node).filter(is_declaration)) {
+                let kind = holder.child_by_field_name("type");
+                typed(context, holder, name, kind, dimension_count(context, node));
+            }
         }
-        "catch_formal_parameter" => {
-            let Some(name) = node.child_by_field_name("name") else {
-                return;
-            };
-            let types: Vec<Node> = children(node)
-                .into_iter()
-                .find(|part| part.kind() == "catch_type")
-                .map_or_default(named_children);
-            let [only] = types.as_slice() else { return };
-            typed(context, node, name, Some(*only), 0);
-        }
-        "formal_parameter" => {
-            let (Some(name), kind) = (
-                node.child_by_field_name("name"),
-                node.child_by_field_name("type").or_else(|| {
-                    named_children(node)
-                        .into_iter()
-                        .find(|part| part.kind().ends_with("type"))
-                }),
-            ) else {
-                return;
-            };
+        "formal_parameter" | "enhanced_for_statement" | "resource" => {
+            let Some(name) = field("name") else { return };
+            let kind = field("type").or_else(|| {
+                let mut parts = named_children(node).into_iter();
+                parts.find(|part| node.kind() == "formal_parameter" && part.kind().ends_with("type"))
+            });
             typed(context, node, name, kind, dimension_count(context, node));
         }
-        "spread_parameter" => {
-            let Some(declarator) = children(node)
-                .into_iter()
-                .find(|part| part.kind() == "variable_declarator")
-            else {
-                return;
-            };
-            let Some(name) = declarator.child_by_field_name("name") else {
-                return;
-            };
-            let kind = named_children(node).into_iter().find(|part| {
-                !matches!(part.kind(), "modifiers" | "variable_declarator") && !part.kind().ends_with("annotation")
-            });
-            typed(context, node, name, kind, 1 + dimension_count(context, declarator));
+        "catch_formal_parameter" => {
+            let mut parts = children(node).into_iter();
+            let caught = parts
+                .find(|part| part.kind() == "catch_type")
+                .map_or_default(named_children);
+            if let (Some(name), [only]) = (field("name"), &caught[..]) {
+                typed(context, node, name, Some(*only), 0);
+            }
         }
-        "enhanced_for_statement" => {
-            let Some(name) = node.child_by_field_name("name") else {
-                return;
-            };
-            typed(
-                context,
-                node,
-                name,
-                node.child_by_field_name("type"),
-                dimension_count(context, node),
-            );
-        }
-        "resource" => {
-            let Some(name) = node.child_by_field_name("name") else {
-                return;
-            };
-            typed(
-                context,
-                node,
-                name,
-                node.child_by_field_name("type"),
-                dimension_count(context, node),
-            );
-        }
+        "spread_parameter" => spread_parameter(context, node),
         "enum_constant" => {
-            let Some(name) = node.child_by_field_name("name") else {
-                return;
-            };
-            let Some(class) = parent(node)
+            let class = parent(node)
                 .and_then(parent)
-                .and_then(|body| body.child_by_field_name("name"))
-            else {
-                return;
-            };
-            let shown = context.text(class).to_string();
-            check_variable(context, node, name, Some((shown.clone(), shown)));
+                .and_then(|class| class.child_by_field_name("name"));
+            if let (Some(name), Some(class)) = (field("name"), class) {
+                let shown = context.text(class).to_string();
+                check_variable(context, node, name, Some((shown.clone(), shown)));
+            }
         }
         "instanceof_expression" => {
-            let (Some(name), Some(kind)) = (node.child_by_field_name("name"), node.child_by_field_name("right")) else {
-                return;
-            };
-            typed(context, node, name, Some(kind), 0);
+            if let (Some(name), Some(kind)) = (field("name"), field("right")) {
+                typed(context, node, name, Some(kind), 0);
+            }
         }
         "lambda_expression" => {
-            let Some(parameters) = node.child_by_field_name("parameters") else {
-                return;
-            };
-            match parameters.kind() {
-                "identifier" => typed(context, node, parameters, None, 0),
-                "inferred_parameters" => {
-                    for name in named_children(parameters)
-                        .into_iter()
-                        .filter(|part| part.kind() == "identifier")
-                    {
-                        typed(context, node, name, None, 0);
-                    }
-                }
-                _ => {}
+            let names = field("parameters").map_or_default(|list| match list.kind() {
+                "identifier" => vec![list],
+                "inferred_parameters" => named_children(list),
+                _ => Vec::new(),
+            });
+            for name in names.into_iter().filter(|part| part.kind() == "identifier") {
+                typed(context, node, name, None, 0);
             }
         }
         _ => {}
     }
+}
+
+fn spread_parameter(context: &Context, node: Node) {
+    let parts = named_children(node);
+    let Some(declarator) = parts.iter().find(|part| part.kind() == "variable_declarator") else {
+        return;
+    };
+    let Some(name) = declarator.child_by_field_name("name") else {
+        return;
+    };
+    let is_type = |part: &&Node| {
+        !matches!(part.kind(), "modifiers" | "variable_declarator") && !part.kind().ends_with("annotation")
+    };
+    let kind = parts.iter().find(is_type).copied();
+    typed(context, node, name, kind, 1 + dimension_count(context, *declarator));
 }
 
 pub fn class_named_like_type_parameter(context: &Context, node: Node) {

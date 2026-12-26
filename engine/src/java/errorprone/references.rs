@@ -5,7 +5,7 @@ use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{Up, children, named_children};
 use crate::java::helpers::has_modifier;
 use crate::java::types::expr::Receiver;
-use crate::java::types::model::{Type, mentions};
+use crate::java::types::model::{ClassInfo, Method, Type, mentions};
 use tree_sitter::Node;
 
 const UNNECESSARY: &str = "This method reference is unnecessary, and can be replaced with the variable itself.";
@@ -49,34 +49,8 @@ pub fn unnecessary_method_reference(context: &Context, node: Node) {
     let Some(target_info) = context.resolver.index.get(&target) else {
         return;
     };
-    let receiver_type = match context.resolver.receiver(receiver) {
-        Some(Receiver::Value(Type::Class(owner, arguments))) => {
-            if owner == target && invariant_clash(&arguments, &target_arguments) {
-                return;
-            }
-            // javac tests `isSubtype(receiver, inferredTarget)` with type arguments, so a parameter that fixes an argument
-            // exactly (or with a wildcard bound) can make the receiver an unrelated type even though the classes match.
-            if captured_target(context, node) {
-                return;
-            }
-            if let Some(written) = written_arguments(context, node) {
-                if !arguments_fit(
-                    context,
-                    &Type::Class(owner.clone(), arguments.clone()),
-                    &target,
-                    &target_arguments,
-                    &written,
-                ) {
-                    return;
-                }
-                if written.contains(&Written::ExactWildcard) && !wildcards_where_written(context, receiver, &written) {
-                    return;
-                }
-            }
-            owner
-        }
-        Some(Receiver::Static(owner)) => owner,
-        _ => return,
+    let Some(receiver_type) = receiver_class(context, node, receiver, (&target, &target_arguments)) else {
+        return;
     };
     if !context.resolver.index.is_subtype(&receiver_type, &target) {
         return;
@@ -94,31 +68,8 @@ pub fn unnecessary_method_reference(context: &Context, node: Node) {
         .map(|kind| kind.substitute(&map))
         .collect();
     let referenced = context.resolver.reference_method(node, &taken);
-    let mut direct = false;
-    if let Some((_, owner, method, _)) = referenced {
-        let same = |other: &crate::java::types::model::Method| {
-            other.name == method.name && other.parameters == method.parameters
-        };
-        let abstract_here = target_info.methods.iter().any(|member| member.is_abstract);
-        direct = if owner.name == target {
-            // Error Prone asks whether the method overrides a member of the target type, and javac counts a method as
-            // overriding itself; that lookup stops only when the target is the type its class declares, which a
-            // generic class never is: then any abstract member of the target class will do.
-            let generic = !method.is_static && !target_info.type_parameters.is_empty() && abstract_here;
-            generic
-                || target_info
-                    .methods
-                    .iter()
-                    .any(|member| member.is_abstract && same(member))
-        } else {
-            !method.is_static
-                && abstract_here
-                && target_info
-                    .methods
-                    .iter()
-                    .any(|member| !member.is_static && same(member))
-        };
-    }
+    let is_direct =
+        referenced.is_some_and(|(_, owner, method, _)| overrides_target(owner, method, (&target, target_info)));
     let alias = || {
         let called = context.text(name);
         KNOWN_ALIASES.iter().any(|(method, owner, wanted)| {
@@ -127,7 +78,7 @@ pub fn unnecessary_method_reference(context: &Context, node: Node) {
                 && context.resolver.index.is_subtype(wanted, &target)
         })
     };
-    if !direct && !alias() {
+    if !is_direct && !alias() {
         return;
     }
     let fix = Fix::replace(receiver.end_byte(), node.end_byte(), "");
@@ -568,4 +519,47 @@ pub fn ambiguous_method_reference(context: &Context, node: Node) {
             &[],
         );
     }
+}
+
+/// The class of what stands before the `::`; none when its type arguments do not fit the target's.
+fn receiver_class(
+    context: &Context,
+    node: Node,
+    receiver: Node,
+    (target, target_arguments): (&str, &[Type]),
+) -> Option<String> {
+    let (owner, arguments) = match context.resolver.receiver(receiver)? {
+        Receiver::Value(Type::Class(owner, arguments)) => (owner, arguments),
+        Receiver::Static(owner) => return Some(owner),
+        Receiver::Value(_) => return None,
+    };
+    // javac tests `isSubtype(receiver, inferredTarget)` with type arguments, so a parameter that fixes an argument
+    // exactly (or with a wildcard bound) can make the receiver an unrelated type even though the classes match.
+    if owner == target && invariant_clash(&arguments, target_arguments) || captured_target(context, node) {
+        return None;
+    }
+    if let Some(written) = written_arguments(context, node) {
+        let given = Type::Class(owner.clone(), arguments);
+        if !arguments_fit(context, &given, target, target_arguments, &written)
+            || written.contains(&Written::ExactWildcard) && !wildcards_where_written(context, receiver, &written)
+        {
+            return None;
+        }
+    }
+    Some(owner)
+}
+
+/// Whether the method is the target's own or overrides one of its members.
+fn overrides_target(owner: &ClassInfo, method: &Method, (target, info): (&str, &ClassInfo)) -> bool {
+    let is_same = |other: &Method| other.name == method.name && other.parameters == method.parameters;
+    let has_abstract = info.methods.iter().any(|member| member.is_abstract);
+    let mut members = info.methods.iter();
+    if owner.name != target {
+        return !method.is_static && has_abstract && members.any(|member| !member.is_static && is_same(member));
+    }
+    // Error Prone asks whether the method overrides a member of the target type, and javac counts a method as
+    // overriding itself; that lookup stops only when the target is the type its class declares, which a
+    // generic class never is: then any abstract member of the target class will do.
+    !method.is_static && !info.type_parameters.is_empty() && has_abstract
+        || members.any(|member| member.is_abstract && is_same(member))
 }

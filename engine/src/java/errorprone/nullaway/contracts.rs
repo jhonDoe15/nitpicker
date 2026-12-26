@@ -94,44 +94,36 @@ pub(super) fn updates<'t>(
             arguments.get(at).copied()
         }
     };
-    let mut found = Vec::new();
-    'clauses: for (given, result) in clauses(call) {
-        let mut undecided: Option<(Option<Node>, u8)> = None;
-        for (at, part) in given.iter().enumerate() {
-            match *part {
-                "_" => {}
-                "true" | "false" => {
-                    let Some(written) = argument(at) else { continue 'clauses };
-                    let wanted = *part == "true";
-                    if let Some(given) = constant(written) {
-                        if given == wanted {
-                            continue;
-                        }
-                        continue 'clauses;
-                    }
-                    let Some((target, is_null)) = null_test(written, &value) else {
-                        continue 'clauses;
-                    };
+    let state = |(at, part): (usize, &&str)| match *part {
+        "_" => Part::Holds,
+        "true" | "false" => {
+            let wanted = *part == "true";
+            let Some(written) = argument(at) else {
+                return Part::Fails;
+            };
+            if let Some(given) = constant(written) {
+                return if given == wanted { Part::Holds } else { Part::Fails };
+            }
+            match null_test(written, &value) {
+                Some((target, is_null)) => {
                     let nullness = if is_null == wanted { NULL } else { NONNULL };
                     if value(target) == nullness {
-                        continue;
+                        Part::Holds
+                    } else {
+                        Part::Open(Some(target), nullness)
                     }
-                    if undecided.is_some() {
-                        continue 'clauses;
-                    }
-                    undecided = Some((Some(target), nullness));
                 }
-                "!null" if argument(at).is_none_or(|written| value(written) == NONNULL) => {}
-                "null" | "!null" => {
-                    if undecided.is_some() {
-                        continue 'clauses;
-                    }
-                    undecided = Some((argument(at), if *part == "null" { NULL } else { NONNULL }));
-                }
-                _ => continue 'clauses,
+                None => Part::Fails,
             }
         }
-        let Some((Some(target), NULL)) = undecided else {
+        "!null" if argument(at).is_none_or(|written| value(written) == NONNULL) => Part::Holds,
+        "!null" => Part::Open(argument(at), NONNULL),
+        "null" => Part::Open(argument(at), NULL),
+        _ => Part::Fails,
+    };
+    let mut found = Vec::new();
+    for (given, result) in clauses(call) {
+        let Some((Some(target), NULL)) = only_open(given.iter().enumerate().map(state)) else {
             continue;
         };
         let side = match result {
@@ -143,6 +135,26 @@ pub(super) fn updates<'t>(
         found.push((target, side));
     }
     found
+}
+
+/// What is known about one part of a clause: an open one holds when the argument has the value beside it.
+enum Part<'t> {
+    Holds,
+    Fails,
+    Open(Option<Node<'t>>, u8),
+}
+
+/// The one open part of a clause whose other parts all hold.
+fn only_open<'t>(parts: impl Iterator<Item = Part<'t>>) -> Option<(Option<Node<'t>>, u8)> {
+    let mut open = None;
+    for part in parts {
+        match part {
+            Part::Holds => {}
+            Part::Open(argument, nullness) if open.is_none() => open = Some((argument, nullness)),
+            Part::Open(..) | Part::Fails => return None,
+        }
+    }
+    open
 }
 
 /// The compared side of `a == b` or `a != b` where the other side is null, and whether the test is `==`.

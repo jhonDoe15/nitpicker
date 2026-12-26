@@ -10,7 +10,7 @@ use super::processor_shapes::{shape_difference, unaccounted};
 use crate::engine::finding::Finding;
 use crate::engine::source::{SourceFile, Up, named_children, walk};
 use crate::java::helpers::{class_body, has_modifier, parameter_name};
-use crate::java::types::compiled::{ACC_STATIC, CompiledClass, shown_parameters};
+use crate::java::types::compiled::{ACC_STATIC, CompiledClass, CompiledMethod, shown_parameters};
 use crate::java::types::index::TypeIndex;
 use crate::java::types::scope::FileScope;
 use std::collections::BTreeMap;
@@ -39,6 +39,22 @@ struct Members {
 impl Members {
     fn add(map: &mut BTreeMap<String, usize>, name: &str) {
         *map.entry(name.to_string()).or_default() += 1;
+    }
+    /// Counts a method, constructor or class of a body.
+    fn add_member(&mut self, file: &SourceFile, member: Node, (binary, follows): (&str, bool)) {
+        let name = member.child_by_field_name("name").map(|name| file.text_of(name));
+        match (member.kind(), name) {
+            ("method_declaration" | "annotation_type_element_declaration", Some(name)) => {
+                let count = parameter_types(file, member).len();
+                let is_static = key_static(has_modifier(member, "static"), follows);
+                Members::add(&mut self.methods, &method_key(name, count, is_static));
+            }
+            ("constructor_declaration" | "compact_constructor_declaration", _) => self.constructors += 1,
+            (kind, Some(name)) if TYPE_KINDS.contains(&kind) => {
+                Members::add(&mut self.classes, &format!("{binary}${name}"));
+            }
+            _ => {}
+        }
     }
     /// The first member one side has more of than the other, as `kind name`.
     fn first_difference(&self, other: &Members) -> Option<String> {
@@ -233,115 +249,86 @@ fn key_static(fixed: bool, follows: bool) -> bool {
 fn written(file: &SourceFile, declaration: Node, binary: &str, class: &CompiledClass, follows: bool) -> Members {
     let mut members = Members::default();
     let kind = declaration.kind();
-    let mut canonical = false;
-    let in_interface = matches!(kind, "interface_declaration" | "annotation_type_declaration");
     let components = record_components(file, declaration);
     for (name, _) in &components {
         Members::add(&mut members.fields, &field_key(name, false));
     }
-    if let Some(body) = declaration
-        .child_by_field_name("body")
+    let mut add_field = |name: Node, is_static: bool| {
+        let key = field_key(file.text_of(name), key_static(is_static, follows));
+        Members::add(&mut members.fields, &key);
+    };
+    let body = declaration.child_by_field_name("body");
+    for constant in body
         .filter(|_| kind == "enum_declaration")
+        .map_or_default(named_children)
     {
-        for constant in named_children(body)
-            .into_iter()
-            .filter(|part| part.kind() == "enum_constant")
-        {
-            if let Some(name) = constant.child_by_field_name("name") {
-                Members::add(
-                    &mut members.fields,
-                    &field_key(file.text_of(name), key_static(true, follows)),
-                );
+        let name = constant.child_by_field_name("name");
+        if let Some(name) = name.filter(|_| constant.kind() == "enum_constant") {
+            add_field(name, true);
+        }
+    }
+    let written = body_members(declaration);
+    let in_interface = matches!(kind, "interface_declaration" | "annotation_type_declaration");
+    for member in &written {
+        let is_constant = member.kind() == "constant_declaration";
+        if !is_constant && member.kind() != "field_declaration" {
+            continue;
+        }
+        let is_static = is_constant || has_modifier(*member, "static") || in_interface;
+        for declarator in crate::java::helpers::declarators(*member) {
+            if let Some(name) = declarator.child_by_field_name("name") {
+                add_field(name, is_static);
             }
         }
     }
-    for member in body_members(declaration) {
-        match member.kind() {
-            "field_declaration" | "constant_declaration" => {
-                let fixed = member.kind() == "constant_declaration" || has_modifier(member, "static") || in_interface;
-                let mut cursor = member.walk();
-                for declarator in member.children_by_field_name("declarator", &mut cursor) {
-                    if let Some(name) = declarator.child_by_field_name("name") {
-                        Members::add(
-                            &mut members.fields,
-                            &field_key(file.text_of(name), key_static(fixed, follows)),
-                        );
-                    }
-                }
-            }
-            "method_declaration" | "annotation_type_element_declaration" => {
-                if let Some(name) = member.child_by_field_name("name") {
-                    let count = parameter_types(file, member).len();
-                    Members::add(
-                        &mut members.methods,
-                        &method_key(
-                            file.text_of(name),
-                            count,
-                            key_static(has_modifier(member, "static"), follows),
-                        ),
-                    );
-                }
-            }
-            "constructor_declaration" => {
-                members.constructors += 1;
-                let erased = |types: Vec<String>| types.iter().map(|kind| erased_text(kind)).collect::<Vec<_>>();
-                canonical |= !components.is_empty()
-                    && erased(parameter_types(file, member))
-                        == erased(components.iter().map(|(_, kind)| kind.clone()).collect());
-            }
-            "compact_constructor_declaration" => {
-                members.constructors += 1;
-                canonical = true;
-            }
-            other if TYPE_KINDS.contains(&other) => {
-                if let Some(name) = member.child_by_field_name("name") {
-                    Members::add(&mut members.classes, &format!("{binary}${}", file.text_of(name)));
-                }
-            }
-            _ => {}
-        }
+    for member in written {
+        members.add_member(file, member, (binary, follows));
     }
+    members.constructors = all_constructors(file, declaration, class, members.constructors);
     match kind {
-        "object_creation_expression" | "enum_constant" => members.constructors = 1,
-        // Lombok writes a constructor (`@NoArgsConstructor`, `@Value`), so javac adds no default one.
-        "class_declaration" | "enum_declaration"
-            if members.constructors == 0
-                && !class
-                    .methods
-                    .iter()
-                    .any(|method| method.name == "<init>" && method.generated) =>
-        {
-            members.constructors = 1;
-        }
-        "enum_declaration" => {}
         "record_declaration" => {
-            if !canonical {
-                members.constructors += 1;
-            }
-            let implicit = components.iter().map(|(name, _)| (name.as_str(), 0)).chain([
-                ("toString", 0),
-                ("hashCode", 0),
-                ("equals", 1),
-            ]);
-            for (name, parameters) in implicit {
+            let accessors = components.iter().map(|(name, _)| (name.as_str(), 0));
+            for (name, parameters) in accessors.chain([("toString", 0), ("hashCode", 0), ("equals", 1)]) {
                 if !declares(file, declaration, name, parameters) {
                     Members::add(&mut members.methods, &method_key(name, parameters, false));
                 }
             }
         }
+        "enum_declaration" => {
+            for (name, parameters) in [("values", 0), ("valueOf", 1)] {
+                let key = method_key(name, parameters, key_static(true, follows));
+                Members::add(&mut members.methods, &key);
+            }
+        }
         _ => {}
     }
-    if kind == "enum_declaration" {
-        Members::add(
-            &mut members.methods,
-            &method_key("values", 0, key_static(true, follows)),
-        );
-        Members::add(
-            &mut members.methods,
-            &method_key("valueOf", 1, key_static(true, follows)),
-        );
-    }
     members
+}
+
+/// The number of constructors in the class file, from the number written.
+fn all_constructors(file: &SourceFile, declaration: Node, class: &CompiledClass, written: usize) -> usize {
+    match declaration.kind() {
+        "object_creation_expression" | "enum_constant" => 1,
+        // Lombok writes a constructor (`@NoArgsConstructor`, `@Value`), so javac adds no default one.
+        "class_declaration" | "enum_declaration" if written == 0 => {
+            let is_generated = |method: &CompiledMethod| method.name == "<init>" && method.generated;
+            usize::from(!class.methods.iter().any(is_generated))
+        }
+        "record_declaration" => {
+            let erased = |kinds: Vec<String>| -> Vec<String> { kinds.iter().map(|kind| erased_text(kind)).collect() };
+            let components = record_components(file, declaration).into_iter().map(|(_, kind)| kind);
+            let components = erased(components.collect());
+            let is_canonical = |member: &Node| match member.kind() {
+                "compact_constructor_declaration" => true,
+                "constructor_declaration" => {
+                    !components.is_empty() && erased(parameter_types(file, *member)) == components
+                }
+                _ => false,
+            };
+            written + usize::from(!body_members(declaration).iter().any(is_canonical))
+        }
+        _ => written,
+    }
 }
 
 /// Whether the record declares the method javac would otherwise add: same name, no parameters, or `equals` taking an

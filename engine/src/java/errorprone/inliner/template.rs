@@ -217,12 +217,8 @@ pub fn inlined(
     for import in &inline.imports {
         let simple = import.rsplit('.').next().unwrap_or(import);
         let name = qualified(import)?;
-        edits.extend(
-            idents
-                .iter()
-                .filter(|ident| ident.name == simple)
-                .map(|ident| (ident.start, ident.end, name.clone())),
-        );
+        let named = idents.iter().filter(|ident| ident.name == simple);
+        edits.extend(named.map(|ident| (ident.start, ident.end, name.clone())));
     }
     let without_this = replacement.starts_with("this.") && site.has_receiver;
     if without_this {
@@ -244,35 +240,30 @@ pub fn inlined(
         if super::super::inline_me::matches_arg_n(name) {
             return Ok(None);
         }
-        let terminal = empty_varargs && at + 1 == names.len();
-        let value = if terminal {
+        let is_left_out = empty_varargs && at + 1 == names.len();
+        let value = if is_left_out {
             String::new()
         } else {
             argument_text(site, names.len(), at)
         };
-        let parenthesized = site
+        let is_wrapped = site
             .arguments
             .get(at)
             .is_some_and(|(_, kind)| argument_requires_parentheses(*kind, site.around));
         for ident in idents.iter().filter(|ident| ident.name == *name) {
-            if terminal {
-                match ident.argument {
-                    Some((0, _)) => edits.push((ident.start, ident.end, value.clone())),
-                    Some((_, Some(before))) => edits.push((before, ident.end, value.clone())),
-                    _ => return Err(Unknown),
-                }
-                continue;
-            }
-            let never = ident.whole || ident.argument.is_some();
-            edits.push((
-                ident.start,
-                ident.end,
-                if !never && parenthesized {
-                    format!("({value})")
-                } else {
-                    value.clone()
-                },
-            ));
+            let start = match ident.argument {
+                _ if !is_left_out => ident.start,
+                Some((0, _)) => ident.start,
+                Some((_, Some(before))) => before,
+                _ => return Err(Unknown),
+            };
+            let is_alone = is_left_out || ident.whole || ident.argument.is_some();
+            let written = if is_wrapped && !is_alone {
+                format!("({value})")
+            } else {
+                value.clone()
+            };
+            edits.push((start, ident.end, written));
         }
     }
     applied(replacement, edits).map(Some)

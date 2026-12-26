@@ -40,137 +40,84 @@ fn parameter_names(list: Option<Node<'_>>) -> Vec<Node<'_>> {
 pub fn local_of<'t>(context: &Context, usage: Node<'t>, name: &str) -> Option<Local<'t>> {
     let mut child = usage;
     while let Some(above) = parent(child) {
-        match above.kind() {
-            "block" | "constructor_body" | "switch_block_statement_group" => {
-                for statement in children(above)
-                    .into_iter()
-                    .filter(|part| part.kind() == "local_variable_declaration" && part.end_byte() <= usage.start_byte())
-                {
-                    for declarator in declarators(statement) {
-                        if let Some(written) = declarator
-                            .child_by_field_name("name")
-                            .filter(|written| context.text(*written) == name)
-                        {
-                            return Some(Local {
-                                name: written,
-                                declaration: statement,
-                                initialized: declarator.child_by_field_name("value").is_some(),
-                                scope: above,
-                            });
-                        }
-                    }
-                }
-            }
-            "method_declaration" | "constructor_declaration" | "lambda_expression" | "catch_clause" => {
-                let list = above.child_by_field_name("parameters").or_else(|| {
-                    children(above)
-                        .into_iter()
-                        .find(|part| part.kind() == "catch_formal_parameter")
-                });
-                let names = if above.kind() == "catch_clause" {
-                    list.and_then(|param| param.child_by_field_name("name"))
-                        .into_iter()
-                        .collect()
-                } else {
-                    parameter_names(list)
-                };
-                for written in names {
-                    if context.text(written) == name {
-                        return Some(Local {
-                            name: written,
-                            declaration: written,
-                            initialized: true,
-                            scope: above,
-                        });
-                    }
-                }
-                if above.kind() == "lambda_expression" {
-                    let listed = above
-                        .child_by_field_name("parameters")
-                        .filter(|param| param.kind() == "inferred_parameters");
-                    if let Some(written) = listed.and_then(|param| {
-                        named_children(param)
-                            .into_iter()
-                            .find(|part| part.kind() == "identifier" && context.text(*part) == name)
-                    }) {
-                        return Some(Local {
-                            name: written,
-                            declaration: written,
-                            initialized: true,
-                            scope: above,
-                        });
-                    }
-                    if let Some(single) = above
-                        .child_by_field_name("parameters")
-                        .filter(|param| param.kind() == "identifier" && context.text(*param) == name)
-                    {
-                        return Some(Local {
-                            name: single,
-                            declaration: single,
-                            initialized: true,
-                            scope: above,
-                        });
-                    }
-                }
-                if matches!(above.kind(), "method_declaration" | "constructor_declaration") {
-                    return None;
-                }
-            }
-            "for_statement" => {
-                for statement in children(above)
-                    .into_iter()
-                    .filter(|part| part.kind() == "local_variable_declaration")
-                {
-                    for declarator in declarators(statement) {
-                        if let Some(written) = declarator
-                            .child_by_field_name("name")
-                            .filter(|written| context.text(*written) == name)
-                        {
-                            return Some(Local {
-                                name: written,
-                                declaration: statement,
-                                initialized: declarator.child_by_field_name("value").is_some(),
-                                scope: above,
-                            });
-                        }
-                    }
-                }
-            }
-            "enhanced_for_statement" => {
-                if let Some(written) = above
-                    .child_by_field_name("name")
-                    .filter(|written| context.text(*written) == name)
-                {
-                    return Some(Local {
-                        name: written,
-                        declaration: above,
-                        initialized: true,
-                        scope: above,
-                    });
-                }
-            }
-            "try_with_resources_statement" => {
-                let resources = above.child_by_field_name("resources").map_or_default(named_children);
-                for resource in resources {
-                    if let Some(written) = resource
-                        .child_by_field_name("name")
-                        .filter(|written| context.text(*written) == name && resource.end_byte() <= usage.start_byte())
-                    {
-                        return Some(Local {
-                            name: written,
-                            declaration: resource,
-                            initialized: true,
-                            scope: above,
-                        });
-                    }
-                }
-            }
-            "class_body" => return None,
-            _ => {}
+        let locals = locals_of(above, usage.start_byte());
+        if let Some(local) = locals.into_iter().find(|local| context.text(local.name) == name) {
+            return Some(local);
+        }
+        if matches!(
+            above.kind(),
+            "method_declaration" | "constructor_declaration" | "class_body"
+        ) {
+            return None;
         }
         child = above;
     }
     None
+}
+
+/// The variables `scope` itself declares that a place at `before` can see.
+fn locals_of(scope: Node<'_>, before: usize) -> Vec<Local<'_>> {
+    let found: Vec<(Node, Node)> = match scope.kind() {
+        "block" | "constructor_body" | "switch_block_statement_group" | "for_statement" => {
+            let is_seen = |part: &Node| {
+                part.kind() == "local_variable_declaration"
+                    && (scope.kind() == "for_statement" || part.end_byte() <= before)
+            };
+            let statements = children(scope).into_iter().filter(is_seen);
+            return statements.flat_map(|statement| declared(scope, statement)).collect();
+        }
+        "method_declaration" | "constructor_declaration" => {
+            let names = parameter_names(scope.child_by_field_name("parameters"));
+            names.into_iter().map(|name| (name, name)).collect()
+        }
+        "lambda_expression" => {
+            let list = scope.child_by_field_name("parameters");
+            let names = match list.map(|list| (list, list.kind())) {
+                Some((single, "identifier")) => vec![single],
+                Some((inferred, "inferred_parameters")) => {
+                    let parts = named_children(inferred).into_iter();
+                    parts.filter(|part| part.kind() == "identifier").collect()
+                }
+                _ => parameter_names(list),
+            };
+            names.into_iter().map(|name| (name, name)).collect()
+        }
+        "catch_clause" => {
+            let mut parts = children(scope).into_iter();
+            let parameter = parts.find(|part| part.kind() == "catch_formal_parameter");
+            let name = parameter.and_then(|parameter| parameter.child_by_field_name("name"));
+            name.map(|name| (name, name)).into_iter().collect()
+        }
+        "enhanced_for_statement" => {
+            let name = scope.child_by_field_name("name");
+            name.map(|name| (scope, name)).into_iter().collect()
+        }
+        "try_with_resources_statement" => {
+            let resources = scope.child_by_field_name("resources").map_or_default(named_children);
+            let seen = resources.into_iter().filter(|resource| resource.end_byte() <= before);
+            seen.filter_map(|resource| Some((resource, resource.child_by_field_name("name")?)))
+                .collect()
+        }
+        _ => Vec::new(),
+    };
+    let locals = found.into_iter().map(|(declaration, name)| Local {
+        name,
+        declaration,
+        initialized: true,
+        scope,
+    });
+    locals.collect()
+}
+
+fn declared<'t>(scope: Node<'t>, statement: Node<'t>) -> impl Iterator<Item = Local<'t>> {
+    declarators(statement).into_iter().filter_map(move |declarator| {
+        Some(Local {
+            name: declarator.child_by_field_name("name")?,
+            declaration: statement,
+            initialized: declarator.child_by_field_name("value").is_some(),
+            scope,
+        })
+    })
 }
 
 pub fn assignments(context: &Context, scope: Node, name: &str, after: usize) -> (usize, bool) {

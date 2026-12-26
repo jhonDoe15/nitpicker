@@ -261,44 +261,51 @@ impl Hungarian {
 
     fn execute_phase(&mut self) {
         loop {
-            let mut slack_worker = -1i64;
-            let mut slack_job = -1i64;
-            let mut slack_value = f64::INFINITY;
-            for job in 0..self.dim {
-                if self.parent_worker[job] == -1 && self.min_slack_value[job] < slack_value {
-                    slack_value = self.min_slack_value[job];
-                    slack_worker = self.min_slack_worker[job];
-                    slack_job = job as i64;
-                }
+            let (job, slack) = self.least_slack();
+            if slack > 0.0 {
+                self.update_labeling(slack);
             }
-            if slack_value > 0.0 {
-                self.update_labeling(slack_value);
-            }
-            let job = slack_job as usize;
-            self.parent_worker[job] = slack_worker;
+            self.parent_worker[job] = self.min_slack_worker[job];
             if self.match_worker[job] == -1 {
-                let mut committed_job = slack_job;
-                let mut parent = self.parent_worker[committed_job as usize];
-                loop {
-                    let previous = self.match_job[parent as usize];
-                    self.matched(parent as usize, committed_job as usize);
-                    committed_job = previous;
-                    if committed_job == -1 {
-                        break;
-                    }
-                    parent = self.parent_worker[committed_job as usize];
-                }
+                return self.match_path(job);
+            }
+            self.commit(self.match_worker[job] as usize);
+        }
+    }
+
+    /// The uncommitted job with the least slack, and that slack.
+    fn least_slack(&self) -> (usize, f64) {
+        let mut least = (usize::MAX, f64::INFINITY);
+        for job in 0..self.dim {
+            if self.parent_worker[job] == -1 && self.min_slack_value[job] < least.1 {
+                least = (job, self.min_slack_value[job]);
+            }
+        }
+        least
+    }
+
+    /// Matches the jobs and workers on the path that ends at `job`.
+    fn match_path(&mut self, job: usize) {
+        let mut committed = job;
+        loop {
+            let parent = self.parent_worker[committed] as usize;
+            let previous = self.match_job[parent];
+            self.matched(parent, committed);
+            if previous == -1 {
                 return;
             }
-            let worker = self.match_worker[job] as usize;
-            self.committed[worker] = true;
-            for other in 0..self.dim {
-                if self.parent_worker[other] == -1 {
-                    let slack = self.cost[worker][other] - self.label_by_worker[worker] - self.label_by_job[other];
-                    if self.min_slack_value[other] > slack {
-                        self.min_slack_value[other] = slack;
-                        self.min_slack_worker[other] = worker as i64;
-                    }
+            committed = previous as usize;
+        }
+    }
+
+    fn commit(&mut self, worker: usize) {
+        self.committed[worker] = true;
+        for job in 0..self.dim {
+            if self.parent_worker[job] == -1 {
+                let slack = self.cost[worker][job] - self.label_by_worker[worker] - self.label_by_job[job];
+                if self.min_slack_value[job] > slack {
+                    self.min_slack_value[job] = slack;
+                    self.min_slack_worker[job] = worker as i64;
                 }
             }
         }

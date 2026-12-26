@@ -149,78 +149,77 @@ pub fn lock_not_before_try(context: &Context, node: Node) {
     let Some(index) = list.iter().position(|part| *part == statement) else {
         return;
     };
-    if list.get(index + 1).is_some_and(|next| is_try(*next)) {
+    let after = &list[index + 1..];
+    if after.first().is_some_and(|next| is_try(*next)) {
         return;
     }
     let Some(lockee) = node.child_by_field_name("object") else {
         return;
     };
-    let at = node
-        .child_by_field_name("arguments")
-        .map_or(node.start_byte(), |list| list.start_byte());
-    let name = context.text(lockee);
-    let mut enclosing = parent(node);
-    while let Some(up) = enclosing {
-        if is_try(up) || super::lombok_wrapping::behind_cleanup(context, up) {
-            break;
-        }
-        enclosing = parent(up);
+    let lock = Lock {
+        context,
+        statement,
+        lockee,
+    };
+    if let Some((message, fix)) = lock.taken_inside().or_else(|| lock.released_after(after)) {
+        let at = node.child_by_field_name("arguments").unwrap_or(node).start_byte();
+        let fixes: Vec<Fix> = fix.into_iter().collect();
+        context.report_fixed("LockNotBeforeTry", node, at, &message, &fixes);
     }
-    let enclosing = enclosing.filter(|up| is_try(*up));
-    if let Some(tried) = enclosing.filter(|tried| releases_try(context, *tried, lockee)) {
+}
+
+/// A statement that takes a lock.
+struct Lock<'a, 'c, 't> {
+    context: &'a Context<'c>,
+    statement: Node<'t>,
+    lockee: Node<'t>,
+}
+
+impl Lock<'_, '_, '_> {
+    /// The lock is taken inside the `try` that releases it.
+    fn taken_inside(&self) -> Option<(String, Option<Fix>)> {
+        let is_edge = |up: &Node| is_try(*up) || super::lombok_wrapping::behind_cleanup(self.context, *up);
+        let tried = std::iter::successors(Some(self.statement), |up| parent(*up)).find(is_edge)?;
+        if !is_try(tried) || !releases_try(self.context, tried, self.lockee) {
+            return None;
+        }
+        let name = self.context.text(self.lockee);
         let message = format!(
             "Prefer obtaining the lock for {name} outside the try block. That way, if #lock throws, the lock is not erroneously released."
         );
-        let first = tried
-            .child_by_field_name("body")
-            .map(code_children)
-            .and_then(|body| body.first().copied());
-        let mut fixes = Vec::new();
-        if first == Some(statement) {
-            let fix = Fix::replace(statement.start_byte(), statement.end_byte(), "")
-                .insert(tried.start_byte(), context.text(statement));
-            fixes.push(fix);
-        }
-        context.report_fixed("LockNotBeforeTry", node, at, &message, &fixes);
-        return;
+        let body = tried.child_by_field_name("body").map_or_default(code_children);
+        let fix = (body.first() == Some(&self.statement)).then(|| {
+            Fix::replace(self.statement.start_byte(), self.statement.end_byte(), "")
+                .insert(tried.start_byte(), self.context.text(self.statement))
+        });
+        Some((message, fix))
     }
-    for later in &list[index + 1..] {
-        if is_try(*later) && releases_try(context, *later, lockee) {
-            let Some(body) = later.child_by_field_name("body") else {
-                return;
-            };
-            let Some(first) = code_children(body).first().copied() else {
-                return;
-            };
-            let text = &context.file.text[later.start_byte()..first.start_byte()];
-            let fix = Fix::replace(later.start_byte(), first.start_byte(), "").insert(statement.end_byte(), text);
-            let message = "Prefer locking *immediately* before the try block which releases the lock to avoid the possibility of any intermediate statements throwing.";
-            context.report_fixed("LockNotBeforeTry", node, at, message, &[fix]);
-            return;
+
+    /// The first of the statements after it that releases the lock, or takes it again.
+    fn released_after(&self, after: &[Node]) -> Option<(String, Option<Fix>)> {
+        let (context, lockee) = (self.context, self.lockee);
+        let name = context.text(lockee);
+        let end = self.statement.end_byte();
+        for later in after.iter().copied() {
+            if is_try(later) && releases_try(context, later, lockee) {
+                let first = code_children(later.child_by_field_name("body")?).first()?.start_byte();
+                let text = &context.file.text[later.start_byte()..first];
+                let fix = Fix::replace(later.start_byte(), first, "").insert(end, text);
+                let message = "Prefer locking *immediately* before the try block which releases the lock to avoid the possibility of any intermediate statements throwing.";
+                return Some((message.to_string(), Some(fix)));
+            }
+            if calls_on(context, later, lockee, "lock", LOCK) {
+                return Some((format!("Did you forget to release the lock on {name}?"), None));
+            }
+            if calls_on(context, later, lockee, "unlock", UNLOCK) {
+                let fix = Fix::new()
+                    .insert(end, "try {")
+                    .insert(later.start_byte(), "} finally {")
+                    .insert(later.end_byte(), "}");
+                let message = format!("Prefer releasing the lock on {name} inside a finally block.");
+                return Some((message, Some(fix)));
+            }
         }
-        if calls_on(context, *later, lockee, "lock", LOCK) {
-            context.report_fixed(
-                "LockNotBeforeTry",
-                node,
-                at,
-                &format!("Did you forget to release the lock on {name}?"),
-                &[],
-            );
-            return;
-        }
-        if calls_on(context, *later, lockee, "unlock", UNLOCK) {
-            let fix = Fix::new()
-                .insert(statement.end_byte(), "try {")
-                .insert(later.start_byte(), "} finally {")
-                .insert(later.end_byte(), "}");
-            context.report_fixed(
-                "LockNotBeforeTry",
-                node,
-                at,
-                &format!("Prefer releasing the lock on {name} inside a finally block."),
-                &[fix],
-            );
-            return;
-        }
+        None
     }
 }

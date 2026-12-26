@@ -289,34 +289,21 @@ fn find<'t>(context: &Context, call: Node<'t>, unknown: &mut bool) -> Option<Fou
     let (statement, at) = statement(call)?;
     let list = arguments(call);
     let lambda = *list.last().filter(|last| last.kind() == "lambda_expression")?;
-    let exception = if let Some(Type::Class(_, arguments)) = context.resolver.type_of(list[0]) {
-        match arguments.first() {
-            Some(Type::Class(name, _)) => name.clone(),
-            Some(_) => {
-                *unknown = true;
-                return None;
-            }
-            None => return None,
-        }
-    } else {
-        *unknown = true;
-        return None;
+    let exception = match context.resolver.type_of(list[0]) {
+        Some(Type::Class(_, arguments)) => match arguments.first()? {
+            Type::Class(name, _) => Some(name.clone()),
+            _ => None,
+        },
+        _ => None,
     };
+    let exception = known(exception, unknown)?;
     let runnable = runnable(lambda)?;
-    let resolved = context.resolver.resolve_call(runnable);
-    let Some(resolved) = resolved else {
-        *unknown = true;
-        return None;
-    };
-    let mut sites: Vec<(Node, Option<String>)> = Vec::new();
-    if let Some(receiver) = runnable.child_by_field_name("object") {
-        sites.push((receiver, None));
-    }
+    let resolved = known(context.resolver.resolve_call(runnable), unknown)?;
     let names = &resolved.method.names;
-    if names.len() != resolved.method.parameters.len() {
-        *unknown = true;
-        return None;
-    }
+    let is_named = names.len() == resolved.method.parameters.len();
+    known(is_named.then_some(()), unknown)?;
+    let receiver = runnable.child_by_field_name("object");
+    let mut sites: Vec<(Node, Option<String>)> = receiver.map(|receiver| (receiver, None)).into_iter().collect();
     for (position, argument) in arguments(runnable).into_iter().enumerate() {
         sites.push((argument, Some(names.get(position).or(names.last())?.clone())));
     }
@@ -328,12 +315,9 @@ fn find<'t>(context: &Context, call: Node<'t>, unknown: &mut bool) -> Option<Fou
     };
     let mut hoist = Vec::new();
     for (site, name) in sites {
-        if !scan.needs_hoisting(site) {
-            continue;
-        }
-        match name.or_else(|| receiver_name(context, site)) {
-            Some(name) => hoist.push((site, name)),
-            None => scan.unknown = true,
+        if scan.needs_hoisting(site) {
+            let name = known(name.or_else(|| receiver_name(context, site)), unknown);
+            hoist.extend(name.map(|name| (site, name)));
         }
     }
     *unknown |= scan.unknown;
@@ -344,6 +328,11 @@ fn find<'t>(context: &Context, call: Node<'t>, unknown: &mut bool) -> Option<Fou
         runnable,
         hoist,
     })
+}
+
+fn known<T>(found: Option<T>, unknown: &mut bool) -> Option<T> {
+    *unknown |= found.is_none();
+    found
 }
 
 pub fn assert_throws_minimizer(context: &Context, method: Node) {
@@ -371,63 +360,54 @@ pub fn assert_throws_minimizer(context: &Context, method: Node) {
         context.hand_back(CHECK, method);
     }
     let Some(first) = found.first() else { return };
-    let mut checked_thrown = Vec::new();
-    for site in found.iter().flat_map(|each| each.hoist.iter()) {
-        let Some(thrown) = thrown_by(context, &[site.0]) else {
-            context.hand_back(CHECK, method);
-            return;
-        };
-        checked_thrown.extend(thrown.into_iter().filter(|name| checked(context, name)));
+    match minimized(context, method, body, &found) {
+        Some(fix) => context.report_fixed(CHECK, first.statement, first.at, MESSAGE, &[fix]),
+        None => context.hand_back(CHECK, method),
     }
+}
+
+/// Hoists the sites of every call out of its lambda, or none when a type is not known.
+fn minimized(context: &Context, method: Node, body: Node, found: &[Found]) -> Option<Fix> {
+    let mut thrown = Vec::new();
+    for (site, _) in found.iter().flat_map(|each| &each.hoist) {
+        thrown.extend(thrown_by(context, &[*site])?);
+    }
+    thrown.retain(|name| checked(context, name));
     let mut fix = Fix::new();
-    if !checked_thrown.is_empty() {
-        let throwable = checked_thrown
-            .iter()
-            .any(|name| !sub(context, name, "java.lang.Exception"));
-        fix = add_throws(
-            context,
-            method,
-            body,
-            if throwable { "Throwable" } else { "Exception" },
-            fix,
-        );
+    if !thrown.is_empty() {
+        let is_exception = thrown.iter().all(|name| sub(context, name, "java.lang.Exception"));
+        let added = if is_exception { "Exception" } else { "Throwable" };
+        fix = add_throws(context, method, body, added, fix);
     }
     let mut namer = Namer::from(super::idents::all_idents(context, body));
-    for current in &found {
+    for current in found {
         let mut hoisted = String::new();
         for (site, name) in &current.hoist {
             let identifier = namer.avoid_shadowing(name);
-            let Some((kind, bounded)) = hoisted_type(context, *site) else {
-                context.hand_back(CHECK, method);
-                return;
-            };
+            let (kind, bounded) = hoisted_type(context, *site)?;
             let shown = written(context, method, &kind, &mut fix);
-            let mut value = *site;
-            if site.kind() == "cast_expression" {
-                let inner = site.child_by_field_name("value").filter(|inner| {
-                    context.resolver.type_of(*inner).is_some_and(|from| {
-                        context
-                            .resolver
-                            .assignable(&erased(from), &erased(bounded.clone()), true)
-                    })
-                });
-                value = inner.unwrap_or(value);
-            }
-            let _ = writeln!(hoisted, "{shown} {identifier} = {};", context.text(value));
+            let value = context.text(without_cast(context, *site, bounded));
+            let _ = writeln!(hoisted, "{shown} {identifier} = {value};");
             fix = fix.and(site.start_byte(), site.end_byte(), identifier);
         }
         fix = fix.insert(current.statement.start_byte(), hoisted);
-        if let Some(block) = current
-            .lambda
-            .child_by_field_name("body")
-            .filter(|block| block.kind() == "block")
-        {
-            fix = fix.and(block.start_byte(), current.runnable.start_byte(), "").and(
-                current.runnable.end_byte(),
-                block.end_byte(),
-                "",
-            );
+        let block = current.lambda.child_by_field_name("body");
+        if let Some(block) = block.filter(|block| block.kind() == "block") {
+            let (start, end) = (current.runnable.start_byte(), current.runnable.end_byte());
+            fix = fix.and(block.start_byte(), start, "").and(end, block.end_byte(), "");
         }
     }
-    context.report_fixed(CHECK, first.statement, first.at, MESSAGE, &[fix]);
+    Some(fix)
+}
+
+/// The value of a cast that a variable of the type `bounded` takes without one.
+fn without_cast<'t>(context: &Context, site: Node<'t>, bounded: Type) -> Node<'t> {
+    if site.kind() != "cast_expression" {
+        return site;
+    }
+    let bounded = erased(bounded);
+    let is_assignable = |from: Type| context.resolver.assignable(&erased(from), &bounded, true);
+    site.child_by_field_name("value")
+        .filter(|inner| context.resolver.type_of(*inner).is_some_and(is_assignable))
+        .unwrap_or(site)
 }

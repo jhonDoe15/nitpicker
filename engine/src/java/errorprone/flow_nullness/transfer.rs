@@ -296,26 +296,7 @@ impl<'a, 't> Flow<'a, 't> {
             "field_access" => self.field_access(store, node),
             "method_invocation" => self.call(node, store, tested),
             "assignment_expression" => self.assignment(store, node),
-            "update_expression" => {
-                let postfix = node.child(0).is_some_and(|first| first.is_named());
-                let held = node
-                    .named_child(0)
-                    .and_then(|target| self.before.filter(|(id, _)| *id == target.id()))
-                    .map(|(_, value)| value);
-                if let Some(target) = node.named_child(0)
-                    && !primitive(context, target)
-                {
-                    match paths::trackable(context, target) {
-                        Ok(Some(name)) => self.set(store, name, NONNULL),
-                        Ok(None) => {}
-                        Err(()) => self.lose("transfer:5"),
-                    }
-                }
-                match held {
-                    Some(value) if postfix => value,
-                    _ => NONNULL,
-                }
-            }
+            "update_expression" => self.update(store, node),
             "variable_declarator" | "resource" => {
                 let Some(value) = node.child_by_field_name("value") else {
                     return NONNULL;
@@ -328,17 +309,7 @@ impl<'a, 't> Flow<'a, 't> {
                 self.set(store, paths::local(node.id()), NONNULL);
                 NONNULL
             }
-            "enhanced_for_statement" => {
-                let primitive_kind =
-                    |kind: Node| matches!(kind.kind(), "integral_type" | "floating_point_type" | "boolean_type");
-                let boxed_from = node
-                    .child_by_field_name("value")
-                    .and_then(|value| context.resolver.type_of(value))
-                    .is_some_and(|kind| matches!(kind, Type::Array(element) if matches!(*element, Type::Primitive(_))));
-                let element = node.child_by_field_name("type").is_some_and(primitive_kind) || boxed_from;
-                self.set(store, paths::local(node.id()), if element { NONNULL } else { NULLABLE });
-                NONNULL
-            }
+            "enhanced_for_statement" => self.loop_variable(store, node),
             "binary_expression"
                 if node
                     .child_by_field_name("operator")
@@ -358,52 +329,12 @@ impl<'a, 't> Flow<'a, 't> {
                 NONNULL
             }
             "parenthesized_expression" => {
-                let inner = named_children(node)
-                    .into_iter()
-                    .find(|inner| !inner.kind().ends_with("comment"));
-                let held = inner
-                    .and_then(|inner| self.before.filter(|(id, _)| *id == inner.id()))
-                    .map(|(_, value)| value);
-                held.or_else(|| inner.map(|inner| self.value(inner)))
-                    .unwrap_or(NULLABLE)
+                let mut parts = named_children(node).into_iter();
+                let inner = parts.find(|inner| !inner.kind().ends_with("comment"));
+                inner.map_or(NULLABLE, |inner| self.held(inner).unwrap_or_else(|| self.value(inner)))
             }
-            "cast_expression" => {
-                let written = node.child_by_field_name("type");
-                if let Some(declared) = calls::from_names(calls::cast_names(context.file, node)) {
-                    return Value::sure(declared);
-                }
-                let primitive_type = written.is_some_and(|kind| {
-                    matches!(kind.kind(), "integral_type" | "floating_point_type" | "boolean_type")
-                });
-                match node.child_by_field_name("value") {
-                    Some(value) if !primitive_type => self.value(value),
-                    _ => NONNULL,
-                }
-            }
-            "ternary_expression" => {
-                let arms = [
-                    node.child_by_field_name("consequence"),
-                    node.child_by_field_name("alternative"),
-                ];
-                let known: Vec<Value> = arms
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|arm| self.values.get(&(arm.id(), self.copy)).copied())
-                    .collect();
-                let mut typed = places::conditional_primitive(context, node).is_some();
-                if places::boolean_conditional(context, node) {
-                    match places::reference_target(context, node) {
-                        Some(true) => return NONNULL,
-                        Some(false) => {}
-                        None => typed = false,
-                    }
-                }
-                if known.len() == 2 {
-                    known[0].lub(known[1]).tainted(!typed)
-                } else {
-                    Value::unsure(Nullness::Nullable)
-                }
-            }
+            "cast_expression" => self.cast(node),
+            "ternary_expression" => self.conditional(node),
             "switch_expression" => NULLABLE.tainted(primitive(context, node)),
             "array_access" => {
                 if let Some(array) = node.child_by_field_name("array") {
@@ -412,6 +343,71 @@ impl<'a, 't> Flow<'a, 't> {
                 if primitive(context, node) { NONNULL } else { NULLABLE }
             }
             _ => NONNULL,
+        }
+    }
+
+    /// What the last step gave for `node`, before unboxing or turning into text.
+    fn held(&self, node: Node) -> Option<Value> {
+        let (_, value) = self.before.filter(|(id, _)| *id == node.id())?;
+        Some(value)
+    }
+
+    fn update(&mut self, store: &mut Store, node: Node<'t>) -> Value {
+        let Some(target) = node.named_child(0) else {
+            return NONNULL;
+        };
+        let held = self.held(target);
+        if !primitive(self.context, target) {
+            match paths::trackable(self.context, target) {
+                Ok(Some(name)) => self.set(store, name, NONNULL),
+                Ok(None) => {}
+                Err(()) => self.lose("transfer:5"),
+            }
+        }
+        let is_postfix = node.child(0).is_some_and(|first| first.is_named());
+        held.filter(|_| is_postfix).unwrap_or(NONNULL)
+    }
+
+    fn loop_variable(&mut self, store: &mut Store, node: Node<'t>) -> Value {
+        let is_boxed = node
+            .child_by_field_name("value")
+            .and_then(|value| self.context.resolver.type_of(value))
+            .is_some_and(|kind| matches!(kind, Type::Array(element) if matches!(*element, Type::Primitive(_))));
+        let is_never_null = is_boxed || node.child_by_field_name("type").is_some_and(places::is_primitive_type);
+        let element = if is_never_null { NONNULL } else { NULLABLE };
+        self.set(store, paths::local(node.id()), element);
+        NONNULL
+    }
+
+    fn cast(&self, node: Node<'t>) -> Value {
+        if let Some(declared) = calls::from_names(calls::cast_names(self.context.file, node)) {
+            return Value::sure(declared);
+        }
+        match node.child_by_field_name("value") {
+            Some(value) if !node.child_by_field_name("type").is_some_and(places::is_primitive_type) => {
+                self.value(value)
+            }
+            _ => NONNULL,
+        }
+    }
+
+    fn conditional(&self, node: Node<'t>) -> Value {
+        let context = self.context;
+        let known = |arm: &str| {
+            let arm = node.child_by_field_name(arm)?;
+            self.values.get(&(arm.id(), self.copy)).copied()
+        };
+        let mut typed = places::conditional_primitive(context, node).is_some();
+        if places::boolean_conditional(context, node) {
+            match places::reference_target(context, node) {
+                Some(true) => return NONNULL,
+                Some(false) => {}
+                None => typed = false,
+            }
+        }
+        match (known("consequence"), known("alternative")) {
+            (Some(consequence), Some(alternative)) => consequence.lub(alternative).tainted(!typed),
+            _ => Value::unsure(Nullness::Nullable),
         }
     }
 

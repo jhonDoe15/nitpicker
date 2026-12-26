@@ -258,77 +258,80 @@ impl Parser<'_> {
             '^' => out.push('^'),
             '$' => out.push('$'),
             '[' => self.class(out)?,
-            '(' => {
-                let group = if self.peek() == Some('?') {
-                    self.at += 1;
-                    self.group_kind(out)?
-                } else {
-                    out.push('(');
-                    Group::Capturing(None)
-                };
-                if matches!(group, Group::Flags) {
-                    return Some(());
-                }
-                self.depth += 1;
-                self.alternatives(out)?;
-                self.depth -= 1;
-                if self.next()? != ')' {
-                    return None;
-                }
-                out.push(')');
-                if let Group::Capturing(name) = group {
-                    self.closed += 1;
-                    self.closed_names.extend(name);
-                }
-            }
-            '\\' => {
-                let letter = self.next()?;
-                if letter == 'Q' {
-                    if self.peek() == Some('\\') && self.chars.get(self.at + 1) == Some(&'E') {
-                        return None;
-                    }
-                    while self.peek().is_some()
-                        && !(self.peek() == Some('\\') && self.chars.get(self.at + 1) == Some(&'E'))
-                    {
-                        literal(self.next()?, out);
-                    }
-                    if self.peek().is_some() {
-                        self.at += 2;
-                    }
-                    return Some(());
-                }
-                if letter == 'k' {
-                    if self.next()? != '<' {
-                        return None;
-                    }
-                    let name = self.group_name()?;
-                    if !self.closed_names.contains(&name) {
-                        return None;
-                    }
-                    let _ = write!(out, "\\k<{name}>");
-                    return Some(());
-                }
-                if let Some(number) = letter.to_digit(10).filter(|number| *number > 0) {
-                    if self.peek().is_some_and(|after| after.is_ascii_digit()) {
-                        return None;
-                    }
-                    if number as usize > self.closed {
-                        return None;
-                    }
-                    let _ = write!(out, "\\{number}");
-                    return Some(());
-                }
-                if let Some(class) = class_escape(letter) {
-                    let _ = write!(out, "[{class}]");
-                } else if let Some(class) =
-                    class_escape(letter.to_ascii_lowercase()).filter(|_| letter.is_ascii_uppercase())
-                {
-                    let _ = write!(out, "[^{class}]");
-                } else {
-                    literal(char_escape(letter)?, out);
-                }
-            }
+            '(' => self.group(out)?,
+            '\\' => self.escaped(out)?,
             other => literal(other, out),
+        }
+        Some(())
+    }
+
+    fn group(&mut self, out: &mut String) -> Option<()> {
+        let group = if self.peek() == Some('?') {
+            self.at += 1;
+            self.group_kind(out)?
+        } else {
+            out.push('(');
+            Group::Capturing(None)
+        };
+        if matches!(group, Group::Flags) {
+            return Some(());
+        }
+        self.depth += 1;
+        self.alternatives(out)?;
+        self.depth -= 1;
+        self.expect(')')?;
+        out.push(')');
+        if let Group::Capturing(name) = group {
+            self.closed += 1;
+            self.closed_names.extend(name);
+        }
+        Some(())
+    }
+
+    fn expect(&mut self, wanted: char) -> Option<()> {
+        (self.next()? == wanted).then_some(())
+    }
+
+    fn escaped(&mut self, out: &mut String) -> Option<()> {
+        let letter = self.next()?;
+        match letter {
+            'Q' => return self.quoted(out),
+            'k' => {
+                self.expect('<')?;
+                let name = self.group_name()?;
+                let is_closed = self.closed_names.contains(&name);
+                let _ = write!(out, "\\k<{name}>");
+                return is_closed.then_some(());
+            }
+            '1'..='9' => {
+                let is_long = self.peek().is_some_and(|after| after.is_ascii_digit());
+                let is_closed = letter.to_digit(10)? as usize <= self.closed;
+                let _ = write!(out, "\\{letter}");
+                return (!is_long && is_closed).then_some(());
+            }
+            _ => {}
+        }
+        if let Some(class) = class_escape(letter) {
+            let _ = write!(out, "[{class}]");
+        } else if let Some(class) = class_escape(letter.to_ascii_lowercase()).filter(|_| letter.is_ascii_uppercase()) {
+            let _ = write!(out, "[^{class}]");
+        } else {
+            literal(char_escape(letter)?, out);
+        }
+        Some(())
+    }
+
+    /// The text between `\Q` and `\E`, which has at least one character.
+    fn quoted(&mut self, out: &mut String) -> Option<()> {
+        let is_end = |parser: &Self| parser.peek() == Some('\\') && parser.chars.get(parser.at + 1) == Some(&'E');
+        if is_end(self) {
+            return None;
+        }
+        while self.peek().is_some() && !is_end(self) {
+            literal(self.next()?, out);
+        }
+        if self.peek().is_some() {
+            self.at += 2;
         }
         Some(())
     }

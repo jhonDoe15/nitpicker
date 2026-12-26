@@ -53,27 +53,8 @@ impl Parser {
                 '&' => {
                     c = self.next();
                     if is(c, '&') {
-                        c = self.next();
-                        let mut right = false;
-                        while !is(c, ']') && !is(c, '&') {
-                            if !is(c, '[') {
-                                self.at -= 1;
-                            }
-                            self.class(is(c, '['))?;
-                            right = true;
-                            c = self.peek();
-                        }
-                        if !right && !items.node && !items.bits {
-                            return fail("Bad class syntax", self.at - 1);
-                        }
-                        if !right && items.node && items.last_bits {
-                            return fail("Bad intersection syntax", self.at - 1);
-                        }
-                        items = Items {
-                            node: true,
-                            bits: false,
-                            last_bits: false,
-                        };
+                        items = self.intersection(&items)?;
+                        c = self.peek();
                         continue;
                     }
                     self.at -= 1;
@@ -91,6 +72,31 @@ impl Parser {
             items.add(bits);
             c = self.peek();
         }
+    }
+
+    /// The part of a class after `&&`, up to the next `&&` or the end.
+    fn intersection(&mut self, left: &Items) -> Parsed<Items> {
+        let mut c = self.next();
+        let mut has_right = false;
+        while !is(c, ']') && !is(c, '&') {
+            if !is(c, '[') {
+                self.at -= 1;
+            }
+            self.class(is(c, '['))?;
+            has_right = true;
+            c = self.peek();
+        }
+        if !has_right && !left.node && !left.bits {
+            return fail("Bad class syntax", self.at - 1);
+        }
+        if !has_right && left.node && left.last_bits {
+            return fail("Bad intersection syntax", self.at - 1);
+        }
+        Ok(Items {
+            node: true,
+            bits: false,
+            last_bits: false,
+        })
     }
 
     /// One character, class escape or range; whether it is kept as bits.

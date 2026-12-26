@@ -233,27 +233,26 @@ fn duration_call(context: &Context, call: Node, name: &str) -> bool {
 }
 
 pub(super) fn nearby_scope(call: Node<'_>) -> Vec<Node<'_>> {
-    let mut current = parent(call);
-    while let Some(at) = current {
-        match at.kind() {
-            "block" | "constructor_body" => return vec![at],
-            "lambda_expression" => return at.child_by_field_name("body").into_iter().collect(),
-            "class_body" => {
-                let mut found = Vec::new();
-                for member in named_children(at) {
-                    if matches!(member.kind(), "field_declaration" | "constant_declaration") {
-                        for declarator in crate::java::helpers::declarators(member) {
-                            found.extend(declarator.child_by_field_name("value"));
-                        }
-                    }
-                }
-                return found;
-            }
-            _ => {}
-        }
-        current = parent(at);
+    let mut around = std::iter::successors(parent(call), |at| parent(*at));
+    let is_scope = |at: &Node| {
+        matches!(
+            at.kind(),
+            "block" | "constructor_body" | "lambda_expression" | "class_body"
+        )
+    };
+    let Some(scope) = around.find(is_scope) else {
+        return Vec::new();
+    };
+    match scope.kind() {
+        "lambda_expression" => scope.child_by_field_name("body").into_iter().collect(),
+        "class_body" => named_children(scope)
+            .into_iter()
+            .filter(|member| matches!(member.kind(), "field_declaration" | "constant_declaration"))
+            .flat_map(crate::java::helpers::declarators)
+            .filter_map(|declarator| declarator.child_by_field_name("value"))
+            .collect(),
+        _ => vec![scope],
     }
-    Vec::new()
 }
 
 fn contains_same_receiver(context: &Context, call: Node, secondary: &str) -> bool {

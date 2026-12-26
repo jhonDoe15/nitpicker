@@ -146,27 +146,19 @@ impl Scanner<'_, '_> {
     fn scan(&mut self, node: Node) {
         match node.tag() {
             "string_literal" => self.literal(node),
-            "binary_expression"
-                if node
-                    .child_by_field_name("operator")
-                    .is_some_and(|operator| self.context.text(operator) == "+") =>
-            {
-                self.concatenation(node);
-            }
+            "binary_expression" if self.is_text(node, "operator", "+") => self.concatenation(node),
             "line_comment" | "block_comment" => {}
             "block" | "constructor_body" => {
                 self.scopes.push(Scope::default());
-                for part in children(node) {
-                    self.scan(part);
-                }
+                children(node).into_iter().for_each(|part| self.scan(part));
                 self.scopes.pop();
             }
-            "field_declaration" => declarators(node)
-                .into_iter()
-                .for_each(|part| self.declarator(part, has_modifier(node, "final"))),
-            "constant_declaration" => declarators(node)
-                .into_iter()
-                .for_each(|part| self.declarator(part, true)),
+            "field_declaration" | "constant_declaration" => {
+                let settled = node.kind() == "constant_declaration" || has_modifier(node, "final");
+                for part in declarators(node) {
+                    self.declarator(part, settled);
+                }
+            }
             "local_variable_declaration" => {
                 for part in declarators(node) {
                     let settled = self.effectively_final(node, part);
@@ -174,72 +166,61 @@ impl Scanner<'_, '_> {
                 }
             }
             "formal_parameter" | "spread_parameter" | "catch_formal_parameter" => self.parameter(node),
-            "resource" => {
-                if let Some(name) = node.child_by_field_name("name") {
-                    self.hide(self.context.text(name));
-                }
-                if let Some(value) = node.child_by_field_name("value") {
-                    self.scan(value);
-                }
-            }
-            "enhanced_for_statement" => {
-                if let Some(name) = node.child_by_field_name("name") {
-                    self.hide(self.context.text(name));
-                }
-                for field in ["value", "body"] {
-                    if let Some(part) = node.child_by_field_name(field) {
-                        self.scan(part);
-                    }
-                }
-            }
+            "resource" => self.named(node, &["value"]),
+            "enhanced_for_statement" => self.named(node, &["value", "body"]),
+            "enum_constant" => self.named(node, &["arguments", "body"]),
             "lambda_expression" => {
                 if let Some(list) = node.child_by_field_name("parameters") {
-                    match list.kind() {
-                        "identifier" => self.hide(self.context.text(list)),
-                        "inferred_parameters" => named_children(list)
-                            .into_iter()
-                            .filter(|part| part.kind() == "identifier")
-                            .for_each(|part| self.hide(self.context.text(part))),
-                        _ => named_children(list).into_iter().for_each(|part| self.parameter(part)),
-                    }
+                    self.lambda_parameters(list);
                 }
-                if let Some(body) = node.child_by_field_name("body") {
-                    self.scan(body);
-                }
+                self.scan_fields(node, &["body"]);
             }
             "type_pattern" => {
-                if let Some(name) = children(node)
-                    .into_iter()
-                    .rev()
-                    .find(|part| part.kind() == "identifier")
-                {
+                let mut parts = children(node).into_iter().rev();
+                if let Some(name) = parts.find(|part| part.kind() == "identifier") {
                     self.hide(self.context.text(name));
-                }
-            }
-            "enum_constant" => {
-                if let Some(name) = node.child_by_field_name("name") {
-                    self.hide(self.context.text(name));
-                }
-                for field in ["arguments", "body"] {
-                    if let Some(part) = node.child_by_field_name(field) {
-                        self.scan(part);
-                    }
                 }
             }
             "record_declaration" => {
-                for field in ["parameters", "body"] {
-                    if let Some(part) = node.child_by_field_name(field) {
-                        if field == "parameters" {
-                            for parameter in named_children(part) {
-                                self.parameter(parameter);
-                            }
-                        } else {
-                            self.scan(part);
-                        }
-                    }
+                let components = node.child_by_field_name("parameters");
+                for component in components.map_or_default(named_children) {
+                    self.parameter(component);
                 }
+                self.scan_fields(node, &["body"]);
             }
             _ => children(node).into_iter().for_each(|part| self.scan(part)),
+        }
+    }
+
+    fn is_text(&self, node: Node, field: &str, text: &str) -> bool {
+        node.child_by_field_name(field)
+            .is_some_and(|part| self.context.text(part) == text)
+    }
+
+    /// A node that declares its name and holds more code.
+    fn named(&mut self, node: Node, fields: &[&str]) {
+        if let Some(name) = node.child_by_field_name("name") {
+            self.hide(self.context.text(name));
+        }
+        self.scan_fields(node, fields);
+    }
+
+    fn scan_fields(&mut self, node: Node, fields: &[&str]) {
+        for part in fields.iter().filter_map(|field| node.child_by_field_name(field)) {
+            self.scan(part);
+        }
+    }
+
+    fn lambda_parameters(&mut self, list: Node) {
+        match list.kind() {
+            "identifier" => self.hide(self.context.text(list)),
+            "inferred_parameters" => {
+                let names = named_children(list)
+                    .into_iter()
+                    .filter(|part| part.kind() == "identifier");
+                names.for_each(|name| self.hide(self.context.text(name)));
+            }
+            _ => named_children(list).into_iter().for_each(|part| self.parameter(part)),
         }
     }
 }

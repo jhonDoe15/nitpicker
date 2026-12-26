@@ -421,62 +421,64 @@ fn local_value(context: &Context, usage: Node, depth: usize) -> Option<Eval> {
     let mut inner = usage;
     let mut crossed = Vec::new();
     while let Some(scope) = crate::engine::source::parent(inner) {
-        for statement in children(scope)
-            .into_iter()
-            .filter(|part| part.kind() == "local_variable_declaration" && part.start_byte() < usage.start_byte())
-        {
-            for declarator in declarators(statement) {
-                if declarator.end_byte() <= usage.start_byte()
-                    && declarator
-                        .child_by_field_name("name")
-                        .is_some_and(|written| context.text(written) == name)
-                {
-                    if !has_modifier(statement, "final")
-                        || crossed.iter().any(|body| binds_pattern(context, *body, name))
-                    {
-                        return None;
-                    }
-                    let value = initializer(context, declarator.child_by_field_name("value")?, depth + 1)?;
-                    if statement
-                        .child_by_field_name("type")
-                        .is_some_and(|written| context.resolver.inferred_local(context.text(written)))
-                    {
-                        return Some(value);
-                    }
-                    let kind = context.resolver.declared_type(statement, Some(declarator))?;
-                    return match kind {
-                        Type::Primitive(own) => Eval::typed(own, value.value),
-                        Type::Class(own, _) if own == "java.lang.String" => {
-                            matches!(value.value, Const::Str(_)).then_some(value)
-                        }
-                        _ => None,
-                    };
-                }
-            }
+        if let Some((statement, declarator)) = declared_before(context, scope, usage) {
+            let is_constant =
+                has_modifier(statement, "final") && !crossed.iter().any(|body| binds_pattern(context, *body, name));
+            return is_constant
+                .then(|| declared_value(context, statement, declarator, depth))
+                .flatten();
         }
         if shadows_local(context, scope, name) {
             return None;
         }
         if scope.kind() == "class_body" {
             crossed.push(scope);
-            let enclosing = crate::engine::source::parent(scope);
-            let local_or_anon = enclosing.is_some_and(|owner| {
-                owner.kind() == "object_creation_expression"
-                    || (owner.kind() == "class_declaration"
-                        && crate::engine::source::parent(owner).is_some_and(|holder| {
-                            !matches!(
-                                holder.kind(),
-                                "program" | "class_body" | "interface_body" | "enum_body_declarations"
-                            )
-                        }))
-            });
-            if !local_or_anon {
+            if !crate::engine::source::parent(scope).is_some_and(is_local_or_anonymous) {
                 return None;
             }
         }
         inner = scope;
     }
     None
+}
+
+/// The statement and declarator of the variable `usage` names, where `scope` itself declares it before that place.
+fn declared_before<'t>(context: &Context, scope: Node<'t>, usage: Node) -> Option<(Node<'t>, Node<'t>)> {
+    let is_declared = |declarator: &Node| {
+        declarator.end_byte() <= usage.start_byte()
+            && declarator
+                .child_by_field_name("name")
+                .is_some_and(|written| context.text(written) == context.text(usage))
+    };
+    children(scope)
+        .into_iter()
+        .filter(|part| part.kind() == "local_variable_declaration" && part.start_byte() < usage.start_byte())
+        .find_map(|statement| Some((statement, declarators(statement).into_iter().find(is_declared)?)))
+}
+
+/// The value of a local constant, in the type it is declared with.
+fn declared_value(context: &Context, statement: Node, declarator: Node, depth: usize) -> Option<Eval> {
+    let value = initializer(context, declarator.child_by_field_name("value")?, depth + 1)?;
+    let written = statement.child_by_field_name("type");
+    if written.is_some_and(|written| context.resolver.inferred_local(context.text(written))) {
+        return Some(value);
+    }
+    match context.resolver.declared_type(statement, Some(declarator))? {
+        Type::Primitive(own) => Eval::typed(own, value.value),
+        Type::Class(own, _) if own == "java.lang.String" => matches!(value.value, Const::Str(_)).then_some(value),
+        _ => None,
+    }
+}
+
+fn is_local_or_anonymous(owner: Node) -> bool {
+    owner.kind() == "object_creation_expression"
+        || owner.kind() == "class_declaration"
+            && crate::engine::source::parent(owner).is_some_and(|holder| {
+                !matches!(
+                    holder.kind(),
+                    "program" | "class_body" | "interface_body" | "enum_body_declarations"
+                )
+            })
 }
 
 fn conditional_value(context: &Context, node: Node, left: Eval, right: Eval, take_left: bool) -> Option<Eval> {
@@ -520,60 +522,71 @@ fn conditional_value(context: &Context, node: Node, left: Eval, right: Eval, tak
 
 fn evaluate(context: &Context, node: Node, depth: usize) -> Option<Eval> {
     let node = unwrap(node);
-    let text = context.text(node);
+    let part = |field: &str| evaluate(context, node.child_by_field_name(field)?, depth);
     match node.kind() {
-        "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal" => {
-            integer(text).map(Eval::plain)
-        }
-        "decimal_floating_point_literal" | "hex_floating_point_literal" => floating(text).map(Eval::plain),
-        "true" => Some(Eval::plain(Const::Bool(true))),
-        "false" => Some(Eval::plain(Const::Bool(false))),
-        "character_literal" => character(text).map(Eval::plain),
-        "string_literal" => literal_text(context.file, node).map(Const::Str).map(Eval::plain),
         "unary_expression" => {
             let operator = context.text(node.child_by_field_name("operator")?);
             let operand = node.child_by_field_name("operand")?;
-            if operator == "-" && matches!(operand.kind(), "decimal_integer_literal") {
-                let negated = format!("-{}", context.text(operand));
-                if let Ok(value) = negated.trim_end_matches(['l', 'L']).replace('_', "").parse::<i64>() {
-                    return Some(Eval::plain(if negated.ends_with(['l', 'L']) {
-                        Const::Long(value)
-                    } else {
-                        Const::Int(value as i32)
-                    }));
-                }
-            }
-            unary(operator, evaluate(context, operand, depth)?.value).map(Eval::plain)
+            let value = match negative(context, operator, operand) {
+                Some(value) => value,
+                None => unary(operator, evaluate(context, operand, depth)?.value)?,
+            };
+            Some(Eval::plain(value))
         }
         "binary_expression" => {
             let operator = context.text(node.child_by_field_name("operator")?);
-            let left = evaluate(context, node.child_by_field_name("left")?, depth)?.value;
-            let right = evaluate(context, node.child_by_field_name("right")?, depth)?.value;
-            binary(operator, &left, &right).map(Eval::plain)
+            binary(operator, &part("left")?.value, &part("right")?.value).map(Eval::plain)
         }
         "ternary_expression" => {
-            let Eval {
-                value: Const::Bool(test),
-                ..
-            } = evaluate(context, node.child_by_field_name("condition")?, depth)?
-            else {
+            let Const::Bool(test) = part("condition")?.value else {
                 return None;
             };
-            let left = evaluate(context, node.child_by_field_name("consequence")?, depth)?;
-            let right = evaluate(context, node.child_by_field_name("alternative")?, depth)?;
-            conditional_value(context, node, left, right, test)
+            conditional_value(context, node, part("consequence")?, part("alternative")?, test)
         }
         "cast_expression" => {
             let kind = node.child_by_field_name("type")?;
-            let value = evaluate(context, node.child_by_field_name("value")?, depth)?.value;
+            let value = part("value")?.value;
             match context.text(kind) {
                 "String" | "java.lang.String" => matches!(value, Const::Str(_)).then_some(Eval::plain(value)),
                 primitive => Eval::typed(primitive, value),
             }
         }
         "identifier" | "field_access" => name_value(context, node, depth),
+        _ => literal(context, node).map(Eval::plain),
+    }
+}
+
+fn literal(context: &Context, node: Node) -> Option<Const> {
+    let text = context.text(node);
+    match node.kind() {
+        "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal" => {
+            integer(text)
+        }
+        "decimal_floating_point_literal" | "hex_floating_point_literal" => floating(text),
+        "true" => Some(Const::Bool(true)),
+        "false" => Some(Const::Bool(false)),
+        "character_literal" => character(text),
+        "string_literal" => literal_text(context.file, node).map(Const::Str),
         _ => None,
     }
+}
+
+/// A decimal number with its sign, since the least `int` and `long` cannot be written without one.
+fn negative(context: &Context, operator: &str, operand: Node) -> Option<Const> {
+    if operator != "-" || operand.kind() != "decimal_integer_literal" {
+        return None;
+    }
+    let negated = format!("-{}", context.text(operand));
+    let value = negated
+        .trim_end_matches(['l', 'L'])
+        .replace('_', "")
+        .parse::<i64>()
+        .ok()?;
+    Some(if negated.ends_with(['l', 'L']) {
+        Const::Long(value)
+    } else {
+        Const::Int(value as i32)
+    })
 }
 
 /// The constant an expression stands for, when javac would fold it.

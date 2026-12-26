@@ -352,27 +352,43 @@ fn variable(context: &Context, declaration: Node, declarator: Node) {
     ) else {
         return;
     };
-    if name.starts_with("unused") || name == "ignored" {
+    let initial = declarator.child_by_field_name("value");
+    let is_made = |value: Node| matches!(value.kind(), "object_creation_expression" | "method_invocation");
+    if name.starts_with("unused") || name == "ignored" || !initial.is_none_or(is_made) {
         return;
     }
-    if declarator
-        .child_by_field_name("value")
-        .is_some_and(|value| !matches!(value.kind(), "object_creation_expression" | "method_invocation"))
-    {
-        return;
-    }
-    let kind = match context.resolver.declared_type(declaration, Some(declarator)) {
-        Some(kind) => Some(kind),
-        None => declarator
-            .child_by_field_name("value")
-            .and_then(|value| context.resolver.type_of(value)),
-    };
+    let kind = context
+        .resolver
+        .declared_type(declaration, Some(declarator))
+        .or_else(|| context.resolver.type_of(initial?));
     let collection = type_descends(context, kind.as_ref(), &collections());
     if !collection && !type_descends(context, kind.as_ref(), &[MESSAGE_BUILDER.to_string()]) {
         return;
     }
+    let Some(initializer) = only_value(context, scope, declaration, declarator) else {
+        return;
+    };
+    if !new_collection(context, initializer) && !new_fluent_chain(context, initializer) {
+        return;
+    }
+    let Some(sites) = modifications(context, scope, name_node, collection) else {
+        return;
+    };
+    let removals = if initial.is_none() {
+        vec![declaration, initializer]
+    } else {
+        vec![initializer]
+    };
+    let fixes = build_fixes(context, &removals, &sites);
+    let at = preferred(context, initializer);
+    context.report_fixed("ModifiedButNotUsed", initializer, at, MESSAGE, &fixes);
+}
+
+/// The one value an effectively final variable is given, where it is declared or in an assignment.
+fn only_value<'t>(context: &Context, scope: Node<'t>, declaration: Node, declarator: Node<'t>) -> Option<Node<'t>> {
+    let name = context.text(declarator.child_by_field_name("name")?);
     let mut assignments = 0;
-    let mut initializers = Vec::new();
+    let mut assigned = Vec::new();
     walk(scope, |part| {
         let target = match part.kind() {
             "assignment_expression" => part.child_by_field_name("left"),
@@ -381,64 +397,41 @@ fn variable(context: &Context, declaration: Node, declarator: Node) {
         };
         if target.is_some_and(|target| target.kind() == "identifier" && context.text(target) == name) {
             assignments += 1;
-            if let (true, Some(value)) = (assigned_to(context, part, name), part.child_by_field_name("right")) {
-                initializers.push(value);
+            if assigned_to(context, part, name) {
+                assigned.extend(part.child_by_field_name("right"));
             }
         }
     });
     let initial = declarator.child_by_field_name("value");
-    let effectively_final =
-        has_modifier(declaration, "final") || assignments == 0 || (initial.is_none() && assignments == 1);
-    if !effectively_final {
-        return;
+    let is_final = has_modifier(declaration, "final") || assignments == 0 || (initial.is_none() && assignments == 1);
+    match (initial, assigned.as_slice()) {
+        _ if !is_final => None,
+        (Some(_), _) => initial,
+        (None, [only]) => Some(*only),
+        _ => None,
     }
-    let initializers = match initial {
-        Some(value) => vec![value],
-        None => initializers,
-    };
-    let [initializer] = initializers.as_slice() else { return };
-    if !new_collection(context, *initializer) && !new_fluent_chain(context, *initializer) {
-        return;
-    }
+}
+
+/// The places that only modify the variable; none when any place uses what it holds.
+fn modifications<'t>(context: &Context, scope: Node<'t>, declared: Node, collection: bool) -> Option<Vec<Node<'t>>> {
+    let name = context.text(declared);
     let mut sites = Vec::new();
     let mut used = false;
     walk(scope, |part| {
-        if used
-            || part.kind() != "identifier"
-            || context.text(part) != name
-            || part.id() == name_node.id()
-            || !is_use(part)
-        {
+        let is_other = part.kind() != "identifier" || context.text(part) != name || part.id() == declared.id();
+        if used || is_other || !is_use(part) {
             return;
         }
-        if parent(part).is_some_and(|up| assigned_to(context, up, name) && up.child_by_field_name("left") == Some(part))
-        {
+        let is_target = |up: Node| assigned_to(context, up, name) && up.child_by_field_name("left") == Some(part);
+        if parent(part).is_some_and(is_target) {
             return;
         }
-        if if collection {
+        used = if collection {
             collection_used(context, part)
         } else {
             fluent_builder_used(context, part)
-        } {
-            used = true;
-        } else {
-            sites.push(part);
-        }
+        };
+        sites.push(part);
     });
-    if used {
-        return;
-    }
-    let removals: Vec<Node> = if initial.is_none() {
-        vec![declaration, *initializer]
-    } else {
-        vec![*initializer]
-    };
-    let fixes = build_fixes(context, &removals, &sites);
-    context.report_fixed(
-        "ModifiedButNotUsed",
-        *initializer,
-        preferred(context, *initializer),
-        MESSAGE,
-        &fixes,
-    );
+    (!used).then_some(sites)
 }

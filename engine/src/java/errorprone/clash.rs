@@ -170,85 +170,74 @@ pub fn functional_interface_clash(context: &Context, node: Node) {
     if members.is_empty() {
         return;
     }
-    let index = context.resolver.index;
-    let Some(origin) = context
-        .resolver
-        .scope
-        .names
-        .get(&node.id())
-        .and_then(|name| index.get(name))
-    else {
+    let resolver = context.resolver;
+    let name = resolver.scope.names.get(&node.id());
+    let Some(origin) = name.and_then(|name| resolver.index.get(name)) else {
         return;
     };
-    if !members
-        .iter()
-        .any(|member| declared_method(context, *member).is_some_and(|(_, method)| has_functional(index, method)))
-    {
+    let own: Vec<(Node, Entry)> = members
+        .into_iter()
+        .filter_map(|member| Some((member, declared_method(context, member)?)))
+        .filter(|(_, (_, method))| has_functional(resolver.index, method))
+        .collect();
+    if own.is_empty() {
         return;
     }
+    let mut by_signature = visible(resolver.index, origin);
+    for (member, own) in own {
+        let same_shape = by_signature
+            .remove(&signature_of(resolver.index, &own))
+            .unwrap_or_default();
+        let clash = clashing(resolver.index, own, same_shape);
+        if clash.is_empty() || suppressed_any(context, &["FunctionalInterfaceClash"], member) {
+            continue;
+        }
+        let lines = clash
+            .iter()
+            .map(|other| format!("\n    {}", pretty(&origin.name, other)));
+        let mut lines: Vec<String> = lines.collect();
+        lines.sort();
+        let at = member.child_by_field_name("name").unwrap_or(member).start_byte();
+        let message = format!("{MESSAGE}{}", lines.concat());
+        context.report_fixed("FunctionalInterfaceClash", member, at, &message, &[]);
+    }
+}
+
+/// The methods of a class and its supertypes that take functional interfaces, without those a more specific one
+/// hides, by signature.
+fn visible<'c>(index: &'c TypeIndex, origin: &'c ClassInfo) -> HashMap<String, Vec<Entry<'c>>> {
     let mut entries: Vec<Entry> = Vec::new();
     for name in std::iter::once(origin.name.clone()).chain(closure(index, &origin.name)) {
         let Some(info) = index.get(&name) else { continue };
-        for method in &info.methods {
-            if !has_functional(index, method) || (method.name == "<init>" && info.name != origin.name) {
-                continue;
-            }
-            entries.push((info, method));
-        }
+        let is_seen =
+            |method: &&Method| has_functional(index, method) && (method.name != "<init>" || info.name == origin.name);
+        entries.extend(info.methods.iter().filter(is_seen).map(|method| (info, method)));
     }
     let mut by_signature: HashMap<String, Vec<Entry>> = HashMap::new();
     for entry in &entries {
-        let beaten = entries.iter().any(|other| {
+        let is_beaten = entries.iter().any(|other| {
             other.1.name == entry.1.name
                 && !overrides(index, entry, other)
                 && !same(entry, other)
                 && other.1.parameters.len() == entry.1.parameters.len()
                 && params_subtype(index, entry.1, other.1)
         });
-        if !beaten {
+        if !is_beaten {
             by_signature.entry(signature_of(index, entry)).or_default().push(*entry);
         }
     }
-    for member in members {
-        let Some((info, method)) = declared_method(context, member) else {
-            continue;
-        };
-        if !has_functional(index, method) {
-            continue;
-        }
-        let own: Entry = (info, method);
-        let mut clash = by_signature.remove(&signature_of(index, &own)).unwrap_or_default();
-        clash.retain(|other| !same(other, &own));
-        let mut worklist = VecDeque::from([own]);
-        while let Some(current) = worklist.pop_front() {
-            let (overridden, rest): (Vec<Entry>, Vec<Entry>) =
-                clash.into_iter().partition(|other| overrides(index, &current, other));
-            worklist.extend(overridden);
-            clash = rest;
-        }
-        if clash.is_empty() {
-            continue;
-        }
-        if non_interface_super(index, &own) && clash.iter().any(|other| non_interface_super(index, other)) {
-            continue;
-        }
-        if suppressed_any(context, &["FunctionalInterfaceClash"], member) {
-            continue;
-        }
-        let mut lines: Vec<String> = clash
-            .iter()
-            .map(|other| format!("\n    {}", pretty(&origin.name, other)))
-            .collect();
-        lines.sort();
-        let at = member
-            .child_by_field_name("name")
-            .map_or(member.start_byte(), |name| name.start_byte());
-        context.report_fixed(
-            "FunctionalInterfaceClash",
-            member,
-            at,
-            &format!("{MESSAGE}{}", lines.concat()),
-            &[],
-        );
+    by_signature
+}
+
+/// The methods of the same shape that `own` neither is nor overrides, directly or through another.
+fn clashing<'c>(index: &TypeIndex, own: Entry<'c>, mut clash: Vec<Entry<'c>>) -> Vec<Entry<'c>> {
+    clash.retain(|other| !same(other, &own));
+    let mut worklist = VecDeque::from([own]);
+    while let Some(current) = worklist.pop_front() {
+        worklist.extend(clash.extract_if(.., |other| overrides(index, &current, other)));
     }
+    if non_interface_super(index, &own) && clash.iter().any(|other| non_interface_super(index, other)) {
+        clash.clear();
+    }
+    clash
 }

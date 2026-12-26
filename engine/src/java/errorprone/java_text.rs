@@ -1,5 +1,6 @@
 //! Text the way Java prints it: `Double.toString`, `Float.toString` and Error Prone's `javaCharEscaper`.
 
+use std::cmp::Ordering;
 use std::fmt::Write as _;
 
 /// Digits and decimal exponent of a shortest round-trip rendering in scientific form, such as `1.234e-5`.
@@ -27,71 +28,43 @@ pub fn java_scientific<T: std::fmt::LowerExp + std::str::FromStr + PartialEq + C
 /// Of two shortest renderings that both read back as the value, Java prints the one nearer the value, and on a tie
 /// the one with the even last digit (`157799.12f`, not `157799.13f`).
 fn nearest<T: std::fmt::LowerExp + std::str::FromStr + PartialEq + Copy>(value: T, shortest: String) -> String {
-    let Some((mantissa, exponent)) = shortest.split_once('e') else {
-        return shortest;
-    };
-    let negative = mantissa.starts_with('-');
-    let digits: String = mantissa
-        .trim_start_matches('-')
-        .chars()
-        .filter(char::is_ascii_digit)
-        .collect();
-    let (Ok(number), Ok(power)) = (digits.parse::<u64>(), exponent.parse::<i32>()) else {
-        return shortest;
-    };
-    if digits.len() < 2 {
-        return shortest;
-    }
-    let render = |number: u64| -> Option<String> {
-        let text = number.to_string();
-        (text.len() == digits.len()).then(|| {
-            format!(
-                "{}{}.{}e{power}",
-                if negative { "-" } else { "" },
-                &text[..1],
-                &text[1..]
-            )
-        })
-    };
-    let reads_back = |text: &String| text.parse::<T>().is_ok_and(|back| back == value);
+    nearer(value, &shortest).unwrap_or(shortest)
+}
+
+/// Another number of the same length that reads back as the value and is nearer to it, or as near and even.
+fn nearer<T: std::fmt::LowerExp + std::str::FromStr + PartialEq + Copy>(value: T, shortest: &str) -> Option<String> {
+    let digits_of = |mantissa: &str| mantissa.chars().filter(char::is_ascii_digit).collect::<String>();
+    let (mantissa, exponent) = shortest.split_once('e')?;
+    let sign = if mantissa.starts_with('-') { "-" } else { "" };
+    let digits = digits_of(mantissa);
+    let (number, power) = (digits.parse::<u64>().ok()?, exponent.parse::<i32>().ok()?);
     let exact = format!("{value:.120e}");
-    let Some((exact_mantissa, exact_power)) = exact.split_once('e') else {
-        return shortest;
+    let (exact_mantissa, exact_power) = exact.split_once('e')?;
+    if digits.len() < 2 || exact_power.parse::<i32>() != Ok(power) {
+        return None;
+    }
+    let render = |number: u64| {
+        let text = number.to_string();
+        (text.len() == digits.len()).then(|| format!("{sign}{}.{}e{power}", &text[..1], &text[1..]))
     };
-    let exact_digits: String = exact_mantissa.chars().filter(char::is_ascii_digit).collect();
-    if exact_power.parse::<i32>() != Ok(power) {
-        return shortest;
-    }
-    for other in [number.checked_sub(1), number.checked_add(1)].into_iter().flatten() {
-        let Some(text) = render(other) else { continue };
-        if !reads_back(&text) {
-            continue;
-        }
-        let low = number.min(other);
-        let middle = format!("{low}5");
-        let head = &exact_digits[..middle.len().min(exact_digits.len())];
-        let tail = &exact_digits[head.len()..];
-        let order = head
-            .cmp(middle.as_str())
-            .then(if tail.bytes().any(|digit| digit != b'0') {
-                std::cmp::Ordering::Greater
-            } else {
-                std::cmp::Ordering::Equal
-            });
-        let wanted = match order {
-            std::cmp::Ordering::Less => low,
-            std::cmp::Ordering::Greater => low + 1,
-            std::cmp::Ordering::Equal => {
-                if low % 2 == 0 {
-                    low
-                } else {
-                    low + 1
-                }
-            }
-        };
-        return render(wanted).unwrap_or(shortest);
-    }
-    shortest
+    let reads_back = |other: &u64| render(*other).is_some_and(|text| text.parse::<T>().is_ok_and(|back| back == value));
+    let others = [number.checked_sub(1), number.checked_add(1)];
+    let other = others.into_iter().flatten().find(reads_back)?;
+    let low = number.min(other);
+    let is_above = match against_middle(&digits_of(exact_mantissa), low) {
+        Ordering::Less => false,
+        Ordering::Greater => true,
+        Ordering::Equal => low % 2 != 0,
+    };
+    render(low + u64::from(is_above))
+}
+
+/// Compares the exact digits with the middle between `low` and the next number.
+fn against_middle(exact: &str, low: u64) -> Ordering {
+    let middle = format!("{low}5");
+    let (head, tail) = exact.split_at(middle.len().min(exact.len()));
+    let has_more = tail.bytes().any(|digit| digit != b'0');
+    head.cmp(&middle).then(has_more.cmp(&false))
 }
 
 /// Lays out digits `d1 d2 ...` of the value `0.d1d2... * 10^(exponent + 1)` like `Double.toString`.

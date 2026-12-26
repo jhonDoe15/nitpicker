@@ -7,6 +7,7 @@ use super::fixes::Fix;
 use super::nodes::{position, unparenthesized};
 use super::positions::arguments;
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::types::index::TypeIndex;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -88,70 +89,53 @@ fn sequenced_fix(context: &Context, call: Node, argument: Node) -> Option<Fix> {
 }
 
 pub fn list_remove_ambiguous(context: &Context, node: Node) {
-    if node.tag() != "method_invocation"
-        || node
-            .child_by_field_name("name")
-            .is_none_or(|name| context.text(name) != "remove")
-    {
+    if node.tag() != "method_invocation" || node.child_by_field_name("object").is_none() {
         return;
     }
-    if node.child_by_field_name("object").is_none() {
+    let name = node.child_by_field_name("name");
+    let Some(name) = name.filter(|name| context.text(*name) == "remove") else {
         return;
-    }
+    };
     let Some(resolved) = context.resolver.resolve_call(node) else {
         return;
     };
-    let method = &resolved.method;
+    let expected = match resolved.method.parameters.as_slice() {
+        [Type::Primitive("int")] => "index",
+        [object] if *object == Type::class("java.lang.Object") => "element",
+        _ => return,
+    };
     let index = context.resolver.index;
-    let int = [Type::Primitive("int")];
-    let object = [Type::class("java.lang.Object")];
-    let (is_index, is_object) = (method.parameters == int, method.parameters == object);
-    if method.is_static || (!is_index && !is_object) || !index.is_subtype(&resolved.receiver.erased().name(), LIST) {
+    if resolved.method.is_static || !index.is_subtype(&resolved.receiver.erased().name(), LIST) {
         return;
     }
     let list = arguments(node);
     let [argument] = list[..] else { return };
-    let expected = if is_index { "index" } else { "element" };
-    let start = node
-        .child_by_field_name("name")
-        .map_or(node.start_byte(), |name| name.end_byte());
-    let commented = find_comments(context, node, &list, start);
-    if commented.first().is_some_and(|first| {
-        first
-            .before
-            .iter()
-            .any(|comment| text_of_comment(comment).trim() == expected)
-    }) {
+    let commented = find_comments(context, node, &list, name.end_byte());
+    let is_expected = |comment| text_of_comment(comment).trim() == expected;
+    let is_explained = commented
+        .first()
+        .is_some_and(|first| first.before.iter().any(is_expected))
+        || static_on_class(context, argument, INTEGER, &["valueOf"])
+        || is_instance_call(context, argument, INTEGER, "intValue");
+    if is_explained || resolved.raw || !holds_numbers(index, &resolved.receiver) {
         return;
     }
-    if static_on_class(context, argument, INTEGER, &["valueOf"])
-        || is_instance_call(context, argument, INTEGER, "intValue")
-    {
-        return;
-    }
-    let Some(kind) = context.resolver.type_of(argument) else {
-        return;
-    };
-    let unboxed = match &kind {
-        Type::Class(name, _) if name == INTEGER => Type::Primitive("int"),
-        other => other.clone(),
-    };
-    if unboxed != Type::Primitive("int") || resolved.raw {
-        return;
-    }
-    let Some(found) = index.arguments_as(&resolved.receiver, LIST) else {
-        return;
-    };
-    let [element] = &found[..] else { return };
-    if !matches!(element, Type::Class(name, given) if given.is_empty() && matches!(name.as_str(), INTEGER | "java.lang.Number"))
-    {
-        return;
-    }
-    let fix = if kind == Type::Primitive("int") {
-        sequenced_fix(context, node, argument)
-            .unwrap_or_else(|| Fix::new().insert(argument.start_byte(), "/* index */ "))
-    } else {
-        Fix::new().insert(argument.start_byte(), "/* element */ ")
+    let before = |comment: &str| Fix::new().insert(argument.start_byte(), comment);
+    let fix = match context.resolver.type_of(argument) {
+        Some(Type::Primitive("int")) => {
+            sequenced_fix(context, node, argument).unwrap_or_else(|| before("/* index */ "))
+        }
+        Some(Type::Class(name, _)) if name == INTEGER => before("/* element */ "),
+        _ => return,
     };
     context.report_fixed("ListRemoveAmbiguous", node, position(node), MESSAGE, &[fix]);
+}
+
+/// Whether the elements of the list are typed `Integer` or `Number`.
+fn holds_numbers(index: &TypeIndex, list: &Type) -> bool {
+    let elements = index.arguments_as(list, LIST);
+    matches!(
+        elements.as_deref(),
+        Some([Type::Class(name, given)]) if given.is_empty() && matches!(name.as_str(), INTEGER | "java.lang.Number")
+    )
 }

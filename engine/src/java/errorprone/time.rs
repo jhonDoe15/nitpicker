@@ -241,10 +241,8 @@ pub fn prefer_java_time_overload(context: &Context, node: Node) {
     let Some(list) = node.child_by_field_name("arguments") else {
         return;
     };
-    let arguments: Vec<Node> = named_children(list)
-        .into_iter()
-        .filter(|part| !part.kind().ends_with("comment"))
-        .collect();
+    let mut arguments = named_children(list);
+    arguments.retain(|part| !part.kind().ends_with("comment"));
     if arguments.is_empty() || arguments.len() > 2 {
         return;
     }
@@ -270,30 +268,17 @@ pub fn prefer_java_time_overload(context: &Context, node: Node) {
     let first = method.parameters[0].name();
     let single = method.parameters.len() == 1;
     if single && matches!(first.as_str(), "int" | "long" | "double") {
-        for (wanted, short) in [(DURATION, "Duration"), (INSTANT, "Instant")] {
-            if overload(wanted) {
-                let name = node
-                    .child_by_field_name("name")
-                    .or_else(|| node.child_by_field_name("constructor"));
-                let end = name.map_or(list.start_byte(), |name| name.end_byte());
-                let select = &context.file.text[node.start_byte()..end];
-                let message = format!(
-                    "If the numeric primitive ({}) represents a {short}, please call {}({short}) instead.",
-                    context.text(arguments[0]),
-                    select
-                );
-                context.report(NAME, node, list.start_byte(), &message);
-                return;
-            }
+        let numeric = [(DURATION, "Duration"), (INSTANT, "Instant")];
+        if let Some((_, short)) = numeric.into_iter().find(|(wanted, _)| overload(wanted)) {
+            return report_numeric(context, node, (list, arguments[0]), short);
         }
     }
     let timed = !single && first == "long" && method.parameters[1].name() == "java.util.concurrent.TimeUnit";
     let joda = |above: &str, wanted: &str| single && index.is_subtype(&first, above) && overload(wanted);
-    let unit = if timed && arguments.len() == 2 {
-        time_unit(context, arguments[1])
-    } else {
-        None
-    };
+    let is_timed = timed && arguments.len() == 2;
+    let unit = Some(&arguments)
+        .filter(|_| is_timed)
+        .and_then(|given| time_unit(context, given[1]));
     let fix = if let (Some(unit), true) = (unit, overload(DURATION)) {
         unit_fix(context, &arguments, unit)
     } else if joda("org.joda.time.ReadableDuration", DURATION) {
@@ -304,4 +289,18 @@ pub fn prefer_java_time_overload(context: &Context, node: Node) {
         return;
     };
     context.report_fixed(NAME, node, list.start_byte(), SUMMARY, &[fix]);
+}
+
+/// Reports a call that takes a plain number where an overload takes a type with a unit.
+fn report_numeric(context: &Context, node: Node, (list, argument): (Node, Node), short: &str) {
+    let name = node
+        .child_by_field_name("name")
+        .or_else(|| node.child_by_field_name("constructor"));
+    let end = name.map_or(list.start_byte(), |name| name.end_byte());
+    let message = format!(
+        "If the numeric primitive ({}) represents a {short}, please call {}({short}) instead.",
+        context.text(argument),
+        &context.file.text[node.start_byte()..end]
+    );
+    context.report(NAME, node, list.start_byte(), &message);
 }

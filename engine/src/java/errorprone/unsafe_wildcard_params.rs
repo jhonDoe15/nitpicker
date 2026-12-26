@@ -70,43 +70,20 @@ pub fn parameter<'t>(
     };
     let Some(chosen) = chosen else { return Target::Unknown };
     let (count, varargs) = (chosen.method.parameters.len(), chosen.method.varargs);
-    let file = targets.context.file;
-    let body = declaration.child_by_field_name("body").map_or_default(children);
-    let kind = if name == "<init>" {
-        "constructor_declaration"
-    } else {
-        "method_declaration"
-    };
-    let mut members: Vec<Node> = body
-        .into_iter()
-        .filter(|member| member.kind() == kind)
-        .filter(|member| {
-            name == "<init>"
-                || member
-                    .child_by_field_name("name")
-                    .is_some_and(|written| file.text_of(written) == name)
-        })
-        .filter(|member| {
-            let written = parameters(*member);
-            written.len() == count && written.last().is_some_and(|last| last.1) == varargs
-        })
-        .collect();
+    let mut members = members_like(targets, declaration, name, (count, varargs));
     let canonical = declaration.kind() == "record_declaration" && members.is_empty() && name == "<init>";
     if canonical {
         members.push(declaration);
     }
-    let [member] = members.as_slice() else {
+    let [member] = members[..] else {
         return Target::Unknown;
     };
-    let generic = member.child_by_field_name("type_parameters").or_else(|| {
-        children(*member)
-            .into_iter()
-            .find(|part| part.kind() == "type_parameters")
-    });
-    if generic.is_some() && !canonical {
+    let is_generic = member.child_by_field_name("type_parameters").is_some()
+        || children(member).iter().any(|part| part.kind() == "type_parameters");
+    if is_generic && !canonical {
         return Target::Unknown;
     }
-    let written = parameters(*member);
+    let written = parameters(member);
     let Some((parameter, spread)) = written.get(position.min(written.len().saturating_sub(1))).copied() else {
         return Target::Unknown;
     };
@@ -114,17 +91,7 @@ pub fn parameter<'t>(
         return Target::Unknown;
     };
     if let Some(arguments) = arguments {
-        let names: Vec<String> = declaration
-            .child_by_field_name("type_parameters")
-            .map_or_default(named_children)
-            .into_iter()
-            .filter_map(|parameter| {
-                children(parameter)
-                    .into_iter()
-                    .find(|part| matches!(part.kind(), "type_identifier" | "identifier"))
-            })
-            .map(|name| file.text_of(name).to_string())
-            .collect();
+        let names = type_parameter_names(targets, declaration);
         if arguments.is_empty() && !names.is_empty() {
             kind = kind.erased();
         } else if arguments.len() == names.len() {
@@ -135,6 +102,44 @@ pub fn parameter<'t>(
         }
     }
     Target::Known(kind, super::unsafe_wildcard_targets::heads(parameter))
+}
+
+/// The class's own methods of the name, or its constructors, with this many parameters.
+fn members_like<'t>(
+    targets: &Targets<'t>,
+    declaration: Node<'t>,
+    name: &str,
+    (count, varargs): (usize, bool),
+) -> Vec<Node<'t>> {
+    let is_named = |member: &Node<'t>| {
+        if name == "<init>" {
+            return member.kind() == "constructor_declaration";
+        }
+        let written = member.child_by_field_name("name");
+        member.kind() == "method_declaration"
+            && written.is_some_and(|written| targets.context.file.text_of(written) == name)
+    };
+    let mut members = declaration.child_by_field_name("body").map_or_default(children);
+    members.retain(|member| {
+        is_named(member) && {
+            let written = parameters(*member);
+            written.len() == count && written.last().is_some_and(|last| last.1) == varargs
+        }
+    });
+    members
+}
+
+fn type_parameter_names<'t>(targets: &Targets<'t>, declaration: Node<'t>) -> Vec<String> {
+    let parameters = declaration
+        .child_by_field_name("type_parameters")
+        .map_or_default(named_children);
+    let is_name = |part: &Node| matches!(part.kind(), "type_identifier" | "identifier");
+    let names = parameters
+        .into_iter()
+        .filter_map(|parameter| children(parameter).into_iter().find(is_name));
+    names
+        .map(|name| targets.context.file.text_of(name).to_string())
+        .collect()
 }
 
 /// A type with no type arguments anywhere, so no `? super` argument: the index keeps a wildcard's bound in place of

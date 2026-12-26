@@ -29,55 +29,60 @@ pub fn mock_illegal_throws(context: &Context, node: Node) {
     if node.tag() != "method_invocation" || name_text(context, node) != "thenThrow" {
         return;
     }
-    if receiver_name(context, node, false)
-        .is_none_or(|owner| !is_descendant(context, &owner, &["org.mockito.stubbing.OngoingStubbing"]))
-    {
+    let is_stubbing = |owner: String| is_descendant(context, &owner, &["org.mockito.stubbing.OngoingStubbing"]);
+    if !receiver_name(context, node, false).is_some_and(is_stubbing) {
         return;
     }
+    let Some(mocked) = stubbed_call(context, node) else {
+        return;
+    };
     for exception in arguments(node) {
         let Some(thrown) = context.resolver.type_of(exception) else {
             continue;
         };
-        if !is_checked(context, &thrown) {
-            continue;
-        }
-        let generic =
+        let is_any =
             matches!(&thrown, Type::Class(name, _) if name == "java.lang.Exception" || name == "java.lang.Throwable");
-        if exception.kind() != "object_creation_expression" && generic {
-            continue;
-        }
-        let mut receiver = node.child_by_field_name("object");
-        while let Some(when) = receiver.filter(|call| call.kind() == "method_invocation") {
-            let mocked = arguments(when)
-                .first()
-                .copied()
-                .filter(|first| first.kind() == "method_invocation");
-            if let Some(mocked) = mocked.filter(|_| static_on_class(context, when, "org.mockito.Mockito", &["when"])) {
-                let declared = context.resolver.call_throws(mocked).unwrap_or_default();
-                let index = context.resolver.index;
-                if !declared
-                    .iter()
-                    .any(|allowed| index.is_subtype(&thrown.name(), &allowed.name()))
-                {
-                    let thrown_name = simple(&thrown);
-                    let message = if declared.is_empty() {
-                        format!(
-                            "{thrown_name} is not throwable by this method; only unchecked exceptions can be thrown."
-                        )
-                    } else {
-                        let names: Vec<String> = declared.iter().map(simple).collect();
-                        format!(
-                            "{thrown_name} is not throwable by this method; possible exception types are {}, or any unchecked exception.",
-                            names.join(", ")
-                        )
-                    };
-                    context.report_fixed("MockIllegalThrows", node, preferred(mocked), &message, &[]);
-                }
-                break;
-            }
-            receiver = when.child_by_field_name("object");
+        let is_known = !is_any || exception.kind() == "object_creation_expression";
+        if is_checked(context, &thrown)
+            && is_known
+            && let Some(message) = not_throwable(context, mocked, &thrown)
+        {
+            context.report_fixed("MockIllegalThrows", node, preferred(mocked), &message, &[]);
         }
     }
+}
+
+/// The call inside the `when(…)` that starts the chain.
+fn stubbed_call<'t>(context: &Context, then: Node<'t>) -> Option<Node<'t>> {
+    let mut receiver = then.child_by_field_name("object");
+    while let Some(when) = receiver.filter(|call| call.kind() == "method_invocation") {
+        let first = arguments(when).first().copied();
+        let mocked = first.filter(|first| first.kind() == "method_invocation");
+        if mocked.is_some() && static_on_class(context, when, "org.mockito.Mockito", &["when"]) {
+            return mocked;
+        }
+        receiver = when.child_by_field_name("object");
+    }
+    None
+}
+
+/// Why the mocked method cannot throw the exception, when it cannot.
+fn not_throwable(context: &Context, mocked: Node, thrown: &Type) -> Option<String> {
+    let declared = context.resolver.call_throws(mocked).unwrap_or_default();
+    let allows = |allowed: &Type| context.resolver.index.is_subtype(&thrown.name(), &allowed.name());
+    if declared.iter().any(allows) {
+        return None;
+    }
+    let reason = if declared.is_empty() {
+        "only unchecked exceptions can be thrown.".to_string()
+    } else {
+        let names: Vec<String> = declared.iter().map(simple).collect();
+        format!(
+            "possible exception types are {}, or any unchecked exception.",
+            names.join(", ")
+        )
+    };
+    Some(format!("{} is not throwable by this method; {reason}", simple(thrown)))
 }
 
 const DO_NAMES: [(&str, &str); 3] = [

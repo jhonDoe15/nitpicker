@@ -35,7 +35,11 @@ pub fn boxed(context: &Context, node: Node) -> bool {
 }
 
 fn primitive_name(kind: Option<Node>) -> bool {
-    kind.is_some_and(|kind| matches!(kind.kind(), "integral_type" | "floating_point_type" | "boolean_type"))
+    kind.is_some_and(is_primitive_type)
+}
+
+pub fn is_primitive_type(kind: Node) -> bool {
+    matches!(kind.kind(), "integral_type" | "floating_point_type" | "boolean_type")
 }
 
 /// Whether an expression has type `String`: `+` then joins text.

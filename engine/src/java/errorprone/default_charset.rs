@@ -283,132 +283,81 @@ fn wrap_print(arg: Node, text: impl Fn(&str) -> (String, String)) -> Vec<Fix> {
 
 pub fn default_charset(context: &Context, node: Node) {
     let fixes = match node.tag() {
-        "method_invocation" => {
-            let Some(name) = node.child_by_field_name("name").map(|name| context.text(name)) else {
-                return;
-            };
-            let select_end = node
-                .child_by_field_name("name")
-                .map_or(node.start_byte(), |name| name.end_byte());
-            match name {
-                "getBytes" if is_ascii_constant_bytes(context, node) => return,
-                "getBytes"
-                    if node.child_by_field_name("object").is_some()
-                        && context.resolver.matches_sig(node, "java.lang.String#getBytes()") =>
-                {
-                    let outer = parent(node)
-                        .and_then(parent)
-                        .filter(|outer| outer.kind() == "method_invocation");
-                    match outer.filter(|outer| {
-                        parent(node).is_some_and(|list| list.kind() == "argument_list")
-                            && context
-                                .resolver
-                                .matches_sig(*outer, "com.google.protobuf.ByteString#copyFrom(_*)")
-                    }) {
-                        Some(outer) => byte_string(node, outer),
-                        None => append_charsets(node, select_end),
-                    }
-                }
-                "newWriter"
-                    if context
-                        .resolver
-                        .matches_sig(node, "com.google.common.io.Files#newWriter(java.lang.String)") =>
-                {
-                    append_charsets(node, select_end)
-                }
-                "toString"
-                    if arguments(node).is_empty()
-                        && context
-                            .resolver
-                            .matches_sig(node, "java.io.ByteArrayOutputStream#toString()") =>
-                {
-                    append_charsets(node, select_end)
-                }
-                _ => return,
-            }
-        }
-        "object_creation_expression" => {
-            let class_end = node
-                .child_by_field_name("type")
-                .map_or(node.end_byte(), |written| written.end_byte());
-            if constructor_of(
-                context,
-                node,
-                "java.lang.String",
-                &[&["byte[]"], &["byte[]", "int", "int"]],
-            ) {
-                if arguments(node)
-                    .first()
-                    .is_some_and(|bytes| is_ascii_constant_bytes(context, *bytes))
-                {
-                    return;
-                }
-                append_charsets(node, class_end)
-            } else if constructor_of(
-                context,
-                node,
-                "java.io.OutputStreamWriter",
-                &[&["java.io.OutputStream"]],
-            ) || constructor_of(context, node, "java.io.InputStreamReader", &[&["java.io.InputStream"]])
-            {
-                append_charsets(node, class_end)
-            } else if constructor_of(
-                context,
-                node,
-                "java.io.FileReader",
-                &[&["java.io.File"], &["java.lang.String"]],
-            ) {
-                file_reader(context, node)
-            } else if constructor_of(
-                context,
-                node,
-                "java.io.FileWriter",
-                &[
-                    &["java.io.File"],
-                    &["java.io.File", "boolean"],
-                    &["java.lang.String"],
-                    &["java.lang.String", "boolean"],
-                ],
-            ) {
-                file_writer(context, node)
-            } else if constructor_of(
-                context,
-                node,
-                "java.io.PrintWriter",
-                &[&["java.io.File"], &["java.lang.String"]],
-            ) || constructor_of(
-                context,
-                node,
-                "java.util.Scanner",
-                &[
-                    &["java.io.InputStream"],
-                    &["java.io.File"],
-                    &["java.nio.file.Path"],
-                    &["java.nio.channels.ReadableByteChannel"],
-                ],
-            ) {
-                let arg = arguments(node)[0];
-                CHARSETS
-                    .iter()
-                    .map(|charset| Fix::new().insert(arg.end_byte(), format!(", {charset}")).with_imports())
-                    .collect()
-            } else if constructor_of(
-                context,
-                node,
-                "java.io.PrintWriter",
-                &[&["java.io.OutputStream"], &["java.io.OutputStream", "boolean"]],
-            ) {
-                wrap_print(arguments(node)[0], |charset| {
-                    (
-                        "new BufferedWriter(new OutputStreamWriter(".to_string(),
-                        format!(", {charset}))"),
-                    )
-                })
-            } else {
-                return;
-            }
-        }
+        "method_invocation" => call_fixes(context, node),
+        "object_creation_expression" => creation_fixes(context, node),
         _ => return,
     };
-    context.report_fixed("DefaultCharset", node, preferred(node), MESSAGE, &fixes);
+    if let Some(fixes) = fixes {
+        context.report_fixed("DefaultCharset", node, preferred(node), MESSAGE, &fixes);
+    }
+}
+
+fn call_fixes(context: &Context, call: Node) -> Option<Vec<Fix>> {
+    let name = call.child_by_field_name("name")?;
+    let is_call = |signature: &str| context.resolver.matches_sig(call, signature);
+    let uses_default = match context.text(name) {
+        "getBytes" => {
+            !is_ascii_constant_bytes(context, call)
+                && call.child_by_field_name("object").is_some()
+                && is_call("java.lang.String#getBytes()")
+        }
+        "newWriter" => is_call("com.google.common.io.Files#newWriter(java.lang.String)"),
+        "toString" => arguments(call).is_empty() && is_call("java.io.ByteArrayOutputStream#toString()"),
+        _ => false,
+    };
+    if !uses_default {
+        return None;
+    }
+    let copied = parent(call)
+        .filter(|list| context.text(name) == "getBytes" && list.kind() == "argument_list")
+        .and_then(parent)
+        .filter(|outer| outer.kind() == "method_invocation")
+        .filter(|outer| {
+            let resolver = context.resolver;
+            resolver.matches_sig(*outer, "com.google.protobuf.ByteString#copyFrom(_*)")
+        });
+    Some(match copied {
+        Some(outer) => byte_string(call, outer),
+        None => append_charsets(call, name.end_byte()),
+    })
+}
+
+fn creation_fixes(context: &Context, node: Node) -> Option<Vec<Fix>> {
+    let creates = |class: &str, shapes: &[&[&str]]| constructor_of(context, node, class, shapes);
+    let appended = || append_charsets(node, node.child_by_field_name("type").unwrap_or(node).end_byte());
+    let file: [&[&str]; 2] = [&["java.io.File"], &["java.lang.String"]];
+    if creates("java.lang.String", &[&["byte[]"], &["byte[]", "int", "int"]]) {
+        let is_ascii = |bytes: &Node| is_ascii_constant_bytes(context, *bytes);
+        return (!arguments(node).first().is_some_and(is_ascii)).then(appended);
+    }
+    if creates("java.io.OutputStreamWriter", &[&["java.io.OutputStream"]])
+        || creates("java.io.InputStreamReader", &[&["java.io.InputStream"]])
+    {
+        return Some(appended());
+    }
+    if creates("java.io.FileReader", &file) {
+        return Some(file_reader(context, node));
+    }
+    let appending: [&[&str]; 2] = [&["java.io.File", "boolean"], &["java.lang.String", "boolean"]];
+    if creates("java.io.FileWriter", &file) || creates("java.io.FileWriter", &appending) {
+        return Some(file_writer(context, node));
+    }
+    let scanned: [&[&str]; 4] = [
+        &["java.io.InputStream"],
+        &["java.io.File"],
+        &["java.nio.file.Path"],
+        &["java.nio.channels.ReadableByteChannel"],
+    ];
+    if creates("java.io.PrintWriter", &file) || creates("java.util.Scanner", &scanned) {
+        let end = arguments(node)[0].end_byte();
+        let with = |charset: &&str| Fix::new().insert(end, format!(", {charset}")).with_imports();
+        return Some(CHARSETS.iter().map(with).collect());
+    }
+    let printed: [&[&str]; 2] = [&["java.io.OutputStream"], &["java.io.OutputStream", "boolean"]];
+    creates("java.io.PrintWriter", &printed).then(|| {
+        wrap_print(arguments(node)[0], |charset| {
+            let before = "new BufferedWriter(new OutputStreamWriter(";
+            (before.to_string(), format!(", {charset}))"))
+        })
+    })
 }

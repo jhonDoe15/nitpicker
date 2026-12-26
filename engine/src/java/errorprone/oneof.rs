@@ -1,6 +1,6 @@
 //! WrongOneof: a getter of another field of a proto `oneof`, inside the switch case of one of its fields.
 use super::Context;
-use super::already_pure::Constants;
+use super::already_pure::{Ce, Constants};
 use super::nodes::{position, unparenthesized};
 use super::positions::receiver;
 use super::reach::{can_fall_through, cases, is_default};
@@ -46,20 +46,15 @@ pub fn wrong_oneof(context: &Context, node: Node) {
     if node.tag() != "switch_expression" {
         return;
     }
-    let Some(selector) = node
-        .child_by_field_name("condition")
-        .and_then(|condition| condition.named_child(0))
-    else {
+    let condition = node.child_by_field_name("condition");
+    let Some(selector) = condition.and_then(|condition| condition.named_child(0)) else {
         return;
     };
     let Some(Type::Class(name, _)) = context.resolver.type_of(selector) else {
         return;
     };
-    if !context.resolver.index.is_subtype(&name, ONE_OF_ENUM) {
-        return;
-    }
     let call = unparenthesized(selector);
-    if call.kind() != "method_invocation" {
+    if !context.resolver.index.is_subtype(&name, ONE_OF_ENUM) || call.kind() != "method_invocation" {
         return;
     }
     let Some(target) = receiver(call) else { return };
@@ -83,28 +78,32 @@ pub fn wrong_oneof(context: &Context, node: Node) {
         }
         allowed.extend(case_names(context, case));
         walk(case, |inner| {
-            if inner.kind() != "method_invocation" {
-                return;
-            }
-            let Some(called_on) = receiver(inner) else { return };
-            if constants
-                .expression(called_on)
-                .is_none_or(|found| found.key != chain.key)
-            {
-                return;
-            }
-            let Some(method) = inner.child_by_field_name("name").map(|name| context.text(name)) else {
+            let is_wrong = |method: &str| getters.contains(method) && !allowed.contains(method);
+            let Some(method) = called_on(context, &constants, inner, &chain).filter(|method| is_wrong(method)) else {
                 return;
             };
-            if !allowed.contains(method) && getters.contains(method) {
-                let message = format!(
-                    "{method} is guaranteed to return the default instance, given this is within a switch over a one_of."
-                );
-                context.report_fixed("WrongOneof", inner, position(inner), &message, &[]);
-            }
+            let message = format!(
+                "{method} is guaranteed to return the default instance, given this is within a switch over a one_of."
+            );
+            context.report_fixed("WrongOneof", inner, position(inner), &message, &[]);
         });
         if !can_fall_through(context, case) {
             allowed.clear();
         }
     }
+}
+
+/// The name of the method a call calls on the value the chain reads.
+fn called_on<'c, 'a: 't, 't>(
+    context: &'c Context<'a>,
+    constants: &Constants<'_, 'a, 't>,
+    call: Node<'t>,
+    chain: &Ce,
+) -> Option<&'c str> {
+    let target = Some(call)
+        .filter(|call| call.kind() == "method_invocation")
+        .and_then(receiver)?;
+    let is_same = constants.expression(target).is_some_and(|found| found.key == chain.key);
+    let name = call.child_by_field_name("name").filter(|_| is_same)?;
+    Some(context.text(name))
 }

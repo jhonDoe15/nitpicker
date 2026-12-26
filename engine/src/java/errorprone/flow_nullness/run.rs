@@ -7,6 +7,7 @@ use crate::engine::source::{children, named_children, parent};
 use crate::java::flow::cfg::{self, Catch, Exit, unwrap};
 use crate::java::flow::exceptions::landings;
 use crate::java::flow::worklist::Worklist;
+use crate::java::types::expr::Call;
 use crate::java::types::model::{ClassInfo, Field, Type, flag};
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
@@ -23,10 +24,9 @@ pub fn constant_local(context: &Context, identifier: Node) -> bool {
     let Some(value) = declarator.child_by_field_name("value") else {
         return false;
     };
-    let typed = declaration.child_by_field_name("type").is_some_and(|kind| {
-        matches!(kind.kind(), "integral_type" | "floating_point_type" | "boolean_type")
-            || context.text(kind) == "String"
-    });
+    let typed = declaration
+        .child_by_field_name("type")
+        .is_some_and(|kind| places::is_primitive_type(kind) || context.text(kind) == "String");
     crate::java::helpers::has_modifier(declaration, "final")
         && typed
         && declarator.child_by_field_name("dimensions").is_none()
@@ -82,16 +82,7 @@ impl<'t> Flow<'_, 't> {
         let arguments = places::arguments(node);
         let object = node.child_by_field_name("object");
         let Some(call) = resolved else {
-            if let Some(object) = object {
-                self.non_null(store, object, true);
-            }
-            let named = node
-                .child_by_field_name("name")
-                .is_some_and(|name| calls::tabled_name(context.text(name)));
-            if named {
-                self.lose("run:1");
-            }
-            return Value::unsure(Nullness::Nullable);
+            return self.unknown_call(node, store);
         };
         if let (false, Some(object)) = (call.method.is_static, object) {
             self.non_null(store, object, false);
@@ -102,41 +93,52 @@ impl<'t> Flow<'_, 't> {
             })
         };
         if let Some(position) = calls::required(&call) {
-            let at = if position < 0 {
-                arguments.len() as i64 + position
-            } else {
-                position
-            };
-            if let Some(argument) = usize::try_from(at).ok().and_then(local) {
+            let from_end = if position < 0 { arguments.len() as i64 } else { 0 };
+            let at = usize::try_from(from_end + position).ok();
+            if let Some(argument) = at.and_then(local) {
                 self.non_null(store, argument, false);
             }
         }
-        let boolean = matches!(call.method.returns, Type::Primitive("boolean"));
-        if boolean {
-            let (mut holds, mut fails) = (store.clone(), store.clone());
-            let (when_true, when_false) = calls::conditional(&call);
-            if let Some(argument) = local(0)
-                && let Ok(Some(name)) = paths::trackable(context, argument)
+        if matches!(call.method.returns, Type::Primitive("boolean")) {
+            let (mut holds, fails) = self.sides(&call, local(0), store);
+            if let [argument] = arguments[..]
+                && call.method.name == "equals"
+                && local(0).is_some()
+                && is_object_local(context, argument)
             {
-                for (side, value) in [(&mut holds, when_true), (&mut fails, when_false)] {
-                    if let Some(value) = value {
-                        self.set(side, name.clone(), Value::sure(value));
-                    }
-                }
-            }
-            let equals = call.method.name == "equals" && arguments.len() == 1 && arguments[0].kind() == "identifier";
-            let object_typed = || match context.resolver.binding(arguments[0], context.text(arguments[0])) {
-                Some(crate::java::types::expr::Binding::Local(Some(Type::Class(name, _)))) => {
-                    name == "java.lang.Object"
-                }
-                _ => false,
-            };
-            if equals && local(0).is_some() && object_typed() {
-                self.non_null(&mut holds, arguments[0], false);
+                self.non_null(&mut holds, argument, false);
             }
             self.settle(store, holds, fails, tested);
         }
         self.result(node, &call, arguments.len())
+    }
+
+    /// What is known after a call that is true, and after one that is false.
+    fn sides(&mut self, call: &Call, first: Option<Node<'t>>, store: &Store) -> (Store, Store) {
+        let (mut holds, mut fails) = (store.clone(), store.clone());
+        let Some(argument) = first else {
+            return (holds, fails);
+        };
+        if let Ok(Some(name)) = paths::trackable(self.context, argument) {
+            let (when_true, when_false) = calls::conditional(call);
+            for (side, value) in [(&mut holds, when_true), (&mut fails, when_false)] {
+                if let Some(value) = value {
+                    self.set(side, name.clone(), Value::sure(value));
+                }
+            }
+        }
+        (holds, fails)
+    }
+
+    fn unknown_call(&mut self, node: Node<'t>, store: &mut Store) -> Value {
+        if let Some(object) = node.child_by_field_name("object") {
+            self.non_null(store, object, true);
+        }
+        let name = node.child_by_field_name("name");
+        if name.is_some_and(|name| calls::tabled_name(self.context.text(name))) {
+            self.lose("run:1");
+        }
+        Value::unsure(Nullness::Nullable)
     }
 
     /// `returnValueNullness`.
@@ -180,94 +182,96 @@ impl<'t> Flow<'_, 't> {
         if node.kind() == "array_access" && written(node) || places::type_name(self.context, node) {
             return;
         }
-        let mut value = self.step(node, store, tested);
+        let value = self.step(node, store, tested);
         self.before = Some((node.id(), value));
-        let guarded = node.kind() == "identifier"
-            && crate::engine::source::ancestor(
-                node,
-                &[
-                    "guard",
-                    "switch_block_statement_group",
-                    "switch_rule",
-                    "class_body",
-                    "lambda_expression",
-                ],
-            )
-            .is_some_and(|around| around.kind() == "guard");
-        if guarded && self.context.resolver.type_of(node).is_none() {
+        if node.kind() == "identifier" && in_guard(node) && self.context.resolver.type_of(node).is_none() {
             self.doubt(store, node, value);
         }
-        if places::selected(self.context, node) {
-            self.non_null(store, node, value.unsure);
-            value = Value {
-                nullness: Nullness::NonNull,
-                unsure: value.unsure,
-            };
-        } else if places::selector(node) && self.context.resolver.type_of(node).is_none() {
-            value = value.tainted(true);
-            self.non_null(store, node, true);
-        }
-        if self.unboxed(node, tested) {
-            let unsure = value.unsure || self.unboxed_unsure(node);
-            self.non_null(store, node, unsure);
-            value = Value {
-                nullness: Nullness::NonNull,
-                unsure,
-            };
-        } else if self.unboxed_unsure(node) {
-            self.non_null(store, node, true);
-            value = Value {
-                nullness: value.nullness,
-                unsure: true,
-            };
-        }
-        if node.kind() == "assignment_expression"
-            && matches!(self.context.resolver.type_of(node), Some(Type::Primitive(_)))
-        {
-            value = Value {
-                nullness: Nullness::NonNull,
-                unsure: value.unsure,
-            };
-        }
-        if self.stringified(node) {
-            value = Value {
-                nullness: Nullness::NonNull,
-                unsure: value.unsure || self.context.resolver.type_of(node).is_none(),
-            };
-        }
-        if parent(node).is_some_and(|around| {
-            around.kind() == "lambda_expression" && around.child_by_field_name("body") == Some(node)
+        let value = self.dereferenced(node, store, value);
+        let value = self.unboxed_value(node, store, (value, tested));
+        let value = self.reshaped(node, value);
+        let around = parent(node);
+        if around.is_some_and(|around| {
+            around.kind() == "enhanced_for_statement"
+                && around.child_by_field_name("value") == Some(node)
+                && !matches!(self.context.resolver.type_of(node), Some(Type::Array(_)))
         }) {
-            value = Value {
-                nullness: Nullness::Nullable,
-                unsure: value.unsure,
-            };
-        }
-        if let Some(around) = parent(node).filter(|around| around.kind() == "enhanced_for_statement") {
-            let iterable = around.child_by_field_name("value") == Some(node)
-                && !matches!(self.context.resolver.type_of(node), Some(Type::Array(_)));
-            if iterable {
-                self.non_null(store, node, false);
-            }
+            self.non_null(store, node, false);
         }
         let value = value.tainted(super::transfer::poisoned(store));
         self.values.insert((node.id(), self.copy), value);
-        if let Some(around) = parent(node).filter(|around| around.kind() == "parenthesized_expression") {
+        if let Some(around) = around.filter(|around| around.kind() == "parenthesized_expression") {
             let raw = self.before.map_or(value, |(_, raw)| raw);
             self.values.insert((around.id(), self.copy), raw);
         }
         if node.kind() == "switch_label" {
-            for constant in named_children(node)
-                .into_iter()
-                .filter(|part| !part.kind().contains("pattern") && part.kind() != "guard")
-            {
-                let shown = if constant.kind() == "null_literal" {
-                    Nullness::Null
-                } else {
-                    Nullness::NonNull
-                };
-                self.values.insert((constant.id(), self.copy), Value::sure(shown));
+            self.label_values(node);
+        }
+    }
+
+    /// The value after a member of it was read.
+    fn dereferenced(&mut self, node: Node<'t>, store: &mut Store, value: Value) -> Value {
+        if places::selected(self.context, node) {
+            self.non_null(store, node, value.unsure);
+            Value {
+                nullness: Nullness::NonNull,
+                unsure: value.unsure,
             }
+        } else if places::selector(node) && self.context.resolver.type_of(node).is_none() {
+            let value = value.tainted(true);
+            self.non_null(store, node, true);
+            value
+        } else {
+            value
+        }
+    }
+
+    fn unboxed_value(&mut self, node: Node<'t>, store: &mut Store, (value, tested): (Value, bool)) -> Value {
+        if self.unboxed(node, tested) {
+            let unsure = value.unsure || self.unboxed_unsure(node);
+            self.non_null(store, node, unsure);
+            Value {
+                nullness: Nullness::NonNull,
+                unsure,
+            }
+        } else if self.unboxed_unsure(node) {
+            self.non_null(store, node, true);
+            Value {
+                nullness: value.nullness,
+                unsure: true,
+            }
+        } else {
+            value
+        }
+    }
+
+    /// The value after the assignment, string concatenation or lambda around the node turned it into its own.
+    fn reshaped(&self, node: Node<'t>, mut value: Value) -> Value {
+        let is_primitive = || matches!(self.context.resolver.type_of(node), Some(Type::Primitive(_)));
+        if node.kind() == "assignment_expression" && is_primitive() {
+            value.nullness = Nullness::NonNull;
+        }
+        if self.stringified(node) {
+            value.nullness = Nullness::NonNull;
+            value.unsure = value.unsure || self.context.resolver.type_of(node).is_none();
+        }
+        let is_lambda =
+            |around: Node| around.kind() == "lambda_expression" && around.child_by_field_name("body") == Some(node);
+        if parent(node).is_some_and(is_lambda) {
+            value.nullness = Nullness::Nullable;
+        }
+        value
+    }
+
+    fn label_values(&mut self, label: Node<'t>) {
+        let is_constant = |part: &Node| !part.kind().contains("pattern") && part.kind() != "guard";
+        for constant in named_children(label).into_iter().filter(is_constant) {
+            let shown = if constant.kind() == "null_literal" {
+                Nullness::Null
+            } else {
+                Nullness::NonNull
+            };
+            self.values.insert((constant.id(), self.copy), Value::sure(shown));
         }
     }
 
@@ -564,4 +568,24 @@ fn written(access: Node) -> bool {
                 .child_by_field_name("operator")
                 .is_some_and(|operator| operator.kind() == "=")
     })
+}
+
+fn is_object_local(context: &Context, name: Node) -> bool {
+    use crate::java::types::expr::Binding;
+    name.kind() == "identifier"
+        && matches!(
+            context.resolver.binding(name, context.text(name)),
+            Some(Binding::Local(Some(Type::Class(kind, _)))) if kind == "java.lang.Object"
+        )
+}
+
+fn in_guard(node: Node) -> bool {
+    let kinds = [
+        "guard",
+        "switch_block_statement_group",
+        "switch_rule",
+        "class_body",
+        "lambda_expression",
+    ];
+    crate::engine::source::ancestor(node, &kinds).is_some_and(|around| around.kind() == "guard")
 }

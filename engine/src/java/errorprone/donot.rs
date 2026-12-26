@@ -150,10 +150,6 @@ pub(super) fn owner_type(call: Node, resolved: &Call) -> String {
     }
 }
 
-fn returns_class(owner: &str, class: &str) -> bool {
-    owner == class
-}
-
 const EXACT_GET_CLASS: &[(&str, &str)] = &[
     (
         "java.lang.StackTraceElement",
@@ -193,125 +189,170 @@ fn names(call: &Call) -> Vec<String> {
         .collect()
 }
 
+/// Methods that never work on a class.
+struct Unsupported {
+    is_static: bool,
+    class: &'static str,
+    methods: &'static [&'static str],
+    /// None for any parameters.
+    parameters: Option<&'static [&'static str]>,
+    message: &'static str,
+}
+
+/// The names of methods checked by more than a row of the table.
+const OTHER_CHECKED: [&str; 8] = [
+    "isEqualTo",
+    "isNotEqualTo",
+    "putFirst",
+    "putLast",
+    "addFirst",
+    "addLast",
+    "getClass",
+    "run",
+];
+
+const UNSUPPORTED: [Unsupported; 9] = [
+    Unsupported {
+        is_static: true,
+        class: "org.junit.Assert",
+        methods: &["assertEquals"],
+        parameters: Some(&["double", "double"]),
+        message: "This method always throws java.lang.AssertionError. Use assertEquals(expected, actual, delta) to compare floating-point numbers",
+    },
+    Unsupported {
+        is_static: true,
+        class: "org.junit.Assert",
+        methods: &["assertEquals"],
+        parameters: Some(&["java.lang.String", "double", "double"]),
+        message: "This method always throws java.lang.AssertionError. Use assertEquals(String, expected, actual, delta) to compare floating-point numbers",
+    },
+    Unsupported {
+        is_static: false,
+        class: "java.lang.Thread",
+        methods: &["stop"],
+        parameters: Some(&["java.lang.Throwable"]),
+        message: "Thread.stop(Throwable) always throws an UnsupportedOperationException",
+    },
+    Unsupported {
+        is_static: false,
+        class: "java.sql.Date",
+        methods: &[
+            "getHours",
+            "getMinutes",
+            "getSeconds",
+            "setHours",
+            "setMinutes",
+            "setSeconds",
+        ],
+        parameters: None,
+        message: "The hour/minute/second getters and setters on java.sql.Date are guaranteed to throw IllegalArgumentException because java.sql.Date does not have a time component.",
+    },
+    Unsupported {
+        is_static: false,
+        class: "java.sql.Date",
+        methods: &["toInstant"],
+        parameters: None,
+        message: "sqlDate.toInstant() is not supported. Did you mean to call toLocalDate() instead?",
+    },
+    Unsupported {
+        is_static: false,
+        class: "java.sql.Time",
+        methods: &[
+            "getYear", "getMonth", "getDay", "getDate", "setYear", "setMonth", "setDate",
+        ],
+        parameters: None,
+        message: "The year/month/day getters and setters on java.sql.Time are guaranteed to throw IllegalArgumentException because java.sql.Time does not have a date component.",
+    },
+    Unsupported {
+        is_static: false,
+        class: "java.sql.Time",
+        methods: &["toInstant"],
+        parameters: None,
+        message: "sqlTime.toInstant() is not supported. Did you mean to call toLocalTime() instead?",
+    },
+    Unsupported {
+        is_static: false,
+        class: "java.util.concurrent.ThreadLocalRandom",
+        methods: &["setSeed"],
+        parameters: None,
+        message: "ThreadLocalRandom does not support setting a seed.",
+    },
+    Unsupported {
+        is_static: false,
+        class: "java.util.concurrent.locks.ReentrantReadWriteLock.ReadLock",
+        methods: &["newCondition"],
+        parameters: None,
+        message: "ReadLocks do not support conditions.",
+    },
+];
+
 /// The explanation Error Prone lists for a method it cannot annotate, in the order of its table.
-fn third_party(context: &Context, node: Node, call: &Call) -> Option<String> {
-    let index = context.resolver.index;
+fn third_party(context: &Context, node: Node, call: &Call) -> Option<&'static str> {
     let name = call.method.name.as_str();
-    if !matches!(
-        name,
-        "isEqualTo"
-            | "isNotEqualTo"
-            | "assertEquals"
-            | "stop"
-            | "getHours"
-            | "getMinutes"
-            | "getSeconds"
-            | "setHours"
-            | "setMinutes"
-            | "setSeconds"
-            | "toInstant"
-            | "getYear"
-            | "getMonth"
-            | "getDay"
-            | "getDate"
-            | "setYear"
-            | "setMonth"
-            | "setDate"
-            | "putFirst"
-            | "putLast"
-            | "addFirst"
-            | "addLast"
-            | "setSeed"
-            | "newCondition"
-            | "getClass"
-            | "run"
-    ) {
+    let is_checked = OTHER_CHECKED.contains(&name) || UNSUPPORTED.iter().any(|row| row.methods.contains(&name));
+    if !is_checked {
         return None;
     }
     let owner = owner_type(node, call);
-    let owner = owner.as_str();
     let params = names(call);
-    let instance = !call.method.is_static;
-    if instance
-        && owner == "com.google.common.truth.extensions.proto.LiteProtoSubject"
-        && matches!(name, "isEqualTo" | "isNotEqualTo")
-        && params == ["com.google.protobuf.MessageLite.Builder"]
-    {
-        let argument = node
-            .child_by_field_name("arguments")
-            .map_or_default(named_children)
-            .into_iter()
-            .find(|part| !part.kind().ends_with("comment"));
-        if argument.is_some_and(|argument| argument.kind() != "null_literal") {
-            return Some("A Builder can never compare equal to a MessageLite instance. Use `build()`, or `buildPartial()` on the argument to get a `MessageLite` for comparison instead. Or, if you are passing `null`, use `isNull()`.".to_string());
+    let is_static = call.method.is_static;
+    let unsupported = UNSUPPORTED.iter().find(|row| {
+        row.is_static == is_static
+            && row.class == owner
+            && row.methods.contains(&name)
+            && row.parameters.is_none_or(|parameters| params == parameters)
+    });
+    if let Some(row) = unsupported {
+        return Some(row.message);
+    }
+    if is_static {
+        return None;
+    }
+    let under = |class: &str| context.resolver.index.is_subtype(&owner, class);
+    match name {
+        "isEqualTo" | "isNotEqualTo" => compares_builder(node, &owner, &params),
+        "putFirst" | "putLast" if under("java.util.SortedMap") => Some(SORTED),
+        "addFirst" | "addLast" if under("java.util.SortedSet") => Some(SORTED),
+        "getClass" => {
+            let exact = EXACT_GET_CLASS.iter().find(|(class, _)| *class == owner);
+            let inherited = || INHERITED_GET_CLASS.iter().find(|(class, _)| under(class));
+            exact.or_else(inherited).map(|(_, message)| *message)
         }
-    }
-    if call.method.is_static && owner == "org.junit.Assert" && name == "assertEquals" {
-        if params == ["double", "double"] {
-            return Some("This method always throws java.lang.AssertionError. Use assertEquals(expected, actual, delta) to compare floating-point numbers".to_string());
+        "run" if params.is_empty() && under("java.lang.Thread") => {
+            let is_super = node
+                .child_by_field_name("object")
+                .is_some_and(|object| object.kind() == "super");
+            (node.kind() != "method_invocation" || !is_super).then_some(
+                "Calling run on Thread runs work on this thread, rather than the given thread, you probably meant to call start",
+            )
         }
-        if params == ["java.lang.String", "double", "double"] {
-            return Some("This method always throws java.lang.AssertionError. Use assertEquals(String, expected, actual, delta) to compare floating-point numbers".to_string());
-        }
+        _ => None,
     }
-    if instance && owner == "java.lang.Thread" && name == "stop" && params == ["java.lang.Throwable"] {
-        return Some("Thread.stop(Throwable) always throws an UnsupportedOperationException".to_string());
-    }
-    if instance
-        && owner == "java.sql.Date"
-        && matches!(
-            name,
-            "getHours" | "getMinutes" | "getSeconds" | "setHours" | "setMinutes" | "setSeconds"
-        )
-    {
-        return Some("The hour/minute/second getters and setters on java.sql.Date are guaranteed to throw IllegalArgumentException because java.sql.Date does not have a time component.".to_string());
-    }
-    if instance && owner == "java.sql.Date" && name == "toInstant" {
-        return Some("sqlDate.toInstant() is not supported. Did you mean to call toLocalDate() instead?".to_string());
-    }
-    if instance
-        && owner == "java.sql.Time"
-        && matches!(
-            name,
-            "getYear" | "getMonth" | "getDay" | "getDate" | "setYear" | "setMonth" | "setDate"
-        )
-    {
-        return Some("The year/month/day getters and setters on java.sql.Time are guaranteed to throw IllegalArgumentException because java.sql.Time does not have a date component.".to_string());
-    }
-    if instance && owner == "java.sql.Time" && name == "toInstant" {
-        return Some("sqlTime.toInstant() is not supported. Did you mean to call toLocalTime() instead?".to_string());
-    }
-    if instance && index.is_subtype(owner, "java.util.SortedMap") && matches!(name, "putFirst" | "putLast") {
-        return Some("Sorted collections do not support insertions with explicit positioning".to_string());
-    }
-    if instance && index.is_subtype(owner, "java.util.SortedSet") && matches!(name, "addFirst" | "addLast") {
-        return Some("Sorted collections do not support insertions with explicit positioning".to_string());
-    }
-    if instance && owner == "java.util.concurrent.ThreadLocalRandom" && name == "setSeed" {
-        return Some("ThreadLocalRandom does not support setting a seed.".to_string());
-    }
-    if instance && owner == "java.util.concurrent.locks.ReentrantReadWriteLock.ReadLock" && name == "newCondition" {
-        return Some("ReadLocks do not support conditions.".to_string());
-    }
-    if instance && name == "getClass" {
-        if let Some((_, message)) = EXACT_GET_CLASS.iter().find(|(class, _)| returns_class(owner, class)) {
-            return Some((*message).to_string());
-        }
-        if index.is_subtype(owner, "java.lang.management.LockInfo") {
-            return Some("Calling getClass on LockInfo returns the Class object for LockInfo, you probably meant to retrieve the class of the object that is being locked using getClassName".to_string());
-        }
-        if index.is_subtype(owner, "com.google.common.reflect.TypeToken") {
-            return Some("Calling getClass on TypeToken returns the Class object for TypeToken, you probably meant to retrieve the class described by this TypeToken using getRawType".to_string());
-        }
-    }
-    let on_super = node.kind() == "method_invocation"
-        && node
-            .child_by_field_name("object")
-            .is_some_and(|object| object.kind() == "super");
-    if instance && name == "run" && params.is_empty() && index.is_subtype(owner, "java.lang.Thread") && !on_super {
-        return Some("Calling run on Thread runs work on this thread, rather than the given thread, you probably meant to call start".to_string());
-    }
-    None
+}
+
+const SORTED: &str = "Sorted collections do not support insertions with explicit positioning";
+
+/// The classes whose subclasses count as well.
+const INHERITED_GET_CLASS: [(&str, &str); 2] = [
+    (
+        "java.lang.management.LockInfo",
+        "Calling getClass on LockInfo returns the Class object for LockInfo, you probably meant to retrieve the class of the object that is being locked using getClassName",
+    ),
+    (
+        "com.google.common.reflect.TypeToken",
+        "Calling getClass on TypeToken returns the Class object for TypeToken, you probably meant to retrieve the class described by this TypeToken using getRawType",
+    ),
+];
+
+/// A protocol buffer message compared with a builder that is not `null`.
+fn compares_builder(node: Node, owner: &str, params: &[String]) -> Option<&'static str> {
+    let is_builder = owner == "com.google.common.truth.extensions.proto.LiteProtoSubject"
+        && params == ["com.google.protobuf.MessageLite.Builder"];
+    let given = node.child_by_field_name("arguments").map_or_default(named_children);
+    let argument = given.into_iter().find(|part| !part.kind().ends_with("comment"))?;
+    (is_builder && argument.kind() != "null_literal").then_some(
+        "A Builder can never compare equal to a MessageLite instance. Use `build()`, or `buildPartial()` on the argument to get a `MessageLite` for comparison instead. Or, if you are passing `null`, use `isNull()`.",
+    )
 }
 
 /// The text of the string given to `@DoNotCall`, read from the declaration when this file has it.
@@ -504,7 +545,7 @@ pub fn do_not_call_use(context: &Context, node: Node) {
         node.start_byte()
     };
     if let Some(message) = third_party(context, node, &call) {
-        context.report_fixed("DoNotCall", node, at, &message, &[]);
+        context.report_fixed("DoNotCall", node, at, message, &[]);
         return;
     }
     if call.method.detail.annotations.iter().any(|name| name == DO_NOT_CALL) {
