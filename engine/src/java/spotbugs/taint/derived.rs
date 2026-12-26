@@ -56,36 +56,13 @@ fn parameters(sites: &[(Option<Key>, Site, bool)], guard: u8, answering: bool) -
     let mut levels: HashMap<(Key, usize), Handed> = HashMap::new();
     loop {
         let mut next: HashMap<(Key, usize), Handed> = HashMap::new();
-        for (caller, site, answers) in sites {
-            if answering && !answers {
-                continue;
-            }
+        for (caller, site, _) in sites.iter().filter(|(_, _, answers)| *answers || !answering) {
             for (position, argument) in site.arguments.iter().enumerate() {
-                let argument = if argument.tags & guard != 0 {
-                    Value {
-                        level: Level::Safe,
-                        ..*argument
-                    }
-                } else {
-                    *argument
-                };
-                let params = argument.params & !THIS;
-                let mut handed = if params == 0 || argument.level > Level::Safe {
-                    Some(argument.level)
-                } else {
-                    None
-                };
-                if argument.params & THIS != 0 {
-                    handed = handed.max(Some(Level::Unknown));
-                }
-                for bit in (0..63).filter(|bit| params & (1 << bit) != 0) {
-                    let from = caller
-                        .as_ref()
-                        .and_then(|caller| levels.get(&(caller.clone(), bit)).copied().flatten());
-                    handed = handed.max(from.or(if caller.is_none() { Some(Level::Unknown) } else { None }));
-                }
                 let known = next.entry((site.callee.clone(), position)).or_default();
-                *known = (*known).max(handed);
+                *known = (*known).max(handed(*argument, guard, |bit| match caller {
+                    Some(caller) => levels.get(&(caller.clone(), bit)).copied().flatten(),
+                    None => Some(Level::Unknown),
+                }));
             }
         }
         if next == levels {
@@ -93,6 +70,20 @@ fn parameters(sites: &[(Option<Key>, Site, bool)], guard: u8, answering: bool) -
         }
         levels = next;
     }
+}
+
+/// What an argument hands on; `from` tells what the caller gets for each of its own parameters.
+fn handed(argument: Value, guard: u8, from: impl Fn(usize) -> Handed) -> Handed {
+    let level = if argument.tags & guard != 0 {
+        Level::Safe
+    } else {
+        argument.level
+    };
+    let params = argument.params & !THIS;
+    let own = (params == 0 || level > Level::Safe).then_some(level);
+    let object = (argument.params & THIS != 0).then_some(Level::Unknown);
+    let callers = (0..63).filter(|bit| params & (1 << bit) != 0).map(from).max().flatten();
+    own.max(object).max(callers)
 }
 
 fn find(root: Node<'_>, (start, end, kind): (usize, usize, u16)) -> Option<Node<'_>> {

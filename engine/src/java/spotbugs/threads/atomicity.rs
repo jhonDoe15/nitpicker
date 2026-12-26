@@ -131,77 +131,103 @@ fn holds_slot_zero(context: &Context, method: Node, local: Node) -> bool {
         return false;
     };
     let is_static = crate::java::helpers::has_modifier(method, "static");
-    let mut start = BTreeSet::new();
-    if is_static {
-        let first = method.child_by_field_name("parameters").and_then(|parameters| {
-            let mut cursor = parameters.walk();
+    let start = if is_static {
+        first_parameter(context, method).into_iter().collect()
+    } else {
+        BTreeSet::new()
+    };
+    let holders = Holders {
+        context,
+        is_static,
+        graph: cfg::build(context.file, body, &|_| Vec::new()),
+    };
+    holders.always_hold(&holders.settle(start), local)
+}
 
-            parameters
-                .named_children(&mut cursor)
-                .find(|part| part.kind().ends_with("parameter"))
-        });
-        if let Some(name) = first.and_then(|first| first.child_by_field_name("name")) {
-            start.insert(context.text(name).to_string());
-        }
-    }
-    let graph = cfg::build(context.file, body, &|_| Vec::new());
-    let count = graph.blocks.len();
-    let mut entry: Vec<Option<BTreeSet<String>>> = vec![None; count];
-    entry[0] = Some(start);
-    let mut changed = true;
-    while changed {
-        changed = false;
-        for block in 0..count {
-            let Some(mut held) = entry[block].clone() else {
-                continue;
-            };
-            let mut lowest = held.clone();
-            for step in &graph.blocks[block].steps {
-                apply_slot_zero(context, is_static, *step, &mut held);
-                lowest.retain(|name| held.contains(name));
-            }
-            let mut next = Vec::new();
-            match &graph.blocks[block].exit {
-                Exit::End => {}
-                Exit::Jump(to) => next.push((*to, held.clone())),
-                Exit::Branch(_, holds, fails) => next.extend([(*holds, held.clone()), (*fails, held.clone())]),
-                Exit::Any(all) => next.extend(all.iter().map(|to| (*to, held.clone()))),
-            }
-            next.extend(
-                graph.blocks[block]
-                    .catches
-                    .iter()
-                    .flatten()
-                    .map(|catch| (catch.block, lowest.clone())),
-            );
-            for (to, value) in next {
-                let merged: BTreeSet<String> = match &entry[to] {
-                    Some(old) => old.intersection(&value).cloned().collect(),
-                    None => value,
+fn first_parameter(context: &Context, method: Node) -> Option<String> {
+    let parameters = method.child_by_field_name("parameters")?;
+    let mut cursor = parameters.walk();
+    let first = parameters
+        .named_children(&mut cursor)
+        .find(|part| part.kind().ends_with("parameter"))?;
+    Some(context.text(first.child_by_field_name("name")?).to_string())
+}
+
+/// The locals of a method that hold the value of local slot 0.
+struct Holders<'c, 'a, 't> {
+    context: &'c Context<'a>,
+    is_static: bool,
+    graph: cfg::Cfg<'t>,
+}
+
+impl Holders<'_, '_, '_> {
+    /// The holders at the start of each block that can run.
+    fn settle(&self, start: BTreeSet<String>) -> Vec<Option<BTreeSet<String>>> {
+        let mut entry = vec![None; self.graph.blocks.len()];
+        entry[0] = Some(start);
+        let mut changed = true;
+        while changed {
+            changed = false;
+            for block in 0..entry.len() {
+                let Some(held) = entry[block].clone() else {
+                    continue;
                 };
-                if entry[to].as_ref() != Some(&merged) {
-                    entry[to] = Some(merged);
-                    changed = true;
+                for (to, value) in self.after(block, held) {
+                    let merged: BTreeSet<String> = match &entry[to] {
+                        Some(old) => old.intersection(&value).cloned().collect(),
+                        None => value,
+                    };
+                    if entry[to].as_ref() != Some(&merged) {
+                        entry[to] = Some(merged);
+                        changed = true;
+                    }
                 }
             }
         }
+        entry
     }
-    let name = context.text(local);
-    let mut seen = false;
-    let mut always = true;
-    for (block, start) in entry.iter().enumerate() {
-        let Some(mut held) = start.clone() else {
-            continue;
-        };
-        for step in &graph.blocks[block].steps {
-            if step.id() == local.id() {
-                seen = true;
-                always &= held.contains(name);
-            }
-            apply_slot_zero(context, is_static, *step, &mut held);
+
+    /// The blocks that can run after a block, with the holders there: a handler gets those held all through it.
+    fn after(&self, block: usize, mut held: BTreeSet<String>) -> Vec<(usize, BTreeSet<String>)> {
+        let block = &self.graph.blocks[block];
+        let mut lowest = held.clone();
+        for step in &block.steps {
+            apply_slot_zero(self.context, self.is_static, *step, &mut held);
+            lowest.retain(|name| held.contains(name));
         }
+        let next = match &block.exit {
+            Exit::End => Vec::new(),
+            Exit::Jump(to) => vec![*to],
+            Exit::Branch(_, holds, fails) => vec![*holds, *fails],
+            Exit::Any(all) => all.clone(),
+        };
+        let handlers = block
+            .catches
+            .iter()
+            .flatten()
+            .map(|catch| (catch.block, lowest.clone()));
+        next.into_iter().map(|to| (to, held.clone())).chain(handlers).collect()
     }
-    seen && always
+
+    /// Whether a use of a local reads the value of slot 0 each time it runs.
+    fn always_hold(&self, entry: &[Option<BTreeSet<String>>], local: Node) -> bool {
+        let name = self.context.text(local);
+        let mut seen = false;
+        let mut always = true;
+        for (block, start) in entry.iter().enumerate() {
+            let Some(mut held) = start.clone() else {
+                continue;
+            };
+            for step in &self.graph.blocks[block].steps {
+                if step.id() == local.id() {
+                    seen = true;
+                    always &= held.contains(name);
+                }
+                apply_slot_zero(self.context, self.is_static, *step, &mut held);
+            }
+        }
+        seen && always
+    }
 }
 
 /// The target of a plain assignment, which is written and not read.
@@ -254,130 +280,144 @@ fn shared(context: &Context, key: &Key) -> Option<Option<&'static str>> {
     })
 }
 
-pub fn report<'a>(
-    context: &Context<'a>,
-    own: &str,
-    methods: &[Method<'a>],
-    entries: &super::entries::Entries,
-    locked: &dyn Fn(&Method, Node) -> bool,
-    own_reads: &HashSet<usize>,
-) {
-    let mut readers: HashMap<Key, HashSet<usize>> = HashMap::new();
-    let mut writes = Vec::new();
-    for (at, method) in methods.iter().enumerate() {
-        for node in &method.nodes {
-            let written = match node.kind() {
-                "assignment_expression" => node.child_by_field_name("left"),
-                "update_expression" => node.named_child(0),
-                _ => None,
+/// The class whose fields are checked, and what is known of its methods.
+pub struct Accesses<'r, 'a> {
+    pub context: &'r Context<'a>,
+    pub own: &'r str,
+    pub methods: &'r [Method<'a>],
+    pub entries: &'r super::entries::Entries,
+    /// Whether a method runs a node in locked code.
+    pub locked: &'r dyn Fn(&Method, Node) -> bool,
+    /// Reads that do not count.
+    pub own_reads: &'r HashSet<usize>,
+}
+
+impl<'a> Accesses<'_, 'a> {
+    pub fn report(&self) {
+        let readers = self.readers();
+        let mut operations: HashMap<usize, HashSet<usize>> = HashMap::new();
+        let mut seen = HashSet::new();
+        let binary = names::binary(self.context, self.own);
+        let simple = binary.rsplit(['.', '$']).next().unwrap_or(self.own);
+        for write in self.writes() {
+            let read_elsewhere = readers.get(&write.key).is_some_and(|readers| {
+                readers.iter().any(|reader| {
+                    *reader != write.method && !self.entries.one_thread(*reader, write.method, &write.key)
+                })
+            });
+            if !read_elsewhere {
+                continue;
+            }
+            let found = operations.entry(write.method).or_insert_with(|| {
+                self.methods[write.method]
+                    .declaration
+                    .child_by_field_name("body")
+                    .map_or_default(|body| order::operations(self.context, body))
+            });
+            let operation = found.contains(&write.node.id());
+            let Some((pattern, message)) = self.problem(&write, operation, simple) else {
+                continue;
             };
-            if let Some(target) = written {
-                let Some(key) = own_field(context, own, target) else {
-                    continue;
-                };
-                if shared(context, &key).is_none() || locked(method, *node) {
-                    continue;
+            if !seen.insert((pattern, write.method, write.key.1.clone())) {
+                continue;
+            }
+            let mut arguments = vec![write.key.1.clone()];
+            if operation {
+                arguments.push(simple.to_string());
+            }
+            self.context.report_listed(
+                pattern,
+                write.node,
+                write_line(self.context, write.node),
+                message,
+                place::member(self.context, self.own, &write.key.1),
+                2,
+                arguments,
+            );
+        }
+    }
+
+    /// The methods that read each field outside locked code.
+    fn readers(&self) -> HashMap<Key, HashSet<usize>> {
+        let mut readers: HashMap<Key, HashSet<usize>> = HashMap::new();
+        for (at, method) in self.methods.iter().enumerate() {
+            for node in method.nodes.iter().filter(|node| self.is_read(**node)) {
+                if let Some(key) = own_field(self.context, self.own, *node)
+                    && !(self.locked)(method, *node)
+                    && !self.own_reads.contains(&node.id())
+                {
+                    readers.entry(key).or_default().insert(at);
                 }
-                if on_slot_zero(context, method.declaration, target) || is_static(context, &key) {
+            }
+        }
+        readers
+    }
+
+    fn is_read(&self, node: Node) -> bool {
+        let named = match node.kind() {
+            "identifier" => matches!(
+                self.context.resolver.binding(node, self.context.text(node)),
+                Some(Binding::Field(..))
+            ),
+            kind => kind == "field_access",
+        };
+        named && !not_a_value(node) && !plain_target(node)
+    }
+
+    /// The writes outside locked code that count, method by method.
+    fn writes(&self) -> Vec<Write<'a>> {
+        let context = self.context;
+        let mut writes = Vec::new();
+        for (at, method) in self.methods.iter().enumerate() {
+            for node in &method.nodes {
+                let target = match node.kind() {
+                    "assignment_expression" => node.child_by_field_name("left"),
+                    "update_expression" => node.named_child(0),
+                    _ => None,
+                };
+                if let Some(target) = target
+                    && let Some(key) = own_field(context, self.own, target)
+                    && shared(context, &key).is_some()
+                    && !(self.locked)(method, *node)
+                    && (on_slot_zero(context, method.declaration, target) || is_static(context, &key))
+                {
                     writes.push(Write {
                         method: at,
                         node: *node,
                         key,
                     });
                 }
-                continue;
-            }
-            if !matches!(node.kind(), "identifier" | "field_access") || not_a_value(*node) || plain_target(*node) {
-                continue;
-            }
-            if node.kind() == "identifier"
-                && !matches!(
-                    context.resolver.binding(*node, context.text(*node)),
-                    Some(Binding::Field(..))
-                )
-            {
-                continue;
-            }
-            let Some(key) = own_field(context, own, *node) else {
-                continue;
-            };
-            if !locked(method, *node) && !own_reads.contains(&node.id()) {
-                readers.entry(key).or_default().insert(at);
             }
         }
+        writes.sort_by_key(|write| (write.method, write.node.end_byte()));
+        writes
     }
-    writes.sort_by_key(|write| (write.method, write.node.end_byte()));
-    let mut operations: HashMap<usize, HashSet<usize>> = HashMap::new();
-    let mut seen = HashSet::new();
-    let simple = names::binary(context, own)
-        .rsplit(['.', '$'])
-        .next()
-        .unwrap_or(own)
-        .to_string();
-    for write in writes {
-        let read_elsewhere = readers.get(&write.key).is_some_and(|readers| {
-            readers
-                .iter()
-                .any(|reader| *reader != write.method && !entries.one_thread(*reader, write.method, &write.key))
-        });
-        if !read_elsewhere {
-            continue;
-        }
-        let method = &methods[write.method];
-        let found = operations.entry(write.method).or_insert_with(|| {
-            method
-                .declaration
-                .child_by_field_name("body")
-                .map_or_default(|body| order::operations(context, body))
-        });
-        let Some(kind) = shared(context, &write.key) else {
-            continue;
-        };
-        let (pattern, message, arguments) = if found.contains(&write.node.id()) {
-            let message = format!(
-                "Operation on the \"{}\" shared variable in \"{simple}\" class is not atomic",
-                write.key.1
-            );
-            (
+
+    /// What is wrong with a write; `operation` says it belongs to an operation that is not atomic.
+    fn problem(&self, write: &Write, operation: bool, simple: &str) -> Option<(&'static str, String)> {
+        let kind = shared(self.context, &write.key)?;
+        let field = &write.key.1;
+        if operation {
+            return Some((
                 "AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE",
-                message,
-                vec![write.key.1.clone(), simple.clone()],
-            )
-        } else if context.volatiles.contains(&write.key) {
-            continue;
-        } else if let Some(kind) = kind {
-            if matches!(kind, "long" | "double") {
-                (
-                    "AT_NONATOMIC_64BIT_PRIMITIVE",
-                    format!(
-                        "This write of the 64-bit primitive variable \"{}\" may not be atomic",
-                        write.key.1
-                    ),
-                    vec![write.key.1.clone()],
-                )
-            } else {
-                let message = format!(
-                    "Shared primitive variable \"{}\" in one thread may not yield the value of the most recent write from another thread",
-                    write.key.1
-                );
-                ("AT_STALE_THREAD_WRITE_OF_PRIMITIVE", message, vec![write.key.1.clone()])
-            }
-        } else {
-            continue;
-        };
-        if !seen.insert((pattern, write.method, write.key.1.clone())) {
-            continue;
+                format!("Operation on the \"{field}\" shared variable in \"{simple}\" class is not atomic"),
+            ));
         }
-        let line = write_line(context, write.node);
-        context.report_listed(
-            pattern,
-            write.node,
-            line,
-            message,
-            place::member(context, own, &write.key.1),
-            2,
-            arguments,
-        );
+        if self.context.volatiles.contains(&write.key) {
+            return None;
+        }
+        Some(match kind? {
+            "long" | "double" => (
+                "AT_NONATOMIC_64BIT_PRIMITIVE",
+                format!("This write of the 64-bit primitive variable \"{field}\" may not be atomic"),
+            ),
+            _ => (
+                "AT_STALE_THREAD_WRITE_OF_PRIMITIVE",
+                format!(
+                    "Shared primitive variable \"{field}\" in one thread may not yield the value of the most recent write from another thread"
+                ),
+            ),
+        })
     }
 }
 

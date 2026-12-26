@@ -209,14 +209,15 @@ pub fn threads<'a>(context: &Context<'a>, class: Node<'a>) {
     } else {
         HashSet::new()
     };
-    atomicity::report(
+    atomicity::Accesses {
         context,
-        &own,
-        &methods,
-        &entries,
-        &|method: &Method, node| method.locked_at(node, &locked),
-        &own_reads,
-    );
+        own: &own,
+        methods: &methods,
+        entries: &entries,
+        locked: &|method: &Method, node| method.locked_at(node, &locked),
+        own_reads: &own_reads,
+    }
+    .report();
 }
 
 /// The field of the class itself that a name or `object.name` expression stands for.

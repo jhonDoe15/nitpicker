@@ -70,26 +70,33 @@ impl<'t> Size<'_, '_, 't> {
 
     /// The bytes of a `switch` statement, or false when its shape is not modelled (nothing is added then).
     pub(super) fn switch(&mut self, node: Node<'t>) -> bool {
-        let Some(selector) = node
-            .child_by_field_name("condition")
-            .and_then(|condition| condition.named_child(0))
-        else {
-            return false;
-        };
-        let Some(block) = node.child_by_field_name("body") else {
-            return false;
-        };
-        let Some(kind) = self.kind(selector) else { return false };
-        let arms = named_children(block);
-        let labels: Vec<Node> = arms
+        self.sized_switch(node).is_some()
+    }
+
+    /// Adds the bytes of a `switch`; nothing when its layout is not known.
+    fn sized_switch(&mut self, node: Node<'t>) -> Option<()> {
+        let selector = node.child_by_field_name("condition")?.named_child(0)?;
+        let arms = named_children(node.child_by_field_name("body")?);
+        let kind = self.kind(selector)?;
+        let selector_bytes = self.selector(node, selector, &kind)?;
+        let keys = self.keys(node, &arms, &kind)?;
+        self.add(selector_bytes);
+        let pad = (4 - (self.pc + 1) % 4) % 4;
+        self.add(1 + pad + table_bytes(&keys));
+        let last = arms
             .iter()
-            .flat_map(|arm| children(*arm))
-            .filter(|part| part.kind() == "switch_label")
-            .collect();
-        let mut keys = Vec::new();
-        let selector_bytes = match &kind {
-            Type::Primitive(name) if INT_LIKE.contains(name) => self.expression(selector),
-            Type::Class(name, _) if BOXES.contains(&name.as_str()) => self.expression(selector) + 3,
+            .rposition(|arm| matches!(arm.kind(), "switch_block_statement_group" | "switch_rule"));
+        for (at, arm) in arms.iter().enumerate() {
+            self.arm(*arm, Some(at) == last);
+        }
+        Some(())
+    }
+
+    /// The bytes that put the selected number on the stack.
+    fn selector(&mut self, node: Node<'t>, selector: Node<'t>, kind: &Type) -> Option<usize> {
+        match kind {
+            Type::Primitive(name) if INT_LIKE.contains(name) => Some(self.expression(selector)),
+            Type::Class(name, _) if BOXES.contains(&name.as_str()) => Some(self.expression(selector) + 3),
             Type::Class(name, _)
                 if self
                     .context
@@ -99,77 +106,77 @@ impl<'t> Size<'_, '_, 't> {
                     .is_some_and(|info| info.enum_constants.is_some()) =>
             {
                 let map = self.ordinals(node, name).is_none();
-                self.expression(selector) + 3 + if map { 4 } else { 0 }
+                Some(self.expression(selector) + 3 + if map { 4 } else { 0 })
             }
-            _ => return false,
+            _ => None,
+        }
+    }
+
+    /// The numbers of the cases.
+    fn keys(&self, node: Node<'t>, arms: &[Node<'t>], kind: &Type) -> Option<Vec<i64>> {
+        let constants = match kind {
+            Type::Class(name, _) if !BOXES.contains(&name.as_str()) => Some(self.ordinals(node, name)),
+            _ => None,
         };
-        let enumerated = matches!(&kind, Type::Class(name, _) if !BOXES.contains(&name.as_str()));
-        for label in &labels {
-            for part in children(*label) {
-                match part.kind() {
-                    "case" | "default" | "," | ":" | "->" | "line_comment" | "block_comment" => {}
-                    "identifier" if enumerated => {
-                        let Type::Class(name, _) = &kind else { return false };
-                        let ordinal = match self.ordinals(node, name) {
-                            Some(constants) => constants
-                                .iter()
-                                .position(|constant| constant == self.context.text(part))
-                                .map(|at| at as i64),
-                            None => Some(keys.len() as i64 + 1),
-                        };
-                        let Some(ordinal) = ordinal else { return false };
-                        keys.push(ordinal);
-                    }
-                    _ if enumerated => return false,
-                    _ => match self.context.resolver.constant_number(part) {
-                        Some(Constant::Int(value)) => keys.push(i64::from(value)),
-                        Some(Constant::Char(value)) => keys.push(i64::from(value)),
-                        _ => return false,
-                    },
-                }
-            }
-        }
-        self.add(selector_bytes);
-        let count = keys.len() as i64;
-        let (low, high) = (
-            keys.iter().copied().min().unwrap_or(0),
-            keys.iter().copied().max().unwrap_or(0),
-        );
-        let table = count > 0 && (4 + high - low + 1) + 9 <= (3 + 2 * count) + 3 * count;
-        let pad = (4 - (self.pc + 1) % 4) % 4;
-        self.add(if table {
-            1 + pad + 12 + 4 * (high - low + 1) as usize
-        } else {
-            1 + pad + 8 + 8 * count as usize
-        });
-        let last = arms
+        let labels = arms
             .iter()
-            .rposition(|arm| matches!(arm.kind(), "switch_block_statement_group" | "switch_rule"));
-        for (at, arm) in arms.iter().enumerate() {
-            let is_last = Some(at) == last;
-            let parts: Vec<Node> = named_children(*arm)
-                .into_iter()
-                .filter(|part| !matches!(part.kind(), "switch_label" | "line_comment" | "block_comment"))
-                .collect();
+            .flat_map(|arm| children(*arm))
+            .filter(|part| part.kind() == "switch_label");
+        let mut keys = Vec::new();
+        for part in labels.flat_map(children) {
+            let key = match (part.kind(), &constants) {
+                ("case" | "default" | "," | ":" | "->" | "line_comment" | "block_comment", _) => continue,
+                ("identifier", Some(Some(constants))) => constants
+                    .iter()
+                    .position(|constant| constant == self.context.text(part))?
+                    as i64,
+                ("identifier", Some(None)) => keys.len() as i64 + 1,
+                (_, Some(_)) => return None,
+                (_, None) => match self.context.resolver.constant_number(part)? {
+                    Constant::Int(value) => i64::from(value),
+                    Constant::Char(value) => i64::from(value),
+                    _ => return None,
+                },
+            };
+            keys.push(key);
+        }
+        Some(keys)
+    }
+
+    fn arm(&mut self, arm: Node<'t>, is_last: bool) {
+        let parts: Vec<Node> = named_children(arm)
+            .into_iter()
+            .filter(|part| !matches!(part.kind(), "switch_label" | "line_comment" | "block_comment"))
+            .collect();
+        for (index, part) in parts.iter().enumerate() {
             if arm.kind() == "switch_rule" {
-                for body in &parts {
-                    self.statement(*body);
-                    if !is_last && completes(*body) {
-                        self.add(3);
-                    }
+                self.statement(*part);
+                if !is_last && completes(*part) {
+                    self.add(3);
                 }
-            } else {
-                for (index, part) in parts.iter().enumerate() {
-                    let trailing = is_last
-                        && index + 1 == parts.len()
-                        && part.kind() == "break_statement"
-                        && part.named_child(0).is_none();
-                    if !trailing {
-                        self.statement(*part);
-                    }
-                }
+                continue;
+            }
+            let trailing = is_last
+                && index + 1 == parts.len()
+                && part.kind() == "break_statement"
+                && part.named_child(0).is_none();
+            if !trailing {
+                self.statement(*part);
             }
         }
-        true
+    }
+}
+
+/// The bytes after the padding of the shorter of the two instructions for these case numbers.
+fn table_bytes(keys: &[i64]) -> usize {
+    let count = keys.len() as i64;
+    let (low, high) = (
+        keys.iter().copied().min().unwrap_or(0),
+        keys.iter().copied().max().unwrap_or(0),
+    );
+    if count > 0 && (4 + high - low + 1) + 9 <= (3 + 2 * count) + 3 * count {
+        12 + 4 * (high - low + 1) as usize
+    } else {
+        8 + 8 * count as usize
     }
 }

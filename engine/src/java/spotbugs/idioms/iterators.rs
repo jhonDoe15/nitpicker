@@ -58,8 +58,31 @@ enum Value {
 /// a `final` local of the method set from a constant.
 fn constant(context: &Context, body: Node, node: Node) -> Option<Value> {
     let node = crate::java::types::expr::unwrap(node);
+    let fold = |field: &str| constant(context, body, node.child_by_field_name(field)?);
+    match node.kind() {
+        "cast_expression" => fold("value"),
+        "ternary_expression" => match fold("condition")? {
+            Value::Bool(true) => fold("consequence"),
+            Value::Bool(false) => fold("alternative"),
+            _ => None,
+        },
+        "unary_expression" => match (context.text(node.child(0)?), fold("operand")?) {
+            ("!", Value::Bool(value)) => Some(Value::Bool(!value)),
+            ("-", Value::Number(value)) => Some(Value::Number(-value)),
+            ("+", Value::Number(value)) => Some(Value::Number(value)),
+            _ => None,
+        },
+        "binary_expression" => {
+            let operator = context.text(node.child_by_field_name("operator")?);
+            combined(operator, fold("left")?, fold("right")?)
+        }
+        "identifier" | "field_access" => named_constant(context, body, node),
+        _ => literal(context, node),
+    }
+}
+
+fn literal(context: &Context, node: Node) -> Option<Value> {
     let text = context.text(node);
-    let fold = |inner: Node| constant(context, body, inner);
     match node.kind() {
         "true" => Some(Value::Bool(true)),
         "false" => Some(Value::Bool(false)),
@@ -78,90 +101,79 @@ fn constant(context: &Context, body: Node, node: Node) -> Option<Value> {
             .ok()
             .map(Value::Number),
         "character_literal" => {
-            let inner = text.trim_matches('\'');
-            (inner.chars().count() == 1)
-                .then(|| Value::Number(f64::from(u32::from(inner.chars().next().unwrap_or_default()))))
+            let mut inner = text.trim_matches('\'').chars();
+            let first = inner.next()?;
+            inner
+                .next()
+                .is_none()
+                .then(|| Value::Number(f64::from(u32::from(first))))
         }
         "string_literal" => context.resolver.constant_string(node).map(Value::Text),
-        "cast_expression" => fold(node.child_by_field_name("value")?),
-        "ternary_expression" => match fold(node.child_by_field_name("condition")?)? {
-            Value::Bool(test) => fold(node.child_by_field_name(if test { "consequence" } else { "alternative" })?),
-            _ => None,
-        },
-        "unary_expression" => match (
-            context.text(node.child(0)?),
-            fold(node.child_by_field_name("operand")?)?,
-        ) {
-            ("!", Value::Bool(value)) => Some(Value::Bool(!value)),
-            ("-", Value::Number(value)) => Some(Value::Number(-value)),
-            ("+", Value::Number(value)) => Some(Value::Number(value)),
-            _ => None,
-        },
-        "binary_expression" => {
-            let operator = context.text(node.child_by_field_name("operator")?);
-            let (left, right) = (
-                fold(node.child_by_field_name("left")?)?,
-                fold(node.child_by_field_name("right")?)?,
-            );
-            match (left, right) {
-                (Value::Bool(a), Value::Bool(b)) => match operator {
-                    "&&" | "&" => Some(Value::Bool(a && b)),
-                    "||" | "|" => Some(Value::Bool(a || b)),
-                    "==" => Some(Value::Bool(a == b)),
-                    "!=" | "^" => Some(Value::Bool(a != b)),
-                    _ => None,
-                },
-                (Value::Number(a), Value::Number(b)) => match operator {
-                    "==" => Some(Value::Bool(a == b)),
-                    "!=" => Some(Value::Bool(a != b)),
-                    "<" => Some(Value::Bool(a < b)),
-                    ">" => Some(Value::Bool(a > b)),
-                    "<=" => Some(Value::Bool(a <= b)),
-                    ">=" => Some(Value::Bool(a >= b)),
-                    "+" => Some(Value::Number(a + b)),
-                    "-" => Some(Value::Number(a - b)),
-                    "*" => Some(Value::Number(a * b)),
-                    _ => None,
-                },
-                (Value::Text(a), Value::Text(b)) => match operator {
-                    "==" => Some(Value::Bool(a == b)),
-                    "!=" => Some(Value::Bool(a != b)),
-                    "+" => Some(Value::Text(a + &b)),
-                    _ => None,
-                },
-                _ => None,
-            }
-        }
-        "identifier" | "field_access" => {
-            if let Some(value) = super::super::folds::fixed(context, Some(node)) {
-                return Some(Value::Bool(value));
-            }
-            if let Some(value) = super::super::folds::number(context, node) {
-                return Some(Value::Number(value as f64));
-            }
-            if let Some(value) = context.resolver.constant_string(node) {
-                return Some(Value::Text(value));
-            }
-            if node.kind() == "identifier" {
-                if let Some(crate::java::types::expr::Binding::Field(_, _, field)) =
-                    context.resolver.binding(node, text)
-                {
-                    return field_value(field);
-                }
-                return local_constant(context, body, node);
-            }
-            let object = node.child_by_field_name("object")?;
-            let crate::java::types::expr::Receiver::Static(owner) = context.resolver.receiver(object)? else {
-                return None;
-            };
-            let (_, field) = context
-                .resolver
-                .index
-                .field(&owner, context.text(node.child_by_field_name("field")?))?;
-            field_value(field)
-        }
         _ => None,
     }
+}
+
+/// What an operator makes of two constants.
+fn combined(operator: &str, left: Value, right: Value) -> Option<Value> {
+    match (left, right) {
+        (Value::Bool(a), Value::Bool(b)) => match operator {
+            "&&" | "&" => Some(a && b),
+            "||" | "|" => Some(a || b),
+            "==" => Some(a == b),
+            "!=" | "^" => Some(a != b),
+            _ => None,
+        }
+        .map(Value::Bool),
+        (Value::Number(a), Value::Number(b)) => match operator {
+            "==" => Some(Value::Bool(a == b)),
+            "!=" => Some(Value::Bool(a != b)),
+            "<" => Some(Value::Bool(a < b)),
+            ">" => Some(Value::Bool(a > b)),
+            "<=" => Some(Value::Bool(a <= b)),
+            ">=" => Some(Value::Bool(a >= b)),
+            "+" => Some(Value::Number(a + b)),
+            "-" => Some(Value::Number(a - b)),
+            "*" => Some(Value::Number(a * b)),
+            _ => None,
+        },
+        (Value::Text(a), Value::Text(b)) => match operator {
+            "==" => Some(Value::Bool(a == b)),
+            "!=" => Some(Value::Bool(a != b)),
+            "+" => Some(Value::Text(a + &b)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// The constant a variable or field holds.
+fn named_constant(context: &Context, body: Node, node: Node) -> Option<Value> {
+    if let Some(value) = super::super::folds::fixed(context, Some(node)) {
+        return Some(Value::Bool(value));
+    }
+    if let Some(value) = super::super::folds::number(context, node) {
+        return Some(Value::Number(value as f64));
+    }
+    if let Some(value) = context.resolver.constant_string(node) {
+        return Some(Value::Text(value));
+    }
+    if node.kind() == "identifier" {
+        if let Some(crate::java::types::expr::Binding::Field(_, _, field)) =
+            context.resolver.binding(node, context.text(node))
+        {
+            return field_value(field);
+        }
+        return local_constant(context, body, node);
+    }
+    let object = node.child_by_field_name("object")?;
+    let crate::java::types::expr::Receiver::Static(owner) = context.resolver.receiver(object)? else {
+        return None;
+    };
+    let (_, field) = context
+        .resolver
+        .index
+        .field(&owner, context.text(node.child_by_field_name("field")?))?;
+    field_value(field)
 }
 
 /// A constant field's number: as written, or as the class file holds it for a whole number.

@@ -174,55 +174,20 @@ fn report(context: &Context, unit: &flow::Unit, at: &judge::Where, label: &str) 
         2
     };
     let checks = flow::checks(context, unit);
-    let mut earlier: Vec<(usize, bool, (String, String))> = Vec::new();
-    walk(unit.body, |node| {
-        let nested = ancestor(node, &["lambda_expression", "class_body"])
-            .is_some_and(|nested| nested.start_byte() > unit.body.start_byte());
-        if !nested && matches!(node.kind(), "cast_expression" | "instanceof_expression") {
-            earlier.extend(key(context, node).map(|key| (node.start_byte(), node.kind() == "cast_expression", key)));
-        }
-    });
+    let checked = checked_values(context, unit.body);
     let mut seen = HashSet::new();
     for (node, fact) in checks {
         let Some(fact) = fact else { continue };
-        let written = match node.kind() {
-            "cast_expression" => node.child_by_field_name("type"),
-            _ => node.child_by_field_name("right").or_else(|| {
-                node.child_by_field_name("pattern")
-                    .and_then(|pattern| pattern.named_child(0))
-            }),
-        };
-        let Some(target) = written
+        let Some(target) = written_type(node)
             .and_then(|written| context.resolver.type_node(written))
             .map(|kind| kind.erased())
+            .filter(|kind| !matches!(kind, Type::Primitive(_)))
         else {
             continue;
         };
-        if matches!(target, Type::Primitive(_)) {
-            continue;
-        }
         let verdict = if node.kind() == "cast_expression" {
-            let key = key(context, node);
-            let before = |cast: bool| {
-                earlier.iter().any(|(start, is_cast, other)| {
-                    *start < node.start_byte() && *is_cast == cast && Some(other) == key.as_ref()
-                })
-            };
-            if before(true) {
-                continue;
-            }
-            let tested =
-                |other: &(String, String)| key.as_ref().is_some_and(|key| key.0 == other.0 && key.1 != other.1);
-            let others = earlier
-                .iter()
-                .filter(|(start, is_cast, other)| *start < node.start_byte() && !*is_cast && tested(other))
-                .count();
-            let checks = judge::Checks {
-                confirmed: before(false),
-                others,
-                protected: protected(context, node, unit.body),
-            };
-            judge::cast(context, &fact, &target, at, &checks)
+            earlier_checks(context, node, unit.body, &checked)
+                .and_then(|checks| judge::cast(context, &fact, &target, at, &checks))
         } else {
             judge::instanceof(context, &fact, &target)
         };
@@ -235,56 +200,101 @@ fn report(context: &Context, unit: &flow::Unit, at: &judge::Where, label: &str) 
             fact.arguments.clone().unwrap_or_default()
         ));
         let wanted = strip(facts::printed(context, &target));
-        let (message, arguments) = match verdict.pattern {
-            judge::ABSTRACT => (
-                format!("Questionable cast from Collection to abstract class {wanted} in {label}"),
-                vec![wanted.clone(), label.to_string()],
-            ),
-            judge::CONCRETE => (
-                format!("Questionable cast from {source} to {wanted} in {label}"),
-                vec![source, wanted, label.to_string()],
-            ),
-            judge::UNCONFIRMED => (
-                format!("Unchecked/unconfirmed cast from {source} to {wanted} in {label}"),
-                vec![source, wanted, label.to_string()],
-            ),
-            judge::RETURNED => (
-                format!("Unchecked/unconfirmed cast from {source} to {wanted} of return value in {label}"),
-                vec![source, wanted, label.to_string()],
-            ),
-            judge::IMPOSSIBLE => (
-                format!("Impossible cast from {source} to {wanted} in {label}"),
-                vec![source, wanted, label.to_string()],
-            ),
-            judge::DOWNCAST => (
-                format!("Impossible downcast from {source} to {wanted} in {label}"),
-                vec![source, wanted, label.to_string()],
-            ),
-            judge::TO_ARRAY => (
-                format!("Impossible downcast of toArray() result to {wanted} in {label}"),
-                vec![wanted, label.to_string()],
-            ),
-            judge::NEVER => (
-                format!("instanceof will always return false in {label}, since a {source} cannot be a {wanted}"),
-                vec![label.to_string(), source, wanted],
-            ),
-            judge::ALWAYS => (
-                format!(
-                    "instanceof will always return true for all non-null values in {label}, since all {source} are instances of {wanted}"
-                ),
-                vec![label.to_string(), source, wanted],
-            ),
-            _ => (
-                format!("A known null value is checked to see if it is an instance of {wanted} in {label}"),
-                vec![wanted, label.to_string()],
-            ),
-        };
+        let (message, arguments) = described(verdict.pattern, source, wanted, label);
         let place = place_of(context, label, node, &fact, verdict.pattern);
         let line = line_before(context, node, node.end_byte());
         if seen.insert((verdict.pattern, line, message.clone(), place.clone())) {
             context.report_listed(verdict.pattern, node, line, message, place, verdict.priority, arguments);
         }
     }
+}
+
+/// The type a cast or an `instanceof` names.
+fn written_type(node: Node) -> Option<Node> {
+    if node.kind() == "cast_expression" {
+        return node.child_by_field_name("type");
+    }
+    node.child_by_field_name("right").or_else(|| {
+        node.child_by_field_name("pattern")
+            .and_then(|pattern| pattern.named_child(0))
+    })
+}
+
+/// A cast or `instanceof` in a body.
+struct Checked {
+    start: usize,
+    cast: bool,
+    /// The checked value and the type.
+    key: (String, String),
+}
+
+fn checked_values(context: &Context, body: Node) -> Vec<Checked> {
+    let mut found = Vec::new();
+    walk(body, |node| {
+        let nested = ancestor(node, &["lambda_expression", "class_body"])
+            .is_some_and(|nested| nested.start_byte() > body.start_byte());
+        if !nested && matches!(node.kind(), "cast_expression" | "instanceof_expression") {
+            found.extend(key(context, node).map(|key| Checked {
+                start: node.start_byte(),
+                cast: node.kind() == "cast_expression",
+                key,
+            }));
+        }
+    });
+    found
+}
+
+/// What the code before a cast checks, or nothing when it already holds the same cast.
+fn earlier_checks(context: &Context, node: Node, body: Node, checked: &[Checked]) -> Option<judge::Checks> {
+    let key = key(context, node);
+    let earlier = || checked.iter().filter(|other| other.start < node.start_byte());
+    let same = |cast: bool| earlier().any(|other| other.cast == cast && Some(&other.key) == key.as_ref());
+    if same(true) {
+        return None;
+    }
+    let others = earlier()
+        .filter(|other| !other.cast)
+        .filter(|other| {
+            key.as_ref()
+                .is_some_and(|key| key.0 == other.key.0 && key.1 != other.key.1)
+        })
+        .count();
+    Some(judge::Checks {
+        confirmed: same(false),
+        others,
+        protected: protected(context, node, body),
+    })
+}
+
+/// The message of a finding and its arguments.
+fn described(pattern: &str, source: String, wanted: String, label: &str) -> (String, Vec<String>) {
+    let label = label.to_string();
+    let message = match pattern {
+        judge::ABSTRACT => format!("Questionable cast from Collection to abstract class {wanted} in {label}"),
+        judge::CONCRETE => format!("Questionable cast from {source} to {wanted} in {label}"),
+        judge::UNCONFIRMED => format!("Unchecked/unconfirmed cast from {source} to {wanted} in {label}"),
+        judge::RETURNED => {
+            format!("Unchecked/unconfirmed cast from {source} to {wanted} of return value in {label}")
+        }
+        judge::IMPOSSIBLE => format!("Impossible cast from {source} to {wanted} in {label}"),
+        judge::DOWNCAST => format!("Impossible downcast from {source} to {wanted} in {label}"),
+        judge::TO_ARRAY => format!("Impossible downcast of toArray() result to {wanted} in {label}"),
+        judge::NEVER => {
+            format!("instanceof will always return false in {label}, since a {source} cannot be a {wanted}")
+        }
+        judge::ALWAYS => format!(
+            "instanceof will always return true for all non-null values in {label}, since all {source} are instances of {wanted}"
+        ),
+        _ => format!("A known null value is checked to see if it is an instance of {wanted} in {label}"),
+    };
+    let arguments = match pattern {
+        judge::CONCRETE | judge::UNCONFIRMED | judge::RETURNED | judge::IMPOSSIBLE | judge::DOWNCAST => {
+            vec![source, wanted, label]
+        }
+        judge::NEVER | judge::ALWAYS => vec![label, source, wanted],
+        _ => vec![wanted, label],
+    };
+    (message, arguments)
 }
 
 /// The SARIF place: the method for tests that always or never hold on a known value; else the called method for a

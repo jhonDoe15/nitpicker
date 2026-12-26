@@ -108,14 +108,7 @@ impl<'a> Code<'_, 'a> {
                 parts.for_each(|part| self.value(part));
                 self.push(Op::Other);
             }
-            "array_initializer" => {
-                self.push(Op::Other);
-                for element in named_children(node) {
-                    self.ops.extend([Op::Other, Op::Other]);
-                    self.value(element);
-                    self.push(Op::Other);
-                }
-            }
+            "array_initializer" => self.elements(node),
             "array_access" => {
                 self.value_of(node.child_by_field_name("array"));
                 self.value_of(node.child_by_field_name("index"));
@@ -132,26 +125,12 @@ impl<'a> Code<'_, 'a> {
                 self.push(Op::Other);
             }
             "binary_expression" if self.short_circuit(node) => {}
-            "ternary_expression" if folds::fixed(self.context, node.child_by_field_name("condition")).is_some() => {
-                let taken = if folds::fixed(self.context, node.child_by_field_name("condition")) == Some(true) {
-                    "consequence"
-                } else {
-                    "alternative"
-                };
-                self.value_of(node.child_by_field_name(taken));
-            }
             "binary_expression" => {
                 self.value_of(node.child_by_field_name("left"));
                 self.value_of(node.child_by_field_name("right"));
                 self.push(Op::Other);
             }
-            "ternary_expression" => {
-                self.value_of(node.child_by_field_name("condition"));
-                self.push(Op::Other);
-                self.value_of(node.child_by_field_name("consequence"));
-                self.push(Op::Goto(AWAY));
-                self.value_of(node.child_by_field_name("alternative"));
-            }
+            "ternary_expression" => self.ternary(node),
             "update_expression" => self.ops.extend([Op::Load, Op::Other]),
             "switch_expression" => self.switch(node),
             "assignment_expression" => self.assign(node),
@@ -162,19 +141,46 @@ impl<'a> Code<'_, 'a> {
                 self.push(Op::Other);
             }
             "method_reference" if self.creates_inner(node) => self.ops.extend([Op::Load, Op::Other]),
-            "method_reference" => {
-                match node.named_child(0) {
-                    Some(object) if matches!(object.kind(), "this" | "super") => self.push(Op::Load),
-                    Some(object)
-                        if object.kind().ends_with("type")
-                            || matches!(resolver.receiver(object), Some(Receiver::Static(_))) => {}
-                    Some(object) => self.value(object),
-                    None => {}
-                }
-                self.push(Op::Other);
-            }
+            "method_reference" => self.reference(node),
             _ => self.push(Op::Kill),
         }
+    }
+
+    fn ternary(&mut self, node: Node<'a>) {
+        let field = |name: &str| node.child_by_field_name(name);
+        match folds::fixed(self.context, field("condition")) {
+            Some(true) => self.value_of(field("consequence")),
+            Some(false) => self.value_of(field("alternative")),
+            None => {
+                self.value_of(field("condition"));
+                self.push(Op::Other);
+                self.value_of(field("consequence"));
+                self.push(Op::Goto(AWAY));
+                self.value_of(field("alternative"));
+            }
+        }
+    }
+
+    fn elements(&mut self, node: Node<'a>) {
+        self.push(Op::Other);
+        for element in named_children(node) {
+            self.ops.extend([Op::Other, Op::Other]);
+            self.value(element);
+            self.push(Op::Other);
+        }
+    }
+
+    /// A method reference that makes no inner object.
+    fn reference(&mut self, node: Node<'a>) {
+        match node.named_child(0) {
+            Some(object) if matches!(object.kind(), "this" | "super") => self.push(Op::Load),
+            Some(object)
+                if object.kind().ends_with("type")
+                    || matches!(self.context.resolver.receiver(object), Some(Receiver::Static(_))) => {}
+            Some(object) => self.value(object),
+            None => {}
+        }
+        self.push(Op::Other);
     }
 
     fn field(&mut self, node: Node<'a>) {

@@ -235,77 +235,27 @@ fn held<'a>(
     names: &[String],
     compared: &HashSet<String>,
 ) -> HashMap<String, Held> {
-    let index = context.resolver.index;
-    let declared = |field: &str| {
-        index
-            .field(name, field)
-            .filter(|(owner, _)| owner.name == name)
-            .map(|(_, found)| found)
-    };
-    let sealed = |field: &str| declared(field).is_some_and(|found| found.is_private || found.flags & flag::FINAL != 0);
-    let value = |field: &str| {
-        declared(field).is_some_and(|found| match &found.kind {
-            Type::Primitive(_) => true,
-            Type::Class(kind, _) => VALUES.contains(&kind.as_str()),
-            _ => false,
-        })
-    };
-    let mut closed = compared.iter().all(|field| sealed(field) && value(field));
-    for member in members.iter().filter(|member| member.kind() == "field_declaration") {
-        for declarator in declarators(*member) {
-            let field = declarator
-                .child_by_field_name("name")
-                .map_or_default(|name| context.text(name));
-            let initial = declarator
-                .child_by_field_name("value")
-                .filter(|_| compared.contains(field));
-            closed &= initial.is_none_or(|initial| literal(unwrap(initial)));
-        }
-    }
-    let own = |node: Node| {
-        super::super::fields::field_key(context, node)
-            .filter(|(holder, _)| holder == name)
-            .map(|(_, field)| field)
-    };
-    let mut writes: HashMap<String, Vec<Held>> = names.iter().map(|field| (field.clone(), Vec::new())).collect();
     let Some(body) = class.child_by_field_name("body") else {
         return HashMap::new();
     };
+    let fields = Fields { context, name, body };
+    let mut closed = compared
+        .iter()
+        .all(|field| fields.is_sealed(field) && fields.holds_value(field))
+        && members
+            .iter()
+            .filter(|member| member.kind() == "field_declaration")
+            .flat_map(|member| declarators(*member))
+            .all(|declarator| fields.is_simple(declarator, compared));
+    let mut writes: HashMap<String, Vec<Held>> = names.iter().map(|field| (field.clone(), Vec::new())).collect();
     walk(body, |node| {
-        let (target, written) = match node.kind() {
-            "assignment_expression" => {
-                let plain = node
-                    .child_by_field_name("operator")
-                    .is_some_and(|operator| operator.kind() == "=");
-                (
-                    node.child_by_field_name("left"),
-                    node.child_by_field_name("right").filter(|_| plain).map(unwrap),
-                )
-            }
-            "update_expression" => (named_children(node).into_iter().next(), None),
-            _ => return,
-        };
-        let Some(target) = target.map(unwrap) else { return };
-        let Some(field) = own(target) else { return };
-        let (member, nested) = enclosing(body, node);
-        let written = written.filter(|_| !nested);
-        let stored =
-            written.is_some_and(|written| member.is_some_and(|member| sole_parameter(context, member, written)));
-        if compared.contains(&field) {
-            closed &= stored || written.is_some_and(literal);
-        } else if let Some(kinds) = writes.get_mut(&field) {
-            let cache = member.is_some_and(|member| {
-                let named = member
-                    .child_by_field_name("name")
-                    .is_some_and(|name| matches!(context.text(name), "hashCode" | "toString"));
-                let bare = member
-                    .child_by_field_name("parameters")
-                    .is_some_and(|list| list.named_child_count() == 0);
-                member.kind() == "method_declaration" && named && bare
-            });
-            kinds.push(if cache {
+        let Some(write) = fields.write(node) else { return };
+        if compared.contains(&write.field) {
+            closed &= write.stores_parameter || write.written.is_some_and(literal);
+        } else if let Some(kinds) = writes.get_mut(&write.field) {
+            kinds.push(if write.member.is_some_and(|member| computes_only(context, member)) {
                 Held::Cache
-            } else if stored && sealed(&field) {
+            } else if write.stores_parameter && fields.is_sealed(&write.field) {
                 Held::State
             } else {
                 Held::Unknown
@@ -325,6 +275,93 @@ fn held<'a>(
             (field, held)
         })
         .collect()
+}
+
+/// Whether a member is `hashCode()` or `toString()`.
+fn computes_only(context: &Context, member: Node) -> bool {
+    member.kind() == "method_declaration"
+        && member
+            .child_by_field_name("name")
+            .is_some_and(|name| matches!(context.text(name), "hashCode" | "toString"))
+        && member
+            .child_by_field_name("parameters")
+            .is_some_and(|list| list.named_child_count() == 0)
+}
+
+/// A write of a field of the class.
+struct Write<'a> {
+    field: String,
+    /// The member that makes it.
+    member: Option<Node<'a>>,
+    /// The value a plain `=` stores outside lambdas and nested classes.
+    written: Option<Node<'a>>,
+    stores_parameter: bool,
+}
+
+/// The fields of one class.
+struct Fields<'c, 'a> {
+    context: &'c Context<'a>,
+    name: &'c str,
+    body: Node<'a>,
+}
+
+impl<'a> Fields<'_, 'a> {
+    fn declared(&self, field: &str) -> Option<&crate::java::types::model::Field> {
+        let (owner, found) = self.context.resolver.index.field(self.name, field)?;
+        (owner.name == self.name).then_some(found)
+    }
+
+    fn is_sealed(&self, field: &str) -> bool {
+        self.declared(field)
+            .is_some_and(|found| found.is_private || found.flags & flag::FINAL != 0)
+    }
+
+    fn holds_value(&self, field: &str) -> bool {
+        self.declared(field).is_some_and(|found| match &found.kind {
+            Type::Primitive(_) => true,
+            Type::Class(kind, _) => VALUES.contains(&kind.as_str()),
+            _ => false,
+        })
+    }
+
+    /// Whether a declared field starts with a literal, if it is compared and starts with a value at all.
+    fn is_simple(&self, declarator: Node, compared: &HashSet<String>) -> bool {
+        let field = declarator
+            .child_by_field_name("name")
+            .map_or_default(|name| self.context.text(name));
+        declarator
+            .child_by_field_name("value")
+            .is_none_or(|initial| !compared.contains(field) || literal(unwrap(initial)))
+    }
+
+    fn write(&self, node: Node<'a>) -> Option<Write<'a>> {
+        let (target, written) = match node.kind() {
+            "assignment_expression" => {
+                let plain = node
+                    .child_by_field_name("operator")
+                    .is_some_and(|operator| operator.kind() == "=");
+                (
+                    node.child_by_field_name("left")?,
+                    node.child_by_field_name("right").filter(|_| plain).map(unwrap),
+                )
+            }
+            "update_expression" => (named_children(node).into_iter().next()?, None),
+            _ => return None,
+        };
+        let (_, field) =
+            super::super::fields::field_key(self.context, unwrap(target)).filter(|(holder, _)| holder == self.name)?;
+        let (member, nested) = enclosing(self.body, node);
+        let written = written.filter(|_| !nested);
+        let stores_parameter = written
+            .zip(member)
+            .is_some_and(|(written, member)| sole_parameter(self.context, member, written));
+        Some(Write {
+            field,
+            member,
+            written,
+            stores_parameter,
+        })
+    }
 }
 
 fn literal(node: Node) -> bool {

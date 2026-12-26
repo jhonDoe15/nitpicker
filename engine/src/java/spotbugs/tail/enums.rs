@@ -285,107 +285,88 @@ impl<'a> Setter<'_, 'a> {
         }
     }
 
-    /// Walks a `switch` statement or expression in bytecode order; returns `(completed_without_jump, yields_parameter)`.
-    fn switch_body(&mut self, node: Node<'a>) -> (bool, bool) {
+    /// Walks a `switch` statement or expression in bytecode order; returns whether it yields the parameter, or nothing
+    /// when it does not complete without a jump.
+    fn switch_body(&mut self, node: Node<'a>) -> Option<bool> {
         let condition = node.child_by_field_name("condition");
         if condition.is_some_and(|c| jumps(self.context, c)) {
-            return (false, false);
+            return None;
         }
         if let Some(c) = condition {
             self.expr_stores(c);
         }
         let selector_holds = condition.is_some_and(|c| self.holds_parameter(c));
         let Some(body) = node.child_by_field_name("body") else {
-            return (true, false);
+            return Some(false);
         };
         let groups: Vec<Node<'a>> = named_children(body)
             .into_iter()
             .filter(|part| matches!(part.kind(), "switch_block_statement_group" | "switch_rule"))
             .collect();
         if self.classic_string_switch(node, &groups) {
-            return (false, false);
+            return None;
         }
         let entry = self.given.clone();
-        let has_default = groups
-            .iter()
-            .flat_map(|group| children(*group))
-            .filter(|part| part.kind() == "switch_label")
-            .any(|label| {
-                children(label)
-                    .into_iter()
-                    .any(|part| !part.is_named() && self.context.text(part) == "default")
-            });
         let mut yielded = false;
         for (idx, group) in groups.iter().enumerate() {
-            let is_last = idx + 1 == groups.len();
             if idx > 0 {
                 self.merge_given(&entry);
             }
             if !self.label_guard_or_pattern(*group, selector_holds) {
-                return (false, false);
+                return None;
             }
-            match group.kind() {
-                "switch_rule" => {
-                    if let Some(branch) = named_children(*group)
-                        .into_iter()
-                        .find(|part| part.kind() != "switch_label" && !part.kind().ends_with("comment"))
-                    {
-                        match branch.kind() {
-                            "block" => {
-                                let (ok, y) = self.block_in_switch(branch, is_last);
-                                if !ok {
-                                    return (false, false);
-                                }
-                                yielded = y;
-                            }
-                            "expression_statement" => {
-                                if !self.statement(branch) {
-                                    return (false, false);
-                                }
-                                yielded = named_children(branch)
-                                    .into_iter()
-                                    .find(|part| !part.kind().ends_with("comment"))
-                                    .is_some_and(|expr| self.holds_parameter(expr));
-                            }
-                            "throw_statement" | "switch_expression" | "switch_statement" => {
-                                if !self.statement(branch) {
-                                    return (false, false);
-                                }
-                            }
-                            _ => {
-                                if jumps(self.context, branch) {
-                                    return (false, false);
-                                }
-                                self.expr_stores(branch);
-                                yielded = self.holds_parameter(branch);
-                            }
-                        }
-                    }
-                    if !is_last {
-                        return (false, false);
-                    }
-                }
-                "switch_block_statement_group" => {
-                    let stmts: Vec<Node<'a>> = named_children(*group)
-                        .into_iter()
-                        .filter(|part| part.kind() != "switch_label" && !part.kind().ends_with("comment"))
-                        .collect();
-                    let (ok, y) = self.stmts_in_switch(&stmts, is_last);
-                    if !ok {
-                        return (false, false);
-                    }
-                    yielded = y;
-                }
-                _ => {}
-            }
+            yielded = self.case(*group, idx + 1 == groups.len(), yielded)?;
         }
-        if !has_default && !groups.is_empty() {
+        if !groups.is_empty() && !groups.iter().any(|group| self.is_default(*group)) {
             self.merge_given(&entry);
         }
-        (true, yielded)
+        Some(yielded)
     }
 
-    fn block_in_switch(&mut self, block: Node<'a>, trailing_ok: bool) -> (bool, bool) {
+    fn is_default(&self, group: Node<'a>) -> bool {
+        children(group)
+            .into_iter()
+            .filter(|part| part.kind() == "switch_label")
+            .flat_map(children)
+            .any(|part| !part.is_named() && self.context.text(part) == "default")
+    }
+
+    /// One case; `yielded` is what the `switch` yields so far.
+    fn case(&mut self, group: Node<'a>, is_last: bool, yielded: bool) -> Option<bool> {
+        let parts: Vec<Node<'a>> = named_children(group)
+            .into_iter()
+            .filter(|part| part.kind() != "switch_label" && !part.kind().ends_with("comment"))
+            .collect();
+        if group.kind() == "switch_block_statement_group" {
+            return self.stmts_in_switch(&parts, is_last);
+        }
+        let yielded = match parts.first() {
+            Some(branch) => self.arrow_branch(*branch, is_last, yielded)?,
+            None => yielded,
+        };
+        is_last.then_some(yielded)
+    }
+
+    /// What stands after the `->` of a case.
+    fn arrow_branch(&mut self, branch: Node<'a>, is_last: bool, yielded: bool) -> Option<bool> {
+        match branch.kind() {
+            "block" => self.block_in_switch(branch, is_last),
+            "expression_statement" => self.statement(branch).then(|| {
+                named_children(branch)
+                    .into_iter()
+                    .find(|part| !part.kind().ends_with("comment"))
+                    .is_some_and(|expr| self.holds_parameter(expr))
+            }),
+            "throw_statement" | "switch_expression" | "switch_statement" => self.statement(branch).then_some(yielded),
+            _ if jumps(self.context, branch) => None,
+            _ => {
+                self.expr_stores(branch);
+                Some(self.holds_parameter(branch))
+            }
+        }
+    }
+
+    fn block_in_switch(&mut self, block: Node<'a>, trailing_ok: bool) -> Option<bool> {
         let stmts: Vec<Node<'a>> = named_children(block)
             .into_iter()
             .filter(|part| !part.kind().ends_with("comment"))
@@ -393,74 +374,48 @@ impl<'a> Setter<'_, 'a> {
         self.stmts_in_switch(&stmts, trailing_ok)
     }
 
-    fn stmts_in_switch(&mut self, stmts: &[Node<'a>], trailing_ok: bool) -> (bool, bool) {
+    fn stmts_in_switch(&mut self, stmts: &[Node<'a>], trailing_ok: bool) -> Option<bool> {
         let mut yielded = false;
         for (idx, &stmt) in stmts.iter().enumerate() {
             let at_end = trailing_ok && idx + 1 == stmts.len();
             match stmt.kind() {
-                "break_statement" => {
-                    return (at_end && named_children(stmt).is_empty(), false);
-                }
-                "yield_statement" => {
-                    let val = named_children(stmt)
-                        .into_iter()
-                        .find(|part| !part.kind().ends_with("comment"));
-                    if val.is_some_and(|v| jumps(self.context, v)) {
-                        return (false, false);
-                    }
-                    if let Some(v) = val {
-                        self.expr_stores(v);
-                    }
-                    yielded = val.is_some_and(|v| self.holds_parameter(v));
-                    return (at_end, yielded);
-                }
-                "block" if at_end => {
-                    let (ok, y) = self.block_in_switch(stmt, true);
-                    if !ok {
-                        return (false, false);
-                    }
-                    yielded = y;
-                }
+                "break_statement" => return (at_end && named_children(stmt).is_empty()).then_some(false),
+                "yield_statement" => return self.yielded_value(stmt).filter(|_| at_end),
+                "block" if at_end => yielded = self.block_in_switch(stmt, true)?,
                 "labeled_statement" if at_end => {
                     let inner: Vec<Node<'a>> = named_children(stmt)
                         .into_iter()
                         .filter(|part| part.kind() != "identifier" && !part.kind().ends_with("comment"))
                         .collect();
-                    let (ok, y) = self.stmts_in_switch(&inner, true);
-                    if !ok {
-                        return (false, false);
-                    }
-                    yielded = y;
+                    yielded = self.stmts_in_switch(&inner, true)?;
                 }
-                "if_statement" if at_end => match self.fixed(stmt.child_by_field_name("condition")) {
-                    Some(true) => {
-                        if let Some(taken) = stmt.child_by_field_name("consequence") {
-                            let (ok, y) = self.stmts_in_switch(&[taken], true);
-                            if !ok {
-                                return (false, false);
-                            }
-                            yielded = y;
-                        }
-                    }
-                    Some(false) => {
-                        if let Some(taken) = stmt.child_by_field_name("alternative") {
-                            let (ok, y) = self.stmts_in_switch(&[taken], true);
-                            if !ok {
-                                return (false, false);
-                            }
-                            yielded = y;
-                        }
-                    }
-                    None => return (false, false),
-                },
-                _ => {
-                    if !self.statement(stmt) {
-                        return (false, false);
+                "if_statement" if at_end => {
+                    let holds = self.fixed(stmt.child_by_field_name("condition"))?;
+                    let taken = if holds { "consequence" } else { "alternative" };
+                    if let Some(taken) = stmt.child_by_field_name(taken) {
+                        yielded = self.stmts_in_switch(&[taken], true)?;
                     }
                 }
+                _ if self.statement(stmt) => {}
+                _ => return None,
             }
         }
-        (true, yielded)
+        Some(yielded)
+    }
+
+    /// Whether a `yield` hands on the parameter, or nothing when its value has a jump.
+    fn yielded_value(&mut self, statement: Node<'a>) -> Option<bool> {
+        let Some(value) = named_children(statement)
+            .into_iter()
+            .find(|part| !part.kind().ends_with("comment"))
+        else {
+            return Some(false);
+        };
+        if jumps(self.context, value) {
+            return None;
+        }
+        self.expr_stores(value);
+        Some(self.holds_parameter(value))
     }
 
     /// Goes through the statements in order; false once javac would have written a jump.
@@ -487,7 +442,7 @@ impl<'a> Setter<'_, 'a> {
                 .into_iter()
                 .filter(|part| part.kind() != "identifier")
                 .all(|part| self.statement(part)),
-            "switch_expression" | "switch_statement" => self.switch_body(statement).0,
+            "switch_expression" | "switch_statement" => self.switch_body(statement).is_some(),
             "if_statement" => match self.fixed(statement.child_by_field_name("condition")) {
                 Some(true) => statement
                     .child_by_field_name("consequence")
@@ -537,10 +492,9 @@ impl<'a> Setter<'_, 'a> {
                     };
                     let holds = match declarator.child_by_field_name("value").map(unwrap) {
                         Some(v) if v.kind() == "switch_expression" => {
-                            let (ok, yielded) = self.switch_body(v);
-                            if !ok {
+                            let Some(yielded) = self.switch_body(v) else {
                                 return false;
-                            }
+                            };
                             yielded
                         }
                         Some(v) => {
@@ -568,10 +522,9 @@ impl<'a> Setter<'_, 'a> {
                     if jumps(self.context, left) {
                         return false;
                     }
-                    let (ok, yielded) = self.switch_body(unwrap(right));
-                    if !ok {
+                    let Some(yielded) = self.switch_body(unwrap(right)) else {
                         return false;
-                    }
+                    };
                     self.store_with(assign, yielded);
                     return true;
                 }

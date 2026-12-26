@@ -342,74 +342,67 @@ impl<'c, 'a> Shared<'c, 'a> {
         } else {
             !0
         };
-        let Some(declaration) = self.declaration(*class, &call.method) else {
-            return 0;
-        };
-        if let Some(known) = self.summaries.borrow().get(&declaration.id()) {
-            return *known & varargs;
+        self.declaration(*class, &call.method)
+            .map_or(0, |declaration| self.summed_up(call, *class, declaration) & varargs)
+    }
+
+    /// What a method of the run dereferences. While a method is being worked out, a call back into it counts as
+    /// dereferencing nothing. What was worked out with such an answer inside is kept only for the outermost method:
+    /// the others are asked again later.
+    fn summed_up(&self, call: &Call, class: Node<'a>, declaration: Node<'a>) -> u64 {
+        let id = declaration.id();
+        if let Some(known) = self.summaries.borrow().get(&id) {
+            return *known;
         }
-        let final_class = self
-            .context
-            .resolver
-            .index
-            .get(&call.declaring)
-            .is_some_and(|info| info.flags & flag::FINAL != 0);
-        let fixed = call.method.is_static
-            || call.method.is_private
-            || call.method.name == "<init>"
-            || call.method.flags & flag::FINAL != 0
-            || final_class;
-        // While a method is being worked out, a call back into it counts as dereferencing nothing. What was worked
-        // out with such an answer inside is kept only for the outermost method: the others are asked again later.
-        let (deep, again) = (
-            self.running.borrow().len(),
-            self.running.borrow().contains(&declaration.id()),
-        );
-        if let Some(known) = self.passing.borrow().get(&declaration.id()) {
+        let (deep, again) = (self.running.borrow().len(), self.running.borrow().contains(&id));
+        if let Some(known) = self.passing.borrow().get(&id) {
             self.cut.set(true);
-            return *known & varargs;
+            return *known;
         }
         if again || deep >= DEEPEST {
             self.cut.set(true);
             return 0;
         }
-        self.running.borrow_mut().push(declaration.id());
+        self.running.borrow_mut().push(id);
         self.built.set(self.built.get() + 1);
         let before = self.cut.replace(false);
-        let mut bits = 0;
-        if let Some(body) = declaration
+        let bits = declaration
             .child_by_field_name("body")
-            .filter(|_| fixed || !self.overridden(call))
-        {
-            let unit = Unit::build(
-                self,
-                &call.declaring,
-                body,
-                Self::parameters(*class, declaration),
-                Mode::Dereferences,
-            );
-            let (entry, _) = super::must::run(&unit);
-            for (position, path) in unit.parameters.iter().enumerate().take(64) {
-                if super::must::has(&entry[0], *path) {
-                    bits |= 1 << position;
-                }
-            }
-        }
+            .filter(|_| self.is_fixed(call) || !self.overridden(call))
+            .map_or(0, |body| {
+                let parameters = Self::parameters(class, declaration);
+                let unit = Unit::build(self, &call.declaring, body, parameters, Mode::Dereferences);
+                dereferenced_parameters(&unit)
+            });
         self.running.borrow_mut().pop();
         let cut = self.cut.get();
         if !cut {
             self.settled.borrow_mut().push((call.clone(), bits));
         }
         if !cut || deep == 0 {
-            self.summaries.borrow_mut().insert(declaration.id(), bits);
+            self.summaries.borrow_mut().insert(id, bits);
         } else {
-            self.passing.borrow_mut().insert(declaration.id(), bits);
+            self.passing.borrow_mut().insert(id, bits);
         }
         if deep == 0 && self.built.get() < MOST {
             self.passing.borrow_mut().clear();
         }
         self.cut.set(before || (cut && deep > 0));
-        bits & varargs
+        bits
+    }
+
+    /// Whether a call always runs the method it names.
+    fn is_fixed(&self, call: &Call) -> bool {
+        call.method.is_static
+            || call.method.is_private
+            || call.method.name == "<init>"
+            || call.method.flags & flag::FINAL != 0
+            || self
+                .context
+                .resolver
+                .index
+                .get(&call.declaring)
+                .is_some_and(|info| info.flags & flag::FINAL != 0)
     }
 }
 
@@ -502,6 +495,14 @@ impl<'c, 'a> Unit<'c, 'a> {
             locks,
             catching: false,
         };
+        unit.note_parameters(parameters);
+        unit.returns_nonnull = mode == Mode::Report && returns_nonnull(context, class, body);
+        unit.work_out(shared);
+        unit.link_paths();
+        unit
+    }
+
+    fn note_parameters(&mut self, parameters: Option<Node<'a>>) {
         for parameter in parameters.map_or_default(children) {
             let name = parameter.child_by_field_name("name").or_else(|| {
                 children(parameter)
@@ -510,55 +511,68 @@ impl<'c, 'a> Unit<'c, 'a> {
                     .and_then(|part| part.child_by_field_name("name"))
             });
             if let Some(name) = name.filter(|_| matches!(parameter.kind(), "formal_parameter" | "spread_parameter")) {
-                let path = unit.finder.local(context.text(name));
-                unit.parameters.push(path);
+                let path = self.finder.local(self.finder.context.text(name));
+                self.parameters.push(path);
             }
         }
-        unit.returns_nonnull = mode == Mode::Report && returns_nonnull(context, class, body);
+    }
+
+    /// Works out what each step does and each test tells.
+    fn work_out(&mut self, shared: &Shared<'c, 'a>) {
+        let mode = self.mode;
         let mut called = Vec::new();
         let mut waiting = Vec::new();
-        for block in 0..unit.cfg.blocks.len() {
-            let steps = unit.cfg.blocks[block].steps.clone();
+        for block in 0..self.cfg.blocks.len() {
+            let steps = self.cfg.blocks[block].steps.clone();
             let mut found = Vec::new();
             for (position, step) in steps.into_iter().enumerate() {
                 let noted = waiting.len();
-                found.push(unit.step(shared, step, &mut called, &mut waiting));
+                found.push(self.step(shared, step, &mut called, &mut waiting));
                 for handed in &mut waiting[noted..] {
                     (handed.block, handed.position) = (block, position);
                 }
             }
-            unit.effects.push(found);
-            let test = match &unit.cfg.blocks[block].exit {
-                Exit::Branch(test, holds, fails) if !unit.materialized(*holds, *fails) || !unit.locks => Some(*test),
+            self.effects.push(found);
+            let test = match &self.cfg.blocks[block].exit {
+                Exit::Branch(test, holds, fails) if !self.materialized(*holds, *fails) || !self.locks => Some(*test),
                 _ => None,
             };
-            let test = test.and_then(|test| unit.test(test));
-            unit.tests.push(test);
+            let test = test.and_then(|test| self.test(test));
+            self.tests.push(test);
         }
-        unit.settle(shared, mode, waiting);
+        self.settle(shared, mode, waiting);
         if matches!(mode, Mode::Returns | Mode::Report) {
-            let reaching = unit.reaching(mode);
-            let called = called.into_iter().filter(|(step, _)| reaching.contains(step));
-            let named = |call: &Call| {
-                crate::java::spotbugs::idioms::called(
-                    shared.context,
-                    &call.declaring,
-                    &call.method.name,
-                    &call.method.parameters,
-                )
-            };
-            let never: Vec<_> = called.filter(|(_, call)| shared.never_null(call)).collect();
-            if mode == Mode::Report {
-                for (step, call) in &never {
-                    let label = unit.producer_label(shared, call);
-                    unit.producers.insert(*step, label);
-                }
-            }
-            unit.nonnull_calls = never.into_iter().map(|(step, call)| (step, named(&call))).collect();
+            self.note_nonnull_calls(shared, called);
         }
-        let paths = &unit.finder.all;
-        unit.of_this = (0..paths.len()).filter(|path| paths[*path].of_this).collect();
-        unit.dependents = paths
+    }
+
+    /// Notes the calls that never return null, among those whose result matters.
+    fn note_nonnull_calls(&mut self, shared: &Shared<'c, 'a>, called: Vec<(usize, Call)>) {
+        let reaching = self.reaching(self.mode);
+        let never: Vec<_> = called
+            .into_iter()
+            .filter(|(step, call)| reaching.contains(step) && shared.never_null(call))
+            .collect();
+        for (step, call) in never {
+            if self.mode == Mode::Report {
+                let label = self.producer_label(shared, &call);
+                self.producers.insert(step, label);
+            }
+            let named = crate::java::spotbugs::idioms::called(
+                shared.context,
+                &call.declaring,
+                &call.method.name,
+                &call.method.parameters,
+            );
+            self.nonnull_calls.insert(step, named);
+        }
+    }
+
+    /// Notes which paths belong to `this` and which start with another path.
+    fn link_paths(&mut self) {
+        let paths = &self.finder.all;
+        self.of_this = (0..paths.len()).filter(|path| paths[*path].of_this).collect();
+        self.dependents = paths
             .iter()
             .map(|path| {
                 let start = format!("{}.", path.key);
@@ -567,7 +581,6 @@ impl<'c, 'a> Unit<'c, 'a> {
                     .collect()
             })
             .collect();
-        unit
     }
 
     fn text(&self, node: Node) -> &'c str {
@@ -989,26 +1002,11 @@ impl<'c, 'a> Unit<'c, 'a> {
     /// The calls whose result can reach what matters: for reporting, a test for null; for what a body returns,
     /// a `return`. Only for these is it worked out whether the callee never returns null.
     fn reaching(&mut self, mode: Mode) -> HashSet<usize> {
-        let mut heads = Vec::new();
-        if mode == Mode::Returns {
-            let mut pending = vec![self.body];
-            while let Some(node) = pending.pop() {
-                for part in children(node) {
-                    match part.kind() {
-                        "lambda_expression" | "class_body" => {}
-                        "return_statement" => {
-                            let value = children(part)
-                                .into_iter()
-                                .find(|inner| inner.is_named() && !inner.kind().ends_with("comment"));
-                            if let Some(value) = value {
-                                Self::heads(value, &mut heads);
-                            }
-                        }
-                        _ => pending.push(part),
-                    }
-                }
-            }
-        }
+        let heads = if mode == Mode::Returns {
+            self.returned()
+        } else {
+            Vec::new()
+        };
         let mut wanted: HashSet<usize> = heads.iter().filter_map(|head| self.finder.of(*head)).collect();
         wanted.extend(
             self.tests
@@ -1017,23 +1015,13 @@ impl<'c, 'a> Unit<'c, 'a> {
                 .filter(|test| test.null_holds.is_some())
                 .map(|test| test.path),
         );
-        let mut reaching: HashSet<usize> = heads
-            .iter()
-            .filter(|head| head.kind() == "method_invocation")
-            .map(Node::id)
-            .collect();
-        crate::engine::source::walk(self.body, |node| {
-            let sides =
-                [node.child_by_field_name("left"), node.child_by_field_name("right")].map(|side| side.map(strip));
-            if let ("binary_expression", [Some(left), Some(right)]) = (node.kind(), sides) {
-                let call = if left.kind() == "null_literal" { right } else { left };
-                if (left.kind() == "null_literal") != (right.kind() == "null_literal")
-                    && call.kind() == "method_invocation"
-                {
-                    reaching.insert(call.id());
-                }
-            }
-        });
+        let mut reaching = compared_calls(self.body);
+        reaching.extend(
+            heads
+                .iter()
+                .filter(|head| head.kind() == "method_invocation")
+                .map(Node::id),
+        );
         let mut grown = true;
         while grown {
             grown = false;
@@ -1060,6 +1048,29 @@ impl<'c, 'a> Unit<'c, 'a> {
             }
         }
         reaching
+    }
+
+    /// The heads of the values the body returns.
+    fn returned(&self) -> Vec<Node<'a>> {
+        let mut heads = Vec::new();
+        let mut pending = vec![self.body];
+        while let Some(node) = pending.pop() {
+            for part in children(node) {
+                match part.kind() {
+                    "lambda_expression" | "class_body" => {}
+                    "return_statement" => {
+                        let value = children(part)
+                            .into_iter()
+                            .find(|inner| inner.is_named() && !inner.kind().ends_with("comment"));
+                        if let Some(value) = value {
+                            Self::heads(value, &mut heads);
+                        }
+                    }
+                    _ => pending.push(part),
+                }
+            }
+        }
+        heads
     }
 
     fn step(
@@ -1495,4 +1506,31 @@ fn returns_nonnull(context: &Context, class: &str, body: Node) -> bool {
                 .find(|method| method.name == name && method.parameters == parameters)
         })
         .is_some_and(|method| marks::nonnull_result(index, class, method))
+}
+
+/// The calls whose result the body compares with `null`.
+fn compared_calls(body: Node) -> HashSet<usize> {
+    let mut found = HashSet::new();
+    crate::engine::source::walk(body, |node| {
+        let sides = [node.child_by_field_name("left"), node.child_by_field_name("right")].map(|side| side.map(strip));
+        if let ("binary_expression", [Some(left), Some(right)]) = (node.kind(), sides) {
+            let call = if left.kind() == "null_literal" { right } else { left };
+            if (left.kind() == "null_literal") != (right.kind() == "null_literal") && call.kind() == "method_invocation"
+            {
+                found.insert(call.id());
+            }
+        }
+    });
+    found
+}
+
+/// The parameters of a method that a body dereferences, a bit for each.
+fn dereferenced_parameters(unit: &Unit) -> u64 {
+    let (entry, _) = super::must::run(unit);
+    unit.parameters
+        .iter()
+        .enumerate()
+        .take(64)
+        .filter(|(_, path)| super::must::has(&entry[0], **path))
+        .fold(0, |bits, (position, _)| bits | 1 << position)
 }

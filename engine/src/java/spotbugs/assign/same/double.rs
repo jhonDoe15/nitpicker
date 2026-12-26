@@ -293,34 +293,7 @@ fn pairs<'a>(
         .collect();
     let mut out = Vec::new();
     for put in walk.puts.iter().filter(|put| instance(context, &put.field)) {
-        let inner = put.at.child_by_field_name("right").map(unwrap);
-        let mut chained = false;
-        if let Some(inner) = inner {
-            crate::engine::source::walk(inner, |part| {
-                chained |= puts.get(&part.id()).is_some_and(|other| {
-                    other.at.kind() == "assignment_expression"
-                        && other.field == put.field
-                        && other.receiver == put.receiver
-                });
-            });
-        }
-        let bumped = inner
-            .filter(|inner| inner.kind() == "update_expression")
-            .and_then(|inner| inner.named_child(0))
-            .is_some_and(|target| {
-                let key = super::super::super::fields::field_key(context, target);
-                let object = |node: Node| {
-                    node.child_by_field_name("object")
-                        .map_or_default(|object| context.text(object).to_string())
-                };
-                key.as_ref() == Some(&put.field)
-                    && object(unwrap(target))
-                        == put
-                            .at
-                            .child_by_field_name("left")
-                            .map_or_default(|left| object(unwrap(left)))
-            });
-        if chained || bumped {
+        if is_chained(put, &puts) || is_bumped(context, put) {
             out.push((put.at, false, put.field.clone(), put.qualifying.clone()));
         }
     }
@@ -332,58 +305,90 @@ fn pairs<'a>(
     {
         let mut parts = Vec::new();
         steps(block, initializers, &mut parts);
-        let statement = |step: &Step<'a>| {
-            if let Step::Statement(node) = step {
-                Some(*node)
-            } else {
-                None
-            }
-        };
         for (at, step) in parts.iter().enumerate() {
-            let Some((first, local)) = statement(step).and_then(|node| first_store(context, node, &puts)) else {
-                continue;
-            };
-            let mut between = Vec::new();
-            for later in &parts[at + 1..] {
-                let (node, after) = match later {
-                    Step::Statement(node) => (*node, None),
-                    Step::Value(node, after) => (*node, Some(*after)),
-                    Step::Jump => break,
-                };
-                if let Some(second) =
-                    store(node, &puts).filter(|second| second.field == first.field && second.receiver == first.receiver)
-                {
-                    let value = second.at.child_by_field_name("right");
-                    let clean =
-                        value.is_some_and(|value| !interrupts(context, value) && !reads(context, value, &first.field));
-                    let lines = super::line(context, second.at).checked_sub(stored_line(context, first.at));
-                    if clean
-                        && lines.is_some_and(|lines| lines <= 1)
-                        && super::super::super::catches::store_gap(context, local, &between, second.at) <= WINDOW
-                    {
-                        let values = (stored_value(first.at), value);
-                        let same = matches!(
-                            values,
-                            (Some(one), Some(two))
-                                if item(context, one, &first.value) == item(context, two, &second.value)
-                        );
-                        out.push((second.at, same, second.field.clone(), second.qualifying.clone()));
-                    }
-                    break;
-                }
-                let passes = if after.is_some() {
-                    !interrupts(context, node)
-                } else {
-                    plain(context, node)
-                };
-                if !passes || reads(context, node, &first.field) {
-                    break;
-                }
-                between.push((node, after));
+            let Step::Statement(node) = step else { continue };
+            if let Some(first) = first_store(context, *node, &puts)
+                && let Some((second, same)) = second_store(context, first, &parts[at + 1..], &puts)
+            {
+                out.push((second.at, same, second.field.clone(), second.qualifying.clone()));
             }
         }
     }
     out
+}
+
+/// Whether the stored value stores into the same field, `f = f = v`.
+fn is_chained(put: &Put, puts: &HashMap<usize, &Put>) -> bool {
+    let mut chained = false;
+    if let Some(inner) = put.at.child_by_field_name("right").map(unwrap) {
+        crate::engine::source::walk(inner, |part| {
+            chained |= puts.get(&part.id()).is_some_and(|other| {
+                other.at.kind() == "assignment_expression" && other.field == put.field && other.receiver == put.receiver
+            });
+        });
+    }
+    chained
+}
+
+/// Whether the stored value counts the same field up or down, `f = f++`.
+fn is_bumped(context: &Context, put: &Put) -> bool {
+    let object = |node: Node| {
+        unwrap(node)
+            .child_by_field_name("object")
+            .map_or_default(|object| context.text(object).to_string())
+    };
+    put.at
+        .child_by_field_name("right")
+        .map(unwrap)
+        .filter(|inner| inner.kind() == "update_expression")
+        .and_then(|inner| inner.named_child(0))
+        .is_some_and(|target| {
+            super::super::super::fields::field_key(context, target).as_ref() == Some(&put.field)
+                && object(target) == put.at.child_by_field_name("left").map_or_default(object)
+        })
+}
+
+/// The next store into the field of `first`, with whether it stores the same value, when nothing in between keeps
+/// SpotBugs from seeing the two as one double assignment.
+fn second_store<'p, 'a>(
+    context: &Context<'a>,
+    (first, local): (&Put<'a>, Option<Node<'a>>),
+    later: &[Step<'a>],
+    puts: &'p HashMap<usize, &'p Put<'a>>,
+) -> Option<(&'p Put<'a>, bool)> {
+    let mut between = Vec::new();
+    for later in later {
+        let (node, after) = match later {
+            Step::Statement(node) => (*node, None),
+            Step::Value(node, after) => (*node, Some(*after)),
+            Step::Jump => return None,
+        };
+        if let Some(second) =
+            store(node, puts).filter(|second| second.field == first.field && second.receiver == first.receiver)
+        {
+            let value = second
+                .at
+                .child_by_field_name("right")
+                .filter(|value| !interrupts(context, *value) && !reads(context, *value, &first.field))?;
+            let lines = super::line(context, second.at).checked_sub(stored_line(context, first.at))?;
+            if lines > 1 || super::super::super::catches::store_gap(context, local, &between, second.at) > WINDOW {
+                return None;
+            }
+            let same = stored_value(first.at)
+                .is_some_and(|one| item(context, one, &first.value) == item(context, value, &second.value));
+            return Some((second, same));
+        }
+        let passes = if after.is_some() {
+            !interrupts(context, node)
+        } else {
+            plain(context, node)
+        };
+        if !passes || reads(context, node, &first.field) {
+            return None;
+        }
+        between.push((node, after));
+    }
+    None
 }
 
 pub fn check<'a>(

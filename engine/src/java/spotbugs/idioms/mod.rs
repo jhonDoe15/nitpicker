@@ -48,90 +48,86 @@ pub fn compiled<'a>(context: &Context<'a>, own: &str, class: Node<'a>) -> Vec<Co
     };
     let interface = matches!(class.kind(), "interface_declaration" | "annotation_type_declaration");
     let members = place::members(body);
-    let mut lambdas = Vec::new();
-    let collect = |parts: &[Node<'a>], lambdas: &mut Vec<Node<'a>>| {
-        let mut nodes = Vec::new();
-        for part in parts {
-            own_nodes(*part, &mut nodes, lambdas);
-        }
-        nodes
+    let initializers = |fixed: bool| -> Vec<Node<'a>> {
+        members
+            .iter()
+            .copied()
+            .filter(|member| initializes(*member, interface, fixed))
+            .collect()
     };
-    let instance: Vec<Node> = members
-        .iter()
-        .copied()
-        .filter(|member| initializes(*member, interface, false))
-        .collect();
-    let statics: Vec<Node> = members
-        .iter()
-        .copied()
-        .filter(|member| initializes(*member, interface, true))
-        .collect();
-    let mut out = Vec::new();
-    let mut constructors = 0;
+    let instance = initializers(false);
+    let mut gathered = Gathered::default();
     for member in &members {
-        let label = match member.kind() {
-            "method_declaration" => member_label(context, own, class, *member),
-            "constructor_declaration" | "compact_constructor_declaration" => {
-                constructors += 1;
-                member_label(context, own, class, *member)
+        let constructor = member.kind().ends_with("constructor_declaration");
+        if constructor || member.kind() == "method_declaration" {
+            let mut parts = Vec::new();
+            if constructor && !delegates(*member) {
+                parts.extend(instance.iter().copied());
             }
-            _ => continue,
-        };
-        let mut parts = Vec::new();
-        if member.kind().ends_with("constructor_declaration") && !delegates(*member) {
-            parts.extend(instance.iter().copied());
-        }
-        let mut nodes = collect(&parts, &mut lambdas);
-        own_nodes(*member, &mut nodes, &mut lambdas);
-        if let Some(label) = label {
-            out.push(Compiled {
-                label,
-                member: *member,
-                nodes,
-                lambda: false,
-            });
+            parts.push(*member);
+            gathered.add(member_label(context, own, class, *member), *member, &parts);
         }
     }
-    if constructors == 0 && !interface && !instance.is_empty() {
+    let constructs = members
+        .iter()
+        .any(|member| member.kind().ends_with("constructor_declaration"));
+    if !constructs && !interface && !instance.is_empty() {
         let label = if matches!(class.kind(), "object_creation_expression" | "enum_constant") {
             Some(names::anonymous(context, own, class))
         } else {
             member_label(context, own, class, class)
         };
-        let nodes = collect(&instance, &mut lambdas);
+        gathered.add(label, class, &instance);
+    }
+    let statics = initializers(true);
+    if !statics.is_empty() {
+        let binary = names::binary(context, own);
+        let simple = binary.rsplit(['.', '$']).next().unwrap_or(&binary);
+        let label = format!("{binary}.<static initializer for {simple}>()");
+        gathered.add(Some(label), class, &statics);
+    }
+    gathered.add_lambdas(context);
+    gathered.methods
+}
+
+#[derive(Default)]
+struct Gathered<'a> {
+    methods: Vec<Compiled<'a>>,
+    /// The lambdas met so far, whose code goes into methods of its own.
+    lambdas: Vec<Node<'a>>,
+}
+
+impl<'a> Gathered<'a> {
+    /// Adds the method made of these parts, when it has a label.
+    fn add(&mut self, label: Option<String>, member: Node<'a>, parts: &[Node<'a>]) {
+        let mut nodes = Vec::new();
+        for part in parts {
+            own_nodes(*part, &mut nodes, &mut self.lambdas);
+        }
         if let Some(label) = label {
-            out.push(Compiled {
+            self.methods.push(Compiled {
                 label,
-                member: class,
+                member,
                 nodes,
                 lambda: false,
             });
         }
     }
-    if !statics.is_empty() {
-        let binary = names::binary(context, own);
-        let simple = binary.rsplit(['.', '$']).next().unwrap_or(&binary).to_string();
-        let nodes = collect(&statics, &mut lambdas);
-        out.push(Compiled {
-            label: format!("{binary}.<static initializer for {simple}>()"),
-            member: class,
-            nodes,
-            lambda: false,
-        });
-    }
-    while let Some(lambda) = lambdas.pop() {
-        let mut nodes = Vec::new();
-        own_nodes(lambda, &mut nodes, &mut lambdas);
-        if let Some(label) = names::lambda(context, lambda) {
-            out.push(Compiled {
-                label,
-                member: lambda,
-                nodes,
-                lambda: true,
-            });
+
+    fn add_lambdas(&mut self, context: &Context) {
+        while let Some(lambda) = self.lambdas.pop() {
+            let mut nodes = Vec::new();
+            own_nodes(lambda, &mut nodes, &mut self.lambdas);
+            if let Some(label) = names::lambda(context, lambda) {
+                self.methods.push(Compiled {
+                    label,
+                    member: lambda,
+                    nodes,
+                    lambda: true,
+                });
+            }
         }
     }
-    out
 }
 
 /// A method as SpotBugs prints one it calls: the class without the package when it is `java.lang`, then the

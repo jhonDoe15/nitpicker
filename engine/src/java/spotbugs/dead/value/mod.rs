@@ -52,17 +52,6 @@ pub fn of(context: &Context, layout: &Layout, value: Node, target: Option<&Type>
     if boxes(target, given.as_ref()) {
         return Value::Other;
     }
-    let known = value
-        .child_by_field_name("condition")
-        .filter(|_| value.kind() == "ternary_expression")
-        .and_then(|condition| known(context, condition));
-    if let Some(holds) = known {
-        let arm = value.child_by_field_name(if holds { "consequence" } else { "alternative" });
-        return arm.map_or(Value::Other, |arm| of(context, layout, arm, target));
-    }
-    let operator = value
-        .child_by_field_name("operator")
-        .map(|operator| context.text(operator));
     match value.kind() {
         "null_literal" => Value::Null,
         "class_literal" => match value.named_child(0).map(|written| written.kind()) {
@@ -76,39 +65,12 @@ pub fn of(context: &Context, layout: &Layout, value: Node, target: Option<&Type>
         },
         "array_initializer" if filled(value) => Value::Other,
         "array_initializer" => Value::New,
-        // A lone null test is reported; `&&` and `||` of null tests end in the constant javac pushes for the
-        // short-circuit, which SpotBugs takes for one (#2726).
-        "binary_expression" | "unary_expression"
-            if !matches!(operator, Some("&&" | "||")) && tests(context, value) == Some(true) =>
-        {
-            Value::Other
-        }
-        "binary_expression" if operator.is_some_and(|operator| BOOLEAN.contains(&operator)) => {
-            Value::Constant { wide: false }
-        }
-        "unary_expression" if operator == Some("!") => Value::Constant { wide: false },
-        "ternary_expression" | "switch_expression" => {
-            let null_test = value.kind() == "ternary_expression"
-                && boolean_arms(context, value)
-                && value
-                    .child_by_field_name("condition")
-                    .is_some_and(|condition| tests(context, condition) == Some(true));
-            match last_arm(value).map(|last| of(context, layout, last, target)) {
-                Some(Value::Copy(_) | Value::Field) | None => Value::Other,
-                Some(Value::Constant { wide: false }) if null_test => Value::Other,
-                Some(last) => last,
-            }
-        }
-        "cast_expression" => {
-            let Some(inner) = value.child_by_field_name("value") else {
-                return Value::Other;
-            };
-            if dropped(context, value, inner) {
-                of(context, layout, inner, target)
-            } else {
-                Value::Other
-            }
-        }
+        "binary_expression" | "unary_expression" => computed(context, value),
+        "ternary_expression" | "switch_expression" => chosen(context, layout, value, target),
+        "cast_expression" => value
+            .child_by_field_name("value")
+            .filter(|inner| dropped(context, value, *inner))
+            .map_or(Value::Other, |inner| of(context, layout, inner, target)),
         "identifier" => match layout.uses.get(&value.id()) {
             Some(var) if caught(layout, *var, 0) => Value::Caught,
             Some(var) if converts(layout.vars[*var].ty.as_ref(), target) => Value::Other,
@@ -119,6 +81,45 @@ pub fn of(context: &Context, layout: &Layout, value: Node, target: Option<&Type>
         "field_access" if converts(given.as_ref(), target) => Value::Other,
         "field_access" => field(context, layout, value),
         _ => Value::Other,
+    }
+}
+
+/// What the result of an operator is. A lone null test is reported; `&&` and `||` of null tests end in the constant
+/// javac pushes for the short-circuit, which SpotBugs takes for one (#2726).
+fn computed(context: &Context, value: Node) -> Value {
+    let Some(operator) = value
+        .child_by_field_name("operator")
+        .map(|operator| context.text(operator))
+    else {
+        return Value::Other;
+    };
+    let boolean = if value.kind() == "unary_expression" {
+        operator == "!"
+    } else {
+        BOOLEAN.contains(&operator)
+    };
+    if boolean && (matches!(operator, "&&" | "||") || tests(context, value) != Some(true)) {
+        Value::Constant { wide: false }
+    } else {
+        Value::Other
+    }
+}
+
+/// What the taken arm of a ternary with a fixed condition is, else the last arm of a ternary or `switch`.
+fn chosen(context: &Context, layout: &Layout, value: Node, target: Option<&Type>) -> Value {
+    let condition = value
+        .child_by_field_name("condition")
+        .filter(|_| value.kind() == "ternary_expression");
+    if let Some(holds) = condition.and_then(|condition| known(context, condition)) {
+        let arm = value.child_by_field_name(if holds { "consequence" } else { "alternative" });
+        return arm.map_or(Value::Other, |arm| of(context, layout, arm, target));
+    }
+    let null_test =
+        condition.is_some_and(|condition| boolean_arms(context, value) && tests(context, condition) == Some(true));
+    match last_arm(value).map(|last| of(context, layout, last, target)) {
+        Some(Value::Copy(_) | Value::Field) | None => Value::Other,
+        Some(Value::Constant { wide: false }) if null_test => Value::Other,
+        Some(last) => last,
     }
 }
 

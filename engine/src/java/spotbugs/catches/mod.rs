@@ -103,46 +103,52 @@ pub fn catches(context: &Context) {
             continue;
         }
         for (clause, kind) in clauses.iter().zip(&types) {
-            if kind.as_deref() != Some(EXCEPTION) {
-                continue;
+            if kind.as_deref() == Some(EXCEPTION) {
+                let priorities = priorities(context, tried, *clause, clauses.len() > 1);
+                report(context, *clause, &priorities, &mut seen);
             }
-            let thrown = thrown::thrown(context, tried);
-            let Some(all) = thrown.within(tried.start_byte(), tried.end_byte()) else {
-                continue;
-            };
-            if (all.is_empty() && !thrown.calls) || all.contains(EXCEPTION) {
-                continue;
-            }
-            let others = u8::from(reads_exception(context, *clause)) + u8::from(clauses.len() > 1);
-            let priorities: Vec<u8> = code::ranges(context, tried)
-                .into_iter()
-                .filter_map(|(bytes, start, end)| {
-                    let types = thrown.within(start, end)?;
-                    Some(4 + others - u8::from(types.len() >= 2) - u8::from(bytes >= 30) - u8::from(bytes >= 300))
-                })
-                .filter(|priority| *priority <= 2)
-                .collect();
-            let Some(parameter) = children(*clause)
-                .into_iter()
-                .find(|part| part.kind() == "catch_formal_parameter")
-            else {
-                continue;
-            };
-            for priority in priorities {
-                for label in place::methods(context, *clause) {
-                    if !seen.insert((label.clone(), priority)) {
-                        continue;
-                    }
-                    let message = format!("Exception is caught when Exception is not thrown in {label}");
-                    context.report_placed(
-                        PATTERN,
-                        *clause,
-                        context.line(parameter),
-                        message,
-                        place::function(&label),
-                        priority,
-                    );
-                }
+        }
+    }
+}
+
+/// The priorities of the findings of a `catch (Exception e)`, one for each range of code it guards.
+fn priorities(context: &Context, tried: Node, clause: Node, shares: bool) -> Vec<u8> {
+    let thrown = thrown::thrown(context, tried);
+    let needless = thrown
+        .within(tried.start_byte(), tried.end_byte())
+        .is_some_and(|all| (!all.is_empty() || thrown.calls) && !all.contains(EXCEPTION));
+    if !needless {
+        return Vec::new();
+    }
+    let others = u8::from(reads_exception(context, clause)) + u8::from(shares);
+    code::ranges(context, tried)
+        .into_iter()
+        .filter_map(|(bytes, start, end)| {
+            let types = thrown.within(start, end)?;
+            Some(4 + others - u8::from(types.len() >= 2) - u8::from(bytes >= 30) - u8::from(bytes >= 300))
+        })
+        .filter(|priority| *priority <= 2)
+        .collect()
+}
+
+fn report(context: &Context, clause: Node, priorities: &[u8], seen: &mut HashSet<(String, u8)>) {
+    let Some(parameter) = children(clause)
+        .into_iter()
+        .find(|part| part.kind() == "catch_formal_parameter")
+    else {
+        return;
+    };
+    for priority in priorities {
+        for label in place::methods(context, clause) {
+            if seen.insert((label.clone(), *priority)) {
+                context.report_placed(
+                    PATTERN,
+                    clause,
+                    context.line(parameter),
+                    format!("Exception is caught when Exception is not thrown in {label}"),
+                    place::function(&label),
+                    *priority,
+                );
             }
         }
     }

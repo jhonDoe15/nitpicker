@@ -23,70 +23,16 @@ pub struct Unit<'t> {
 
 /// What reached each cast and `instanceof` of the body: the fact of its operand.
 pub fn checks<'t>(context: &Context, unit: &Unit<'t>) -> Vec<(Node<'t>, Option<Fact>)> {
-    let graph = cfg::build(context.file, unit.body, &|_| Vec::new());
-    let mut start = State::new();
-    for (name, kind) in &unit.parameters {
-        let fact = facts::declared(context, kind, Origin::Parameter).map(|fact| Fact {
-            holder: Some(name.clone()),
-            ..fact
-        });
-        start.insert(name.clone(), fact);
-    }
-    let count = graph.blocks.len();
-    let mut entry: Vec<Option<State>> = vec![None; count];
-    entry[0] = Some(start);
-    for _ in 0..64 {
-        let mut changed = false;
-        for block in 0..count {
-            let Some(mut state) = entry[block].clone() else {
-                continue;
-            };
-            let mut seen = Vec::new();
-            for step in &graph.blocks[block].steps {
-                apply(context, unit, &mut state, *step, &mut seen);
-            }
-            let mut next = Vec::new();
-            match &graph.blocks[block].exit {
-                Exit::End => {}
-                Exit::Jump(to) => next.push((*to, state.clone())),
-                Exit::Branch(test, holds, fails) => {
-                    let (yes, no) = narrowed(context, unit, &state, *test);
-                    next.extend(yes.map(|yes| (*holds, yes)));
-                    next.push((*fails, no));
-                }
-                Exit::Any(all) => next.extend(all.iter().map(|to| (*to, state.clone()))),
-            }
-            let handlers: Vec<usize> = graph.blocks[block]
-                .catches
-                .iter()
-                .flatten()
-                .map(|catch| catch.block)
-                .collect();
-            let before = entry[block].clone().unwrap_or_default();
-            next.extend(handlers.into_iter().map(|to| (to, meet(context, &before, &state))));
-            for (to, value) in next {
-                let merged = entry[to]
-                    .as_ref()
-                    .map_or_else(|| value.clone(), |old| meet(context, old, &value));
-                if entry[to].as_ref() != Some(&merged) {
-                    entry[to] = Some(merged);
-                    changed = true;
-                }
-            }
-        }
-        if !changed {
-            break;
-        }
-    }
+    let blocks = Blocks {
+        context,
+        unit,
+        graph: cfg::build(context.file, unit.body, &|_| Vec::new()),
+    };
     let mut found: HashMap<usize, (Node<'t>, Option<Fact>)> = HashMap::new();
     let mut order = Vec::new();
-    for (block, start) in entry.iter().enumerate() {
-        let Some(mut state) = start.clone() else { continue };
-        let mut seen = Vec::new();
-        for step in &graph.blocks[block].steps {
-            apply(context, unit, &mut state, *step, &mut seen);
-        }
-        for (node, fact) in seen {
+    for (block, start) in blocks.settle().into_iter().enumerate() {
+        let Some(mut state) = start else { continue };
+        for (node, fact) in blocks.run(block, &mut state) {
             if let Some((_, known)) = found.get_mut(&node.id()) {
                 *known = match (known.take(), fact) {
                     (Some(a), Some(b)) => Some(facts::merge(context, &a, &b)),
@@ -99,6 +45,83 @@ pub fn checks<'t>(context: &Context, unit: &Unit<'t>) -> Vec<(Node<'t>, Option<F
         }
     }
     order.into_iter().filter_map(|id| found.remove(&id)).collect()
+}
+
+/// The blocks of one body.
+struct Blocks<'c, 'a, 't> {
+    context: &'c Context<'a>,
+    unit: &'c Unit<'t>,
+    graph: cfg::Cfg<'t>,
+}
+
+impl<'t> Blocks<'_, '_, 't> {
+    fn start(&self) -> State {
+        let mut start = State::new();
+        for (name, kind) in &self.unit.parameters {
+            let fact = facts::declared(self.context, kind, Origin::Parameter).map(|fact| Fact {
+                holder: Some(name.clone()),
+                ..fact
+            });
+            start.insert(name.clone(), fact);
+        }
+        start
+    }
+
+    /// What is known at the start of each block that can run.
+    fn settle(&self) -> Vec<Option<State>> {
+        let mut entry: Vec<Option<State>> = vec![None; self.graph.blocks.len()];
+        entry[0] = Some(self.start());
+        for _ in 0..64 {
+            let mut changed = false;
+            for block in 0..entry.len() {
+                let Some(before) = entry[block].clone() else {
+                    continue;
+                };
+                for (to, value) in self.after(block, &before) {
+                    let merged = entry[to]
+                        .as_ref()
+                        .map_or_else(|| value.clone(), |old| meet(self.context, old, &value));
+                    if entry[to].as_ref() != Some(&merged) {
+                        entry[to] = Some(merged);
+                        changed = true;
+                    }
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+        entry
+    }
+
+    /// Runs the steps of a block; hands back the casts and tests among them.
+    fn run(&self, block: usize, state: &mut State) -> Vec<(Node<'t>, Option<Fact>)> {
+        let mut seen = Vec::new();
+        for step in &self.graph.blocks[block].steps {
+            apply(self.context, self.unit, state, *step, &mut seen);
+        }
+        seen
+    }
+
+    /// The blocks that can run after a block, with what is known there.
+    fn after(&self, block: usize, before: &State) -> Vec<(usize, State)> {
+        let mut state = before.clone();
+        self.run(block, &mut state);
+        let mut next = Vec::new();
+        match &self.graph.blocks[block].exit {
+            Exit::End => {}
+            Exit::Jump(to) => next.push((*to, state.clone())),
+            Exit::Branch(test, holds, fails) => {
+                let (yes, no) = narrowed(self.context, self.unit, &state, *test);
+                next.extend(yes.map(|yes| (*holds, yes)));
+                next.push((*fails, no));
+            }
+            Exit::Any(all) => next.extend(all.iter().map(|to| (*to, state.clone()))),
+        }
+        let handlers = self.graph.blocks[block].catches.iter().flatten();
+        next.extend(handlers.map(|catch| (catch.block, meet(self.context, before, &state))));
+        next
+    }
 }
 
 fn meet(context: &Context, a: &State, b: &State) -> State {

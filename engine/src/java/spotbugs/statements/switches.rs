@@ -145,27 +145,7 @@ fn judge<'t>(context: &Context, node: Node<'t>) -> (Vec<usize>, Vec<Lost<'t>>, O
         .into_iter()
         .filter(|part| matches!(part.kind(), "switch_block_statement_group" | "switch_rule"))
         .collect();
-    let patterns = groups
-        .iter()
-        .flat_map(|group| children(*group))
-        .filter(|part| part.kind() == "switch_label")
-        .any(|label| {
-            named_children(label).iter().any(|part| {
-                matches!(
-                    part.kind(),
-                    "pattern" | "type_pattern" | "record_pattern" | "guard" | "null_literal"
-                )
-            })
-        });
-    let patterns = patterns || selects_objects(context, node);
     let default = groups.iter().position(|group| is_default(*group));
-    let empty = |at: usize| groups[at].kind() == "switch_block_statement_group" && statements(groups[at]).is_empty();
-    let joined = default.map(|mut at| {
-        while at > 0 && empty(at - 1) {
-            at -= 1;
-        }
-        at
-    });
     let targets = RefCell::new(Vec::new());
     let end = body.end_byte();
     let layout = Layout {
@@ -174,78 +154,117 @@ fn judge<'t>(context: &Context, node: Node<'t>) -> (Vec<usize>, Vec<Lost<'t>>, O
         end,
         targets: &targets,
     };
-    let mut state = State {
-        last: Last::Start,
-        alive: true,
-        pending: false,
-    };
-    let mut falls = Vec::new();
-    // Whether the case before each case can run on into it, the jump to a default included.
-    let mut falls_into = vec![false; groups.len() + 1];
-    let mut before_default = None;
-    for (at, group) in groups.iter().enumerate() {
-        if at > 0 {
-            if Some(at) == joined {
-                before_default = Some(state.last);
-            } else if empty(at - 1) {
-            } else if let Last::Runs(line) | Last::Back(line) = state.last {
-                falls.push((line, at));
-            }
+    let joined = default.map(|mut at| {
+        while at > 0 && is_empty_case(groups[at - 1]) {
+            at -= 1;
         }
-        if at > 0 && !empty(at - 1) && matches!(state.last, Last::Runs(_) | Last::Back(_)) {
-            falls_into[at] = true;
-        }
-        state = State {
-            alive: true,
-            pending: false,
-            ..state
-        };
-        if default.is_none() && at + 2 == groups.len() && empty_null_rule(context, groups[at + 1]) {
-            let body = named_children(*group)
-                .into_iter()
-                .find(|part| part.kind() != "switch_label");
-            let after = body.map_or(state, |body| layout.statement(body, state));
-            if let (true, Last::Runs(line) | Last::Back(line)) = (after.alive, after.last) {
-                falls.push((line, at + 1));
-            }
-            state = layout.jump(after, end);
-            continue;
-        }
-        state = layout.group(*group, state, at + 1 == groups.len());
-    }
+        at
+    });
+    let ran = run_cases(&layout, &groups, joined);
     let silent = default.is_some_and(|at| {
         at + 1 == groups.len()
             && statements(groups[at])
                 .iter()
                 .all(|part| part.kind() == ";" || layout.final_break.contains(&part.id()))
     });
-    let (before_default, target) = match default {
-        Some(_) if silent => (before_default.unwrap_or(Last::Start), end),
-        Some(_) => match joined {
-            Some(0) | None => (Last::Start, groups[0].start_byte()),
-            Some(at) => (before_default.unwrap_or(Last::Start), groups[at].start_byte()),
-        },
-        None => (state.last, end),
+    let (before_default, target) = match joined {
+        None => (ran.last, end),
+        Some(_) if silent => (ran.before_default, end),
+        Some(at) => (ran.before_default, groups[at].start_byte()),
     };
     let jumps = targets.into_inner();
-    let reaches = match jumps.iter().max() {
-        None => matches!(before_default, Last::Runs(_) | Last::Back(_)),
-        Some(furthest) => match before_default {
-            Last::Runs(_) => *furthest <= target,
-            Last::Back(_) => *furthest <= end && table_gaps(context, node, &groups),
-            _ => false,
-        },
+    let reaches = match (jumps.iter().max(), before_default) {
+        (None, Last::Runs(_) | Last::Back(_)) => true,
+        (Some(furthest), Last::Runs(_)) => *furthest <= target,
+        (Some(furthest), Last::Back(_)) => *furthest <= end && table_gaps(context, node, &groups),
+        _ => false,
     };
-    let missing = reaches && !patterns && !(default.is_none() && covers_enum(context, node, &groups));
-    for (_, at) in &falls {
-        falls_into[*at] = true;
+    let missing = reaches
+        && !has_patterns(&groups)
+        && !selects_objects(context, node)
+        && !(default.is_none() && covers_enum(context, node, &groups));
+    let lost = lost_stores(context, &groups, &ran.falls_into);
+    (ran.lines, lost, missing.then(|| context.line(node)))
+}
+
+/// A case with no code of its own.
+fn is_empty_case(group: Node) -> bool {
+    group.kind() == "switch_block_statement_group" && statements(group).is_empty()
+}
+
+fn has_patterns(groups: &[Node]) -> bool {
+    groups
+        .iter()
+        .flat_map(|group| children(*group))
+        .filter(|part| part.kind() == "switch_label")
+        .flat_map(named_children)
+        .any(|part| {
+            matches!(
+                part.kind(),
+                "pattern" | "type_pattern" | "record_pattern" | "guard" | "null_literal"
+            )
+        })
+}
+
+/// How the cases of a `switch` follow each other.
+struct Ran {
+    /// The lines of the cases that run on into the next one, the default left out.
+    lines: Vec<usize>,
+    /// Whether the case before each case can run on into it, the jump to a default included.
+    falls_into: Vec<bool>,
+    /// How the code before the default ends.
+    before_default: Last,
+    last: Last,
+}
+
+/// Goes through the cases; `joined` is the first case that shares the code of the default.
+fn run_cases(layout: &Layout, groups: &[Node], joined: Option<usize>) -> Ran {
+    let mut state = State {
+        last: Last::Start,
+        alive: true,
+        pending: false,
+    };
+    let mut ran = Ran {
+        lines: Vec::new(),
+        falls_into: vec![false; groups.len() + 1],
+        before_default: Last::Start,
+        last: Last::Start,
+    };
+    for (at, group) in groups.iter().enumerate() {
+        let is_joined = at > 0 && joined == Some(at);
+        if is_joined {
+            ran.before_default = state.last;
+        }
+        if let Last::Runs(line) | Last::Back(line) = state.last
+            && at > 0
+            && !is_empty_case(groups[at - 1])
+        {
+            ran.falls_into[at] = true;
+            if !is_joined {
+                ran.lines.push(line);
+            }
+        }
+        state = State {
+            alive: true,
+            pending: false,
+            ..state
+        };
+        if joined.is_none() && at + 2 == groups.len() && empty_null_rule(layout.context, groups[at + 1]) {
+            let body = named_children(*group)
+                .into_iter()
+                .find(|part| part.kind() != "switch_label");
+            let after = body.map_or(state, |body| layout.statement(body, state));
+            if let (true, Last::Runs(line) | Last::Back(line)) = (after.alive, after.last) {
+                ran.lines.push(line);
+                ran.falls_into[at + 1] = true;
+            }
+            state = layout.jump(after, layout.end);
+        } else {
+            state = layout.group(*group, state, at + 1 == groups.len());
+        }
     }
-    let lost = lost_stores(context, &groups, &falls_into);
-    (
-        falls.iter().map(|(line, _)| *line).collect(),
-        lost,
-        missing.then(|| context.line(node)),
-    )
+    ran.last = state.last;
+    ran
 }
 
 /// A field or a local variable a case stores to.
@@ -507,36 +526,21 @@ fn collect_static_initializers(
     before_byte: usize,
     record: &mut impl FnMut(usize),
 ) {
-    for member in named_children(class_body) {
-        if member.start_byte() >= before_byte {
-            break;
-        }
+    let members = named_children(class_body);
+    for member in members
+        .into_iter()
+        .take_while(|member| member.start_byte() < before_byte)
+    {
         match member.kind() {
             "field_declaration" if has_modifier(context, member, "static") => {
                 let is_final = has_modifier(context, member, "final");
-                for decl in children(member)
-                    .into_iter()
-                    .filter(|part| part.kind() == "variable_declarator")
-                {
-                    if let Some(value) = decl.child_by_field_name("value") {
-                        let constant = is_final
-                            && matches!(
-                                value.kind(),
-                                "decimal_integer_literal"
-                                    | "hex_integer_literal"
-                                    | "octal_integer_literal"
-                                    | "binary_integer_literal"
-                                    | "decimal_floating_point_literal"
-                                    | "hex_floating_point_literal"
-                                    | "true"
-                                    | "false"
-                                    | "character_literal"
-                                    | "string_literal"
-                            );
-                        if !constant {
-                            record(context.line(decl));
-                            collect_expr_lines(context, value, usize::MAX, record);
-                        }
+                for declarator in children(member) {
+                    if let Some(value) = declarator
+                        .child_by_field_name("value")
+                        .filter(|value| declarator.kind() == "variable_declarator" && !(is_final && is_literal(*value)))
+                    {
+                        record(context.line(declarator));
+                        collect_expr_lines(context, value, usize::MAX, record);
                     }
                 }
             }
@@ -548,6 +552,22 @@ fn collect_static_initializers(
             _ => {}
         }
     }
+}
+
+fn is_literal(value: Node) -> bool {
+    matches!(
+        value.kind(),
+        "decimal_integer_literal"
+            | "hex_integer_literal"
+            | "octal_integer_literal"
+            | "binary_integer_literal"
+            | "decimal_floating_point_literal"
+            | "hex_floating_point_literal"
+            | "true"
+            | "false"
+            | "character_literal"
+            | "string_literal"
+    )
 }
 
 fn collect_code_lines(context: &Context, node: Node, before_byte: usize, record: &mut impl FnMut(usize)) {

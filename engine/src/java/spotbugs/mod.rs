@@ -357,6 +357,69 @@ pub struct SpotBugs {
     records: exposure::Records,
 }
 
+impl SpotBugs {
+    /// Notes what a file outside the checked ones tells about the code it holds.
+    fn note_context(&self, context: &Context) {
+        self.effects.note(returns::summaries(context, false));
+        self.effects.note_quiet(returns::summaries(context, true));
+        if context.wants(&[locals::USELESS]) {
+            self.effects.note_selfish(returns::selfish_summaries(context));
+        }
+        self.records.note(exposure::gather(context), Vec::new());
+    }
+
+    /// Runs the checks that look at one file.
+    fn detect<'a>(&self, context: &Context<'a>, declared: &[Node<'a>]) {
+        for node in declared {
+            for detector in DETECTORS {
+                detector(context, *node);
+            }
+        }
+        compare::ref_comparisons(context);
+        returns::returns(context, &self.effects);
+        formats::formats(context);
+        assign::comparisons(context, declared, &self.effects);
+        catches::catches(context);
+        resources::resources(context);
+        values::values(context, declared);
+        nulls::null_dereference(context, declared);
+        taint::injections(context, declared, &self.taint);
+        serial::deserialization::deserialization(context, declared);
+        taint::redos(context);
+        xml::saml::saml(context);
+        taint::hashes(context, declared);
+        floats::floats(context, declared, &self.floats);
+        crypto::crypto(context, declared, &self.crypto);
+        tls::tls(context, declared);
+        cookies::cookies(context, declared);
+        xml::xml(context, declared);
+        inconsistent::gather(context, &self.sync);
+    }
+
+    /// Notes what the checks of the whole run need from a file.
+    fn note_run(&self, context: &Context, project: &JavaProject) {
+        if hardened() && context.wants(&["PREDICTABLE_RANDOM", statements::random::SCALA_RULE]) {
+            self.secrets.note(context, context.random.take());
+        }
+        if context.wants(&[locals::USELESS]) {
+            self.effects.note(returns::summaries(context, false));
+            self.effects.note_selfish(returns::selfish_summaries(context));
+            self.effects.wait(context.useless.take());
+        }
+        self.records.note(exposure::gather(context), context.recorded.take());
+        self.known
+            .note(calls::gather(context), known::gather(context), context.waiting.take());
+        if context.wants(attributes::PATTERNS) {
+            let names = self.attributes.names(&project.index, &project.sources);
+            self.attributes.note(attributes::gather(context, names));
+        }
+        if context.wants(&["SE_BAD_FIELD", "SE_COMPARATOR_SHOULD_BE_SERIALIZABLE"]) {
+            self.serial.note(serial::referenced(context), context.serial.take());
+            self.serial.note_comparators(context.comparators.take());
+        }
+    }
+}
+
 impl FileRule for SpotBugs {
     fn id(&self) -> &'static str {
         "_SpotBugs"
@@ -382,12 +445,7 @@ impl FileRule for SpotBugs {
         let selected = crate::java::selection::of(&project.request, "_SpotBugs");
         let (context, declared) = Context::of(resolver, project, &self.elsewhere, selected);
         if under_any(&file.path, &project.request.paths("--spotbugs-context-roots")) {
-            self.effects.note(returns::summaries(&context, false));
-            self.effects.note_quiet(returns::summaries(&context, true));
-            if context.wants(&[locals::USELESS]) {
-                self.effects.note_selfish(returns::selfish_summaries(&context));
-            }
-            self.records.note(exposure::gather(&context), Vec::new());
+            self.note_context(&context);
             return;
         }
         let audited = project.request.paths("--spotbugs-audit-classes");
@@ -399,51 +457,11 @@ impl FileRule for SpotBugs {
                 &project.index,
             ));
         }
-        for node in &declared {
-            for detector in DETECTORS {
-                detector(&context, *node);
-            }
-        }
-        compare::ref_comparisons(&context);
-        returns::returns(&context, &self.effects);
-        formats::formats(&context);
-        assign::comparisons(&context, &declared, &self.effects);
-        catches::catches(&context);
-        resources::resources(&context);
-        values::values(&context, &declared);
-        nulls::null_dereference(&context, &declared);
-        taint::injections(&context, &declared, &self.taint);
-        serial::deserialization::deserialization(&context, &declared);
-        taint::redos(&context);
-        xml::saml::saml(&context);
-        taint::hashes(&context, &declared);
-        floats::floats(&context, &declared, &self.floats);
-        crypto::crypto(&context, &declared, &self.crypto);
-        tls::tls(&context, &declared);
-        cookies::cookies(&context, &declared);
-        xml::xml(&context, &declared);
-        inconsistent::gather(&context, &self.sync);
-        if hardened() && context.wants(&["PREDICTABLE_RANDOM", statements::random::SCALA_RULE]) {
-            self.secrets.note(&context, context.random.take());
-        }
-        if context.wants(&[locals::USELESS]) {
-            self.effects.note(returns::summaries(&context, false));
-            self.effects.note_selfish(returns::selfish_summaries(&context));
-            self.effects.wait(context.useless.take());
-        }
-        self.records.note(exposure::gather(&context), context.recorded.take());
-        self.known
-            .note(calls::gather(&context), known::gather(&context), context.waiting.take());
-        if context.wants(attributes::PATTERNS) {
-            let names = self.attributes.names(&project.index, &project.sources);
-            self.attributes.note(attributes::gather(&context, names));
-        }
-        if context.wants(&["SE_BAD_FIELD", "SE_COMPARATOR_SHOULD_BE_SERIALIZABLE"]) {
-            self.serial.note(serial::referenced(&context), context.serial.take());
-            self.serial.note_comparators(context.comparators.take());
-        }
+        self.detect(&context, &declared);
+        self.note_run(&context, project);
         out.append(&mut context.out.into_inner());
     }
+
     fn finish(&self, project: &Project, out: &mut Vec<Finding>) {
         if let Some(project) = project.downcast_ref::<JavaProject>() {
             self.known.settle(&project.index, out);
