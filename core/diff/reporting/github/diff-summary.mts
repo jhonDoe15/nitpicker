@@ -19,8 +19,6 @@ import type { ReportData } from '../../../../shared/values/findings.mts';
 import { listOf } from '../../../../shared/values/readers.mts';
 import { skippedLines } from '../../skipping/lines.mts';
 
-type Summary = ReportData['summary'];
-
 function failingTestsHeadline(report: ReportData): string | undefined {
   const [firstFailing, ...otherFailing] = failingTests(report.toolErrors);
   if (firstFailing === undefined) {
