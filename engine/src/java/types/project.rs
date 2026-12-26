@@ -1,7 +1,12 @@
 //! Builds the type index for one run: JDK and class path first, then every source class in passes.
+mod jdk;
+mod source;
+
+use super::field_uses::field_uses;
 use super::index::TypeIndex;
 use super::model::{ClassInfo, Type};
 use super::scope::{FileScope, Resolver, declared_name};
+use crate::engine::runner::kept::KeptFiles;
 use crate::engine::source::{SourceFile, Up, walk};
 use crate::java::javac::classes;
 use crate::java::types::super_wildcards::super_wildcard;
@@ -9,6 +14,8 @@ use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use tree_sitter::Node;
+
+pub use jdk::jdk_major;
 
 pub type ChangingMethods = std::sync::Mutex<std::collections::HashMap<(String, String, usize, bool), bool>>;
 
@@ -55,41 +62,12 @@ pub struct JavaProject {
     pub run: u64,
     /// How the code uses the fields some Error Prone fixes change (see `field_uses`).
     pub field_uses: HashMap<(String, String), u8>,
-}
-
-fn jdk_home() -> PathBuf {
-    PathBuf::from(
-        crate::engine::settings::text("--jdk")
-            .map(String::from)
-            .or_else(|| std::env::var("JAVA_HOME").ok())
-            .unwrap_or_default(),
-    )
-}
-
-/// The major version of the JDK, from its `release` file; zero when it is unknown.
-pub fn jdk_major() -> u32 {
-    static MAJOR: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
-    *MAJOR.get_or_init(read_jdk_major)
-}
-
-fn read_jdk_major() -> u32 {
-    let text = std::fs::read_to_string(jdk_home().join("release")).unwrap_or_default();
-    let version = text
-        .lines()
-        .find_map(|line| line.strip_prefix("JAVA_VERSION="))
-        .unwrap_or_default()
-        .trim_matches('"');
-    let first = version.split(['.', '-', '+']).next().unwrap_or_default();
-    let major = if first == "1" {
-        version.split('.').nth(1).unwrap_or_default()
-    } else {
-        first
-    };
-    major.parse().unwrap_or(0)
+    /// The files of the run the visit of a module request keeps parsed.
+    pub kept: std::sync::Arc<KeptFiles>,
 }
 
 pub(crate) fn jdk_modules() -> Vec<PathBuf> {
-    let home = jdk_home();
+    let home = jdk::jdk_home();
     let mut modules: Vec<PathBuf> = std::fs::read_dir(home.join("jmods"))
         .map_or_default(|entries| entries.filter_map(Result::ok).map(|entry| entry.path()).collect());
     modules.sort();
@@ -210,7 +188,7 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
     index.load_binaries(&entries);
     index.load_modules(&modules);
     // An older release sees the library as it was then: the JDK keeps those signatures in `lib/ct.sym`.
-    if !release.is_some_and(|release| index.load_release(&jdk_home().join("lib").join("ct.sym"), release)) {
+    if !release.is_some_and(|release| index.load_release(&jdk::jdk_home().join("lib").join("ct.sym"), release)) {
         let modules = jdk_modules();
         index.load_jdk(&modules);
         entries.extend(modules);
@@ -400,9 +378,8 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
         .flatten()
         .filter_map(|(_, name)| index.get(name)?.superclass.clone())
         .collect();
-    let targets = fix_targets(files, &scopes, &index);
     let paths: Vec<&str> = files.iter().map(|file| file.path.as_str()).collect();
-    let field_uses = super::field_uses::field_uses(&paths, options.encoding, &index, &targets);
+    let field_uses = field_uses(&paths, options.encoding, &index, &fix_targets(files, &scopes, &index));
     JavaProject {
         index,
         sources,
@@ -422,6 +399,7 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
         changing: Default::default(),
         stores: Default::default(),
         string_fields: Default::default(),
+        kept: std::sync::Arc::default(),
     }
 }
 
