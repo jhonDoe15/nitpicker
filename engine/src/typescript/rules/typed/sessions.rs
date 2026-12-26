@@ -3,7 +3,7 @@
 //! neighbouring files until none is left; a file's findings do not depend on the session that linted it.
 use super::types::Types;
 use crate::engine::guard;
-use crate::typescript::rules::{Listed, Reported, Selection, lint_file, unparsed, without_types};
+use crate::typescript::rules::{Listed, Reported, Selection, lint_typed, without_types};
 use std::cell::RefCell;
 use std::num::NonZeroUsize;
 use std::path::Path;
@@ -49,18 +49,10 @@ fn findings_until_failure(
     let mut failed: Option<String> = None;
     for file in files {
         if let Some(reason) = &failed {
-            findings.extend(unparsed(&file.display, "!types", reason));
+            findings.extend(without_types(&[file], &selection.names, reason));
             continue;
         }
-        let typed = || {
-            lint_file(
-                &file.path,
-                &file.display,
-                &file.settings,
-                (&selection.names, &selection.typed, true),
-                Some(types),
-            )
-        };
+        let typed = || lint_typed(file, &selection.names, &selection.typed, types);
         let linted = guard::file("typescript-lint types", &file.display, typed);
         let answered = types
             .try_borrow_mut()
@@ -74,7 +66,7 @@ fn findings_until_failure(
         }) {
             Ok(found) => findings.extend(found),
             Err(reason) => {
-                findings.extend(unparsed(&file.display, "!types", &reason));
+                findings.extend(without_types(&[file], &selection.names, &reason));
                 failed = Some(format!("the compiler session was left unusable on {}", file.display));
             }
         }
@@ -154,7 +146,7 @@ pub fn findings(
     });
     let reason = failure.get().map_or(NOT_OPENED, String::as_str);
     while let Some(left) = waiting.next() {
-        findings.extend(without_types(left, reason));
+        findings.extend(without_types(left, &selection.names, reason));
     }
     findings
 }

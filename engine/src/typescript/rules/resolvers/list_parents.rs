@@ -1,6 +1,8 @@
 //! `isListParent`: whether a GraphQL type is returned as a list somewhere in the program, by a schema decorator
 //! (`@Query(() => [Post])`) or by schema text (`posts: [Post!]!`). The names are collected once per run from the
 //! program's own files, on the compiler's trees.
+use super::written_lists::written_list_parents;
+use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::{Types, is_declaration_file};
 use crate::typescript::types::nodes::{NodeTable, ROOT};
 use crate::typescript::types::tables::kind as k;
@@ -10,7 +12,7 @@ use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::LazyLock;
 
-const SCHEMA_DECORATORS: [&str; 7] = [
+pub const SCHEMA_DECORATORS: [&str; 7] = [
     "Query",
     "Mutation",
     "Subscription",
@@ -23,7 +25,7 @@ const SPACE: &str = r"[\t\n\x0B\x0C\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{
 
 static LIST_HINT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(&format!(r"(?:=>|:){SPACE}*\[{SPACE}*[A-Za-z_]")).expect("pattern"));
-static SDL_LIST: LazyLock<Regex> = LazyLock::new(|| {
+pub static SDL_LIST: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(&format!(
         r":{SPACE}*\[{SPACE}*([A-Za-z_][A-Za-z0-9_]*){SPACE}*(?:!{SPACE}*)?\]"
     ))
@@ -122,8 +124,12 @@ fn is_candidate(path: &str) -> bool {
 }
 
 impl Types {
-    /// The names of the program; `None` when the compiler gave no tree for one of its files.
-    pub fn list_parents(&mut self) -> Option<Rc<HashSet<String>>> {
+    /// The names of the program, or of the checked file where no types are known; `None` when the compiler gave
+    /// no tree for one of the files.
+    pub fn list_parents(&mut self, checked: Node) -> Option<Rc<HashSet<String>>> {
+        if !self.asks_types() {
+            return Some(Rc::new(written_list_parents(checked)));
+        }
         let mut kept: ListParents = self.take_store();
         if kept.0.is_none() {
             let mut names = HashSet::new();

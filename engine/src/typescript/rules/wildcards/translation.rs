@@ -1,8 +1,9 @@
 //! `no-unescaped-pattern-translation`: a chain of `replace` calls that turns a glob or pattern into a regex or a
 //! SQL `LIKE` pattern without escaping the target's metacharacters first.
 use super::chains::{is_chain_top, is_escaped_root, is_escaping_replacement, replace_chain_at};
-use super::sinks::flows_to_regexp;
+use super::sinks::{Flow, flows_to_regexp};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::patterns::input_dependence::depends_on_input;
 use crate::typescript::rules::security_values::{resolve_constant, unwrapped};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
@@ -51,7 +52,18 @@ fn translation(replacements: &[Option<String>]) -> Option<&'static str> {
         .then_some(REGEX_TRANSLATION)
 }
 
-fn is_reported(scopes: &Scopes, node: Node) -> Option<&'static str> {
+/// Whether the chain ends in a regex that `no-string-as-regex` does not report: that rule covers a part of a pattern
+/// that comes from the caller, on a file with types.
+fn is_uncovered_regex<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>, root: Node<'v>) -> bool {
+    let Some(flow) = flows_to_regexp(scopes, node) else {
+        return false;
+    };
+    flow == Flow::Whole
+        || !depends_on_input(scopes, root)
+        || scopes.ask(|types| types.type_at(root.start(), root.end())).is_none()
+}
+
+fn is_reported<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> Option<&'static str> {
     if !is_chain_top(node) {
         return None;
     }
@@ -67,7 +79,7 @@ fn is_reported(scopes: &Scopes, node: Node) -> Option<&'static str> {
     if escaped || is_escaped_root(chain.root) || is_constant_root(scopes, chain.root) {
         return None;
     }
-    (kind == LIKE_TRANSLATION || flows_to_regexp(scopes, node).is_some()).then_some(kind)
+    (kind == LIKE_TRANSLATION || is_uncovered_regex(scopes, node, chain.root)).then_some(kind)
 }
 
 pub fn check(context: &mut Context) {

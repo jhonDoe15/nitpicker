@@ -46,14 +46,14 @@ fn finding<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<String> {
     let names = || name_lookup(scopes, node).map(|name| name_case(&name));
     let extension = || extension_lookup(scopes, node).then(|| EXTENSION_CASE.to_string());
     match node.kind() {
-        "CallExpression" => url_case(node)
+        "CallExpression" => url_case(scopes, node)
             .map(|part| url_case_message(&part))
             .or_else(|| hand_split(scopes, node).map(|header| hand_split_message(&header)))
             .or_else(value)
             .or_else(|| cookie_prefix(node).then(|| COOKIE_PREFIX.to_string()))
             .or_else(extension),
         "MemberExpression" => names().or_else(value).or_else(extension),
-        "BinaryExpression" => url_case(node)
+        "BinaryExpression" => url_case(scopes, node)
             .map(|part| url_case_message(&part))
             .or_else(value)
             .or_else(names),

@@ -39,7 +39,7 @@ fn callback_pairing<'s>(scopes: &Scopes<'_, 's>, text: &str, call: Node<'s>) -> 
             uneven_side(scopes, text, [receiver, other], &[other], call).filter(|_| {
                 text_of(text, other) != text_of(text, receiver)
                     && !dealt()
-                    && !is_mapped_from(scopes, other, receiver, 0)
+                    && !is_mapped_from(scopes, other, receiver)
                     && !is_sequence_equality(text, call, other)
             })
         })

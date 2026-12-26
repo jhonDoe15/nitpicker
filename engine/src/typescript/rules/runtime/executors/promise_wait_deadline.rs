@@ -1,5 +1,5 @@
 //! `promise-wait-deadline`: a `new Promise` that waits only on network stream or socket events with no deadline.
-//! Ported from `promise-wait-deadline.mts`, without the type checker.
+//! Ported from `promise-wait-deadline.mts`.
 use super::nodes::{any_inside, is_function_expression};
 use super::sources::{Kind, PromiseExecutor, Source, is_listener_call, member_name, promise_executor, short_text};
 use crate::typescript::rules::Context;
@@ -15,6 +15,18 @@ const RULE: &str = "promise-wait-deadline";
 const MESSAGE: &str = "Add a deadline to this wait, such as a timer that rejects, `AbortSignal.timeout(ms)` passed as `signal`, or the socket's `setTimeout` with a `'timeout'` listener that destroys it: the promise settles only from events on `{{receiver}}`, a network stream or socket, so a peer that stops sending keeps it pending forever. This is a design note for review and does not fail the change.";
 const FUNCTIONS: [&str; 3] = ["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"];
 
+const NETWORK_TYPES: [&str; 9] = [
+    "Socket",
+    "TLSSocket",
+    "IncomingMessage",
+    "ClientRequest",
+    "WebSocket",
+    "Http2Stream",
+    "ClientHttp2Stream",
+    "ServerHttp2Stream",
+    "ClientHttp2Session",
+];
+
 static NETWORK_NAME: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:socket|sock|tlsSocket|ws|webSocket|websocket|conn|connection|req|request|res|response|upstream)$")
         .expect("network name")
@@ -28,6 +40,12 @@ fn last_name(node: Node) -> Option<String> {
     } else {
         member_name(node)
     }
+}
+
+/// `isNetwork`: by the emitter's type where it is known, else by its name.
+fn is_network(env: Env, emitter: Node) -> bool {
+    let typed = env.scopes.ask(|types| types.extends_named(emitter, &NETWORK_TYPES));
+    typed.unwrap_or_else(|| last_name(emitter).is_some_and(|name| NETWORK_NAME.is_match(&name)))
 }
 
 /// `emitterOf`: the object a chain of listener calls starts from.
@@ -106,12 +124,11 @@ pub fn check(context: &mut Context) {
         };
         let used = waited_listeners(&found);
         let Some(first) = used.first() else { continue };
-        let network = used.iter().all(|source| {
-            emitter_of(source.call)
-                .and_then(last_name)
-                .is_some_and(|name| NETWORK_NAME.is_match(&name))
-        });
-        if !network || has_deadline(construction, &mut cache) {
+        if has_deadline(construction, &mut cache)
+            || !used
+                .iter()
+                .all(|source| emitter_of(source.call).is_some_and(|emitter| is_network(env, emitter)))
+        {
             continue;
         }
         let receiver = emitter_of(first.call).map_or_default(|emitter| short_text(env.source, emitter));

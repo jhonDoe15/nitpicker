@@ -629,6 +629,30 @@ runs a function with values of the rule's choosing, follows calls between files 
 number of steps, and keeps for each value where in the request it came from and whether the server stored it. A rule
 implements `Rules` to see calls, comparisons, unreadable calls and the names that are read.
 
+## Rules that ask about types (`engine/src/typescript/rules/typed/`)
+
+A rule asks the compiler through `Types`, which is in one of three states:
+
+- **With the compiler.** Files of the TypeScript project, in the typed pass.
+- **Deferring.** The untyped pass reads every file first, in parallel. When a rule of that pass asks a question that
+  types would decide, its findings for the file are dropped and the file goes to the typed pass with a
+  `deferred-rules=` setting that names the rule. A file whose findings no type can change costs no question.
+- **Blind.** A file outside the project, or a run without a compiler. Each question has a fixed answer for "unknown",
+  and the rule answers from names and imports: a call is a database, remote or message call by its receiver's name
+  and the module that is imported from (`effects/callees/written.rs`), a list is a list by how it is written. When a
+  typed rule is selected or the run has a compiler, the file also gets a `!types` row that says why it had no types.
+
+A rule calls `asks_types()` where its answer depends on types; the call also marks the rule as one to defer. `is_blind`
+and `is_deferred` are for the code that runs the passes. `Scopes::ask` gives `Default::default()` where nothing is
+known, so a question has to be worded so that the default is the answer for "unknown", also when it is negated.
+
+A rule that has nothing to say without types, such as `strict-boolean-expressions`, stays silent on such a file.
+
+What an imported file exports is unknown to a rule when that file does not parse. The importing file is still checked;
+the broken file has a `!parse` row of its own. When a rule has to resolve an import and the nearest
+`tsconfig.json` does not parse, the file gets a `!parse` row that names the config, because no import can be resolved
+without it.
+
 ## Tables built again for every item (`engine/src/typescript/rules/value_collections/costly_forms/tables/`)
 
 `no-costly-collection-form` reports a `Map`, a `Set` or a grouped object that is made again for every item from a list

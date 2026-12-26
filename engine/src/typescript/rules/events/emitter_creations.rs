@@ -1,4 +1,4 @@
-//! `emitter-creations.mts` without type information: where an expression creates an emitter nobody listens to yet.
+//! `emitter-creations.mts`: where an expression creates an emitter nobody listens to yet.
 use super::emitter_modules::{EMITTER_SOURCES, Modules, is_chainable_method, is_listen_method};
 use super::names::Env;
 use super::names::bindings::{imported_function, is_module_value};
@@ -93,11 +93,19 @@ pub fn is_emitter_creation<'v>(env: &Env<'_, 'v>, node: Node<'v>) -> bool {
         .any(|branch| is_unheard_creation(env, branch))
 }
 
-fn is_direct_creation<'v>(env: &Env<'_, 'v>, node: Node<'v>) -> bool {
+/// Whether the class of a `new` is an emitter by its type. A class this file does not declare or import is a global
+/// one, and no emitter is.
+fn is_declared_emitter<'a, 'v>(env: &Env<'a, 'v>, creation: Node<'v>) -> bool {
+    let callee = creation.node("callee").map(unwrapped);
+    let is_global = callee.is_some_and(|callee| callee.is("Identifier") && env.scopes.variable_named(callee).is_none());
+    !is_global && env.scopes.ask(|types| types.is_emitter_instance(creation))
+}
+
+fn is_direct_creation<'a, 'v>(env: &Env<'a, 'v>, node: Node<'v>) -> bool {
     let target = unwrapped(node);
     match target.kind() {
         "CallExpression" => source_of(env, target, SourceField::Factories),
-        "NewExpression" => source_of(env, target, SourceField::Constructors),
+        "NewExpression" => source_of(env, target, SourceField::Constructors) || is_declared_emitter(env, target),
         _ => false,
     }
 }

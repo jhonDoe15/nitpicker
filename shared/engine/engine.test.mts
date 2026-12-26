@@ -457,7 +457,7 @@ describe('tracing the files that fall back to ESLint', () => {
         .split('\n')
         .filter((line) => line.includes(`"${OUTSIDE_PROJECT}"`))
         .map((line) => line.trim()),
-    ).toEqual([`let mut rows = unparsed(display, "!types", "${OUTSIDE_PROJECT}");`]);
+    ).toEqual([`const OUTSIDE_PROJECT: &str = "${OUTSIDE_PROJECT}";`]);
   });
 
   it('gives the writer only when the trace variable is set', () => {

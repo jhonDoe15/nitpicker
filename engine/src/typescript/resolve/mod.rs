@@ -6,7 +6,7 @@ mod named;
 pub(crate) mod side;
 
 pub use builtin::is_builtin;
-pub use side::{note_unread, side_parsed_in, take_unread, with_named_parsed, with_side_parsed};
+pub use side::{is_config, note_unread, side_parsed_in, take_unread, with_named_parsed, with_side_parsed};
 
 use compiler::config::{self, Options};
 use compiler::json::Json;
@@ -176,7 +176,7 @@ impl Modules {
     }
 
     /// The nearest project, unless its config may read otherwise than the compiler reads it: then the file being
-    /// linted goes back to the JavaScript rules.
+    /// linted is not checked.
     fn usable(&self, directory: &Path) -> Option<Arc<Project>> {
         let project = self.nearest(directory);
         match &project.options.unsure {

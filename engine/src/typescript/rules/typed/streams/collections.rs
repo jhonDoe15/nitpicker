@@ -19,8 +19,11 @@ impl Types {
     }
 
     /// `hasCollectionType`: some member is `any`, an array, a tuple, a map or a set; `None` when the compiler
-    /// gives no type there.
+    /// gives no type there. Every value may be one where no types are known.
     pub fn holds_collection(&mut self, start: u32, end: u32) -> Option<bool> {
+        if !self.asks_types() {
+            return Some(true);
+        }
         let members = self.non_nullable_members(start, end)?;
         Some(members.iter().any(|member| {
             member.flags & type_flags::ANY != 0

@@ -20,8 +20,6 @@ pub enum Kind {
     Bigint,
     Boolean,
     Date,
-    /// What a plain object lookup gives for a name it inherits: no kind the rule names.
-    Other(String),
 }
 
 #[derive(Clone)]

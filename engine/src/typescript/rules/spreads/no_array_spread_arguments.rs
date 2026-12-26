@@ -1,5 +1,6 @@
 //! `no-array-spread-arguments`: a list of unknown length spread into `push`, `unshift`, `splice`, `Math.max`,
-//! `Math.min` or `String.fromCharCode` passes each item as an argument and overflows the call stack.
+//! `Math.min` or `String.fromCharCode` passes each item as an argument and overflows the call stack. Where no
+//! types are known, every value may be such a list.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
@@ -77,6 +78,9 @@ impl Facts<'_, '_, '_> {
 
     fn is_array(&self, node: Node) -> bool {
         let mut types = self.types.borrow_mut();
+        if !types.asks_types() {
+            return true;
+        }
         let Some(members) = types.non_nullable_members(node.start(), node.end()) else {
             types.refuse("no type for a spread target");
             return false;
@@ -88,6 +92,9 @@ impl Facts<'_, '_, '_> {
 
     fn is_list(&self, node: Node) -> bool {
         let mut types = self.types.borrow_mut();
+        if !types.asks_types() {
+            return true;
+        }
         let Some(members) = types.non_nullable_members(node.start(), node.end()) else {
             types.refuse("no type for a spread target");
             return false;

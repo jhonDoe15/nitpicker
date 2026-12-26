@@ -1,8 +1,9 @@
 //! `item-loops.mts`: the work a job loop does for each item, and whether the item's failure is caught.
+use crate::typescript::rules::effects::callees::written::effects_of;
 use crate::typescript::rules::effects::summaries::State;
 use crate::typescript::rules::effects::tags::{get, has};
 use crate::typescript::rules::held_scopes::estree_calls::calls_within;
-use crate::typescript::rules::held_scopes::owners::compiler_call;
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use std::borrow::Cow;
@@ -75,7 +76,12 @@ pub fn is_consumed(call: Node) -> bool {
 }
 
 /// `itemWork`: consumed calls of the loop body with a database or remote effect, in source order.
-pub fn item_work<'v>(types: &std::cell::RefCell<Types>, state: &mut State, loop_node: Node<'v>) -> Vec<Work<'v>> {
+pub fn item_work<'v>(
+    types: &std::cell::RefCell<Types>,
+    state: &mut State,
+    scopes: &Scopes,
+    loop_node: Node<'v>,
+) -> Vec<Work<'v>> {
     let Some(body) = loop_node.node("body") else {
         return Vec::new();
     };
@@ -85,10 +91,9 @@ pub fn item_work<'v>(types: &std::cell::RefCell<Types>, state: &mut State, loop_
         .filter(|call| call.is("CallExpression") && is_consumed(*call))
     {
         let mut borrowed = types.borrow_mut();
-        let Some(compiler) = compiler_call(&mut borrowed, call) else {
+        let Some(effects) = effects_of(&mut borrowed, state, scopes, call) else {
             return Vec::new();
         };
-        let effects = state.call_effects(&mut borrowed, &compiler);
         let path = ITEM_IO
             .iter()
             .find(|kind| has(&effects, kind))

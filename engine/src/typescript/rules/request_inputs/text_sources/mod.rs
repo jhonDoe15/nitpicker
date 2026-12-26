@@ -3,7 +3,7 @@
 mod rebound;
 
 use super::Located;
-use super::bindings::{declaration_of, import_of, is_from_package, resolved_expression};
+use super::bindings::{import_of, is_from_package, local_declaration, resolved_expression};
 use super::calls::parse_operands;
 use super::fields::shapes::{is_property_assignment, object_entries, shorthand_name};
 use super::fields::{Finding, leaf_problem, schema_problems};
@@ -50,7 +50,7 @@ fn accessed_name<'v>(tree: &Tree<'v>, member: Node<'v>) -> Option<String> {
 }
 
 fn is_global<'v>(tree: &Tree<'v>, node: Node<'v>) -> bool {
-    if rebound::is_rebound(node) || declaration_of(tree, node).is_some() {
+    if rebound::is_rebound(node) || local_declaration(tree, node).is_some() {
         return false;
     }
     import_of(tree, node).is_none_or(|binding| {
@@ -206,13 +206,14 @@ fn supplied(found: &Text, field: &str) -> bool {
             .is_none_or(|keys| keys.iter().any(|name| name == key))
 }
 
-fn casts<'v>(findings: Vec<Finding<'v>>, source: &str) -> Vec<Located<'v>> {
+fn casts<'v>(call: Node<'v>, findings: Vec<Finding<'v>>, source: &str) -> Vec<Located<'v>> {
     findings
         .into_iter()
         .filter(|finding| finding.problem.cast)
         .map(|finding| Located {
             finding,
             source: source.to_string(),
+            binding: T { node: call, level: 0 },
         })
         .collect()
 }
@@ -251,7 +252,7 @@ fn factory_problems<'v>(tree: &Tree<'v>, call: Node<'v>) -> Vec<Located<'v>> {
         .filter(|field| is_property_assignment(*field))
         .filter_map(|field| leaf(tree, key_name(tree, field)?, tree.field(field, "value")?))
         .collect();
-    casts(findings, ENVIRONMENT)
+    casts(call, findings, ENVIRONMENT)
 }
 
 pub fn cast_problems<'v>(tree: &Tree<'v>, call: Node<'v>) -> Vec<Located<'v>> {
@@ -277,5 +278,5 @@ pub fn cast_problems<'v>(tree: &Tree<'v>, call: Node<'v>) -> Vec<Located<'v>> {
             .into_iter()
             .collect(),
     };
-    casts(findings, source)
+    casts(call, findings, source)
 }

@@ -225,7 +225,7 @@ fn incoming_headers<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
         init.is("MemberExpression")
             && !init.flag("computed")
             && name_of(Some(init)).as_deref() == Some("headers")
-            && request_like(init.node("object"))
+            && init.node("object").is_some_and(|object| request_like(scopes, object))
     })
 }
 

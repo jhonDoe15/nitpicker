@@ -1,10 +1,14 @@
 //! `aligned-lists.mts`: a list mapped from the one it is paired with, and two sequences compared item by item.
-use crate::typescript::rules::repeated_runs::{called_member, is_function, member_name, some_node};
+use crate::typescript::rules::repeated_runs::{called_member, is_function, member_name};
 use crate::typescript::rules::repeated_work::{first_def, is_const_declarator, plain, text_of};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 
 const MAX_LINKS: usize = 3;
+/// Methods whose result has an entry for every entry of the list they are called on, in the same order.
+const KEEPING_STEPS: [&str; 4] = ["map", "join", "split", "trim"];
+/// Built-in functions that keep the entries of the list they are given.
+const KEEPING_CALLS: [(&str, &str); 3] = [("Promise", "all"), ("Promise", "allSettled"), ("Array", "from")];
 
 fn maps_over(node: Node, name: &str) -> bool {
     let Some(callee) = node
@@ -17,25 +21,62 @@ fn maps_over(node: Node, name: &str) -> bool {
     object.is_some_and(|object| object.name().as_deref() == Some(name)) && member_name(callee).as_deref() == Some("map")
 }
 
-pub fn is_mapped_from<'s>(scopes: &Scopes<'_, 's>, list: Node<'s>, source: Node<'s>, depth: usize) -> bool {
-    let (value, origin) = (plain(list), plain(source));
+/// The list a call takes its entries from.
+fn called_on<'s>(call: Node<'s>) -> Option<Node<'s>> {
+    let callee = call.node("callee")?;
+    let given = call.nodes("arguments");
+    let only = given
+        .first()
+        .copied()
+        .filter(|argument| given.len() == 1 && !argument.is("SpreadElement"));
+    if !callee.is("MemberExpression") {
+        return only;
+    }
+    let method = member_name(callee)?;
+    let object = callee.node("object")?;
+    if object
+        .name()
+        .is_some_and(|owner| KEEPING_CALLS.contains(&(owner.as_ref(), method.as_str())))
+    {
+        return only;
+    }
+    KEEPING_STEPS.contains(&method.as_str()).then_some(object)
+}
+
+fn const_initializer<'s>(scopes: &Scopes<'_, 's>, name: Node<'s>) -> Option<Node<'s>> {
+    first_def(scopes, name)
+        .map(|definition| definition.node)
+        .filter(|declarator| is_const_declarator(*declarator))?
+        .node("init")
+}
+
+/// Whether the value of a list is followed back, step by step, to `source.map(...)`. A step that can change the number
+/// or order of the entries ends the trail.
+pub fn is_mapped_from<'s>(scopes: &Scopes<'_, 's>, list: Node<'s>, source: Node<'s>) -> bool {
+    let (mut value, origin) = (plain(list), plain(source));
     let Some(name) = origin
         .name()
         .filter(|_| value.is("Identifier") && origin.is("Identifier"))
     else {
         return false;
     };
-    let declarator = first_def(scopes, value)
-        .map(|definition| definition.node)
-        .filter(|declarator| is_const_declarator(*declarator));
-    let Some(init) = declarator.and_then(|declarator| declarator.node("init")) else {
-        return false;
-    };
-    some_node(init, &mut |child| maps_over(child, &name))
-        || (depth < MAX_LINKS
-            && some_node(init, &mut |child| {
-                child.is("Identifier") && is_mapped_from(scopes, child, origin, depth + 1)
-            }))
+    let mut links = 0;
+    loop {
+        if maps_over(value, &name) {
+            return true;
+        }
+        let next = match value.kind() {
+            "Identifier" if links < MAX_LINKS => {
+                links += 1;
+                const_initializer(scopes, value)
+            }
+            "AwaitExpression" => value.node("argument"),
+            "CallExpression" => called_on(value),
+            _ => None,
+        };
+        let Some(next) = next else { return false };
+        value = plain(next);
+    }
 }
 
 fn is_element_equality(text: &str, callback: Node, other: &str) -> bool {

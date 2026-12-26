@@ -100,6 +100,9 @@ pub fn only_builds_query(types: &RefCell<Types>, scopes: &Scopes, call: Node) ->
         return Some(false);
     }
     let mut types = types.borrow_mut();
+    if !types.asks_types() {
+        return Some(false);
+    }
     let compiler = compiler_call(&mut types, call)?;
     let Some(kind) = types.type_of(&compiler.handle()) else {
         return Some(false);

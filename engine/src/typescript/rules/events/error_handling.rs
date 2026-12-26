@@ -1,4 +1,4 @@
-//! `error-handling.mts` without type information: what happens to an emitter at each place it is used.
+//! `error-handling.mts`: what happens to an emitter at each place it is used.
 use super::emitter_creations::{called_name, imported_name, listens_for_errors};
 use super::emitter_modules::{
     HANDLING_CALLS, HANDLING_STATICS, Handler, INPUT_READERS, is_chainable_method, is_consuming_method,
@@ -138,8 +138,11 @@ fn argument_outcome<'v>(env: &Env<'_, 'v>, call: Node<'v>, argument: Node<'v>) -
     if is_handling_call(env, call, argument) {
         return Outcome::Handled;
     }
-    if !call.nodes("arguments").contains(&argument) {
+    let Some(index) = call.nodes("arguments").iter().position(|given| *given == argument) else {
         return Outcome::Neutral;
+    };
+    if let Some(handled) = env.scopes.ask(|types| types.helper_handles(call, index)) {
+        return if handled { Outcome::Handled } else { Outcome::Neutral };
     }
     if call.node("callee").is_some_and(|callee| is_project_callee(env, callee)) {
         Outcome::Escaped

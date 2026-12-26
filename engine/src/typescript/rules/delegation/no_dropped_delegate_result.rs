@@ -14,6 +14,28 @@ use crate::typescript::types::tables::{kind, type_flags};
 use std::cell::RefCell;
 
 const RULE: &str = "no-dropped-delegate-result";
+/// Methods of the language's and Node's own classes whose result is seldom of use, for a file without types.
+const LIBRARY_MUTATORS: [&str; 19] = [
+    "push",
+    "pop",
+    "shift",
+    "unshift",
+    "splice",
+    "set",
+    "add",
+    "delete",
+    "clear",
+    "on",
+    "once",
+    "off",
+    "emit",
+    "addListener",
+    "removeListener",
+    "write",
+    "end",
+    "close",
+    "destroy",
+];
 const VOID_FLAGS: u32 = type_flags::VOID | type_flags::UNDEFINED | type_flags::NEVER;
 
 fn message(name: &str, callee: &str) -> String {
@@ -61,6 +83,9 @@ fn declared_in_library(types: &mut Types, callee: Node) -> bool {
 fn delegate_ignorable(types: &mut Types, node: Node, delegation: &Delegation) -> bool {
     if is_inherited_receiver(delegation.callee) {
         return returns_nothing_at(types, node, false);
+    }
+    if !types.asks_types() {
+        return LIBRARY_MUTATORS.contains(&delegation.name.as_str());
     }
     declared_in_library(types, delegation.callee) || returns_nothing_at(types, node, true)
 }

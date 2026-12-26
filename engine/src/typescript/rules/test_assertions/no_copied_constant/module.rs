@@ -53,8 +53,6 @@ pub struct Module {
     pub constants: Vec<(String, Value)>,
     pub reexports: Vec<Reexport>,
     pub defined: HashSet<String>,
-    /// The parser reported errors: the compiler may read this file another way.
-    pub unparsed: bool,
 }
 
 pub fn is_constant_name(name: &str) -> bool {
@@ -110,10 +108,7 @@ fn load(file: &Path) -> Module {
         return Module::default();
     };
     let read = with_side_parsed(&path, &text, |parsed| read(parsed.program, is_javascript(&path)));
-    read.unwrap_or(Module {
-        unparsed: true,
-        ..Module::default()
-    })
+    read.unwrap_or_default()
 }
 
 fn weight(module: &Module) -> usize {
@@ -263,7 +258,7 @@ pub fn relevant_files(targets: &[&Path], key: &Key) -> HashSet<PathBuf> {
             .collect();
         let mut marked: HashSet<PathBuf> = files
             .iter()
-            .filter(|(_, module)| module.unparsed || holds(module))
+            .filter(|(_, module)| holds(module))
             .map(|(file, _)| file.clone())
             .collect();
         for (file, names) in &exported {

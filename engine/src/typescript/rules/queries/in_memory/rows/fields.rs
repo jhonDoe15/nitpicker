@@ -17,18 +17,29 @@ pub const FIELD_METHODS: [&str; 8] = [
 
 /// The names a callback binds to its rows: whole rows, and fields destructured from them.
 #[derive(Default)]
-pub struct Bound {
+pub struct Bound<'s> {
     pub elements: Vec<String>,
-    pub destructured: Vec<String>,
+    pub destructured: Vec<(String, Field<'s>)>,
 }
 
-impl Bound {
+/// A field, by the row or row pattern it is read from.
+#[derive(Clone)]
+pub struct Field<'s> {
+    pub owner: Node<'s>,
+    pub name: String,
+}
+
+impl<'s> Bound<'s> {
     pub fn is_element(&self, name: &str) -> bool {
         self.elements.iter().any(|element| element == name)
     }
 
-    fn is_destructured(&self, name: &str) -> bool {
-        self.destructured.iter().any(|field| field == name)
+    fn destructured(&self, name: &str) -> Option<Field<'s>> {
+        self.destructured
+            .iter()
+            .rev()
+            .find(|(bound, _)| bound == name)
+            .map(|(_, field)| field.clone())
     }
 }
 
@@ -63,14 +74,14 @@ pub fn root_of(member: Node) -> Rooted {
     }
 }
 
-fn root_field(root: Node, first: Node, bound: &Bound) -> bool {
-    let Some(name) = root.name().filter(|_| root.is("Identifier")) else {
-        return false;
+fn root_field<'s>(root: Node<'s>, first: Node<'s>, bound: &Bound<'s>) -> Option<Field<'s>> {
+    let name = root.name().filter(|_| root.is("Identifier"))?;
+    let read = || {
+        member_name(first)
+            .filter(|_| bound.is_element(&name))
+            .map(|name| Field { owner: root, name })
     };
-    if bound.is_destructured(&name) {
-        return true;
-    }
-    bound.is_element(&name) && member_name(first).is_some()
+    bound.destructured(&name).or_else(read)
 }
 
 fn plain_field_receiver(node: Node) -> Option<Node> {
@@ -85,18 +96,22 @@ fn plain_field_receiver(node: Node) -> Option<Node> {
         .flatten()
 }
 
-/// `fieldOf`: whether the expression is a row field, possibly through argument-less string and date methods.
-pub fn is_field(node: Node, bound: &Bound) -> bool {
+/// `fieldOf`: the row field an expression reads, possibly through argument-less string and date methods.
+pub fn field_of<'s>(node: Node<'s>, bound: &Bound<'s>) -> Option<Field<'s>> {
     let mut target = unwrapped(node);
     while let Some(next) = plain_field_receiver(target) {
         target = next;
     }
     if target.is("Identifier") {
-        return target.name().is_some_and(|name| bound.is_destructured(&name));
+        return target.name().and_then(|name| bound.destructured(&name));
     }
     if !target.is("MemberExpression") {
-        return false;
+        return None;
     }
     let rooted = root_of(target);
-    !rooted.computed && root_field(rooted.root, rooted.first, bound)
+    if rooted.computed {
+        None
+    } else {
+        root_field(rooted.root, rooted.first, bound)
+    }
 }

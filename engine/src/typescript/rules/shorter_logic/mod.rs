@@ -182,6 +182,7 @@ pub fn check(context: &mut Context) {
     if refused() {
         return;
     }
+    let types = types.filter(|types| types.borrow_mut().asks_types());
     let scan = Scan::new(view, scopes, context.semantic, context.file, types);
     let comments: Vec<(u32, u32)> = context
         .file

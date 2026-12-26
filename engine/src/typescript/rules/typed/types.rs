@@ -3,7 +3,7 @@
 use super::offsets::Utf16;
 use crate::typescript::types::ahead::Ahead;
 use crate::typescript::types::nodes::parse_handle;
-use crate::typescript::types::server::{Signature, Symbol, Type};
+use crate::typescript::types::server::{Symbol, Type};
 use crate::typescript::types::session::Session;
 use crate::typescript::types::tables::{kind, type_flags};
 use serde::Deserialize;
@@ -33,6 +33,12 @@ pub struct Types {
     pub(crate) stores: HashMap<std::any::TypeId, Box<dyn std::any::Any>>,
     /// The first question of this file the server could not answer: the file goes back to the plugin rules.
     pub refused: Option<String>,
+    /// Whether no types are known: every question then has the answer "unknown", and none refuses the file.
+    blind: bool,
+    /// Whether a rule that asks waits for the typed pass.
+    defers: bool,
+    /// Whether a question about a type was asked since `forget_questions`.
+    asked: bool,
 }
 
 #[derive(Deserialize, Default, Clone, Copy)]
@@ -77,7 +83,49 @@ impl Types {
             sequelize_inits: HashMap::new(),
             stores: HashMap::new(),
             refused: None,
+            blind: false,
+            defers: false,
+            asked: false,
         }
+    }
+
+    /// Answers for a file outside every TypeScript project: no type of it is known.
+    pub fn blind(path: &str, text: &str) -> Types {
+        Types {
+            file: compiler_path(path),
+            offsets: Utf16::of(text),
+            blind: true,
+            ..Types::on(Session::absent())
+        }
+    }
+
+    /// The same for the untyped pass of a run with a compiler, where a rule that asks gives no answer yet.
+    pub fn deferring(path: &str, text: &str) -> Types {
+        Types {
+            defers: true,
+            ..Types::blind(path, text)
+        }
+    }
+
+    /// Whether the rule that ran since `forget_questions` is to run again where the compiler answers.
+    pub fn is_deferred(&self) -> bool {
+        self.defers && self.asked
+    }
+
+    /// The state of the pass, for the code that runs the rules; a rule calls `asks_types`.
+    pub fn is_blind(&self) -> bool {
+        self.blind
+    }
+
+    /// Whether questions have answers here. A rule that asks counts as one that needs types, so in the untyped pass
+    /// it is left to the typed pass.
+    pub fn asks_types(&mut self) -> bool {
+        self.asked = true;
+        !self.blind
+    }
+
+    pub fn forget_questions(&mut self) {
+        self.asked = false;
     }
 
     /// The session, for the next project of a shared server.
@@ -104,16 +152,18 @@ impl Types {
 
     pub(crate) fn answered<T: Default>(&mut self, answer: Result<T, String>) -> T {
         answer.unwrap_or_else(|error| {
+            self.asked = true;
             if crate::engine::settings::debugging("trace") {
                 eprintln!("{}: {}", self.file, error.lines().next().unwrap_or_default());
             }
-            self.refused.get_or_insert(error);
+            self.refuse(&error);
             T::default()
         })
     }
 
     /// `getTypeAtLocation` of the compiler's node with this extent (byte offsets of the engine's tree).
     pub fn type_at(&mut self, start: u32, end: u32) -> Option<Type> {
+        self.asked = true;
         if let Some(known) = self.located.get(&(start, end)) {
             return known.clone();
         }
@@ -125,6 +175,9 @@ impl Types {
     }
 
     fn type_of_extent(&mut self, start: u32, end: u32) -> Option<Type> {
+        if self.blind {
+            return None;
+        }
         let file = self.file.clone();
         let (start, end) = (self.offsets.at(start), self.offsets.at(end));
         let handle = self.session.handle(&file, None, start, end);
@@ -265,11 +318,17 @@ impl Types {
 
     /// Leaves the file to the ESLint-plugin rule when a question has no trustworthy answer.
     pub fn refuse(&mut self, reason: &str) {
-        self.refused.get_or_insert_with(|| reason.to_string());
+        if !self.blind {
+            self.refused.get_or_insert_with(|| reason.to_string());
+        }
     }
 
     /// The compiler's name for the node of this kind and extent (byte offsets of the engine's tree).
     pub fn handle_at(&mut self, kind: Option<u32>, start: u32, end: u32) -> Option<String> {
+        self.asked = true;
+        if self.blind {
+            return None;
+        }
         let file = self.file.clone();
         let (start, end) = (self.offsets.at(start), self.offsets.at(end));
         let handle = self.session.handle(&file, kind, start, end);
@@ -284,9 +343,7 @@ impl Types {
 
     /// The same for a call or `new` expression of any file of the program, by its handle.
     pub fn resolved_declaration_of(&mut self, call: &str) -> Option<String> {
-        let found: Result<Option<Signature>, String> =
-            self.session.ask("getResolvedSignature", json!({ "location": call }));
-        self.answered(found)?.declaration
+        self.resolved_signature(call)?.declaration
     }
 
     pub fn leading_parameters(&mut self, declaration: &str) -> Option<Vec<(String, String)>> {

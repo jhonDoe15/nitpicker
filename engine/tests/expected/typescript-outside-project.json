@@ -982,5 +982,20 @@
    2311,
    "!(!a && !(a && !b))"
   ]
+ ],
+ [
+  "typescript-any-boolean-logic/src/any.ts",
+  "nitpicker/shorter-boolean-logic",
+  2,
+  7,
+  "`!i || (i && i.type === 'doc')` can be written as `!i || i.type === 'doc'`: the other operands of the `&&` already cover it.",
+  2,
+  36,
+  null,
+  [
+   38,
+   67,
+   "!i || i.type === 'doc'"
+  ]
  ]
 ]

@@ -1,5 +1,5 @@
 //! `safe-values.mts` of the ESLint plugin: whether a value put in HTML text is safe without escaping, by its name,
-//! the call that makes it or the values written to it, five steps deep. Run without type information.
+//! the call that makes it or the values written to it, five steps deep, or by its type.
 use super::parts::{fragment_of, is_markup};
 use crate::typescript::rules::http_values::origins::counted_write;
 use crate::typescript::rules::patterns::syntax::operands_of;
@@ -16,6 +16,7 @@ use std::sync::LazyLock;
 const NUMBER_CALLS: [&str; 5] = ["Number", "parseInt", "parseFloat", "toFixed", "toPrecision"];
 const NUMBER_PROPERTIES: [&str; 3] = ["length", "size", "count"];
 const MAX_DEPTH: usize = 5;
+const MARKUP: [char; 6] = ['<', '>', '&', '"', '\'', '`'];
 
 static SAFE_CALL: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)escape|encode|sanitize|html|markup").expect("pattern"));
@@ -218,10 +219,14 @@ fn verdict_of<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, depth: usize) -> Verd
     if target.is("Literal") || string_value(Some(target)).is_some() {
         return Verdict::Safe(true);
     }
-    compound_operands(target).map_or_else(|| leaf_verdict(scopes, target), Verdict::Next)
+    match compound_operands(target).map_or_else(|| leaf_verdict(scopes, target), Verdict::Next) {
+        Verdict::Safe(true) => Verdict::Safe(true),
+        _ if scopes.ask(|types| types.is_numeric_or(target, |text| !text.contains(MARKUP))) => Verdict::Safe(true),
+        verdict => verdict,
+    }
 }
 
-/// `isSafeValue`, without type information.
+/// `isSafeValue`.
 pub fn is_safe_value<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
     let mut pending = vec![(node, 0)];
     let mut at = 0;

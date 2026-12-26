@@ -1,6 +1,6 @@
 //! `http-origins.mts`, `header-tables.mts` and `receivers.mts` of the ESLint plugin: where a value comes from, a
 //! request header by its lowercase name or a file extension, followed back through `String`, trims, `??`, `||` and
-//! single-write names in the same function. Run without type information, receivers are known by name alone.
+//! single-write names in the same function. A receiver is known by its name or by the name of its type.
 use crate::typescript::rules::runtime::processes::timeouts::keys::variable_scope;
 use crate::typescript::rules::security_values::{defs, unwrapped, variable_of};
 use crate::typescript::rules::support::nodes::plain_callee_name;
@@ -25,6 +25,8 @@ const DOT_HEADERS: [&str; 12] = [
     "upgrade",
     "vary",
 ];
+const HEADER_TYPES: [&str; 3] = ["Headers", "IncomingHttpHeaders", "OutgoingHttpHeaders"];
+const REQUEST_TYPES: [&str; 4] = ["Request", "IncomingMessage", "HonoRequest", "FastifyRequest"];
 const MAX_DEPTH: usize = 4;
 const FUNCTION_SCOPES: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
 const ACCEPT: &str = "accept(?:-(?:charset|encoding|language))?";
@@ -69,24 +71,25 @@ pub fn name_of(node: Option<Node>) -> Option<String> {
     plain_callee_name(unwrapped(node?))
 }
 
-fn matches(regex: &Regex, name: Option<String>) -> bool {
-    regex.is_match(&name.unwrap_or_default())
+/// Whether the name of a receiver says what it is, or its type does.
+fn is_like(scopes: &Scopes, (regex, types): (&Regex, &[&str]), node: Node) -> bool {
+    regex.is_match(&name_of(Some(node)).unwrap_or_default()) || scopes.ask(|asked| asked.is_named(node, types))
 }
 
-pub fn request_like(node: Option<Node>) -> bool {
-    matches(&REQUEST_LIKE, name_of(node))
+pub fn request_like(scopes: &Scopes, node: Node) -> bool {
+    is_like(scopes, (&REQUEST_LIKE, &REQUEST_TYPES), node)
 }
 
-pub fn url_like(node: Node) -> bool {
-    matches(&URL_LIKE, name_of(Some(node)))
+pub fn url_like(scopes: &Scopes, node: Node) -> bool {
+    is_like(scopes, (&URL_LIKE, &["URL", "Location"]), node)
 }
 
-fn is_bag(node: Node) -> bool {
+fn is_bag(scopes: &Scopes, node: Node) -> bool {
     let target = unwrapped(node);
     if target.is("NewExpression") {
         return name_of(target.node("callee")).as_deref() == Some("Headers");
     }
-    matches(&HEADER_BAG, name_of(Some(target)))
+    is_like(scopes, (&HEADER_BAG, &HEADER_TYPES), target)
 }
 
 fn member_key(member: Node) -> Option<String> {
@@ -101,28 +104,28 @@ fn argument(call: Node, index: usize) -> Option<Node> {
     call.list("arguments").get(index).copied().flatten()
 }
 
-fn header_getter(call: Node) -> Option<String> {
+fn header_getter(scopes: &Scopes, call: Node) -> Option<String> {
+    let header = string_value(argument(call, 0))?;
     let callee = call
         .node("callee")
         .map(unwrapped)
         .filter(|callee| callee.is("MemberExpression") && !callee.flag("computed"))?;
     let method = name_of(Some(callee));
     let owner = unwrapped(callee.node("object")?);
-    let gets_from_bag = method.as_deref() == Some("get") && is_bag(owner);
-    let named = matches!(method.as_deref(), Some("header" | "getHeader"));
-    let gets_from_request = (named && request_like(Some(owner)))
-        || (method.as_deref() == Some("get") && matches(&GETTER_OWNER, name_of(Some(owner))));
-    (gets_from_bag || gets_from_request)
-        .then(|| string_value(argument(call, 0)).map(|name| name.to_lowercase()))
-        .flatten()
+    let reads = match method.as_deref() {
+        Some("header" | "getHeader") => request_like(scopes, owner),
+        Some("get") => is_bag(scopes, owner) || is_like(scopes, (&GETTER_OWNER, &REQUEST_TYPES), owner),
+        _ => false,
+    };
+    reads.then(|| header.to_lowercase())
 }
 
-fn header_member(member: Node) -> Option<String> {
-    let key = member
+fn header_member(scopes: &Scopes, member: Node) -> Option<String> {
+    let key = member_key(member).filter(|key| member.flag("computed") || DOT_HEADERS.contains(&key.as_str()))?;
+    member
         .node("object")
-        .filter(|object| is_bag(*object))
-        .and_then(|_| member_key(member))?;
-    (member.flag("computed") || DOT_HEADERS.contains(&key.as_str())).then(|| key.to_lowercase())
+        .filter(|object| is_bag(scopes, *object))
+        .map(|_| key.to_lowercase())
 }
 
 fn is_split_on_dot(node: Option<Node>) -> bool {
@@ -237,7 +240,7 @@ pub fn init_of<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> Option<No
     }
 }
 
-fn call_step(call: Node) -> Option<Step> {
+fn call_step<'s>(scopes: &Scopes<'_, 's>, call: Node<'s>) -> Option<Step<'s>> {
     let callee = unwrapped(call.node("callee")?);
     if callee.is("Identifier") && callee.name().as_deref() == Some("String") {
         return Some(Step::Next(argument(call, 0)));
@@ -248,7 +251,7 @@ fn call_step(call: Node) -> Option<Step> {
     if extension_of(call) {
         return Some(Step::Found(Origin::Extension));
     }
-    header_getter(call).map(|header| Step::Found(Origin::Header(header)))
+    header_getter(scopes, call).map(|header| Step::Found(Origin::Header(header)))
 }
 
 fn origin_step<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> Option<Step<'s>> {
@@ -258,8 +261,8 @@ fn origin_step<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> Option<St
             matches!(target.text("operator").as_deref(), Some("??" | "||")).then(|| Step::Next(target.node("left")))
         }
         "Identifier" => resolved_init(scopes, target).map(|init| Step::Next(Some(init))),
-        "MemberExpression" => header_member(target).map(|header| Step::Found(Origin::Header(header))),
-        "CallExpression" => call_step(target),
+        "MemberExpression" => header_member(scopes, target).map(|header| Step::Found(Origin::Header(header))),
+        "CallExpression" => call_step(scopes, target),
         _ => None,
     }
 }

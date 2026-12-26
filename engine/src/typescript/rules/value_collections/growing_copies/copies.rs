@@ -99,3 +99,17 @@ pub fn property_concat<'v>(module: &Module<'_, '_, 'v>, text: &str, site: Node<'
     let plain = site.text("operator").as_deref() == Some("=");
     (plain && same && grows_every_pass(module, text, site, false)).then_some(left)
 }
+
+/// `fieldStart`: what the class field that `this.name` stands for starts with.
+pub fn field_start(member: Node) -> Option<Node> {
+    let name =
+        member_name(member).filter(|_| member.node("object").is_some_and(|object| object.is("ThisExpression")))?;
+    let owner = member.ancestors().find(|node| node.is("ClassBody"))?;
+    let field = owner.nodes("body").into_iter().find(|element| {
+        let key = element
+            .node("key")
+            .filter(|key| element.is("PropertyDefinition") && key.is("Identifier"));
+        key.and_then(|key| key.name()).as_deref() == Some(name.as_str())
+    })?;
+    field.node("value")
+}

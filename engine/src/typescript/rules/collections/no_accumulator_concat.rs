@@ -7,13 +7,14 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_work::text_of;
 use crate::typescript::rules::support::declared::Module;
 use crate::typescript::rules::support::fixes::{Fixes, Suggestion};
+use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::rules::value_collections::costly_forms::scans::fixed::{
     iterates_fixed_list, only_fixed_repeats,
 };
 use crate::typescript::rules::value_collections::growing_copies::copies::{
-    collection_copy, joined_bytes, property_concat,
+    collection_copy, field_start, joined_bytes, property_concat,
 };
 use std::cell::RefCell;
 use std::path::Path;
@@ -100,13 +101,23 @@ fn enclosing_reducer(node: Node) -> Option<Node> {
     })
 }
 
+/// What `reduce` starts the accumulator with.
+fn reduce_start(reducer: Node) -> Option<Node> {
+    reducer.parent()?.list("arguments").get(1).copied().flatten()
+}
+
 impl<'s> Facts<'_, '_, 's> {
     fn text_of(&self, node: Node) -> String {
         text_of(self.text, node).to_string()
     }
 
-    fn is_array_value(&self, node: Node) -> Option<bool> {
-        self.types.borrow_mut().holds_only_arrays(node.start(), node.end())
+    /// Whether the value is an array; `start` is what it starts as, which decides where no types are known.
+    fn is_array_value(&self, node: Node, start: Option<Node>) -> Option<bool> {
+        let mut types = self.types.borrow_mut();
+        if !types.asks_types() {
+            return Some(start.is_some_and(|start| start.is("ArrayExpression")));
+        }
+        types.holds_only_arrays(node.start(), node.end())
     }
 
     fn reduce_concat(&self, call: Node) -> Option<bool> {
@@ -122,7 +133,7 @@ impl<'s> Facts<'_, '_, 's> {
         };
         let accumulator = reducer.nodes("params").first().and_then(Node::name);
         match accumulator {
-            Some(name) if is_concat_of(call, &name) => self.is_array_value(object),
+            Some(name) if is_concat_of(call, &name) => self.is_array_value(object, reduce_start(reducer)),
             _ => Some(false),
         }
     }
@@ -134,10 +145,11 @@ impl<'s> Facts<'_, '_, 's> {
         if self.reduce_concat(call)? {
             return Some(Some(CONCAT.to_string()));
         }
-        let Some(found) = enclosing_reducer(call).and_then(|reducer| accumulator_copy(call, reducer)) else {
+        let reducer = enclosing_reducer(call);
+        let Some(found) = reducer.and_then(|reducer| accumulator_copy(call, reducer)) else {
             return Some(joined_bytes(&self.module, self.text, call).map(|name| bytes_message(&name)));
         };
-        let holds = !found.needs_array || self.is_array_value(found.receiver)?;
+        let holds = !found.needs_array || self.is_array_value(found.receiver, reducer.and_then(reduce_start))?;
         Some(holds.then(|| copy_message(&found.copy)))
     }
 
@@ -154,7 +166,10 @@ impl<'s> Facts<'_, '_, 's> {
             return Some(None);
         };
         if let Some(member) = property_concat(&self.module, self.text, assignment) {
-            return Some(self.is_array_value(member)?.then(|| self.text_of(member)));
+            return Some(
+                self.is_array_value(member, field_start(member))?
+                    .then(|| self.text_of(member)),
+            );
         }
         let name = left.name().filter(|_| left.is("Identifier"));
         let Some(name) = name.filter(|name| {
@@ -169,11 +184,15 @@ impl<'s> Facts<'_, '_, 's> {
             .module
             .variable_named(left)
             .and_then(|symbol| self.module.defs(symbol).into_iter().next());
-        let fixed = declared.is_some_and(|definition| only_fixed_repeats(&self.module, assignment, definition.name));
+        let fixed = declared
+            .as_ref()
+            .is_some_and(|definition| only_fixed_repeats(&self.module, assignment, definition.name));
         if !self.outside_definition(left, &site) || fixed {
             return Some(None);
         }
-        Some(self.is_array_value(left)?.then(|| name.into_owned()))
+        let start = declared.filter(|definition| definition.kind == DefKind::Variable);
+        let start = start.and_then(|definition| definition.node.node("init"));
+        Some(self.is_array_value(left, start)?.then(|| name.into_owned()))
     }
 }
 

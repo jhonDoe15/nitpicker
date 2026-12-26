@@ -132,6 +132,7 @@ describe('facts the engine rules get from the project', () => {
       'no-raised-test-timeout.test-ceiling=10000',
       'no-raised-test-timeout.hook-ceiling=10000',
       'require-test-process-timeout.timeout=10000',
+      'no-boolean-flag-parameter.jsdoc=false',
       `untested-round-trip.root=${directory}`,
       'no-comments.jsdoc-types=false',
       'no-comments.suppressions-only=false',
@@ -415,17 +416,5 @@ describe('conditions the engine asks about', () => {
         'src/i18n.ts': 'export const options = { interpolation: { escapeValue: false } };\n',
       }),
     ]).toEqual([false, true, false]);
-  });
-
-  it('keeps the boolean flag rule on the engine unless the jsdoc option is set', () => {
-    const supports = ENGINE_PLUGIN_RULES.get('no-boolean-flag-parameter')?.supports;
-
-    expect([
-      supports?.([]),
-      supports?.([null]),
-      supports?.([{}]),
-      supports?.([{ jsdoc: false }]),
-      supports?.([{ jsdoc: true }]),
-    ]).toEqual([true, true, true, true, false]);
   });
 });

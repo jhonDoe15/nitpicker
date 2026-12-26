@@ -1,7 +1,7 @@
 //! `guarding-wrappers.mts`: whether a function runs a callback it is given only inside a `try` that handles it.
 use crate::typescript::resolve::{Modules, with_side_parsed};
 use crate::typescript::rules::security_values::is_function_node;
-use crate::typescript::rules::support::nodes::every_node;
+use crate::typescript::rules::support::nodes::{every_node, key_name};
 use crate::typescript::rules::support::view::{Node, View};
 use std::path::Path;
 
@@ -66,7 +66,7 @@ fn imported(program: Node, local: &str) -> Option<(String, String)> {
                         .node("local")
                         .is_some_and(|id| id.name().as_deref() == Some(local))
             })?;
-            let exported = specifier.node("imported")?.name()?.into_owned();
+            let exported = specifier.node("imported").and_then(|name| key_name(name, false))?;
             Some((exported, statement.node("source")?.text("value")?.into_owned()))
         })
 }

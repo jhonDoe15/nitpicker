@@ -5417,24 +5417,6 @@
  [
   "no-uncoerced-request-input/67.ts",
   "nitpicker/no-uncoerced-request-input",
-  27,
-  17,
-  "y arrives from the query string as text, so z.toString() rejects every request that sets it. Convert the text where the field is declared: undefined.",
-  27,
-  29
- ],
- [
-  "no-uncoerced-request-input/67.ts",
-  "nitpicker/no-uncoerced-request-input",
-  27,
-  34,
-  "w arrives from the query string as text, so z.constructor() rejects every request that sets it. Convert the text where the field is declared: undefined.",
-  27,
-  49
- ],
- [
-  "no-uncoerced-request-input/67.ts",
-  "nitpicker/no-uncoerced-request-input",
   30,
   48,
   "k arrives from the multipart form as text, so z.number() rejects every request that sets it. Convert the text where the field is declared: z.coerce.number().",

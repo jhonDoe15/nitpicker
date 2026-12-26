@@ -13,12 +13,11 @@ pub struct Library {
 }
 
 impl Library {
-    /// `library.kinds[name]`: a plain object, so an inherited name gives a value that is no kind.
     pub fn kind(&self, name: &str) -> Option<Kind> {
-        if let Some((_, kind)) = self.kinds.iter().find(|(key, _)| *key == name) {
-            return Some(kind.clone());
-        }
-        super::super::tree::inherited(name).map(Kind::Other)
+        self.kinds
+            .iter()
+            .find(|(key, _)| *key == name)
+            .map(|(_, kind)| kind.clone())
     }
 }
 
