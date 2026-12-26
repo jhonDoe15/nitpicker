@@ -113,6 +113,12 @@ impl<'t> Chain<'_, 't> {
             None => false,
         })
     }
+
+    /// The node `above` levels further up the path than `at`.
+    fn around(&self, at: usize, above: usize) -> Result<&Slot<'t>, ()> {
+        let slot = self.path.get(at + above).and_then(|slot| self.slots.get(*slot));
+        slot.ok_or(())
+    }
 }
 
 /// `ASTHelpers.getReceiver`: `Err` where it throws.
@@ -357,41 +363,59 @@ fn fixed(chain: &Chain) -> Result<Option<Fix>, ()> {
     if let Some(leaf) = chain.path.iter().find_map(|at| chain.slots[*at].node) {
         warm(context.resolver, leaf);
     }
-    let length = chain.path.len();
-    let mut at = 0;
-    while at < length && !chain.is_builder(at)? {
-        at += 1;
-    }
-    if at == length {
-        return Ok(None);
-    }
-    let mut outer = at;
-    while outer + 1 < length && chain.is_builder(outer + 1)? {
-        outer += 1;
-    }
-    let terminal = chain.slots.get(*chain.path.get(outer + 2).ok_or(())?).ok_or(())?;
-    let named = terminal
-        .node
-        .filter(|node| node.kind() == "method_invocation" && node.child_by_field_name("object").is_some());
-    let Some(call) = named.filter(|call| {
-        call.child_by_field_name("name")
-            .is_some_and(|name| context.text(name).starts_with("build"))
-    }) else {
+    let Some(outer) = outermost_builder(chain)? else {
         return Ok(None);
     };
-    let enclosing = chain.slots.get(*chain.path.get(outer + 3).ok_or(())?).ok_or(())?;
-    let returned = enclosing.kind == "RETURN";
+    let Some(call) = chain.around(outer, 2)?.node.filter(|node| is_build(context, *node)) else {
+        return Ok(None);
+    };
+    let enclosing = chain.around(outer, 3)?;
     let declarator = parent(call).filter(|holder| holder.kind() == "variable_declarator");
     let field = enclosing
         .node
-        .filter(|node| enclosing.kind == "VARIABLE" && declarator.is_some() && static_field(context, *node));
-    if !returned && field.is_none() {
+        .filter(|node| enclosing.kind == "VARIABLE" && static_field(context, *node))
+        .zip(declarator);
+    if enclosing.kind != "RETURN" && field.is_none() {
         return Ok(None);
     }
-    let first = chain.slots[chain.path[outer]].node.ok_or(())?;
-    let builder = chain.type_of(first).ok_or(())?;
+    let statements = statements(chain, chain.slots[chain.path[outer]].node.ok_or(())?)?;
+    match field {
+        Some((declaration, declarator)) => factory(context, call, declaration, declarator, &statements).map(Some),
+        None => {
+            let statement = enclosing.node.ok_or(())?;
+            let replacement = format!("{statements}return builder.build();");
+            let fix = Fix::replace(statement.start_byte(), statement.end_byte(), replacement);
+            Ok(Some(fix))
+        }
+    }
+}
+
+/// How far up the path the last of the first run of builder calls stands.
+fn outermost_builder(chain: &Chain) -> Result<Option<usize>, ()> {
+    let mut last = None;
+    for at in 0..chain.path.len() {
+        if chain.is_builder(at)? {
+            last = Some(at);
+        } else if last.is_some() {
+            break;
+        }
+    }
+    Ok(last)
+}
+
+/// Whether a node calls a method on an object whose name starts with `build`.
+fn is_build(context: &Context, node: Node) -> bool {
+    node.kind() == "method_invocation"
+        && node.child_by_field_name("object").is_some()
+        && node
+            .child_by_field_name("name")
+            .is_some_and(|name| context.text(name).starts_with("build"))
+}
+
+/// The calls that return the builder itself, from the one that makes it to `last`.
+fn links<'t>(chain: &Chain<'_, 't>, last: Node<'t>, builder: &Type) -> Result<Vec<Node<'t>>, ()> {
     let mut links = Vec::new();
-    let mut current = Some(first);
+    let mut current = Some(last);
     while let Some(node) = current {
         let kind = chain.type_of(node).ok_or(())?;
         if kind.name() != builder.name() || !matches!(kind, Type::Class(..)) {
@@ -403,37 +427,38 @@ fn fixed(chain: &Chain) -> Result<Option<Fix>, ()> {
         }
         current = receiver(node)?;
     }
-    if links.is_empty() {
-        return Err(());
-    }
     links.reverse();
+    Ok(links)
+}
+
+/// The chain up to `last` as one statement for each call, on a variable `builder`.
+fn statements<'t>(chain: &Chain<'_, 't>, last: Node<'t>) -> Result<String, ()> {
+    let context = chain.context;
+    let builder = chain.type_of(last).ok_or(())?;
+    let links = links(chain, last, &builder)?;
+    let first = *links.first().ok_or(())?;
     let generic = matches!(&builder, Type::Class(_, arguments) if !arguments.is_empty());
-    if !printable(&builder, first)
-        || inferred(context, links[0])
+    if !printable(&builder, last)
+        || inferred(context, first)
         || !plainly_typed(context, &links)
         || (generic && !written_arguments(context, &links))
     {
         return Err(());
     }
     let text = &context.file.text;
-    let fix = Fix::new();
-    let mut replacement = format!("{} builder = {};", pretty(context, &builder), context.text(links[0]));
+    let mut statements = format!("{} builder = {};", pretty(context, &builder), context.text(first));
     for pair in links.windows(2) {
         let (start, end) = (pair[0].end_byte(), pair[1].end_byte());
         let dot = first_dot(pair[1], start).filter(|dot| *dot < end).ok_or(())?;
-        let _ = write!(replacement, "{}builder{};", &text[start..dot], &text[dot..end]);
+        let _ = write!(statements, "{}builder{};", &text[start..dot], &text[dot..end]);
     }
-    if returned {
-        let statement = enclosing.node.ok_or(())?;
-        replacement.push_str("return builder.build();");
-        return Ok(Some(fix.and(statement.start_byte(), statement.end_byte(), replacement)));
-    }
-    let (declaration, declarator) = (field.ok_or(())?, declarator.ok_or(())?);
-    let name = declarator
-        .child_by_field_name("name")
-        .map(|name| context.text(name))
-        .ok_or(())?;
-    let factory = format!("create{}", camel(name));
+    Ok(statements)
+}
+
+/// A static field built by a method of its own that runs the statements.
+fn factory(context: &Context, call: Node, declaration: Node, declarator: Node, statements: &str) -> Result<Fix, ()> {
+    let name = declarator.child_by_field_name("name").ok_or(())?;
+    let factory = format!("create{}", camel(context.text(name)));
     let written = declaration
         .child_by_field_name("type")
         .map_or("?", |written| context.text(written));
@@ -443,12 +468,9 @@ fn fixed(chain: &Chain) -> Result<Option<Fix>, ()> {
         .filter(|kind| printable(kind, declaration) && !written.contains('?'))
         .ok_or(())?;
     let shown = pretty(context, &declared);
-    let end = variable_end(declaration, declarator);
-    let added = format!("private static {shown} {factory}() {{ {replacement} return builder.build(); }}");
-    Ok(Some(
-        fix.and(call.start_byte(), call.end_byte(), format!("{factory}()"))
-            .insert(end, added),
-    ))
+    let added = format!("private static {shown} {factory}() {{ {statements} return builder.build(); }}");
+    Ok(Fix::replace(call.start_byte(), call.end_byte(), format!("{factory}()"))
+        .insert(variable_end(declaration, declarator), added))
 }
 
 /// Where javac ends a field's tree: after the `,` that follows it, or the `;` after the last declarator.

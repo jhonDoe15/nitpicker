@@ -79,7 +79,7 @@ impl<'a, 't> Flow<'a, 't> {
     pub fn name_of(&mut self, node: Node) -> Option<String> {
         let node = strip(node);
         match node.kind() {
-            "identifier" => self.identifier_name(node),
+            "identifier" => self.name_of_identifier(node),
             "field_access" => {
                 let (class, field, fixed) = self.field(node)?;
                 if fixed || field.flags & flag::STATIC != 0 {
@@ -94,7 +94,7 @@ impl<'a, 't> Flow<'a, 't> {
         }
     }
 
-    fn identifier_name(&self, node: Node) -> Option<String> {
+    fn name_of_identifier(&self, node: Node) -> Option<String> {
         let resolver = self.context.resolver;
         let name = self.text(node);
         let Some(binding) = resolver.binding(node, name) else {

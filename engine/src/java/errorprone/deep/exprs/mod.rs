@@ -9,13 +9,13 @@ mod kinds;
 mod patterns;
 mod strings;
 
-use kinds::{assignment_kind, binary_kind, literal_kind};
+use kinds::{assignment_kind, binary_kind, literal_kind, update_kind};
 
 pub fn operator(node: Node) -> Option<Node> {
     node.child_by_field_name("operator")
 }
 
-impl<'t> Build<'_, 't> {
+impl<'c, 't> Build<'c, 't> {
     pub fn select_dot(node: Node<'t>) -> Option<usize> {
         children(node)
             .into_iter()
@@ -50,142 +50,42 @@ impl<'t> Build<'_, 't> {
     }
 
     pub fn expr(&mut self, node: Node<'t>, level: usize) {
-        let at = Some(self.pref(node));
-        let me = Some(node);
-        let text = self.text(node);
-        if let Some(kind) = literal_kind(node, text) {
-            self.push(level, kind, at, me);
-            return;
+        if let Some(kind) = literal_kind(node, self.text(node)) {
+            return self.start(node, level, kind);
         }
         match node.kind() {
-            "identifier" | "this" | "super" | "type_identifier" => self.push(level, "IDENTIFIER", at, me),
-            "parenthesized_expression" => {
-                self.push(level, "PARENTHESIZED", at, me);
-                for inner in code_children(node) {
-                    self.expr(inner, level + 1);
-                }
-            }
+            "identifier" | "this" | "super" | "type_identifier" => self.start(node, level, "IDENTIFIER"),
+            "parenthesized_expression" => self.with_parts(node, level, "PARENTHESIZED"),
+            "array_access" => self.with_parts(node, level, "ARRAY_ACCESS"),
+            "update_expression" => self.with_parts(node, level, update_kind(node, self.text(node))),
             "field_access" => {
-                self.push(level, "MEMBER_SELECT", at, me);
+                self.start(node, level, "MEMBER_SELECT");
                 self.qualified(node, level + 1);
             }
-            "method_invocation" => self.invocation(node, level),
-            "explicit_constructor_invocation" => self.invocation(node, level),
+            "method_invocation" | "explicit_constructor_invocation" => self.invocation(node, level),
             "object_creation_expression" => self.creation(node, level),
             "array_creation_expression" => self.new_array(node, level),
             "array_initializer" => {
-                self.push(level, "NEW_ARRAY", Some(node.start_byte()), me);
+                self.push(level, "NEW_ARRAY", Some(node.start_byte()), Some(node));
                 self.null(level + 1);
-                for item in code_children(node) {
-                    self.expr(item, level + 1);
-                }
+                self.parts(node, level + 1);
             }
-            "array_access" => {
-                self.push(level, "ARRAY_ACCESS", at, me);
-                for inner in code_children(node) {
-                    self.expr(inner, level + 1);
-                }
-            }
-            "cast_expression" => {
-                self.push(level, "TYPE_CAST", at, me);
-                let mut cursor = node.walk();
-                let types: Vec<Node<'t>> = node.children_by_field_name("type", &mut cursor).collect();
-                if types.len() > 1 {
-                    self.push(level + 1, "INTERSECTION_TYPE", at, None);
-                    for one in types {
-                        self.ty(one, level + 2);
-                    }
-                } else if let Some(one) = types.into_iter().next() {
-                    self.ty(one, level + 1);
-                }
-                if let Some(value) = node.child_by_field_name("value") {
-                    self.expr(value, level + 1);
-                }
-            }
-            "binary_expression" => {
-                if let Some(operands) = self.folded(node) {
-                    self.chain(&operands, level);
-                } else {
-                    let kind = binary_kind(operator(node).map_or("", |found| self.text(found)));
-                    self.push(level, kind, at, me);
-                    for side in ["left", "right"] {
-                        if let Some(inner) = node.child_by_field_name(side) {
-                            self.expr(inner, level + 1);
-                        }
-                    }
-                }
-            }
+            "cast_expression" => self.cast(node, level),
+            "binary_expression" => self.binary(node, level),
             "assignment_expression" => {
-                self.push(
-                    level,
-                    assignment_kind(operator(node).map_or("", |found| self.text(found))),
-                    at,
-                    me,
-                );
-                for side in ["left", "right"] {
-                    if let Some(inner) = node.child_by_field_name(side) {
-                        self.expr(inner, level + 1);
-                    }
-                }
+                self.start(node, level, assignment_kind(self.operator_text(node)));
+                self.sides(node, &["left", "right"], level + 1);
             }
-            "unary_expression" => {
-                if self.negative_literal(node).is_some() {
-                    let long = text.ends_with(['l', 'L']);
-                    self.push(level, if long { "LONG_LITERAL" } else { "INT_LITERAL" }, at, me);
-                    return;
-                }
-                let kind = match operator(node).map_or("", |found| self.text(found)) {
-                    "-" => "UNARY_MINUS",
-                    "+" => "UNARY_PLUS",
-                    "!" => "LOGICAL_COMPLEMENT",
-                    _ => "BITWISE_COMPLEMENT",
-                };
-                self.push(level, kind, at, me);
-                if let Some(inner) = node.child_by_field_name("operand") {
-                    self.expr(inner, level + 1);
-                }
-            }
-            "update_expression" => {
-                let first = children(node).into_iter().next();
-                let prefix = first.is_some_and(|part| matches!(part.kind(), "++" | "--"));
-                let increment = text.contains("++");
-                let kind = match (prefix, increment) {
-                    (true, true) => "PREFIX_INCREMENT",
-                    (true, false) => "PREFIX_DECREMENT",
-                    (false, true) => "POSTFIX_INCREMENT",
-                    (false, false) => "POSTFIX_DECREMENT",
-                };
-                self.push(level, kind, at, me);
-                for inner in code_children(node) {
-                    self.expr(inner, level + 1);
-                }
-            }
+            "unary_expression" => self.unary(node, level),
             "ternary_expression" => {
-                self.push(level, "CONDITIONAL_EXPRESSION", at, me);
-                for side in ["condition", "consequence", "alternative"] {
-                    if let Some(inner) = node.child_by_field_name(side) {
-                        self.expr(inner, level + 1);
-                    }
-                }
+                self.start(node, level, "CONDITIONAL_EXPRESSION");
+                self.sides(node, &["condition", "consequence", "alternative"], level + 1);
             }
             "instanceof_expression" => self.instance_of(node, level),
             "lambda_expression" => self.lambda(node, level),
-            "method_reference" => {
-                self.push(level, "MEMBER_REFERENCE", Some(node.start_byte()), me);
-                for part in code_children(node) {
-                    match part.kind() {
-                        "type_arguments" => {
-                            for argument in code_children(part) {
-                                self.ty(argument, level + 1);
-                            }
-                        }
-                        "identifier" if part.start_byte() > node.start_byte() => {}
-                        _ => self.qualifier(part, level + 1),
-                    }
-                }
-            }
+            "method_reference" => self.reference(node, level),
             "class_literal" => {
-                self.push(level, "MEMBER_SELECT", at, me);
+                self.start(node, level, "MEMBER_SELECT");
                 if let Some(written) = code_children(node).into_iter().next() {
                     self.ty(written, level + 1);
                 }
@@ -193,6 +93,87 @@ impl<'t> Build<'_, 't> {
             "switch_expression" => self.switch(node, level, "SWITCH_EXPRESSION"),
             _ if Self::is_type(node) => self.ty(node, level),
             _ => self.give_up(line!()),
+        }
+    }
+
+    /// Adds the node of an expression at its preferred position.
+    fn start(&mut self, node: Node<'t>, level: usize, kind: &'static str) {
+        self.push(level, kind, Some(self.pref(node)), Some(node));
+    }
+
+    fn with_parts(&mut self, node: Node<'t>, level: usize, kind: &'static str) {
+        self.start(node, level, kind);
+        self.parts(node, level + 1);
+    }
+
+    /// Adds every part of a node as an expression.
+    fn parts(&mut self, node: Node<'t>, level: usize) {
+        for part in code_children(node) {
+            self.expr(part, level);
+        }
+    }
+
+    fn sides(&mut self, node: Node<'t>, names: &[&str], level: usize) {
+        for name in names {
+            if let Some(part) = node.child_by_field_name(name) {
+                self.expr(part, level);
+            }
+        }
+    }
+
+    fn operator_text(&self, node: Node) -> &'c str {
+        operator(node).map_or("", |found| self.text(found))
+    }
+
+    fn cast(&mut self, node: Node<'t>, level: usize) {
+        self.start(node, level, "TYPE_CAST");
+        let mut cursor = node.walk();
+        let types: Vec<Node<'t>> = node.children_by_field_name("type", &mut cursor).collect();
+        let is_intersection = types.len() > 1;
+        if is_intersection {
+            self.push(level + 1, "INTERSECTION_TYPE", Some(self.pref(node)), None);
+        }
+        for one in types {
+            self.ty(one, level + if is_intersection { 2 } else { 1 });
+        }
+        self.sides(node, &["value"], level + 1);
+    }
+
+    fn binary(&mut self, node: Node<'t>, level: usize) {
+        if let Some(operands) = self.folded(node) {
+            return self.chain(&operands, level);
+        }
+        self.start(node, level, binary_kind(self.operator_text(node)));
+        self.sides(node, &["left", "right"], level + 1);
+    }
+
+    fn unary(&mut self, node: Node<'t>, level: usize) {
+        if self.negative_literal(node).is_some() {
+            let long = self.text(node).ends_with(['l', 'L']);
+            return self.start(node, level, if long { "LONG_LITERAL" } else { "INT_LITERAL" });
+        }
+        let kind = match self.operator_text(node) {
+            "-" => "UNARY_MINUS",
+            "+" => "UNARY_PLUS",
+            "!" => "LOGICAL_COMPLEMENT",
+            _ => "BITWISE_COMPLEMENT",
+        };
+        self.start(node, level, kind);
+        self.sides(node, &["operand"], level + 1);
+    }
+
+    fn reference(&mut self, node: Node<'t>, level: usize) {
+        self.push(level, "MEMBER_REFERENCE", Some(node.start_byte()), Some(node));
+        for part in code_children(node) {
+            match part.kind() {
+                "type_arguments" => {
+                    for argument in code_children(part) {
+                        self.ty(argument, level + 1);
+                    }
+                }
+                "identifier" if part.start_byte() > node.start_byte() => {}
+                _ => self.qualifier(part, level + 1),
+            }
         }
     }
 
