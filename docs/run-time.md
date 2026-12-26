@@ -89,6 +89,41 @@ JavaScript linters, and clippy. The largest parts of "Our Node":
 | Spring Boot |                        45 |                 21 |                         52 | reading build reports and findings 80, source rules 34               |
 | Kafka       |                        25 |                 41 |                         25 | source rules 105, reading build reports and findings 80              |
 
+## Node in TypeScript runs
+
+Measured on the same commit with two more cold runs of Backstage that recorded each request an analyzer host
+served: 3,339 requests in about 300 hosts, a median of 7 requests each. About three quarters of the V8 compile
+samples are the optimising compiler (417 of 559 CPU-s over all Node processes of the Backstage run): hot code is
+optimised again in each short-lived process.
+
+| Check                                         | Node CPU-s in the run | One replay process for all packages | Tracked in   |
+| --------------------------------------------- | --------------------: | ----------------------------------: | ------------ |
+| Prettier                                      |            205 to 221 |                                 103 | #7052        |
+| design check and unused API                   |            202 to 209 |                                 185 | #7053        |
+| lint runner                                   |            176 to 191 |                                 139 | #7054, #7052 |
+| dead code                                     |            126 to 135 |                                  56 | #7052, #2431 |
+| knip (already on the run's hosts)             |             91 to 100 |                        not replayed | #2431        |
+| type check                                    |              75 to 79 |                        not replayed |              |
+| coding standards                              |              73 to 78 |                                  14 | #7052        |
+| duplicates                                    |              48 to 56 |                                  20 | #7052        |
+| dependency graph (already on the run's hosts) |              48 to 52 |                        not replayed | #3046        |
+| lint planner (already on the run's hosts)     |              42 to 45 |                        not replayed |              |
+| test runtime                                  |                    35 |                                  25 | #7052        |
+| entry points                                  |              30 to 31 |                        not replayed |              |
+| coupling                                      |                    26 |                                  11 | #7052        |
+
+The replay sent every third package's recorded requests to one host, without the run's shared services, and
+scaled the result to 239 packages.
+
+- **Longer-lived processes.** A throwaway change sent six checks to the run's long-lived hosts. Two pairs of
+  runs: wall -2 to -11%, all CPU -3 to -11%, Node CPU -11 to -19%, peak memory +0.3 to +1.0 GB, same findings
+  (#7052).
+- **Tried before, under 3% each** (#7033): a Node compile cache, V8 flags, and one pool of hosts for every task
+  on small samples.
+- **Orchestration.** The project worker, main and CLI processes use about 275 of 2,787 CPU-s on Backstage, so at
+  most about 70 s of wall time even if they were free. Part of that is analysis done inside the workers. This
+  counts whole processes; "start-up and orchestration" in the table above counts samples by the code they are in.
+
 ## The compile stage
 
 For Java and Rust the compile is the floor, unless a build that already exists is reused.
@@ -113,5 +148,6 @@ For Java and Rust the compile is the floor, unless a build that already exists i
 ## Where the other work is filed
 
 Speed issues carry the `kind: speed` label and a score. Others that may change the wall time of the runs above
-are #7025 (search for sibling imports), #7031 (moving Node work into the engine) and #4434 (one engine pass for a
+are #7025 (search for sibling imports), #7031 (the Java source rules still in Node), #7052, #7053
+and #7054 (Node in TypeScript runs) and #4434 (one engine pass for a
 whole Java build).
