@@ -1,4 +1,4 @@
-//! `resolveFunction` of `constant-resolution.mts`: the function a name stands for.
+//! The function a name stands for.
 use crate::typescript::rules::security_values::{defs, is_function_node};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;

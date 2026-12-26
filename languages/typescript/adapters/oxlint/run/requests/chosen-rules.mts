@@ -54,6 +54,10 @@ function testingLibraryRules({ groups }: OxlintPlan, requests: EngineRequests): 
     .filter(requests.isTestingLibraryRuleOnEngine);
 }
 
+function filesWith(types: TypesSource | undefined, files: Iterable<string>): ReadonlySet<string> {
+  return new Set(types === undefined ? [] : files);
+}
+
 export function engineRulesOf(pass: EnginePass): EngineRules {
   const { plan, requests } = pass;
   const testingLibrary = testingLibraryOnEngine(plan.groups);
@@ -76,8 +80,11 @@ export function engineRulesOf(pass: EnginePass): EngineRules {
     testingLibrary,
     types,
     lacksCompiler: types === undefined && [...wanted].some(isOwnRule) && hasProjectConfig(pass),
-    typedFiles: new Set(types === undefined ? [] : groups.flatMap((group) => group.files)),
-    narrowedFiles: types === undefined ? new Set() : keyed,
+    typedFiles: filesWith(
+      types,
+      groups.flatMap((group) => group.files),
+    ),
+    narrowedFiles: filesWith(types, keyed),
     unfilteredKeys: keyed.size > 0,
   };
 }

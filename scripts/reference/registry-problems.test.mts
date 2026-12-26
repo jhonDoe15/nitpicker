@@ -28,6 +28,16 @@ describe('the rule registries', () => {
     );
   });
 
+  it('count a Kotlin scan module once beside its emitted JavaScript', () => {
+    const root = project({
+      [`${KOTLIN}/one.mts`]: SCAN,
+      [`${KOTLIN}/one.mjs`]: SCAN,
+      [`${KOTLIN}/two.mjs`]: SCAN,
+    });
+
+    expect(kotlinScanModules(root)).toHaveLength(2);
+  });
+
   it('refuse Kotlin scan modules that do not export their list or share a name', () => {
     const unlisted = project({ [`${KOTLIN}/a.mts`]: 'const kotlinSourceRules = [];\n' });
     const shared = project({ [`${KOTLIN}/x/same.mts`]: SCAN, [`${KOTLIN}/y/same.mts`]: SCAN });

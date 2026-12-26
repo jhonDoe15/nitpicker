@@ -53,6 +53,14 @@ describe('engine notices', () => {
     ]);
   });
 
+  it('keeps the advice of a notice', () => {
+    const notice = { ...noticeFor(CPD, NO_ENGINE_REASON), advice: 'Install it.' };
+    const root = tempRoot();
+    writeEngineNotice(root, notice);
+
+    expect(engineNoticesUnder([root])).toEqual([notice]);
+  });
+
   it('skips notice files it cannot read', () => {
     const root = tempRoot();
     mkdirSync(root, { recursive: true });

@@ -1,4 +1,4 @@
-//! `analysis/constant-resolution.mts`: constants, constant numbers and local functions, resolved through scopes.
+//! Constants, constant numbers and local functions, resolved through scopes.
 use crate::typescript::rules::fan_out::resolve::{is_const, numeric_value, operand_nodes};
 use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};

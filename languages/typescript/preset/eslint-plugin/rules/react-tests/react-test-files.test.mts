@@ -82,6 +82,7 @@ const renderHelper =
 
 describe('the React test file detection', () => {
   it.each([
+    ['an awaited mock of react', "let page;\nawait jest.unstable_mockModule('react', make);"],
     ['a Testing Library import', "import { render } from '@testing-library/react';"],
     ['a relative test-utils import', "import { render } from '../../src/test-utils';"],
     ['a tsconfig path alias to test-utils', "import { render } from '@/test-utils';"],

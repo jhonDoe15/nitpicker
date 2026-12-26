@@ -1,10 +1,11 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { stringValue } from '../../analysis/constant-resolution.mts';
 import { childrenOf } from '../../loops/shapes/loop-shapes.mts';
+import { stringValue } from '../../security/security-values.mts';
 import { firstString, type ChainStep } from '../../support/orm/chains.mts';
-import { ormSite, type FoundSite } from '../../support/orm/sites.mts';
+import { readSite, type FoundSite } from '../../support/orm/sites.mts';
 import { tableKey } from '../../support/orm/table-names.mts';
 import type { VisitorKeys } from '../../typed/node-views.mts';
+import { calleeNameOf } from '../../typed/syntax-views.mts';
 import {
   COLUMN_IN_TEXT,
   columnKey,
@@ -27,7 +28,7 @@ const JOINS = new Set<string | undefined>([
   'fullJoin',
   'leftOuterJoin',
 ]);
-const RELATION_KEYS = new Set([
+const RELATION_KEYS = new Set<string | undefined>([
   'include',
   'select',
   'relations',
@@ -43,11 +44,9 @@ function aliasOf(text: string | undefined): string | undefined {
 }
 
 function textJoin(text: string, alias: TSESTree.Node | undefined): Joined | undefined {
-  const dotted = text
-    .split(/\s+/u)
-    .slice(0, 1)
-    .some((word) => word.includes('.'));
-  return dotted ? undefined : { table: tableKey(text), alias: aliasOf(text) ?? stringValue(alias) };
+  return /^\S*\./u.test(text)
+    ? undefined
+    : { table: tableKey(text), alias: aliasOf(text) ?? stringValue(alias) };
 }
 
 function joinedTable(step: ChainStep): Joined | undefined {
@@ -80,15 +79,9 @@ function tablesOf(site: FoundSite, helpers: Set<string>): TableEntry[] {
 }
 
 function nameOf(node: TSESTree.Node): string | undefined {
-  if (node.type === AST_NODE_TYPES.Identifier) {
-    return node.name;
-  }
-  if (node.type === AST_NODE_TYPES.MemberExpression && !node.computed) {
-    return node.property.name;
-  }
-  return node.type === AST_NODE_TYPES.Literal && typeof node.value === 'string'
-    ? node.value
-    : undefined;
+  return (
+    calleeNameOf(node) ?? (node.type === AST_NODE_TYPES.Literal ? stringValue(node) : undefined)
+  );
 }
 
 function isLoneColumnArgument(node: TSESTree.Node, text: string): boolean {
@@ -117,7 +110,7 @@ function textMentions(node: TSESTree.Node): Mention[] {
 function columnMentions(node: TSESTree.Node): Mention[] {
   if (node.type === AST_NODE_TYPES.Property) {
     const column = nameOf(node.key);
-    return column !== undefined && isColumn(column) ? [{ prefix: undefined, column }] : [];
+    return isColumn(column) ? [{ prefix: undefined, column }] : [];
   }
   if (node.type === AST_NODE_TYPES.MemberExpression && !node.computed) {
     const { name } = node.property;
@@ -131,8 +124,8 @@ function helperNames(node: TSESTree.Node): string[] {
     return [];
   }
   return [node.callee, ...node.arguments].flatMap((callee) => {
-    const name = callee.type === AST_NODE_TYPES.Literal ? undefined : nameOf(callee);
-    return name !== undefined && isHelperName(name) ? [name] : [];
+    const name = calleeNameOf(callee);
+    return isHelperName(name) ? [name] : [];
   });
 }
 
@@ -144,11 +137,7 @@ function acknowledges(node: TSESTree.Node): boolean {
 }
 
 function isRelationKey(node: TSESTree.Node): boolean {
-  if (node.type !== AST_NODE_TYPES.Property) {
-    return false;
-  }
-  const name = nameOf(node.key);
-  return name !== undefined && RELATION_KEYS.has(name);
+  return node.type === AST_NODE_TYPES.Property && RELATION_KEYS.has(nameOf(node.key));
 }
 
 function collect(
@@ -174,23 +163,18 @@ function collect(
   return { mentions, helpers, acknowledged };
 }
 
-export function readMentions(
-  call: TSESTree.Node,
-  orms: readonly string[],
-  visitorKeys: VisitorKeys,
-): Mentions | undefined {
-  const site = ormSite(call, 'read', orms);
-  if (site === undefined || site.table === undefined) {
+export function readMentions(call: TSESTree.Node, visitorKeys: VisitorKeys): Mentions | undefined {
+  const site = readSite(call);
+  if (site?.table === undefined) {
     return undefined;
   }
   const { mentions, helpers, acknowledged } = collect(call, visitorKeys);
   const tables = tablesOf(site, helpers);
   for (const { prefix, column } of mentions) {
-    const keyed = prefix === undefined ? undefined : tableKey(prefix);
     const owner =
       prefix === undefined
         ? tables[0]
-        : tables.find((each) => each.alias === prefix || each.table === keyed);
+        : tables.find((each) => each.alias === prefix || each.table === tableKey(prefix));
     owner?.columns.set(columnKey(column), column);
   }
   return { tables, acknowledged };

@@ -1,4 +1,4 @@
-//! `constantNumber` of `constant-resolution.mts`: the number an expression of numeric literals, `const` names and
+//! The number an expression of numeric literals, `const` names and
 //! `+ - * /` folds to.
 use crate::typescript::rules::security_values::resolve_constant;
 use crate::typescript::rules::support::scope::Scopes;

@@ -12,3 +12,9 @@ it.each([
 ])('names the member %s reads', (expression, name) => {
   expect(probed(`f(${expression});`, 'CallExpression > .arguments', memberName)).toEqual([name]);
 });
+
+it('names no private member', () => {
+  expect(probed('class A { #b; c = this.#b; }', 'MemberExpression', memberName)).toEqual([
+    undefined,
+  ]);
+});

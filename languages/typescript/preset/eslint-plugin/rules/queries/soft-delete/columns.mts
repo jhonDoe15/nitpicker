@@ -30,11 +30,11 @@ const ACKNOWLEDGED = new Set([
 const SEPARATOR = '__';
 const HELPER_PART = 'helper';
 
-export function isColumn(name: string | undefined): boolean {
+export function isColumn(name: string | undefined): name is string {
   return name !== undefined && COLUMN.test(name);
 }
 
-export function isHelperName(name: string | undefined): boolean {
+export function isHelperName(name: string | undefined): name is string {
   return (
     name !== undefined &&
     !COLUMN.test(name) &&

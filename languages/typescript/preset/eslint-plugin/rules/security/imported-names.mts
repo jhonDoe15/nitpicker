@@ -1,8 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { stringValue } from '../analysis/constant-resolution.mts';
 import { cachedValue } from '../../../../../../shared/values/caching/cached-value.mts';
 import { chainOf } from '../../../../../../shared/traversal.mts';
-import { memberName, staticKey, unwrapped } from './security-values.mts';
+import { memberName, staticKey, stringValue, unwrapped } from './security-values.mts';
 
 type ModuleBindings = {
   readonly named: Map<string, string>;

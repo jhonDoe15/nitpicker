@@ -1,11 +1,8 @@
 const MIN_PLURAL_LENGTH = 3;
 const SUFFIXES = /(?:repository|repo|entity|model|table|schema|dao)$/u;
 
-export function tableKey(name: unknown): string | undefined {
-  if (typeof name !== 'string' || name === '') {
-    return undefined;
-  }
-  const bare = name
+export function tableKey(name: string | undefined): string | undefined {
+  const bare = (name ?? '')
     .replace(/^.*\./su, '')
     .replace(/\s+as\s.*/isu, '')
     .trim();

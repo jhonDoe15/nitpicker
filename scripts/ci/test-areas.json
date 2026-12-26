@@ -481,6 +481,12 @@
       "reason": "Code under test held in a string literal; the test runs no import."
     },
     {
+      "file": "languages/typescript/preset/eslint-plugin/rules/test-runtime/environment/dom-evidence.test.mts",
+      "kind": "not-a-call",
+      "calls": ["import(name)"],
+      "reason": "Code under test held in a string literal; the test runs no import."
+    },
+    {
       "file": "languages/typescript/preset/eslint-plugin/rules/tree-sitter/no-unknown-tree-sitter-field.test.mts",
       "kind": "not-a-call",
       "calls": ["import(name)"],

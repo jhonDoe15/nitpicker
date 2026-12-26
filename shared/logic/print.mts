@@ -218,15 +218,8 @@ function printStatement(node: Term, texts: readonly string[]): string {
   }
 }
 
-function printWith(root: Term, textOf: (node: Term) => string | undefined): string {
-  return foldTerm<string>(
-    root,
-    (node, texts) =>
-      textOf(node) ??
-      (isStatement(node) ? printStatement(node, texts) : printExpression(node, texts)),
-  );
-}
-
 export function print(root: Term): string {
-  return printWith(root, () => undefined);
+  return foldTerm<string>(root, (node, texts) =>
+    isStatement(node) ? printStatement(node, texts) : printExpression(node, texts),
+  );
 }

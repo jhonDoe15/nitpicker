@@ -66,6 +66,10 @@ describe('doc-comment-content identity', () => {
     const started = performance.now();
 
     expect(docCommentProblem({ name: 'x', lines })).toEqual({ kind: 'restating', name: 'x' });
+    expect(docCommentProblem({ name: 'parseOrder', lines: ['Parsing orders.'] })).toEqual({
+      kind: 'restating',
+      name: 'parseOrder',
+    });
     expect(performance.now() - started).toBeLessThan(1000);
   });
 });
