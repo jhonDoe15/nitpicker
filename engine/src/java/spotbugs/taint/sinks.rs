@@ -270,7 +270,8 @@ fn check<'a>(
             deciding = Some(receiver(&flow, node)).filter(open);
         }
         let Some(value) = deciding else { continue };
-        // A tainted value handed straight to a header makes no finding; one that reaches the method through a parameter does.
+        // A tainted value handed straight to a header makes no finding; one that reaches the method through a parameter
+        // does.
         if sink.header && value.level == Level::Tainted && value.params & !THIS == 0 {
             continue;
         }

@@ -226,7 +226,15 @@ impl<'c, 'a> Known<'c, 'a> {
                         .filter(|given| !matches!(given, Given::Default))
                         .collect();
                     let value = default?;
-                    return rest.into_iter().all(|given| matches!(given, Given::Value(found) if of(found, depth + 1).as_ref() == Some(&value))).then_some(value);
+                    return rest
+                        .into_iter()
+                        .all(|given| {
+                            matches!(
+                                given,
+                                Given::Value(found) if of(found, depth + 1).as_ref() == Some(&value)
+                            )
+                        })
+                        .then_some(value);
                 }
                 Self::agreed(given, &next)
             }

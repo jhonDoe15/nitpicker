@@ -54,7 +54,10 @@ fn variable_used(context: &Context, catch: Node, block: Node) -> bool {
     let mut found = false;
     walk(block, |node| {
         if !found && node.kind() == "identifier" && context.text(node) == text {
-            found = matches!(declaration(context.resolver, scopes, node, text), Some(Found::Local(declared)) if declared.end_byte() == name.end_byte());
+            found = matches!(
+                declaration(context.resolver, scopes, node, text),
+                Some(Found::Local(declared)) if declared.end_byte() == name.end_byte()
+            );
         }
     });
     found

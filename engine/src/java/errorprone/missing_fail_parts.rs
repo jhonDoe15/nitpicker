@@ -150,7 +150,8 @@ pub(super) fn throw_or_fail(context: &Context, node: Node) -> bool {
 }
 
 /// Error Prone's LOG_CALL: an instance method of a class whose simple name holds `Logger`, or one named `log...`.
-/// Method and constructor references match too. None when the engine cannot tell whether a method reference names an instance method.
+/// Method and constructor references match too. None when the engine cannot tell whether a method reference names an
+/// instance method.
 pub(super) fn log_call(context: &Context, node: Node) -> Option<bool> {
     match node.kind() {
         "method_invocation" => {

@@ -155,7 +155,11 @@ fn selects_enum(context: &Context, node: Node) -> bool {
     else {
         return false;
     };
-    matches!(context.resolver.type_of(selector), Some(Type::Class(name, _)) if context.resolver.index.get(&name).is_some_and(|info| info.enum_constants.is_some()))
+    matches!(
+        context.resolver.type_of(selector),
+        Some(Type::Class(name, _))
+            if context.resolver.index.get(&name).is_some_and(|info| info.enum_constants.is_some())
+    )
 }
 
 fn has_comment_between(text: &str, start: usize, end: usize) -> bool {

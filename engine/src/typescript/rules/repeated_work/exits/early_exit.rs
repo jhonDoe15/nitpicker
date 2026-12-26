@@ -86,9 +86,10 @@ pub fn check(context: &mut Context) {
         };
         if flagged {
             found.push((*declarator, format!(
-                "`{name}` is worked out before the early exit on the next line, which leaves without reading it, so every call that \
-                 takes the exit pays for it and throws it away. Move the declaration below the exit; keep it here only if its error \
-                 must be raised on that path too."
+                "`{name}` is worked out before the early exit on the next line, which leaves without reading it, so \
+                 every call that \
+                 takes the exit pays for it and throws it away. Move the declaration below the exit; keep it here only \
+                 if its error must be raised on that path too."
             )));
         }
     }

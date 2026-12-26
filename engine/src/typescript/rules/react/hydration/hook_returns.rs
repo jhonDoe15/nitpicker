@@ -29,7 +29,11 @@ fn typeof_global(expression: &Expression) -> bool {
     let Expression::UnaryExpression(unary) = without_parentheses(expression) else {
         return false;
     };
-    matches!(&unary.argument, Expression::Identifier(name) if unary.operator == UnaryOperator::Typeof && BROWSER_GLOBALS.contains(&name.name.as_str()))
+    matches!(
+        &unary.argument,
+        Expression::Identifier(name)
+            if unary.operator == UnaryOperator::Typeof && BROWSER_GLOBALS.contains(&name.name.as_str())
+    )
 }
 
 fn is_typeof_comparison(expression: &Expression) -> bool {

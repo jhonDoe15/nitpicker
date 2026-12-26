@@ -77,7 +77,8 @@ pub fn declared_name(_file: &SourceFile, scope: &FileScope, declaration: Node) -
     scope.names.get(&declaration.id()).cloned()
 }
 
-/// The class a node belongs to when the walk up from `inner` reaches `node`: anonymous classes only count from inside their body.
+/// The class a node belongs to when the walk up from `inner` reaches `node`: anonymous classes only count from inside
+/// their body.
 pub fn class_at(scope: &FileScope, node: Node, inner: Node) -> Option<String> {
     let counts = inner.kind() == "class_body" || TYPE_DECLARATIONS.contains(&node.kind());
     counts.then(|| scope.names.get(&node.id()).cloned()).flatten()
@@ -398,8 +399,8 @@ impl<'a> Resolver<'a> {
                     return Some(found.clone());
                 }
             }
-            // Names in the header of a class are looked up around it: its members and what it inherits are not in scope there.
-            // The components of a record are the exception: they see the members.
+            // Names in the header of a class are looked up around it: its members and what it inherits are not in scope
+            // there. The components of a record are the exception: they see the members.
             let inside = |field: &'static str| node.field(field) == Some(inner);
             let header = TYPE_DECLARATIONS.contains(&node.kind())
                 && !inside("body")
@@ -950,7 +951,8 @@ impl<'a> Resolver<'a> {
         super::expr::literal_text(self.file, value)
     }
 
-    /// Full names of the annotations of a declaration, as javac resolves them; a name that is not found stays as written.
+    /// Full names of the annotations of a declaration, as javac resolves them; a name that is not found stays as
+    /// written.
     pub fn annotation_names(&self, declaration: Node) -> Vec<String> {
         let holder = super::super::helpers::modifiers(declaration);
         let annotations = holder

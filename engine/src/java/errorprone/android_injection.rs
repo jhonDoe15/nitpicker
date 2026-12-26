@@ -98,7 +98,10 @@ fn lifecycle_call(context: &Context, call: Node, kind: &Kind) -> bool {
 fn inject_call(context: &Context, call: Node, kind: &Kind) -> bool {
     static_on_class(context, call, kind.injector, &["inject"])
         && context.resolver.resolve_call(call).is_some_and(|resolved| {
-            matches!(resolved.method.parameters.as_slice(), [crate::java::types::model::Type::Class(name, _)] if name == kind.component)
+            matches!(
+                resolved.method.parameters.as_slice(),
+                [crate::java::types::model::Type::Class(name, _)] if name == kind.component
+            )
         })
 }
 

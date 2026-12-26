@@ -474,8 +474,8 @@ pub fn checked_exception_not_thrown(context: &Context, node: Node) {
     let mut names: Vec<&str> = unthrown.iter().map(|listed| context.text(*listed)).collect();
     names.sort_unstable();
     let text = format!(
-        "This method does not throw checked exceptions ({}) despite claiming to. This may cause consumers of the API to incorrectly \
-         attempt to handle, or propagate, this exception.",
+        "This method does not throw checked exceptions ({}) despite claiming to. This may cause consumers of the API \
+         to incorrectly attempt to handle, or propagate, this exception.",
         names.join(", ")
     );
     let kept: Vec<Node> = named_children(clause)

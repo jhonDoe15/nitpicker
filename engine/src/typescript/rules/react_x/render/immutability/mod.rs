@@ -29,8 +29,8 @@ const MUTATING_METHODS: [&str; 13] = [
     "unshift",
 ];
 
-const INDIRECT: &str = "This function may (indirectly) reassign or modify '{name}' after render, which can cause inconsistent behavior on \
-                        subsequent renders. Consider using state instead.";
+const INDIRECT: &str = "This function may (indirectly) reassign or modify '{name}' after render, which can cause \
+                        inconsistent behavior on subsequent renders. Consider using state instead.";
 
 struct Mutation<'v> {
     binding: bool,

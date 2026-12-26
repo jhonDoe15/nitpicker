@@ -251,8 +251,10 @@ pub fn unnecessary_string_builder(context: &Context, node: Node) {
     match args.len() {
         0 => {}
         1 => {
-            if matches!(context.resolver.type_of(args[0]), Some(Type::Class(name, _)) if context.resolver.index.is_subtype(&name, "java.lang.CharSequence"))
-            {
+            if matches!(
+                context.resolver.type_of(args[0]),
+                Some(Type::Class(name, _)) if context.resolver.index.is_subtype(&name, "java.lang.CharSequence")
+            ) {
                 list.push(args[0]);
             }
         }

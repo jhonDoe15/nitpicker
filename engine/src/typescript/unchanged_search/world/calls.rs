@@ -46,8 +46,8 @@ normalize padEnd padStart reduce reduceRight repeat replace replaceAll search sl
 substring test exec toFixed toPrecision toISOString toString toLocaleString toLocaleDateString toLocaleTimeString \
 toLowerCase toUpperCase toLocaleLowerCase toLocaleUpperCase toSorted toReversed toSpliced trim trimEnd trimStart \
 values valueOf with hasOwnProperty union intersection difference symmetricDifference isSubsetOf isSupersetOf \
-isDisjointFrom getTime getFullYear getMonth getDate getDay getHours getMinutes getSeconds getMilliseconds getTimezoneOffset \
-getUTCFullYear getUTCMonth getUTCDate getUTCDay getUTCHours getUTCMinutes getUTCSeconds ";
+isDisjointFrom getTime getFullYear getMonth getDate getDay getHours getMinutes getSeconds getMilliseconds \
+getTimezoneOffset getUTCFullYear getUTCMonth getUTCDate getUTCDay getUTCHours getUTCMinutes getUTCSeconds ";
 /// Types whose methods are the ones above.
 const HOLDERS: [&str; 10] = [
     "Map",

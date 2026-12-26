@@ -464,7 +464,8 @@ pub fn report<'a>(context: &Context<'a>, unit: &Unit<'_, 'a>, flow: &Flow<'_, '_
         if !named.insert(*origin) {
             continue;
         }
-        // SpotBugs names the tested variable, even where the load reads a copy of it, and keeps one finding per line and place.
+        // SpotBugs names the tested variable, even where the load reads a copy of it, and keeps one finding per line
+        // and place.
         let place = match flow.origins[*origin].name.as_deref() {
             Some(name) => super::super::place::variable(label, name),
             None => super::super::place::value(context, label, *node),

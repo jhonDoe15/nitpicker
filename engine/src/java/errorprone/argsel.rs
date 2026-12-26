@@ -351,7 +351,8 @@ fn promising(matrix: &[Vec<f64>]) -> bool {
     own - best >= 2.0 * 0.6 - 0.01
 }
 
-/// Whether the type variable of that name at the call is the callee's own: a call inside the method or the class that declares it.
+/// Whether the type variable of that name at the call is the callee's own: a call inside the method or the class that
+/// declares it.
 fn own_variable(context: &Context, inv: &Invocation, name: &str) -> bool {
     let in_method = type_parameter(context.file, inv.node, name)
         .and_then(|declared| parent(declared).and_then(parent))
@@ -405,7 +406,8 @@ pub(super) fn fits(
     )
 }
 
-/// The cost of giving the formal at the first index the actual at the second, when a check has its own distance function.
+/// The cost of giving the formal at the first index the actual at the second, when a check has its own distance
+/// function.
 pub(super) type Distance<'a> = &'a dyn Fn(usize, usize) -> f64;
 
 fn find_changes(context: &Context, inv: &Invocation) -> Option<Changes> {

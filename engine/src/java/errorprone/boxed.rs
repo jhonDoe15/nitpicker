@@ -260,10 +260,18 @@ impl<'t> Usages<'_, '_, 't> {
             "assert_statement" => Some(holder.named_child(0).is_some_and(|first| first.id() == inner.id())),
             "assignment_expression" => {
                 let left = typed(holder.child_by_field_name("left"));
-                match holder.child_by_field_name("operator").map(|operator| self.context.text(operator)) {
+                match holder
+                    .child_by_field_name("operator")
+                    .map(|operator| self.context.text(operator))
+                {
                     Some("=") => Some(primitive(left.as_ref())),
                     Some("<<=" | ">>=" | ">>>=") => Some(true),
-                    Some("+=") => Some(!left.is_some_and(|kind| matches!(&kind, Type::Class(name, _) if resolver.index.is_subtype("java.lang.String", name)))),
+                    Some("+=") => Some(!left.is_some_and(|kind| {
+                        matches!(
+                            &kind,
+                            Type::Class(name, _) if resolver.index.is_subtype("java.lang.String", name)
+                        )
+                    })),
                     _ => Some(true),
                 }
             }

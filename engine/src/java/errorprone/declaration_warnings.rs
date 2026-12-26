@@ -257,7 +257,10 @@ pub fn system_console_null(context: &Context, node: Node) {
             return;
         }
         let same = if field {
-            matches!(context.resolver.binding(usage, variable), Some(Binding::Field(_, info, _)) if Some(&info.name) == owner.as_ref())
+            matches!(
+                context.resolver.binding(usage, variable),
+                Some(Binding::Field(_, info, _)) if Some(&info.name) == owner.as_ref()
+            )
         } else {
             local_of(context, usage, variable).is_some_and(|local| local.name.id() == name.id())
                 && considered_final(context, usage)

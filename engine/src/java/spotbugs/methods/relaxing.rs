@@ -151,7 +151,10 @@ fn above(index: &TypeIndex, own: &str) -> Vec<String> {
 fn takes(index: &TypeIndex, below: &Type, above: &Type) -> bool {
     let (below, above) = (below.erased(), above.erased());
     below == above
-        || matches!((&below, &above), (Type::Class(name, _), Type::Class(other, _)) if index.is_subtype_seen(name, other))
+        || matches!(
+            (&below, &above),
+            (Type::Class(name, _), Type::Class(other, _)) if index.is_subtype_seen(name, other)
+        )
 }
 
 /// A method as SpotBugs checks it: the one written, or a bridge javac writes for it.

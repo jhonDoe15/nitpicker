@@ -120,7 +120,11 @@ fn that_description(context: &Context, call: Node) -> Option<String> {
 
 fn returns_factory(context: &Context, returned: &Type) -> bool {
     let index = context.resolver.index;
-    matches!(returned, Type::Class(name, _) if [SUBJECT_FACTORY, CUSTOM_FACTORY].iter().any(|target| name == target || index.is_subtype(name, target)))
+    matches!(
+        returned,
+        Type::Class(name, _)
+            if [SUBJECT_FACTORY, CUSTOM_FACTORY].iter().any(|target| name == target || index.is_subtype(name, target))
+    )
 }
 
 /// `tryFindFactory`: the one factory method declared next to `assertThat` or on its subject class.

@@ -677,8 +677,8 @@ mod tests {
         );
     }
 
-    /// typescript-eslint defines no variable for the first name of a dotted namespace, so the outer or global name stays
-    /// visible to rules; a plain namespace still declares its name.
+    /// typescript-eslint defines no variable for the first name of a dotted namespace, so the outer or global name
+    /// stays visible to rules; a plain namespace still declares its name.
     #[test]
     fn the_first_name_of_a_dotted_namespace_is_not_declared() {
         for head in ["namespace", "declare namespace", "module"] {

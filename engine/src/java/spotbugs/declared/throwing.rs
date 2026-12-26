@@ -99,8 +99,10 @@ fn stored(context: &Context, method: &Compiled, value: Node) -> Option<Vec<Strin
         else {
             continue;
         };
-        if matches!(javac_locals::declaration(context.resolver, scopes, left, name), Some(javac_locals::Found::Local(found)) if found.id() == declarator.id())
-        {
+        if matches!(
+            javac_locals::declaration(context.resolver, scopes, left, name),
+            Some(javac_locals::Found::Local(found)) if found.id() == declarator.id()
+        ) {
             values.extend(node.child_by_field_name("right"));
         }
     }

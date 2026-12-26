@@ -115,7 +115,12 @@ fn variable_bound(context: &Context, usage: Node, name: &str) -> Option<Type> {
                         .filter_map(|part| symbolic.type_node(part))
                         .collect();
                     let index = &context.resolver.index;
-                    let lazy = types.iter().find(|kind| matches!(kind, Type::Class(class, _) if class == LAZY_ARG || index.is_subtype(class, LAZY_ARG)));
+                    let lazy = types.iter().find(|kind| {
+                        matches!(
+                            kind,
+                            Type::Class(class, _) if class == LAZY_ARG || index.is_subtype(class, LAZY_ARG)
+                        )
+                    });
                     return lazy.or(types.first()).cloned();
                 }
             }

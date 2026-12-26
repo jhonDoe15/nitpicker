@@ -688,7 +688,11 @@ impl<'a> Code<'_, 'a> {
                     }
                     (None, Some(_)) => self.push(Op::Keep),
                     (None, None) => {
-                        let upcast = matches!((&target, &from), (Some(Type::Class(to, _)), Some(Type::Class(from, _))) if self.context.resolver.index.is_subtype(from, to));
+                        let upcast = matches!(
+                            (&target, &from),
+                            (Some(Type::Class(to, _)), Some(Type::Class(from, _)))
+                                if self.context.resolver.index.is_subtype(from, to)
+                        );
                         if !upcast {
                             self.push(Op::Forget);
                         }

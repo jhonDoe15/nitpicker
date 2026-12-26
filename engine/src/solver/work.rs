@@ -40,7 +40,8 @@ impl Budget<'_> {
     }
 }
 
-/// How many parts a term has, and how many the parts inside each of its parts add up to: every part is named by its text.
+/// How many parts a term has, and how many the parts inside each of its parts add up to: every part is named by its
+/// text.
 pub fn parts_within(term: &Term) -> (usize, usize) {
     let inner = term.children.iter().map(parts_within);
     let (parts, within) = inner.fold((1, 0), |sum, next| (sum.0 + next.0, sum.1 + next.1));

@@ -171,7 +171,10 @@ fn is_countable(node: Node, text: &[u16]) -> bool {
 
 /// `\s` of a JavaScript pattern: every white space character is one UTF-16 unit.
 fn is_space(unit: u16) -> bool {
-    matches!(unit, 0x09..=0x0d | 0x20 | 0xa0 | 0x1680 | 0x2000..=0x200a | 0x2028 | 0x2029 | 0x202f | 0x205f | 0x3000 | 0xfeff)
+    matches!(
+        unit,
+        0x09..=0x0d | 0x20 | 0xa0 | 0x1680 | 0x2000..=0x200a | 0x2028 | 0x2029 | 0x202f | 0x205f | 0x3000 | 0xfeff
+    )
 }
 
 /// `JSON.stringify` of UTF-16 text, lone surrogates escaped.

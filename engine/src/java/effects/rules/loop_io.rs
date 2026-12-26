@@ -259,8 +259,9 @@ impl LoopIo<'_> {
         self.report.add(RULE, flow, index, detail, extra);
     }
 
-    /// Whether the call gets a part of a list in a map or parameter object, or a collection that is the element of the loop that repeats it (or a slice it strides
-    /// through, or the element of the lambda run per element), or that the loop fills.
+    /// Whether the call gets a part of a list in a map or parameter object, or a collection that is the element of the
+    /// loop that repeats it (or a slice it strides through, or the element of the lambda run per element), or that the
+    /// loop fills.
     fn chunked(&self, flow: &MethodFlow, index: usize, call: &Member) -> bool {
         if !flow.analyzed() {
             return false;

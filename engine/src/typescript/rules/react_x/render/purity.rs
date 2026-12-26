@@ -247,8 +247,8 @@ const IMPURE_CONSTRUCTORS: [&str; 23] = [
     "XMLHttpRequest",
 ];
 
-const MESSAGE: &str = "Do not call '{name}' during render. Components and hooks must be pure. Move this call into an event handler, effect, or \
-                       state initializer.";
+const MESSAGE: &str = "Do not call '{name}' during render. Components and hooks must be pure. Move this call into an \
+                       event handler, effect, or state initializer.";
 
 struct Builtin {
     object: String,

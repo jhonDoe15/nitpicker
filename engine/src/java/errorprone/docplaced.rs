@@ -229,16 +229,16 @@ pub fn not_javadoc(context: &Context, node: Node) {
             }
             let message = match seeming.get(&token) {
                 Some(Seeming::Class) => {
-                    "This comment is attached to a local class, but local classes cannot be documented with Javadoc. Please convert this to a \
-                     regular comment."
+                    "This comment is attached to a local class, but local classes cannot be documented with Javadoc. \
+                     Please convert this to a regular comment."
                 }
                 Some(Seeming::Method) => {
-                    "This comment is attached to a method inside a local class, but methods inside local classes cannot be documented with \
-                     Javadoc. Please convert this to a regular comment."
+                    "This comment is attached to a method inside a local class, but methods inside local classes \
+                     cannot be documented with Javadoc. Please convert this to a regular comment."
                 }
                 Some(Seeming::Component) => {
-                    "This comment seems to be attached to a record component, but record components cannot be documented with Javadoc. \
-                     Please move this to an @param tag on the record class."
+                    "This comment seems to be attached to a record component, but record components cannot be \
+                     documented with Javadoc. Please move this to an @param tag on the record class."
                 }
                 None => "Avoid using `/**` for comments which aren't actually Javadoc.",
             };

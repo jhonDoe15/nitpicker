@@ -60,7 +60,12 @@ pub fn serve(path: &str) -> Served {
         .zip(&stops)
         .filter_map(|(family, stopped)| {
             let stopped = stopped.as_ref()?;
-            Some(serde_json::json!({ "name": family.name, "command": family.command.name(), "status": stopped.status, "reason": stopped.line }))
+            Some(serde_json::json!({
+                "name": family.name,
+                "command": family.command.name(),
+                "status": stopped.status,
+                "reason": stopped.line,
+            }))
         })
         .collect();
     let count = handed.len();

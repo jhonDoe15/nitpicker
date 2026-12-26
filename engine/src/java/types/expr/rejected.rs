@@ -77,7 +77,10 @@ impl Resolver<'_> {
             Type::Primitive(_) => true,
             Type::Class(..) => {
                 self.decided_type(kind)
-                    && matches!(kind, Type::Class(_, arguments) if arguments.iter().all(|argument| *argument == Type::Wildcard))
+                    && matches!(
+                        kind,
+                        Type::Class(_, arguments) if arguments.iter().all(|argument| *argument == Type::Wildcard)
+                    )
             }
             Type::Array(element) => self.plain_formal(element),
             _ => false,

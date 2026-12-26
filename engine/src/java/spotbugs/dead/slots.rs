@@ -59,8 +59,9 @@ pub(super) struct Walker<'c, 'a> {
     pub(super) times: u32,
 }
 
-/// Lays out bodies run one after the other. `hidden` is the number of slots javac puts before the written parameters (the enclosing
-/// instance of an inner class, an enum constant's name and position); `locked` adds the lock of Lombok's `@Synchronized`.
+/// Lays out bodies run one after the other. `hidden` is the number of slots javac puts before the written parameters
+/// (the enclosing instance of an inner class, an enum constant's name and position); `locked` adds the lock of Lombok's
+/// `@Synchronized`.
 pub fn layout<'a>(
     context: &Context<'a>,
     bodies: &[Node<'a>],

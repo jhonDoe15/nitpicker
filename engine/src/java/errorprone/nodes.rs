@@ -51,8 +51,8 @@ pub fn position(node: Node) -> usize {
     }
 }
 
-/// Whether an identifier node is a name read or written as an expression: not a declaration, a field or method name after
-/// a dot, a label or a part of a qualified name.
+/// Whether an identifier node is a name read or written as an expression: not a declaration, a field or method name
+/// after a dot, a label or a part of a qualified name.
 pub fn is_variable_use(node: Node) -> bool {
     let Some(holder) = parent(node) else { return false };
     let named = holder

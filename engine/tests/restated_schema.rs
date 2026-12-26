@@ -245,7 +245,8 @@ fn a_field_that_refers_to_an_optional_or_unread_schema_stays_silent() {
 #[test]
 fn a_name_means_what_the_module_that_writes_it_says() {
     let schema = "import { z } from 'zod';\ntype Status = 'on' | 'off';\n\
-export const orderSchema = z.object({ id: z.string(), at: z.date(), status: z.union([z.literal('on'), z.literal('off')]) });\n";
+export const orderSchema = z.object({ id: z.string(), at: z.date(), status: z.union([z.literal('on'), \
+z.literal('off')]) });\n";
     let written = |import: &str| format!("{import}export interface Order {{ id: string; at: Date; status: Status }}\n");
     let own = written("type Status = 'on' | 'off';\n");
     let found = reported("own", &[("src/schema.ts", schema), ("src/order.ts", &own)]);

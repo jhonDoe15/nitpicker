@@ -81,7 +81,11 @@ const NAME: &str = "AssertEqualsArgumentOrderChecker";
 
 fn enum_identifier(context: &Context, actual: Node) -> bool {
     matches!(actual.kind(), "identifier" | "field_access")
-        && matches!(context.resolver.type_of(actual), Some(Type::Class(name, _)) if context.resolver.index.get(&name).is_some_and(|info| info.flags & flag::ENUM != 0))
+        && matches!(
+            context.resolver.type_of(actual),
+            Some(Type::Class(name, _))
+                if context.resolver.index.get(&name).is_some_and(|info| info.flags & flag::ENUM != 0)
+        )
 }
 
 /// `Matchers.ASSERT_METHOD` of the argument selection checks.
@@ -103,7 +107,12 @@ fn assert_call(context: &Context, node: Node, call: &Call) -> bool {
         3 => formals[0] == Type::class("java.lang.String") && formals[1] == formals[2],
         _ => false,
     };
-    let throwable = arguments(node).into_iter().any(|argument| matches!(context.resolver.type_of(argument), Some(kind @ Type::Class(..)) if context.resolver.index.is_subtype(&kind.name(), "java.lang.Throwable")));
+    let throwable = arguments(node).into_iter().any(|argument| {
+        matches!(
+            context.resolver.type_of(argument),
+            Some(kind @ Type::Class(..)) if context.resolver.index.is_subtype(&kind.name(), "java.lang.Throwable")
+        )
+    });
     let template =
         ancestor(node, &["method_declaration"]).is_some_and(|method| has_annotation(context, method, "BeforeTemplate"));
     shaped && !throwable && !template

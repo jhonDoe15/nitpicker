@@ -327,7 +327,10 @@ fn varargs_constructors(unchecked: &Unchecked, written: Node) -> Option<&'static
     };
     let unsafe_varargs = |method: &Method| {
         method.varargs
-            && matches!(method.generic_parameters.last(), Some(Type::Array(element)) if !reifiable(element) || element.mentions_variable())
+            && matches!(
+                method.generic_parameters.last(),
+                Some(Type::Array(element)) if !reifiable(element) || element.mentions_variable()
+            )
     };
     info.methods
         .iter()

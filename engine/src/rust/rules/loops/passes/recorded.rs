@@ -179,7 +179,8 @@ fn known_unraised(view: &View, from: usize, pairing: u32, assignment: u32) -> bo
             .any(|fact| fact.since >= from && clear(fact))
 }
 
-/// Whether a statement writes down what a pass leaves out, in a list or a flag that is known to be clear at the pairing.
+/// Whether a statement writes down what a pass leaves out, in a list or a flag that is known to be clear at the
+/// pairing.
 fn records(view: &View, from: usize, pairing: u32, statement: u32) -> bool {
     match view.kind(statement) {
         "block" | "else_clause" => view

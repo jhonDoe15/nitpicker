@@ -76,7 +76,10 @@ fn is_static(context: &Context, method: &Compiled) -> bool {
                     .resolve_call(node)
                     .is_some_and(|call| !call.method.is_static),
                 "identifier" => {
-                    matches!(context.resolver.binding(node, context.text(node)), Some(Binding::Field(_, _, field)) if field.flags & flag::STATIC == 0)
+                    matches!(
+                        context.resolver.binding(node, context.text(node)),
+                        Some(Binding::Field(_, _, field)) if field.flags & flag::STATIC == 0
+                    )
                 }
                 _ => false,
             };

@@ -141,7 +141,8 @@ pub fn delete_with_leading_whitespace(text: &str, start: usize, end: usize) -> F
     Fix::replace(kept, end, "")
 }
 
-/// The members, comments and stray tokens of the body a member sits in; the constants and the declarations of an enum are one list.
+/// The members, comments and stray tokens of the body a member sits in; the constants and the declarations of an enum
+/// are one list.
 fn body_items(member: Node<'_>) -> Option<Vec<Node<'_>>> {
     let holder = member.up()?;
     let body = match holder.kind() {

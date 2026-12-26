@@ -39,7 +39,10 @@ pub fn uses_this(context: &Context, lambda: Node) -> bool {
             "this" | "super" => true,
             "class_body" if parent(node).is_some_and(|holder| holder.kind() == "object_creation_expression") => true,
             "identifier" if plain(node) => {
-                matches!(context.resolver.binding(node, context.text(node)), Some(Binding::Field(_, _, field)) if field.flags & flag::STATIC == 0)
+                matches!(
+                    context.resolver.binding(node, context.text(node)),
+                    Some(Binding::Field(_, _, field)) if field.flags & flag::STATIC == 0
+                )
             }
             "method_invocation" if node.child_by_field_name("object").is_none() => {
                 let name = node

@@ -51,8 +51,9 @@ fn several_bounds(resolver: &Resolver, at: Node, kind: &Type) -> bool {
 }
 
 /// Whether the method reference is compiled as a lambda: a parameter of several types at once, `super::m` and
-/// `Outer.super::m`, an array constructor or `clone()` of an array, the constructor of a local or inner class, a method with a variable number of parameters that is not
-/// handed one array, or a protected method inherited from another package.
+/// `Outer.super::m`, an array constructor or `clone()` of an array, the constructor of a local or inner class, a method
+/// with a variable number of parameters that is not handed one array, or a protected method inherited from another
+/// package.
 pub fn becomes_lambda(resolver: &Resolver, reference: Node) -> bool {
     let parts = children(reference);
     let (Some(first), Some(last)) = (parts.first().copied(), parts.last().copied()) else {

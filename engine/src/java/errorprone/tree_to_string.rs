@@ -174,7 +174,12 @@ fn local<'t>(
 /// The first variable in scope of a `VisitorState` type, in the order of `FindIdentifiers.findAllIdents`.
 fn visitor_state(context: &Context, node: Node) -> Option<String> {
     let wanted = |kind: Option<Type>| {
-        kind.is_some_and(|kind| matches!(kind.erased(), Type::Class(name, _) if context.resolver.index.is_subtype(&name, VISITOR_STATE)))
+        kind.is_some_and(|kind| {
+            matches!(
+                kind.erased(),
+                Type::Class(name, _) if context.resolver.index.is_subtype(&name, VISITOR_STATE)
+            )
+        })
     };
     let mut found: Found<'_> = Vec::new();
     let mut prev = node;

@@ -196,8 +196,8 @@ pub fn catching_clause<'s>(scopes: &Scopes<'_, 's>, symbol: SymbolId, node: Node
         .find(|clause| clause.is("CatchClause") && clause.node("body").is_some_and(|body| body.contains(node)))
 }
 
-/// `variable.references` of a declared (not caught) variable as ESLint lists them: type predicates name the variable too, and the uses inside a
-/// `catch` clause that declares the name belong to its parameter.
+/// `variable.references` of a declared (not caught) variable as ESLint lists them: type predicates name the variable
+/// too, and the uses inside a `catch` clause that declares the name belong to its parameter.
 pub fn references_of<'s>(scopes: &Scopes<'_, 's>, symbol: SymbolId) -> Vec<Reference<'s>> {
     let name = scopes.name(symbol).to_string();
     scopes

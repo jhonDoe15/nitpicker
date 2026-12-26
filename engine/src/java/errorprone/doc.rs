@@ -82,7 +82,8 @@ pub struct DocComment {
     pub body: Vec<Tree>,
     /// The block tags, and what could not be read as one.
     pub tags: Vec<Tree>,
-    /// The file offset javac gives the comment: its first part, or a place in its blank lines, or none when it is empty.
+    /// The file offset javac gives the comment: its first part, or a place in its blank lines, or none when it is
+    /// empty.
     pub start: Option<usize>,
 }
 
@@ -115,7 +116,8 @@ pub struct Comment {
 type Decoded = Vec<(char, usize)>;
 
 /// The characters of the comment after Unicode escapes are translated, each with the file offset it starts at.
-/// A backslash and `u` that fewer than four hexadecimal digits follow are dropped with those digits, as javac drops them.
+/// A backslash and `u` that fewer than four hexadecimal digits follow are dropped with those digits, as javac drops
+/// them.
 fn decode(raw: &str, start: usize) -> Decoded {
     let source: Vec<(usize, char)> = raw.char_indices().collect();
     let mut out: Decoded = Vec::with_capacity(source.len());

@@ -57,9 +57,11 @@ fn holds_for_what_a_review_found() {
 fn a_large_file_whose_fields_are_no_files_is_quick() {
     let node = |at: usize| {
         format!(
-            "pub struct Node{at} {{ syntax: SyntaxNode }}\nimpl Node{at} {{\n    fn cast(syntax: SyntaxNode) -> Option<Self> {{ \
+            "pub struct Node{at} {{ syntax: SyntaxNode }}\nimpl Node{at} {{\n    fn cast(syntax: SyntaxNode) -> \
+             Option<Self> {{ \
              can(&syntax).then(|| Node{at} {{ syntax: syntax }}) }}\n    fn write_token(&self) -> Option<Token> {{ \
-             support::token(&self.syntax, KIND) }}\n    fn name(&self) -> Option<Name> {{ support::child(&self.syntax) }}\n}}\n"
+             support::token(&self.syntax, KIND) }}\n    fn name(&self) -> Option<Name> {{ support::child(&self.syntax) \
+             }}\n}}\n"
         )
     };
     let source = format!("use std::io::Write;\n{}", (0..375).map(node).collect::<String>());

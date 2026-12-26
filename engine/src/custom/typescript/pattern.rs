@@ -154,7 +154,15 @@ impl Compare {
             if rest.is_empty() {
                 return Self::bind(node.view, name, nodes(found), env);
             }
-            let fixed = rest.iter().filter(|item| !matches!(item, Value::Node(index) if matches!(meta(pattern.view.at(*index)), Some(Meta::Many(_))))).count();
+            let fixed = rest
+                .iter()
+                .filter(|item| {
+                    !matches!(
+                        item,
+                        Value::Node(index) if matches!(meta(pattern.view.at(*index)), Some(Meta::Many(_)))
+                    )
+                })
+                .count();
             for split in 0..=found.len().saturating_sub(fixed) {
                 let mark = env.len();
                 if Self::bind(node.view, name, nodes(&found[..split]), env)

@@ -20,7 +20,8 @@ pub fn check(context: &mut Context) {
             if let Some((_, second)) = tested_then_used(scopes, &tokens, node) {
                 let call = text_of(text, second);
                 let message = format!(
-                    "`{call}` runs twice: once to test the result and once more to use it, with nothing in between that could change the \
+                    "`{call}` runs twice: once to test the result and once more to use it, with nothing in between \
+                     that could change the \
                      answer. Keep the first result in a local and use that (`const found = {call}; if (found !== undefined) ...`)."
                 );
                 found.push((second, message));
@@ -31,9 +32,10 @@ pub fn check(context: &mut Context) {
             let call = text_of(text, second);
             let name = second.node("callee").map_or("", |callee| text_of(text, callee));
             let message = format!(
-                "`{call}` is called twice with the same arguments in one run of `{name}`, so every level of the recursion doubles the \
-                     work and the cost grows exponentially with depth. Call it once and keep the result, or remember the answers per \
-                     argument in a `Map`."
+                "`{call}` is called twice with the same arguments in one run of `{name}`, so every level of the \
+                     recursion doubles the \
+                     work and the cost grows exponentially with depth. Call it once and keep the result, or remember \
+                     the answers per argument in a `Map`."
             );
             found.push((second, message));
         }

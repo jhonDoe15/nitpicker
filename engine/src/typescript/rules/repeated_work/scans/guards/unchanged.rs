@@ -6,8 +6,8 @@ use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use oxc_semantic::SymbolId;
 
-const READING_STEPS: &str = "at concat entries every filter find findIndex flatMap forEach includes indexOf join keys map \
-                             reduce slice some toReversed toSorted values";
+const READING_STEPS: &str = "at concat entries every filter find findIndex flatMap forEach includes indexOf join keys \
+                             map reduce slice some toReversed toSorted values";
 const WRAPPERS: &[&str] = &["TSAsExpression", "TSNonNullExpression", "TSSatisfiesExpression"];
 
 fn written(member: Node) -> bool {

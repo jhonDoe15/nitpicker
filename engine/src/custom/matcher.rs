@@ -205,7 +205,10 @@ impl Reader<'_> {
             "not" => self.matcher(item).map(|inner| Matcher::Not(Box::new(inner))),
             "field" | "stopBy" => self.problem(at, format!("`{key}` belongs inside `inside`, `has`, `precedes` or `follows`")),
             _ => match relation(key) {
-                Some(relation) => self.related(relation, item, self.owner(siblings).as_deref()).map(|related| Matcher::Relation(relation, Box::new(related))),
+                Some(relation) => {
+                    let related = self.related(relation, item, self.owner(siblings).as_deref())?;
+                    Some(Matcher::Relation(relation, Box::new(related)))
+                }
                 None => self.problem(at, format!("unknown matcher key `{key}`; use {KEYS}")),
             },
         }

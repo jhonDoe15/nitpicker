@@ -115,8 +115,8 @@ fn a_method_whose_only_caller_is_unused_waits_for_the_caller() {
 fn a_call_that_the_compiler_removed_still_counts() {
     let removed = "static final boolean LOG = false; void trace() {} { if (LOG) { trace(); } }";
     assert_eq!(wrong(&[("own call", removed, &[])]), Vec::<String>::new());
-    let shop = "class Shop { static final boolean LOG = false; void open() { Shop other = this; if (LOG) { other.trace(1); } } \
-        void trace(int level) {} }";
+    let shop = "class Shop { static final boolean LOG = false; void open() { Shop other = this; if (LOG) { \
+        other.trace(1); } } void trace(int level) {} }";
     assert!(unused(shop, USER).is_empty());
 }
 
@@ -144,7 +144,8 @@ fn a_circle_through_a_private_method_is_reported_without_it() {
 const NODES: &str = "interface Node { int depth(); } \
     class Leaf implements Node { public int depth() { return 1; } } \
     class Branch implements Node { List<Node> below; \
-    public int depth() { int most = 0; for (Node node : below) { most = Math.max(most, node.depth()); } return most + 1; } }";
+    public int depth() { int most = 0; for (Node node : below) { most = Math.max(most, node.depth()); } return most + \
+    1; } }";
 
 #[test]
 fn recursion_through_an_interface_is_reported_at_the_interface() {
@@ -163,7 +164,8 @@ fn recursion_through_an_interface_that_something_enters_is_left_alone() {
     let shop = format!("class Shop {{ void open() {{}} }} {NODES}");
     assert!(unused(&shop, user).is_empty());
     let entered = "class Shop { void open() {} } interface Node { int depth(); } interface Sized { int depth(); } \
-        class Branch implements Node, Sized { Node next; public int depth() { return next == null ? 0 : next.depth(); } }";
+        class Branch implements Node, Sized { Node next; public int depth() { return next == null ? 0 : next.depth(); \
+        } }";
     let user = "class Prices { Shop shop; Sized top = new Branch(); Node other = new Branch(); int go() { shop.open(); return top.depth(); } }";
     assert!(unused(entered, user).is_empty());
 }
@@ -173,7 +175,8 @@ fn an_interface_method_that_something_reaches_through_an_implementation_is_left_
     let shop = |marked: &str| {
         format!(
             "@interface Scheduled {{}} class Shop {{ void open() {{}} }} interface Node {{ int depth(); }} \
-             class Branch implements Node {{ Node next; {marked} public int depth() {{ return next == null ? 0 : next.depth(); }} }}"
+             class Branch implements Node {{ Node next; {marked} public int depth() {{ return next == null ? 0 : \
+             next.depth(); }} }}"
         )
     };
     let user = |members: &str| {

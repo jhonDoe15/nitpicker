@@ -86,7 +86,8 @@ fn mark(context: &Context, own: &str, declaration: Node, parameter: Node, at: us
             .find(|method| method.name == name && method.parameters == erased && !method.is_static)?;
         priority_of(context, above.detail.parameter_annotations.get(at)?)
     });
-    // A mark taken from the overridden method is one step less sure, and a medium one drops below what SpotBugs reports.
+    // A mark taken from the overridden method is one step less sure, and a medium one drops below what SpotBugs
+    // reports.
     inherited.map(|found| found + 1).filter(|found| *found <= 2)
 }
 

@@ -109,7 +109,8 @@ fn is_injection_method(context: &Context, method: Node) -> bool {
         || has_any(context, method, &PROVIDERS)
 }
 
-/// The class a declaration is in, and whether it is an interface or annotation type; anonymous classes have no annotations.
+/// The class a declaration is in, and whether it is an interface or annotation type; anonymous classes have no
+/// annotations.
 fn enclosing_class(node: Node) -> Option<(Node, bool)> {
     let mut current = parent(node);
     while let Some(at) = current {
@@ -145,8 +146,14 @@ fn has_jukito_runner(context: &Context, class: Node) -> bool {
         return false;
     }
     modifiers_of(class).into_iter().any(|annotation| {
-        let Some(value) = annotation_value(&context.file.text, annotation, "value") else { return false };
-        matches!(context.resolver.type_of(value), Some(Type::Class(_, arguments)) if matches!(arguments.as_slice(), [Type::Class(runner, _)] if index.is_subtype(runner, JUKITO_RUNNER)))
+        let Some(value) = annotation_value(&context.file.text, annotation, "value") else {
+            return false;
+        };
+        matches!(
+            context.resolver.type_of(value),
+            Some(Type::Class(_, arguments))
+                if matches!(arguments.as_slice(), [Type::Class(runner, _)] if index.is_subtype(runner, JUKITO_RUNNER))
+        )
     })
 }
 

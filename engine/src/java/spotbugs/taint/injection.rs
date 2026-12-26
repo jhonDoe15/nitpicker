@@ -312,7 +312,12 @@ pub fn header_named(context: &Context, node: Node) -> bool {
         .child_by_field_name("arguments")
         .map(crate::engine::source::named_children)
         .and_then(|arguments| arguments.into_iter().find(|part| !part.kind().ends_with("comment")));
-    first.is_some_and(|name| matches!(crate::java::spotbugs::crypto::values::held(context, name), crate::java::spotbugs::crypto::values::Held::Text(text) if text.eq_ignore_ascii_case("location")))
+    first.is_some_and(|name| {
+        matches!(
+            crate::java::spotbugs::crypto::values::held(context, name),
+            crate::java::spotbugs::crypto::values::Held::Text(text) if text.eq_ignore_ascii_case("location")
+        )
+    })
 }
 
 /// The finding's message, as FindSecBugs words it for the pattern.

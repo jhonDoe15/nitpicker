@@ -167,7 +167,10 @@ fn variable_fix(context: &Context, call: Node, argument: Node, declarator: Node)
         if part.kind() == "identifier"
             && context.text(part) == name
             && part.id() != declarator.child_by_field_name("name").map_or(0, |written| written.id())
-            && matches!(super::vars::named(context, part), Some(super::vars::Named::Variable(found)) if found.id() == declarator.id())
+            && matches!(
+                super::vars::named(context, part),
+                Some(super::vars::Named::Variable(found)) if found.id() == declarator.id()
+            )
         {
             use_fix(part, &mut uses);
         }

@@ -25,7 +25,8 @@ pub struct LoopContext {
     pub leaves: bool,
 }
 
-/// Per node, its innermost body, loop and branch, and every body with its flags. A branch is an `if` or `else` block, a `match` arm or a loop body.
+/// Per node, its innermost body, loop and branch, and every body with its flags. A branch is an `if` or `else` block, a
+/// `match` arm or a loop body.
 pub struct Context {
     owner: Vec<u32>,
     loops: Vec<u32>,

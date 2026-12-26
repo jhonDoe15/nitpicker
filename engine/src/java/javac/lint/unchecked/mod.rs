@@ -137,7 +137,14 @@ pub fn cast_reifiable(kind: &Type) -> bool {
 }
 
 fn object_bound(argument: &Type) -> bool {
-    matches!(argument, Type::Bounded(false, bound) if matches!(bound.as_ref(), Type::Class(name, arguments) if name == crate::java::types::model::OBJECT && arguments.is_empty()))
+    matches!(
+        argument,
+        Type::Bounded(false, bound)
+            if matches!(
+                bound.as_ref(),
+                Type::Class(name, arguments) if name == crate::java::types::model::OBJECT && arguments.is_empty()
+            )
+    )
 }
 
 /// `?`, or `? extends Object`, which javac 21 and later take as the same and javac 17 does not.

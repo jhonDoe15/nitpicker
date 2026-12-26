@@ -236,7 +236,12 @@ fn declaration(context: &Context, node: Node) {
         ) else {
             continue;
         };
-        let own = matches!(context.resolver.receiver(object), Some(crate::java::types::expr::Receiver::Static(owner)) if crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, node).as_deref() == Some(owner.as_str()));
+        let own = matches!(
+            context.resolver.receiver(object),
+            Some(crate::java::types::expr::Receiver::Static(owner))
+                if crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, node).as_deref()
+                    == Some(owner.as_str())
+        );
         if !own
             || context.text(field) != context.text(name)
             || context.text(object).rsplit('.').next() != Some(class_name)

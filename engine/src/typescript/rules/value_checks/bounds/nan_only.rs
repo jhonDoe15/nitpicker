@@ -81,7 +81,10 @@ fn is_filter_probe(node: Node) -> bool {
     let Some(name) = probed_name(node) else { return false };
     let callback = enclosing_function(node);
     let parameters = callback.list("params");
-    let first_is_name = matches!(parameters.first(), Some(Some(first)) if first.is("Identifier") && first.name().as_deref() == Some(name.as_str()));
+    let first_is_name = matches!(
+        parameters.first(),
+        Some(Some(first)) if first.is("Identifier") && first.name().as_deref() == Some(name.as_str())
+    );
     let Some(call) = callback.parent().filter(|call| call.is("CallExpression")) else {
         return false;
     };

@@ -34,8 +34,10 @@ pub fn extending_junit_assert(context: &Context, node: Node) {
     else {
         return;
     };
-    if !matches!(context.resolver.type_node(written), Some(kind) if kind.name() == ASSERT && matches!(kind, crate::java::types::model::Type::Class(_, _)))
-    {
+    if !matches!(
+        context.resolver.type_node(written),
+        Some(kind) if kind.name() == ASSERT && matches!(kind, crate::java::types::model::Type::Class(_, _))
+    ) {
         return;
     }
     let mut fix = Fix::replace(clause.start_byte(), clause.end_byte(), "");

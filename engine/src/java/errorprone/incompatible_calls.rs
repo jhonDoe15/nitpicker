@@ -242,15 +242,17 @@ pub fn futures_get_checked_illegal_exception_type(context: &Context, call: Node)
     }
     let list = arguments(call);
     let Some(second) = list.get(1).copied() else { return };
-    let message = if let Some(Type::Class(name, given)) =
-        context.resolver.type_of(second).filter(|kind| kind.name() != "null")
-    {
-        let class = context.resolver.index.is_subtype(&name, "java.lang.Class");
-        let runtime = given.first().is_some_and(|first| matches!(first, Type::Class(argument, _) if context.resolver.index.is_subtype(argument, "java.lang.RuntimeException")));
-        (class && runtime).then_some(true)
-    } else {
-        None
-    };
+    let message =
+        if let Some(Type::Class(name, given)) = context.resolver.type_of(second).filter(|kind| kind.name() != "null") {
+            let class = context.resolver.index.is_subtype(&name, "java.lang.Class");
+            let runtime = given.first().is_some_and(|first| matches!(
+            first,
+            Type::Class(argument, _) if context.resolver.index.is_subtype(argument, "java.lang.RuntimeException")
+        ));
+            (class && runtime).then_some(true)
+        } else {
+            None
+        };
     if message.is_some() {
         let first = context.text(list[0]);
         let fix = Fix::replace(call.start_byte(), call.end_byte(), format!("getUnchecked({first})")).with_imports();

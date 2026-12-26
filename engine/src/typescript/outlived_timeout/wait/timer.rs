@@ -76,16 +76,17 @@ impl<'w> Settlers<'w> {
     /// `setTimeout(() => work().then(resolve, reject), ms)`: a delay before the work, after which nobody gives up.
     fn starts_work(&self, run: At<'w>) -> bool {
         let Some(resolve) = self.resolve else { return false };
-        let is_awaited = |given: At<'w>| {
-            match given.kind() {
+        let is_awaited = |given: At<'w>| match given.kind() {
             AstKind::AwaitExpression(_) => true,
             _ => given.name().is_some_and(|name| {
                 let declared = name.declaration();
                 run.holds(declared)
                     && matches!(declared.kind(), AstKind::VariableDeclarator(it)
-                        if matches!(&it.init, Some(init) if matches!(declared.to(init).bare().kind(), AstKind::AwaitExpression(_))))
+                    if matches!(
+                        &it.init,
+                        Some(init) if matches!(declared.to(init).bare().kind(), AstKind::AwaitExpression(_))
+                    ))
             }),
-        }
         };
         resolve
             .uses()

@@ -88,7 +88,8 @@ impl<'a> Stores<'a> {
     }
 
     /// Whether a side holds a parameter as passed: the parameter, a `Double` one unboxed, a local a lambda or inner
-    /// class captures, a local or ternary holding only such values, or a `final` field not `public` that the class stores only parameters in.
+    /// class captures, a local or ternary holding only such values, or a `final` field not `public` that the class
+    /// stores only parameters in.
     pub fn parameter_like(&self, context: &Context<'a>, node: Node<'a>, depth: usize) -> bool {
         let node = unwrap(node);
         if depth > DEPTH {

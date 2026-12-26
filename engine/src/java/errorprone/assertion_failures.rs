@@ -73,7 +73,10 @@ fn catches_assertion_error(context: &Context, clause: Node) -> bool {
 
 fn is_parameter(context: &Context, scopes: &Scopes, parameter: Node, node: Node) -> bool {
     node.kind() == "identifier"
-        && matches!(declaration(context.resolver, scopes, node, context.text(node)), Some(Found::Local(declared)) if declared == parameter)
+        && matches!(
+            declaration(context.resolver, scopes, node, context.text(node)),
+            Some(Found::Local(declared)) if declared == parameter
+        )
 }
 
 fn rethrows(context: &Context, clause: Node, parameter: Node) -> bool {
@@ -98,7 +101,11 @@ fn rethrows(context: &Context, clause: Node, parameter: Node) -> bool {
             return;
         }
         let throwable = thrown.kind() == "object_creation_expression"
-            && matches!(context.resolver.type_of(thrown), Some(Type::Class(name, _)) if name == "java.lang.Throwable" || index.is_subtype(&name, "java.lang.Throwable"));
+            && matches!(
+                context.resolver.type_of(thrown),
+                Some(Type::Class(name, _))
+                    if name == "java.lang.Throwable" || index.is_subtype(&name, "java.lang.Throwable")
+            );
         if throwable {
             found = super::positions::arguments(thrown)
                 .into_iter()

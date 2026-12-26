@@ -11,8 +11,8 @@ const LIB: &[(&str, &str)] = &[
     ),
     (
         "lib/Base.java",
-        "package lib; public class Base { public static final int LIMIT = 3; public String field; public void start() {} \
-         public void unused() {} void quiet() {} }",
+        "package lib; public class Base { public static final int LIMIT = 3; public String field; public void start() \
+         {} public void unused() {} void quiet() {} }",
     ),
     (
         "lib/Reflected.java",

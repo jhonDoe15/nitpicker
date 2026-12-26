@@ -393,12 +393,12 @@ fn a_wait_bounded_by_a_visible_timeout_an_await_or_its_callback_is_not_reported(
     );
 }
 
-/// A connection from a borrowed factory, a stream handed to a closing sink and a closeable built from a byte array (with
-/// an int offset and length) are not reported (#4083). Nor is a client of `handedOffTypes` passed to a constructor whose
-/// object is returned or stored in a field: that object keeps it. A JDK resource passed the same way still is, as are a
-/// factory call, a constructor kept in a local or used inline, a stream a constructor reads and drops (`Manifest`), a
-/// sink name the class redeclares, a stream passed to a plain helper or a method, a closeable built from a byte array
-/// and a file, and sockets built from a port.
+/// A connection from a borrowed factory, a stream handed to a closing sink and a closeable built from a byte array
+/// (with an int offset and length) are not reported (#4083). Nor is a client of `handedOffTypes` passed to a
+/// constructor whose object is returned or stored in a field: that object keeps it. A JDK resource passed the same way
+/// still is, as are a factory call, a constructor kept in a local or used inline, a stream a constructor reads and
+/// drops (`Manifest`), a sink name the class redeclares, a stream passed to a plain helper or a method, a closeable
+/// built from a byte array and a file, and sockets built from a port.
 #[test]
 fn inline_resources_bound_sunk_or_in_memory_are_not_reported() {
     let expected = [

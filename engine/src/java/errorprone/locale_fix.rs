@@ -20,7 +20,8 @@ pub const FORMATTING: [Locale; 3] = [Locale::Root, Locale::Default, Locale::Form
 pub const PLAIN: [Locale; 2] = [Locale::Root, Locale::Default];
 pub const DISPLAYING: [Locale; 3] = [Locale::Root, Locale::Default, Locale::Display];
 
-/// A static import of a constant: its simple name, or the class-qualified name when the file uses the name for something else.
+/// A static import of a constant: its simple name, or the class-qualified name when the file uses the name for
+/// something else.
 pub fn qualify_static_import(context: &Context, at: Node, qualified: &str, fix: &mut Fix) -> String {
     let (class, name) = qualified.rsplit_once('.').unwrap_or_default();
     let scope = context.resolver.scope;

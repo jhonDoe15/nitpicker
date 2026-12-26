@@ -75,8 +75,8 @@ fn part<'f>(view: &View<'f>, closure: u32, key: u32) -> Option<&'f str> {
     (first == Some(view.text(at))).then_some("0")
 }
 
-/// Whether a callback hands on the tested part of the element as the key of the entry it makes. A callback that makes no
-/// pair is only seen to change the key when it calls one of `RENAMES`.
+/// Whether a callback hands on the tested part of the element as the key of the entry it makes. A callback that makes
+/// no pair is only seen to change the key when it calls one of `RENAMES`.
 fn keeps_key(view: &View, call: u32, tested: &[&str]) -> bool {
     let Some((closure, made)) = callback(view, call) else {
         return true;

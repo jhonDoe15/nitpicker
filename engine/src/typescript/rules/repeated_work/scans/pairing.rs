@@ -84,9 +84,10 @@ pub fn check(context: &mut Context) {
         };
         if let Some(filtered) = pairing {
             let message = format!(
-                "`{}` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another \
-                 list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first \
-                 and filter the pairs, or keep a placeholder for what is left out.",
+                "`{}` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position \
+                 with another \
+                 list that does not leave out the same ones, so after the first of them the positions no longer line \
+                 up. Pair first and filter the pairs, or keep a placeholder for what is left out.",
                 text_of(text, filtered)
             );
             found.push((node, message));

@@ -242,7 +242,10 @@ impl Build<'_, '_, '_, '_> {
     fn package_like(&self, qualifier: u32) -> bool {
         let ctx = self.ctx;
         if ctx.kid(qualifier, "ClassType").is_some()
-            || matches!(ctx.symbolic_type(qualifier), Some(Type::Class(name, _)) if ctx.machine.resolver.index.get(&name).is_some())
+            || matches!(
+                ctx.symbolic_type(qualifier),
+                Some(Type::Class(name, _)) if ctx.machine.resolver.index.get(&name).is_some()
+            )
         {
             return false;
         }

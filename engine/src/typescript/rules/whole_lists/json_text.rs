@@ -21,16 +21,19 @@ const READS: &[&str] = &["readFileSync", "readFile"];
 
 fn whole_write() -> String {
     format!(
-        "This turns a list that grows with the input into one string before it is written. A string holds at most about 512 million \
-         characters, so the call throws \"Invalid string length\" and the output is lost exactly when it is largest; below that the process \
-         holds the whole text next to the objects. {FIX}"
+        "This turns a list that grows with the input into one string before it is written. A string holds at most \
+         about 512 million \
+         characters, so the call throws \"Invalid string length\" and the output is lost exactly when it is largest; \
+         below that the process holds the whole text next to the objects. {FIX}"
     )
 }
 
 fn whole_read() -> String {
     format!(
-        "This reads a file whole and parses it in one piece to get a list that grows with the input. The process holds the whole text next \
-         to the parsed objects, and a file past about 512 million characters cannot be read into one string at all. {FIX}"
+        "This reads a file whole and parses it in one piece to get a list that grows with the input. The process holds \
+         the whole text next \
+         to the parsed objects, and a file past about 512 million characters cannot be read into one string at all. \
+         {FIX}"
     )
 }
 

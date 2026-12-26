@@ -183,7 +183,10 @@ fn assignment(context: &Context, node: Node) {
     let target = unwrap(left);
     let annotated = match target.kind() {
         "identifier" => {
-            matches!(context.resolver.binding(target, context.text(target)), Some(Binding::Field(_, _, field)) if field.flags & flag::COMPILE_TIME_CONSTANT != 0)
+            matches!(
+                context.resolver.binding(target, context.text(target)),
+                Some(Binding::Field(_, _, field)) if field.flags & flag::COMPILE_TIME_CONSTANT != 0
+            )
         }
         "field_access" => annotated_variable(context, target).is_some(),
         _ => false,

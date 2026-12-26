@@ -162,7 +162,8 @@ fn written(context: &Context, at: Node, kind: &Type) -> String {
     }
 }
 
-/// What the type the call is expected to give says about the method's own type variables: javac takes them from there first.
+/// What the type the call is expected to give says about the method's own type variables: javac takes them from there
+/// first.
 fn from_target(context: &Context, call: Node, resolved: &crate::java::types::expr::Call, map: &mut Bindings) {
     let Some(Type::Class(wanted, given)) = context.resolver.expected(call) else {
         return;

@@ -194,7 +194,8 @@ impl Set {
 }
 
 /// How SpotBugs prints a constant: an ASCII code from 32 to 127 with its character (not for a `long`), a number
-/// above 128 with its hex form, and `L` on a `long` that does not fit an `int`. A `char` prints as its character literal when it has one.
+/// above 128 with its hex form, and `L` on a `long` that does not fit an `int`. A `char` prints as its character
+/// literal when it has one.
 pub fn shown(kind: Kind, value: i128) -> String {
     if kind == Kind::Char {
         let quoted = match value {

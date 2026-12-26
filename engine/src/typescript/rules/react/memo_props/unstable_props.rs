@@ -137,8 +137,8 @@ pub fn check(context: &mut Context) {
             .collect();
         let text = format!(
             "`{component}` is wrapped in `memo`, but it is given a new value for {} on each render that makes it \
-             (a fallback is made whenever the value is missing), so the comparison then fails and `memo` only adds cost. {advice} When the component should render every \
-             time its parent does, remove `memo` from it.",
+             (a fallback is made whenever the value is missing), so the comparison then fails and `memo` only adds \
+             cost. {advice} When the component should render every time its parent does, remove `memo` from it.",
             props.join(", ")
         );
         found.push((opening.start(), opening.end(), text));

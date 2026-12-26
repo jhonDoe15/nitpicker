@@ -31,7 +31,10 @@ pub fn robolectric_shadow_directly_on(context: &Context, call: Node) {
         return;
     };
     let method = &resolved.method;
-    let first_is_type_parameter = matches!((method.generic_parameters.first(), method.type_parameters.first()), (Some(Type::Variable(found)), Some(declared)) if found == declared);
+    let first_is_type_parameter = matches!(
+        (method.generic_parameters.first(), method.type_parameters.first()),
+        (Some(Type::Variable(found)), Some(declared)) if found == declared
+    );
     if method.parameters.len() != 2
         || !first_is_type_parameter
         || method.parameters[1] != Type::class("java.lang.Class")

@@ -112,12 +112,20 @@ fn guards_parameter(program: Node, file: &Path, function: Node, index: usize, de
         .collect();
     !uses.is_empty()
         && uses.into_iter().all(|used| {
-            let Some(call) = used.parent().filter(|call| call.is("CallExpression")) else { return false };
+            let Some(call) = used.parent().filter(|call| call.is("CallExpression")) else {
+                return false;
+            };
             if call.node("callee") == Some(used) {
                 return runs_in_try(call, body);
             }
             let passed = call.nodes("arguments").iter().position(|argument| *argument == used);
-            let callee = call.node("callee").filter(|callee| callee.is("Identifier")).and_then(|callee| callee.name());
-            matches!((passed, callee), (Some(passed), Some(callee)) if guards_argument(program, file, &callee, passed, depth + 1))
+            let callee = call
+                .node("callee")
+                .filter(|callee| callee.is("Identifier"))
+                .and_then(|callee| callee.name());
+            matches!(
+                (passed, callee),
+                (Some(passed), Some(callee)) if guards_argument(program, file, &callee, passed, depth + 1)
+            )
         })
 }

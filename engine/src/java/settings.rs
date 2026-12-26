@@ -13,7 +13,8 @@ pub struct Settings {
     pub spotbugs_classpath: Option<Vec<PathBuf>>,
     /// The module path of the compile (`--module-path`): looked up before the class path, and each module's declaration is read.
     pub module_path: Vec<PathBuf>,
-    /// The Java release the sources are compiled for (`--release`), when it is older than the JDK: the library of that release is used.
+    /// The Java release the sources are compiled for (`--release`), when it is older than the JDK: the library of that
+    /// release is used.
     pub release: Option<u32>,
     /// The Java language level of the sources (`-source`), when no `--release` gives it.
     pub source: Option<u32>,

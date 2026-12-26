@@ -39,8 +39,10 @@ pub fn inline_trivial_constant(context: &Context, root: Node) {
             {
                 continue;
             }
-            if !matches!(context.resolver.declared_type(node, Some(declarator)), Some(Type::Class(kind, _)) if kind == "java.lang.String")
-                || context.suppressed("InlineTrivialConstant", node)
+            if !matches!(
+                context.resolver.declared_type(node, Some(declarator)),
+                Some(Type::Class(kind, _)) if kind == "java.lang.String"
+            ) || context.suppressed("InlineTrivialConstant", node)
             {
                 continue;
             }

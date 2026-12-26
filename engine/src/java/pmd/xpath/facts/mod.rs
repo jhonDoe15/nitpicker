@@ -22,9 +22,11 @@ mod spring;
 #[derive(Clone, Default, PartialEq)]
 struct Unit {
     moments: BTreeSet<Moment>,
-    /// Runs once per instance (a constructor, an instance initializer or field initializer, or a helper only they call).
+    /// Runs once per instance (a constructor, an instance initializer or field initializer, or a helper only they
+    /// call).
     per_instance: bool,
-    /// Runs once, when the class is loaded (a static initializer or static field initializer, or a helper only they call).
+    /// Runs once, when the class is loaded (a static initializer or static field initializer, or a helper only they
+    /// call).
     class_init: bool,
 }
 
@@ -605,8 +607,8 @@ impl Machine<'_, '_> {
     /// `nitpicker:writtenOnlyAt` and `nitpicker:changedOnlyAt`: every write of a private field of the file (and, when
     /// `changes` is set, every call that changes the collection it holds) runs at one of the named moments, and the
     /// field is never handed out, viewed or read by another class. A write of the name through another receiver
-    /// (`other.field = x`) or of a local that hides the field counts as a write at no known moment. Container injection and a static or instance
-    /// initializer of the declaring class count as set-up.
+    /// (`other.field = x`) or of a local that hides the field counts as a write at no known moment. Container injection
+    /// and a static or instance initializer of the declaring class count as set-up.
     pub fn only_at(&self, node: u32, names: &[String], changes: bool) -> bool {
         let Some((declaration, name)) = self.field_of(node) else {
             return false;

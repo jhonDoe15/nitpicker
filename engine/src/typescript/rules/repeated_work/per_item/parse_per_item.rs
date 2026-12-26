@@ -74,8 +74,8 @@ pub fn check(context: &mut Context) {
             let callee = call.node("callee").map_or("", |callee| text_of(text, callee));
             found.push((call, format!(
                 "`{callee}` parses the `{field}` of every item again, although items usually share a handful of values of `{field}`, \
-                 and each item keeps its own copy of the result. Parse each distinct value once and share the result: keep a `Map` \
-                 from the value to its parse for the length of the loop."
+                 and each item keeps its own copy of the result. Parse each distinct value once and share the result: \
+                 keep a `Map` from the value to its parse for the length of the loop."
             )));
         }
     }

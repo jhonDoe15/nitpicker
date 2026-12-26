@@ -89,7 +89,12 @@ fn elements_known(lint: &Lint, value: Node) -> bool {
     let call = (value.kind() == "method_invocation")
         .then(|| lint.resolver.resolve_call(value))
         .flatten();
-    if call.is_some_and(|call| matches!(&call.method.generic_returns, Type::Variable(name) if call.method.type_parameters.contains(name))) {
+    if call.is_some_and(|call| {
+        matches!(
+            &call.method.generic_returns,
+            Type::Variable(name) if call.method.type_parameters.contains(name)
+        )
+    }) {
         return false;
     }
     let sure = |resolver: &Resolver| {

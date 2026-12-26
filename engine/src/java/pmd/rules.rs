@@ -8,6 +8,7 @@ use super::xpath::eval::{Focus, Machine, Seen};
 use super::xpath::parse::Expr;
 use super::xpath::value::{Env, Item};
 use super::xpath::vouched::{self, Facts};
+use crate::engine::request::cache::Kept;
 use crate::engine::source::SourceFile;
 use crate::engine::{FileRule, Project, finding::Finding};
 use crate::java::types::project::JavaProject;
@@ -67,7 +68,7 @@ pub struct XPathRules {
 }
 
 thread_local! {
-    static COPIES: RefCell<crate::engine::request::cache::Kept<Option<Rc<Lent>>>> = const { RefCell::new(crate::engine::request::cache::Kept::new()) };
+    static COPIES: RefCell<Kept<Option<Rc<Lent>>>> = const { RefCell::new(Kept::new()) };
 }
 
 /// The rules of the request's `--xpath-rules` file, none without one.

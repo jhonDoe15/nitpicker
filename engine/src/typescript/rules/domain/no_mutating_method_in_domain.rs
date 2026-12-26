@@ -35,8 +35,10 @@ fn is_reported_by_syntax(node: Node, method: &str) -> bool {
 
 fn message(owner: &str, method: &str) -> String {
     format!(
-        "domain/ code does not mutate values, and {owner}.{method} changes the value it is called on: build a new value instead, \
-         e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new Date(ms + delta)."
+        "domain/ code does not mutate values, and {owner}.{method} changes the value it is called on: build a new \
+         value instead, \
+         e.g. new Set([...set, x]), new Map([...map, [key, value]]), new Map(xs.map((x) => [x.id, x] as const)) or new \
+         Date(ms + delta)."
     )
 }
 

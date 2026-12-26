@@ -45,7 +45,8 @@ const GUARDS: &str =
 fn guard_rule(valid: &[&str], invalid: &[&str]) -> String {
     let list = |items: &[&str]| items.iter().map(|item| format!("    - {item:?}\n")).collect::<String>();
     format!(
-        "id: max-guard-clauses\nlanguage: typescript\nmessage: \"$NAME has $COUNT guard clauses\"\nmatch:\n  kind: FunctionDeclaration\n\
+        "id: max-guard-clauses\nlanguage: typescript\nmessage: \"$NAME has $COUNT guard clauses\"\nmatch:\n  kind: \
+         FunctionDeclaration\n\
          plugin: ../plugins/max-guard-clauses.wasm\nexamples:\n  valid:\n{}  invalid:\n{}",
         list(valid),
         list(invalid)

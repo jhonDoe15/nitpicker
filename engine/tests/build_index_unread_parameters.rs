@@ -188,8 +188,8 @@ fn a_parameter_another_interface_needs_is_left_alone() {
 fn a_parameter_that_only_the_source_reads_is_left_alone() {
     let sea = |members: &str, body: &str, channel: &str| {
         format!(
-            "class SeaRate implements Rate {{ {members} public int quote(int weight, String country, {channel} channel) \
-             {{ {body} return country.length(); }} }}"
+            "class SeaRate implements Rate {{ {members} public int quote(int weight, String country, {channel} \
+             channel) {{ {body} return country.length(); }} }}"
         )
     };
     let removed = sea(

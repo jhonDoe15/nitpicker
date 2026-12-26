@@ -43,8 +43,9 @@ pub(super) fn nullable(name: &str) -> bool {
 }
 
 /// `NullnessAnnotations.fromAnnotationsOn` for a method, without dataflow: `Some(true)` is NULLABLE, `Some(false)` NONNULL.
-/// The annotations of the return type (type-use ones written with the modifiers, or inside a scoped return type) come first;
-/// the declaration annotations are the fallback. Several relevant annotations meet at the greatest lower bound, where NONNULL wins.
+/// The annotations of the return type (type-use ones written with the modifiers, or inside a scoped return type) come
+/// first; the declaration annotations are the fallback. Several relevant annotations meet at the greatest lower bound,
+/// where NONNULL wins.
 pub(super) fn method_nullness(context: &Context, method: Node) -> Option<bool> {
     let mut on_type = Vec::new();
     let mut on_declaration = Vec::new();

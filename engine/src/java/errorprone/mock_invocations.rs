@@ -285,7 +285,10 @@ impl Scan<'_, '_> {
         let scopes = self
             .scopes
             .get_or_init(|| Scopes::of(context.file, context.file.tree.root_node()));
-        matches!(declaration(context.resolver, scopes, receiver, context.text(receiver)), Some(Found::Local(declared)) if local_has_mock(context, declared))
+        matches!(
+            declaration(context.resolver, scopes, receiver, context.text(receiver)),
+            Some(Found::Local(declared)) if local_has_mock(context, declared)
+        )
     }
 
     fn calls_a_mock(&self, root: Node) -> bool {

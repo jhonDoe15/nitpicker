@@ -191,7 +191,8 @@ fn boxes_argument(context: &Context, call: Node, method: &crate::java::types::mo
     false
 }
 
-/// Whether a value of the type can be passed where the array type is wanted; a type variable accepts nothing but itself.
+/// Whether a value of the type can be passed where the array type is wanted; a type variable accepts nothing but
+/// itself.
 fn array_assignable(context: &Context, actual: Option<&Type>, wanted: &Type) -> bool {
     match (actual, wanted) {
         (None | Some(Type::Null), _) => true,

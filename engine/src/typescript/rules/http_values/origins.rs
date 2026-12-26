@@ -37,15 +37,15 @@ fn pattern(text: &str) -> Regex {
 
 static VALUE_HEADERS: LazyLock<Regex> = LazyLock::new(|| {
     pattern(&format!(
-        "^(?:{ACCEPT}|content-(?:type|encoding|language|disposition)|transfer-encoding|connection|upgrade|cache-control|pragma|\
-         (?:proxy-)?authorization|www-authenticate|expect|te|host|origin|forwarded|x-forwarded-(?:proto|host|scheme)|\
+        "^(?:{ACCEPT}|content-(?:type|encoding|language|disposition)|transfer-encoding|connection|upgrade|\
+         cache-control|pragma|(?:proxy-)?authorization|www-authenticate|expect|te|host|origin|forwarded|x-forwarded-(?:proto|host|scheme)|\
          sec-fetch-[A-Za-z0-9_]+|vary)$"
     ))
 });
 static STRUCTURED_HEADERS: LazyLock<Regex> = LazyLock::new(|| {
     pattern(&format!(
-        "^(?:{ACCEPT}|content-(?:type|disposition|language)|cache-control|if-none-match|if-match|cookie|set-cookie|forwarded|vary|\
-         prefer|link)$"
+        "^(?:{ACCEPT}|content-(?:type|disposition|language)|cache-control|if-none-match|if-match|cookie|set-cookie|\
+         forwarded|vary|prefer|link)$"
     ))
 });
 static HEADER_BAG: LazyLock<Regex> = LazyLock::new(|| pattern("^[A-Za-z0-9_]*[hH]eaders$"));

@@ -63,7 +63,10 @@ fn wider(context: &Context, kind: Option<&Type>) -> Option<bool> {
 
 /// Whether one side is a `Boolean` and the other a `Boolean`, one of its supertypes or a type variable.
 pub fn boolean_pair(context: &Context, left: Option<&Type>, right: Option<&Type>) -> bool {
-    matches!((fit(context, left), fit(context, right)), (Some(one), Some(two)) if one == Fit::Boolean || two == Fit::Boolean)
+    matches!(
+        (fit(context, left), fit(context, right)),
+        (Some(one), Some(two)) if one == Fit::Boolean || two == Fit::Boolean
+    )
 }
 
 /// The type of values meeting from two branches: a `String` among them makes it a `String` comparison, values
@@ -325,7 +328,8 @@ pub fn created(context: &Context, found: &Call) -> Option<String> {
 }
 
 /// The SARIF place: the last local noted, in the last method noted (else the method around); else the last
-/// field, in the class around; else the last method; else the method around. `|` gives the package of the file, `@` the name SARIF shows.
+/// field, in the class around; else the last method; else the method around. `|` gives the package of the file, `@` the
+/// name SARIF shows.
 pub fn place_of(own: &str, label: &str, notes: &[Note]) -> String {
     let method = notes.iter().rev().find_map(|note| {
         if let Note::Method(method) = note {

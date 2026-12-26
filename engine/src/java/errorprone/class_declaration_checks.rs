@@ -144,7 +144,12 @@ pub fn inject_on_bug_checkers(context: &Context, constructor: Node) {
     }
     let parameters = formals(constructor);
     let flags = |parameter: &Node| {
-        context.resolver.declared_type(*parameter, None).is_some_and(|kind| matches!(kind, Type::Class(name, _) if index.is_subtype(&name, "com.google.errorprone.ErrorProneFlags")))
+        context.resolver.declared_type(*parameter, None).is_some_and(|kind| {
+            matches!(
+                kind,
+                Type::Class(name, _) if index.is_subtype(&name, "com.google.errorprone.ErrorProneFlags")
+            )
+        })
     };
     if parameters.is_empty() || !parameters.iter().all(flags) {
         return;

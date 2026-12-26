@@ -37,13 +37,18 @@ fn is_read(file: &SourceFile, resolver: &Resolver, node: Node) -> bool {
     match node.kind() {
         "method_invocation" => {
             text_of_field(file, node, "name") == "currentTimeMillis"
-                && node
-                    .child_by_field_name("object")
-                    .is_some_and(|object| matches!(resolver.receiver(object), Some(Receiver::Static(class)) if class == "java.lang.System"))
+                && node.child_by_field_name("object").is_some_and(|object| {
+                    matches!(
+                        resolver.receiver(object),
+                        Some(Receiver::Static(class)) if class == "java.lang.System"
+                    )
+                })
         }
         "object_creation_expression" => {
             text_of_field(file, node, "type").ends_with("Date")
-                && node.child_by_field_name("arguments").is_some_and(|list| named(list).is_empty())
+                && node
+                    .child_by_field_name("arguments")
+                    .is_some_and(|list| named(list).is_empty())
         }
         _ => false,
     }

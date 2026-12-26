@@ -34,7 +34,8 @@ pub fn changes(context: &Context, node: Node) -> bool {
     changes_within(context, node, &mut HashSet::new())
 }
 
-/// Bodies being judged, by file and place (a node has a new id each time its file is parsed), so a call that goes round in a circle (also through other files) ends.
+/// Bodies being judged, by file and place (a node has a new id each time its file is parsed), so a call that goes round
+/// in a circle (also through other files) ends.
 type Visiting = HashSet<(String, usize)>;
 
 fn changes_within(context: &Context, call: Node, visiting: &mut Visiting) -> bool {

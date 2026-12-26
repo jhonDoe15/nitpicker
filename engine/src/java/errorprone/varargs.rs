@@ -53,7 +53,12 @@ fn unrolled_changes_the_call(context: &Context, array: Node, elements: &[Node]) 
         },
         _ => None,
     };
-    let wider = |element: &Node| matches!(context.resolver.type_of(*element), Some(Type::Primitive(own)) if Some(own) != narrow);
+    let wider = |element: &Node| {
+        matches!(
+            context.resolver.type_of(*element),
+            Some(Type::Primitive(own)) if Some(own) != narrow
+        )
+    };
     if narrow.is_some() && elements.iter().any(wider) {
         return true;
     }
@@ -97,7 +102,10 @@ pub fn explicit_array_for_varargs(context: &Context, node: Node) {
         let Some(Const::Int(count)) = constant(context, expression) else {
             return;
         };
-        let primitive = matches!(context.resolver.type_of(last), Some(Type::Array(element)) if matches!(*element, Type::Primitive(_)));
+        let primitive = matches!(
+            context.resolver.type_of(last),
+            Some(Type::Array(element)) if matches!(*element, Type::Primitive(_))
+        );
         if count > 0 && primitive || count == 1 {
             return;
         }

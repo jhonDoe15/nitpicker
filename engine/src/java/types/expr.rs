@@ -444,7 +444,8 @@ impl<'a> Resolver<'a> {
             let named = |holder: Node| holder.field("name").is_some_and(|n| self.file.text_of(n) == name);
             match node.kind() {
                 "block" | "constructor_body" | "switch_block_statement_group" | "program" => {
-                    // A switch group also sees the locals of the groups before it; no other block sees those of a sibling.
+                    // A switch group also sees the locals of the groups before it; no other block sees those of a
+                    // sibling.
                     let first = if node.kind() == "switch_block_statement_group" {
                         node.prev_named_sibling()
                     } else {
@@ -1650,7 +1651,8 @@ impl<'a> Resolver<'a> {
         let method = &resolved.method;
         let listed = method.throws.iter().map(|thrown| {
             let fitted = thrown.substitute(&map);
-            // A type variable that stayed at its bound was not decided by the arguments we can read: a lambda body decides it.
+            // A type variable that stayed at its bound was not decided by the arguments we can read: a lambda body
+            // decides it.
             let own = matches!(thrown, Type::Variable(name) if method.type_parameters.contains(name));
             let bound = method
                 .type_parameters
@@ -1808,7 +1810,8 @@ impl<'a> Resolver<'a> {
                 _ => None,
             })
             .collect();
-        // For a lambda, the function type with a result is the more specific one, then the one with the narrower result.
+        // For a lambda, the function type with a result is the more specific one, then the one with the narrower
+        // result.
         let narrower_function = |a: &Type, b: &Type| {
             let (Some((_, first)), Some((_, second))) = (
                 self.index.functional_method(&a.name()),

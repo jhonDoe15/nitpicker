@@ -146,8 +146,8 @@ fn unsafe_wildcard_reports_written_sites_and_hands_back_inferred_ones() {
 }
 
 /// Bounds that are other type variables, generic classes and intersections, nesting, arrays, intersection casts and
-/// varargs; a class nested in a generic class and type annotations are printed in ways the engine leaves to Error Prone,
-/// and so is a standalone `?:`.
+/// varargs; a class nested in a generic class and type annotations are printed in ways the engine leaves to Error
+/// Prone, and so is a standalone `?:`.
 #[test]
 fn unsafe_wildcard_prints_types_and_bounds_as_javac_does() {
     check("places", None, &["w/P17.java", "w/P18.java", "w/P22.java"]);

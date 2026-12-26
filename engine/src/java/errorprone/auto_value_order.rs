@@ -8,7 +8,8 @@ use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::children;
 use tree_sitter::Node;
 
-/// The cost of using an actual for a formal: 0 for the same name, 1 otherwise; an actual without a name only fits its own place.
+/// The cost of using an actual for a formal: 0 for the same name, 1 otherwise; an actual without a name only fits its
+/// own place.
 fn distance(formal: &str, formal_index: usize, actual: &str, actual_index: usize) -> f64 {
     if actual == NOT_PRESENT {
         return if formal_index == actual_index { 0.0 } else { 1.0 };

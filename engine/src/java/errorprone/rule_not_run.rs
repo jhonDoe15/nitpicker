@@ -22,7 +22,10 @@ fn is_rule(context: &Context, field: Node, declarator: Node) -> bool {
     {
         return false;
     }
-    matches!(context.resolver.declared_type(field, Some(declarator)), Some(Type::Class(name, _)) if context.resolver.index.is_subtype(&name, "org.junit.rules.TestRule"))
+    matches!(
+        context.resolver.declared_type(field, Some(declarator)),
+        Some(Type::Class(name, _)) if context.resolver.index.is_subtype(&name, "org.junit.rules.TestRule")
+    )
 }
 
 fn qualifier_of_member_select(node: Node) -> bool {

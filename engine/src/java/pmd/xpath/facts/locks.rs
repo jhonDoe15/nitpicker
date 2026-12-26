@@ -105,7 +105,10 @@ const UNITS: &[&str] = &[
 impl Machine<'_, '_> {
     pub(super) fn has_modifier(&self, id: u32, word: &str) -> bool {
         self.kids_named(id, "ModifierList").first().is_some_and(|list| {
-            matches!(self.tree.attribute(self.file, *list, "EffectiveModifiers"), Some(Value::List(all)) if all.iter().any(|one| &**one == word))
+            matches!(
+                self.tree.attribute(self.file, *list, "EffectiveModifiers"),
+                Some(Value::List(all)) if all.iter().any(|one| &**one == word)
+            )
         })
     }
 
