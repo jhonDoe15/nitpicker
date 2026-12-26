@@ -37,7 +37,10 @@ export function javaOptions(slots: number, environment: NodeJS.ProcessEnv): stri
   return withToolHeap(own, slots).join(' ');
 }
 
-export function shortRunEnvironment(environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const own = environment['MAVEN_OPTS'] ?? '';
-  return { ...environment, MAVEN_OPTS: `${SHORT_RUN_COMPILER} ${own}`.trim() };
+export function shortRunEnvironment(
+  environment: NodeJS.ProcessEnv,
+  variable: 'MAVEN_OPTS' | 'JAVA_TOOL_OPTIONS' = 'MAVEN_OPTS',
+): NodeJS.ProcessEnv {
+  const own = environment[variable] ?? '';
+  return { ...environment, [variable]: `${SHORT_RUN_COMPILER} ${own}`.trim() };
 }
