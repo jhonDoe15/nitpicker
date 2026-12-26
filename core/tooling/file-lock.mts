@@ -34,7 +34,7 @@ export function isProcessAlive(pid: number): boolean {
   }
 }
 
-function pause(milliseconds: number): void {
+export function pause(milliseconds: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(INT32_BYTES)), 0, 0, milliseconds);
 }
 

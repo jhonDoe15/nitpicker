@@ -42,11 +42,17 @@ function checkedOutEarlier(lookup: string): string {
   return root;
 }
 
-function analyze({ liveRoot, cache }: Project, projectRoot: string, part = 'rust'): string[] {
+type Side = { readonly part?: string; readonly snapshot?: 'base' | 'head' };
+
+function analyze(
+  { liveRoot, cache }: Project,
+  projectRoot: string,
+  { part = 'rust', snapshot = 'head' }: Side = {},
+): string[] {
   const { findings } = analyzeRustSnapshot({
     projectRoot,
     part,
-    policy: { liveRoot },
+    policy: { liveRoot, snapshot },
     environment: { ...process.env, XDG_CACHE_HOME: cache, CARGO_TARGET_DIR: undefined },
   });
   return findings.map(({ tool, rule, path: file }) => `${tool}/${rule} ${file}`);
@@ -115,15 +121,74 @@ describe.skipIf(!rustE2eEnabled)('the Rust builds of two checkouts of one projec
     const own = project();
     const uncovered = 'coverage/changed-branch-coverage src/lookup.rs';
 
-    const first = analyze(own, checkout(TESTED_LOOKUP), 'rust-tests');
+    const first = analyze(own, checkout(TESTED_LOOKUP), { part: 'rust-tests' });
     const built = builtDependencies(own);
-    const second = analyze(own, checkedOutEarlier(UNTESTED_LOOKUP), 'rust-tests');
+    const second = analyze(own, checkedOutEarlier(UNTESTED_LOOKUP), {
+      part: 'rust-tests',
+    });
 
     expect(first).toEqual([]);
     expect(second).toEqual([uncovered]);
     expect(built.size).toBe(1);
     expect(builtDependencies(own)).toEqual(built);
     expect(existsSync(path.join(own.liveRoot, 'target'))).toBe(false);
+  });
+
+  it('are the same for the base and the head, with the generated code of each side', () => {
+    const own = project();
+    function generating(made: string): string {
+      const root = checkout(
+        'include!(concat!(env!("OUT_DIR"), "/lookup.rs"));\n\n/// The made number.\n#[must_use]\npub fn made() -> u8 {\n    MADE\n}\n',
+      );
+      writeFiles(root, {
+        'made.txt': made,
+        'build.rs': [
+          'fn main() {',
+          '    println!("cargo::rerun-if-changed=made.txt");',
+          '    let folder = std::env::var("OUT_DIR").expect("cargo sets it");',
+          '    std::fs::copy("made.txt", format!("{folder}/lookup.rs")).expect("copied");',
+          '}',
+          '',
+        ].join('\n'),
+      });
+      for (const file of ['made.txt', 'build.rs', 'src/lookup.rs']) {
+        utimesSync(path.join(root, file), EARLIER, EARLIER);
+      }
+      return root;
+    }
+    const works = generating('const MADE: u8 = 1;');
+    const broken = generating('const MADE: &str = "one";');
+    const errorsOf = (root: string, snapshot: 'base' | 'head') =>
+      ofTool(analyze(own, root, { snapshot }), 'build');
+
+    expect(errorsOf(works, 'base')).toEqual([]);
+    const built = builtDependencies(own);
+    expect(built.size).toBe(1);
+    expect(errorsOf(broken, 'head')).toEqual(['build/compile-error src/lookup.rs']);
+    expect(errorsOf(works, 'base')).toEqual([]);
+    expect(builtDependencies(own)).toEqual(built);
+  });
+
+  it('share the test build of the base and the head, but no file that the tests wrote', () => {
+    const own = project();
+    const root = checkout(TESTED_LOOKUP);
+    writeFiles(root, {
+      'tests/report.rs': [
+        '#[test]',
+        'fn writes_the_report() {',
+        '    std::fs::create_dir(concat!(env!("CARGO_TARGET_TMPDIR"), "/report")).unwrap();',
+        '}',
+        '',
+      ].join('\n'),
+    });
+
+    const base = analyze(own, root, { part: 'rust-tests', snapshot: 'base' });
+    const built = builtDependencies(own);
+    const head = analyze(own, root, { part: 'rust-tests', snapshot: 'head' });
+
+    expect([base, head]).toEqual([[], []]);
+    expect(built.size).toBe(1);
+    expect(builtDependencies(own)).toEqual(built);
   });
 
   it('stay apart when the project builds on a package outside its workspace', () => {

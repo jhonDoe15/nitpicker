@@ -40,14 +40,6 @@ type Outcome = { readonly findings: FindingRow[]; readonly failures: ToolFailure
 
 const SNAPSHOT_NAME = /^[a-z]+$/u;
 
-/**
- * The context of one snapshot run. Each snapshot (base, head) of a project has its own build
- * folder, reused from run to run so dependencies build once: under the project's CARGO_TARGET_DIR
- * when it sets one, else in nitpicker's cache. It is keyed by the live project, because the snapshot
- * of a comparison is a temporary checkout with a new path each time. The base and the head never share one, because
- * cargo would take the other snapshot's build of a workspace member for fresh and replay its
- * diagnostics.
- */
 export function createRustContext({
   projectRoot: givenRoot,
   policy = {},
@@ -71,7 +63,7 @@ export function createRustContext({
     environment,
     spawn,
     timeoutMs: analyzerDeadlineMs(environment) ?? TOOL_TIMEOUT_MS,
-    targetDirectory: targetDirectoryOf(environment, { liveRoot, snapshot }),
+    targetDirectory: targetDirectoryOf(environment, { liveRoot, name: snapshot }),
     liveRoot,
     snapshot,
     ...(policy.nestedProjects === undefined ? {} : { nestedProjects: policy.nestedProjects }),
@@ -104,7 +96,8 @@ function cargoFindings(
 ): FindingRow[] {
   const unformatted = attempt(() => unformattedFiles(context, workspace), failures) ?? [];
   const diagnostics: Diagnostic[] =
-    attempt(() => clippy(inWorkspaceBuild(context, workspace), workspace), failures) ?? [];
+    attempt(() => clippy(inWorkspaceBuild(context, workspace, 'checks'), workspace), failures) ??
+    [];
   return [
     ...formatFindings(unformatted),
     ...lintFindings(diagnostics, {

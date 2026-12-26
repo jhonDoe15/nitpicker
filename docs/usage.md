@@ -1046,7 +1046,8 @@ nitpicker rules [--preset <name>] [--tool <name>] [--label <label>]... [--fixabl
   on them. For TypeScript and JavaScript the skipped analyzers are `coverage`, `crap`, `mutation` and
   `test-console` (`test-runtime` stays: it is a static dependency check of the tests); for Python
   they are the `tests`, `coverage`, `crap` and `test-runtime` tools and the `mutation` analyzer; for
-  Java and Kotlin the `tests`, `jacoco`, `crap`, `pit` and `test-runtime` tools. The ArchUnit rules
+  Java and Kotlin the `tests`, `jacoco`, `crap`, `pit` and `test-runtime` tools; for Rust the
+  `rust-tests` and `mutation` analyzers. The ArchUnit rules
   still run: Gradle compiles the tests and runs only the `nitpickerArchunit` task, and Maven runs
   `test` with `-Dtest` limited to the ArchUnit classes, so no other test runs. Read the printed list
   rather than assuming it: it names only the checks this configuration turns on. The format check and
