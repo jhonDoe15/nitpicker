@@ -323,7 +323,7 @@ describe('the Error Prone compile of the sets the engine handed back', () => {
     const report = path.join(context.module.basedir, 'errorprone.json');
     const environments: (Readonly<Record<string, string | undefined>> | undefined)[] = [];
     const spawn: JavaSpawn = (_command, args, options) => {
-      environments.push(options?.env);
+      environments.push(options.env);
       if (args.includes('-XshowSettings:properties')) {
         return spawnResult({ status: 0, stderr: 'java.vendor = Fake\njava.version = 21\n' });
       }

@@ -35,7 +35,7 @@ export type JavaRunRequest = {
   readonly args: readonly string[];
   readonly cwd: string;
   readonly accept?: (result: SpawnResult) => boolean;
-  readonly runsProjectCode?: boolean;
+  readonly environment?: 'shared' | 'without-engine-log';
   readonly spawn?: JavaSpawn | undefined;
   readonly timeoutMs?: number | undefined;
 };
@@ -221,7 +221,7 @@ export function runJava({
   args,
   cwd,
   accept = () => true,
-  runsProjectCode = false,
+  environment = 'shared',
   spawn = spawnSyncWithOutputFile,
   timeoutMs = commandTimeoutMs(),
 }: JavaRunRequest): SpawnResult {
@@ -237,7 +237,7 @@ export function runJava({
     writeFileSync(argumentFile, tokens.map(argumentFileToken).join('\n'));
     const result = spawn(java, [`@${argumentFile}`], {
       cwd,
-      ...(runsProjectCode ? { env: withoutEngineLog(process.env) } : {}),
+      ...(environment === 'without-engine-log' ? { env: withoutEngineLog(process.env) } : {}),
       encoding: 'utf8',
       maxBuffer: MAX_OUTPUT_BYTES,
       timeout: timeoutMs,
