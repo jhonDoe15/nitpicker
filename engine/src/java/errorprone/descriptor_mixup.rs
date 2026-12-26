@@ -56,58 +56,23 @@ pub fn mixed_descriptors(context: &Context, call: Node) {
     {
         return;
     }
-    let Some(resolved) = context.resolver.resolve_call(call) else {
+    let index = context.resolver.index;
+    let is_descriptor_call = context.resolver.resolve_call(call).is_some_and(|resolved| {
+        let owner = resolved.receiver.erased().name();
+        !resolved.method.is_static && index.is_subtype(&owner, "com.google.protobuf.Descriptors.Descriptor")
+    });
+    let receiver = call.child_by_field_name("object").filter(|_| is_descriptor_call);
+    let Some(receiver) = receiver.filter(|receiver| receiver.kind() == "method_invocation") else {
         return;
     };
-    let Some(receiver) = call.child_by_field_name("object") else {
+    let Some(inner) = context.resolver.resolve_call(receiver) else {
         return;
     };
-    let receiver_owner = if resolved.method.is_static {
-        None
-    } else {
-        Some(resolved.receiver.erased().name())
-    };
-    if !receiver_owner.is_some_and(|owner| {
-        context
-            .resolver
-            .index
-            .is_subtype(&owner, "com.google.protobuf.Descriptors.Descriptor")
-    }) {
+    let is_getter = inner.method.is_static && inner.method.name == "getDescriptor";
+    if !is_getter || !on_message(context, receiver, &inner.declaring) {
         return;
     }
-    if receiver.kind() != "method_invocation"
-        || !context
-            .resolver
-            .resolve_call(receiver)
-            .is_some_and(|inner| inner.method.is_static && inner.method.name == "getDescriptor")
-    {
-        return;
-    }
-    let qualifier = receiver.child_by_field_name("object");
-    let on_message =
-        match qualifier {
-            Some(object) => matches!(
-                context.resolver.receiver(object),
-                Some(Receiver::Static(owner)) if context.resolver.index.is_subtype(&owner, MESSAGE_TYPE)
-            ) || context.resolver.type_of(object).is_some_and(
-                |kind| matches!(kind, Type::Class(name, _) if context.resolver.index.is_subtype(&name, MESSAGE_TYPE)),
-            ),
-            None => static_on_class(
-                context,
-                receiver,
-                &context
-                    .resolver
-                    .resolve_call(receiver)
-                    .map_or_default(|inner| inner.declaring),
-                &["getDescriptor"],
-            ),
-        };
-    if !on_message {
-        return;
-    }
-    let list = arguments(call);
-    let [argument] = list.as_slice() else { return };
-    let argument = *argument;
+    let [argument] = arguments(call)[..] else { return };
     let simple = match argument.kind() {
         "identifier" => context.text(argument).to_string(),
         "field_access" => argument
@@ -119,8 +84,7 @@ pub fn mixed_descriptors(context: &Context, call: Node) {
         return;
     }
     let from_argument = proto_type(context, field_owner(context, argument)).filter(|class| considered(context, class));
-    let inner = context.resolver.resolve_call(receiver).map(|inner| inner.declaring);
-    let from_receiver = proto_type(context, inner).filter(|class| considered(context, class));
+    let from_receiver = proto_type(context, Some(inner.declaring)).filter(|class| considered(context, class));
     if let (Some(a), Some(b)) = (from_argument, from_receiver)
         && a != b
     {
@@ -132,4 +96,14 @@ pub fn mixed_descriptors(context: &Context, call: Node) {
             &[],
         );
     }
+}
+
+/// Whether `getDescriptor()` is called on a generated message class.
+fn on_message(context: &Context, call: Node, declaring: &str) -> bool {
+    let is_message = |name: &str| context.resolver.index.is_subtype(name, MESSAGE_TYPE);
+    let Some(object) = call.child_by_field_name("object") else {
+        return static_on_class(context, call, declaring, &["getDescriptor"]);
+    };
+    matches!(context.resolver.receiver(object), Some(Receiver::Static(owner)) if is_message(&owner))
+        || matches!(context.resolver.type_of(object), Some(Type::Class(name, _)) if is_message(&name))
 }

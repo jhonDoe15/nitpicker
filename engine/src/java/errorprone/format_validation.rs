@@ -95,39 +95,27 @@ fn of_type(context: &Context, usage: Node, written: &Type) -> Option<Arg> {
 /// The declared bound of a type variable with its type arguments kept. An intersection bound stands for the one of its
 /// types that is a `LazyArg`, which is what `asSuper` finds in it, else for its first type.
 fn variable_bound(context: &Context, usage: Node, name: &str) -> Option<Type> {
-    let symbolic = context.resolver.printing();
-    let mut current = parent(usage);
-    while let Some(node) = current {
-        if let Some(list) = node.child_by_field_name("type_parameters") {
-            for parameter in named_children(list)
-                .into_iter()
-                .filter(|part| part.kind() == "type_parameter")
-            {
-                let declared = children(parameter)
-                    .into_iter()
-                    .find(|part| part.kind() == "type_identifier" || part.kind() == "identifier");
-                if declared.is_some_and(|declared| context.text(declared) == name) {
-                    let bound = children(parameter)
-                        .into_iter()
-                        .find(|part| part.kind() == "type_bound")?;
-                    let types: Vec<Type> = named_children(bound)
-                        .into_iter()
-                        .filter_map(|part| symbolic.type_node(part))
-                        .collect();
-                    let index = &context.resolver.index;
-                    let lazy = types.iter().find(|kind| {
-                        matches!(
-                            kind,
-                            Type::Class(class, _) if class == LAZY_ARG || index.is_subtype(class, LAZY_ARG)
-                        )
-                    });
-                    return lazy.or(types.first()).cloned();
-                }
-            }
-        }
-        current = parent(node);
-    }
-    None
+    let is_declared = |parameter: &Node| {
+        let mut parts = children(*parameter).into_iter();
+        let declared = parts.find(|part| matches!(part.kind(), "type_identifier" | "identifier"));
+        parameter.kind() == "type_parameter" && declared.is_some_and(|declared| context.text(declared) == name)
+    };
+    let parameter = std::iter::successors(parent(usage), |at| parent(*at))
+        .filter_map(|at| at.child_by_field_name("type_parameters"))
+        .find_map(|list| named_children(list).into_iter().find(is_declared))?;
+    let bound = children(parameter)
+        .into_iter()
+        .find(|part| part.kind() == "type_bound")?;
+    let printing = context.resolver.printing();
+    let types = named_children(bound)
+        .into_iter()
+        .filter_map(|part| printing.type_node(part));
+    let types: Vec<Type> = types.collect();
+    let is_lazy = |kind: &&Type| {
+        matches!(kind, Type::Class(class, _)
+            if class == LAZY_ARG || context.resolver.index.is_subtype(class, LAZY_ARG))
+    };
+    types.iter().find(is_lazy).or(types.first()).cloned()
 }
 
 /// `types.asSuper(type, LazyArg)`: its type argument, `Some(None)` for a raw `LazyArg`, `None` when unknown.

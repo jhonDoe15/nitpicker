@@ -116,29 +116,21 @@ fn wants_long(context: &Context, node: Node) -> bool {
 
 /// The declaration of a local variable of this name that is in scope at the usage.
 fn local<'t>(context: &Context, usage: Node<'t>, name: &str) -> Option<(Node<'t>, Node<'t>)> {
+    let is_named = |declarator: &Node| {
+        let own = declarator.child_by_field_name("name");
+        own.is_some_and(|own| context.text(own) == name)
+    };
     let mut inner = usage;
-    let mut at = parent(usage);
-    while let Some(holder) = at {
-        if super::members::BODIES.contains(&holder.kind()) {
-            return None;
-        }
-        if BLOCKS.contains(&holder.kind()) {
-            for statement in children(holder).into_iter().take_while(|statement| *statement != inner) {
-                if statement.kind() != "local_variable_declaration" {
-                    continue;
-                }
-                let named = declarators(statement).into_iter().find(|declarator| {
-                    declarator
-                        .child_by_field_name("name")
-                        .is_some_and(|own| context.text(own) == name)
-                });
-                if let Some(declarator) = named {
-                    return Some((statement, declarator));
-                }
-            }
+    while let Some(holder) = parent(inner).filter(|holder| !super::members::BODIES.contains(&holder.kind())) {
+        let is_block = BLOCKS.contains(&holder.kind());
+        let before = children(holder).into_iter().take_while(|statement| *statement != inner);
+        let found = before
+            .filter(|statement| is_block && statement.kind() == "local_variable_declaration")
+            .find_map(|statement| Some((statement, declarators(statement).into_iter().find(is_named)?)));
+        if found.is_some() {
+            return found;
         }
         inner = holder;
-        at = parent(holder);
     }
     None
 }
@@ -333,33 +325,18 @@ pub fn initialize_inline(context: &Context, node: Node) {
         else {
             continue;
         };
-        let text = context.text(name);
-        let mut plain = Vec::new();
-        let mut changed = false;
-        let mut stack = vec![holder];
-        while let Some(at) = stack.pop() {
-            if at.kind() == "class_body" {
-                continue;
-            }
-            if target_name(context, at) == Some(text) {
-                let simple = at.kind() == "assignment_expression"
-                    && at
-                        .child_by_field_name("operator")
-                        .is_some_and(|operator| context.text(operator) == "=");
-                if simple { plain.push(at) } else { changed = true }
-            }
-            stack.extend(children(at));
-        }
-        let direct = plain.len() == 1
-            && parent(plain[0]).is_some_and(|statement| match statement.kind() {
-                "expression_statement" => parent(statement) == Some(holder),
-                "variable_declarator" => parent(statement).is_some_and(|declaration| {
-                    declaration.kind() == "local_variable_declaration" && parent(declaration) == Some(holder)
-                }),
-                _ => false,
-            });
-        if direct && !changed {
-            let fix = inline_fix(context, node, declarator, plain[0]);
+        let Some(assignment) = only_assignment(context, holder, context.text(name)) else {
+            continue;
+        };
+        let is_direct = parent(assignment).is_some_and(|statement| match statement.kind() {
+            "expression_statement" => parent(statement) == Some(holder),
+            "variable_declarator" => parent(statement).is_some_and(|declaration| {
+                declaration.kind() == "local_variable_declaration" && parent(declaration) == Some(holder)
+            }),
+            _ => false,
+        });
+        if is_direct {
+            let fix = inline_fix(context, node, declarator, assignment);
             context.report_fixed(
                 "InitializeInline",
                 declarator,
@@ -369,4 +346,25 @@ pub fn initialize_inline(context: &Context, node: Node) {
             );
         }
     }
+}
+
+/// The one plain assignment of the variable, when nothing else changes it.
+fn only_assignment<'t>(context: &Context, holder: Node<'t>, name: &str) -> Option<Node<'t>> {
+    let mut found = None;
+    let mut stack = vec![holder];
+    while let Some(at) = stack.pop() {
+        if at.kind() == "class_body" {
+            continue;
+        }
+        if target_name(context, at) == Some(name) {
+            let operator = at.child_by_field_name("operator");
+            let is_plain =
+                at.kind() == "assignment_expression" && operator.is_some_and(|operator| context.text(operator) == "=");
+            if !is_plain || found.replace(at).is_some() {
+                return None;
+            }
+        }
+        stack.extend(children(at));
+    }
+    found
 }

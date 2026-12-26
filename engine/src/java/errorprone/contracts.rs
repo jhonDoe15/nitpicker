@@ -108,13 +108,10 @@ pub fn comparison_contract_violated(context: &Context, method: Node) {
     if method.tag() != "method_declaration" {
         return;
     }
-    let Some(body) = method.child_by_field_name("body") else {
+    let (Some(body), Some(name)) = (method.child_by_field_name("body"), method.child_by_field_name("name")) else {
         return;
     };
-    let name = method
-        .child_by_field_name("name")
-        .map_or_default(|name| context.text(name));
-    if !matches!(name, "compare" | "compareTo") {
+    if !matches!(context.text(name), "compare" | "compareTo") {
         return;
     }
     let Some(owner) = crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, method) else {
@@ -133,19 +130,15 @@ pub fn comparison_contract_violated(context: &Context, method: Node) {
     returns_in(body, &mut statements);
     let mut seen = Vec::new();
     for statement in &statements {
-        if let Some(value) = named_children(*statement)
-            .into_iter()
-            .find(|part| !part.kind().ends_with("comment"))
-        {
+        let mut values = named_children(*statement).into_iter();
+        if let Some(value) = values.find(|part| !part.kind().ends_with("comment")) {
             collect_results(context, value, &mut seen);
         }
     }
     if seen.is_empty() || seen.contains(&Sign::Nonconstant) {
         return;
     }
-    let at = method
-        .child_by_field_name("name")
-        .map_or(method.start_byte(), |name| name.start_byte());
+    let at = name.start_byte();
     if !seen.contains(&Sign::Zero) {
         single_conditional(context, method, body, at);
         return;
@@ -274,41 +267,26 @@ pub fn distinct_varargs(context: &Context, call: Node) {
         return;
     };
     for group in groups {
-        let mut seen: Vec<(&str, Vec<usize>)> = Vec::new();
-        for (index, argument) in group.iter().enumerate() {
-            let text = context.text(*argument);
-            match seen.iter_mut().find(|(known, _)| *known == text) {
-                Some((_, positions)) => positions.push(index),
-                None => seen.push((text, vec![index])),
-            }
-        }
-        if fixing {
-            let mut fix = Fix::new();
-            for (_, positions) in &seen {
-                for index in positions.iter().skip(1) {
-                    fix = fix.and(group[index - 1].end_byte(), group[*index].end_byte(), "");
-                }
-            }
-            if fix != Fix::new() {
-                context.report_fixed(
-                    "DistinctVarargsChecker",
-                    call,
-                    preferred(context, call),
-                    DISTINCT,
-                    &[fix],
-                );
-            }
+        let repeated: Vec<usize> = (1..group.len())
+            .filter(|at| {
+                let text = context.text(group[*at]);
+                group[..*at].iter().any(|earlier| context.text(*earlier) == text)
+            })
+            .collect();
+        if fixing && !repeated.is_empty() {
+            let cut = |fix: Fix, at: &usize| fix.and(group[at - 1].end_byte(), group[*at].end_byte(), "");
+            let fix = repeated.iter().fold(Fix::new(), cut);
+            context.report_fixed(
+                "DistinctVarargsChecker",
+                call,
+                preferred(context, call),
+                DISTINCT,
+                &[fix],
+            );
         } else {
-            for (_, positions) in &seen {
-                for index in positions.iter().skip(1) {
-                    context.report_fixed(
-                        "DistinctVarargsChecker",
-                        group[*index],
-                        preferred(context, group[*index]),
-                        DISTINCT,
-                        &[],
-                    );
-                }
+            for argument in repeated.into_iter().map(|at| group[at]) {
+                let at = preferred(context, argument);
+                context.report_fixed("DistinctVarargsChecker", argument, at, DISTINCT, &[]);
             }
         }
     }

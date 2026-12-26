@@ -243,23 +243,23 @@ fn has_value(context: &Context, expression: Node) -> bool {
 /// The declaration of the local variable or parameter a name stands for.
 pub(super) fn declaration_of<'t>(context: &Context, usage: Node<'t>) -> Option<(Node<'t>, Option<Node<'t>>)> {
     let name = context.text(usage);
+    let is_named = |part: &Node| {
+        let written = part.child_by_field_name("name");
+        part.kind() == "variable_declarator" && written.is_some_and(|written| context.text(written) == name)
+    };
     let mut inner = usage;
     let mut current = parent(usage);
     while let Some(at) = current {
         match at.kind() {
             "block" | "constructor_body" | "switch_block_statement_group" => {
-                for statement in children(at).into_iter().filter(|part| {
-                    part.kind() == "local_variable_declaration" && part.start_byte() < inner.start_byte()
-                }) {
-                    let found = children(statement).into_iter().find(|part| {
-                        part.kind() == "variable_declarator"
-                            && part
-                                .child_by_field_name("name")
-                                .is_some_and(|n| context.text(n) == name)
-                    });
-                    if let Some(declarator) = found {
-                        return Some((statement, Some(declarator)));
-                    }
+                let mut before = children(at)
+                    .into_iter()
+                    .take_while(|part| part.start_byte() < inner.start_byte())
+                    .filter(|part| part.kind() == "local_variable_declaration");
+                let found =
+                    before.find_map(|statement| Some((statement, children(statement).into_iter().find(is_named)?)));
+                if let Some((statement, declarator)) = found {
+                    return Some((statement, Some(declarator)));
                 }
             }
             "method_declaration" | "constructor_declaration" | "lambda_expression" => {

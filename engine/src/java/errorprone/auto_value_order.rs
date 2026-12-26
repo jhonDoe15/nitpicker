@@ -47,22 +47,20 @@ pub fn auto_value_constructor_order(context: &Context, node: Node) {
         return;
     }
     let assignment = Hungarian::new(&costs).execute();
-    let changed: Vec<usize> = (0..count).filter(|row| assignment[*row] != *row as i64).collect();
-    if changed.is_empty() {
-        return;
-    }
-    let pairs: Vec<(usize, usize)> = changed.iter().map(|row| (*row, assignment[*row] as usize)).collect();
-    let assigned: Vec<f64> = changed
+    let moved = assignment
         .iter()
-        .map(|row| costs[*row][assignment[*row] as usize])
-        .collect();
-    let original = changed.iter().map(|row| costs[*row][*row]).collect();
+        .enumerate()
+        .map(|(row, column)| (row, *column as usize));
+    let pairs: Vec<(usize, usize)> = moved.filter(|(row, column)| row != column).collect();
     let changes = Changes {
+        original: pairs.iter().map(|(row, _)| costs[*row][*row]).collect(),
+        assigned: pairs.iter().map(|(row, column)| costs[*row][*column]).collect(),
         pairs,
-        original,
-        assigned,
     };
-    if !changes.assigned.iter().all(|cost| *cost < 1.0) || !creates_no_duplicate(context, &inv, &changes) {
+    if changes.pairs.is_empty()
+        || !changes.assigned.iter().all(|cost| *cost < 1.0)
+        || !creates_no_duplicate(context, &inv, &changes)
+    {
         return;
     }
     let mut fix = Fix::new();

@@ -81,42 +81,31 @@ fn constant_value(context: &Context, node: Node) -> bool {
 
 /// A variable on the way up is a `static final` field, or an assignment to one.
 fn in_static_initializer(context: &Context, node: Node) -> bool {
-    let mut current = parent(node);
-    while let Some(at) = current {
-        match at.kind() {
-            "variable_declarator" => {
-                let declaration = parent(at);
-                let owner = declaration.and_then(|declaration| ancestor(declaration, &CLASSES));
-                match declaration.map(|declaration| declaration.kind()) {
-                    Some("constant_declaration") => return true,
-                    Some("field_declaration") => {
-                        let declaration = declaration.unwrap_or(at);
-                        let enumerated = owner.is_some_and(|owner| owner.kind() == "enum_declaration");
-                        if has_modifier(declaration, "final") && (has_modifier(declaration, "static") || enumerated) {
-                            return true;
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            "enum_constant" => return true,
-            "assignment_expression" => {
-                if let Some(target) = at
-                    .child_by_field_name("left")
-                    .filter(|target| target.kind() == "identifier")
-                    && let Some(Binding::Field(_, info, field)) = context.resolver.binding(target, context.text(target))
-                {
-                    let enumerated = info.flags & flag::ENUM != 0;
-                    if field.flags & flag::FINAL != 0 && (field.flags & flag::STATIC != 0 || enumerated) {
-                        return true;
-                    }
-                }
-            }
-            _ => {}
+    std::iter::successors(parent(node), |at| parent(*at)).any(|at| match at.kind() {
+        "enum_constant" => true,
+        "variable_declarator" => parent(at).is_some_and(is_static_constant),
+        "assignment_expression" => {
+            let target = at
+                .child_by_field_name("left")
+                .filter(|target| target.kind() == "identifier");
+            let binding = target.and_then(|target| context.resolver.binding(target, context.text(target)));
+            matches!(binding, Some(Binding::Field(_, info, field))
+                if field.flags & flag::FINAL != 0
+                    && (field.flags & flag::STATIC != 0 || info.flags & flag::ENUM != 0))
         }
-        current = parent(at);
+        _ => false,
+    })
+}
+
+fn is_static_constant(declaration: Node) -> bool {
+    match declaration.kind() {
+        "constant_declaration" => true,
+        "field_declaration" => {
+            let in_enum = || ancestor(declaration, &CLASSES).is_some_and(|owner| owner.kind() == "enum_declaration");
+            has_modifier(declaration, "final") && (has_modifier(declaration, "static") || in_enum())
+        }
+        _ => false,
     }
-    false
 }
 
 struct Scan<'c, 'a, 't> {

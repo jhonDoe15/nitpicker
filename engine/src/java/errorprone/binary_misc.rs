@@ -297,54 +297,33 @@ pub fn equals_reference(context: &Context, method: Node) {
     let Some(body) = method.child_by_field_name("body") else {
         return;
     };
-    let Some(class) = ancestor(method, &DECLARATIONS) else {
+    let owner = ancestor(method, &DECLARATIONS).and_then(|class| context.resolver.scope.names.get(&class.id()));
+    let (Some(owner), Some(own_body)) = (owner, ancestor(method, &BODIES)) else {
         return;
     };
-    let Some(owner) = context.resolver.scope.names.get(&class.id()) else {
-        return;
-    };
-    let Some(own_body) = ancestor(method, &BODIES) else {
-        return;
-    };
-    let Some(parameter) = method
+    let mut formals = method
         .child_by_field_name("parameters")
-        .and_then(|list| {
-            named_children(list)
-                .into_iter()
-                .find(|part| part.kind() == "formal_parameter")
-        })
-        .and_then(|part| part.child_by_field_name("name"))
-    else {
+        .map_or_default(named_children)
+        .into_iter();
+    let formal = formals.find(|part| part.kind() == "formal_parameter");
+    let Some(parameter) = formal.and_then(|part| part.child_by_field_name("name")) else {
         return;
     };
     let parameter = context.text(parameter);
     let mut found = false;
     walk(body, |call| {
-        if found
-            || call.kind() != "method_invocation"
-            || call
-                .child_by_field_name("name")
-                .is_none_or(|name| context.text(name) != "equals")
-        {
+        if found || call.kind() != "method_invocation" || !calls_equals_on_this(context, call, own_body) {
             return;
         }
         let [argument] = arguments(call)[..] else { return };
         if !is_parameter(argument, context.text(argument), parameter, method) {
             return;
         }
-        let receiver = call.child_by_field_name("object");
-        if receiver.is_some_and(|object| object.kind() != "this") {
-            return;
-        }
-        if receiver.is_some() && ancestor(call, &BODIES).is_none_or(|inner| inner.id() != own_body.id()) {
-            return;
-        }
-        let same = context.resolver.resolve_call(call).is_some_and(|resolved| {
+        found = context.resolver.resolve_call(call).is_some_and(|resolved| {
             resolved.declaring == *owner
                 && !resolved.method.is_static
                 && resolved.method.parameters == [Type::class("java.lang.Object")]
         });
-        found = same;
     });
     if found {
         let at = method
@@ -353,4 +332,13 @@ pub fn equals_reference(context: &Context, method: Node) {
         let message = "== must be used in equals method to check equality to itself or an infinite loop will occur.";
         context.report_fixed("EqualsReference", method, at, message, &[]);
     }
+}
+
+/// Whether the call is `equals(…)` or `this.equals(…)` of the object the class body belongs to.
+fn calls_equals_on_this(context: &Context, call: Node, own_body: Node) -> bool {
+    let name = call.child_by_field_name("name");
+    name.is_some_and(|name| context.text(name) == "equals")
+        && call.child_by_field_name("object").is_none_or(|receiver| {
+            receiver.kind() == "this" && ancestor(call, &BODIES).is_some_and(|inner| inner.id() == own_body.id())
+        })
 }

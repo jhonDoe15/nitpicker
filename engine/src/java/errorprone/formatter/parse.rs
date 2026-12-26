@@ -192,18 +192,8 @@ fn build(chars: &[char], matched: &Matched, jdk: u32) -> Result<Spec, Failure> {
     if spec.flags.has(Flags::PREVIOUS) {
         spec.index = -1;
     }
-    if let Some((start, end)) = matched.width {
-        spec.width = number(&chars[start..end]).unwrap_or(i32::MIN);
-        if spec.width == i32::MIN {
-            return Err(Failure::Width(i32::MIN));
-        }
-    }
-    if let Some((start, end)) = matched.precision {
-        spec.precision = number(&chars[start..end]).unwrap_or(i32::MIN);
-        if spec.precision == i32::MIN {
-            return Err(Failure::Precision(i32::MIN));
-        }
-    }
+    spec.width = limit(chars, matched.width, Failure::Width)?;
+    spec.precision = limit(chars, matched.precision, Failure::Precision)?;
     let conversion = chars[matched.conversion];
     if matched.date {
         if chars[matched.conversion - 1] == 'T' {
@@ -228,6 +218,16 @@ fn build(chars: &[char], matched: &Matched, jdk: u32) -> Result<Spec, Failure> {
     }
     check(&spec)?;
     Ok(spec)
+}
+
+/// A written width or precision; -1 when none is written.
+fn limit(chars: &[char], written: Option<(usize, usize)>, failure: fn(i32) -> Failure) -> Result<i32, Failure> {
+    let Some((start, end)) = written else {
+        return Ok(-1);
+    };
+    number(&chars[start..end])
+        .filter(|value| *value != i32::MIN)
+        .ok_or_else(|| failure(i32::MIN))
 }
 
 /// The first UTF-16 unit of a character as the JDK reports it; a lone high surrogate cannot be written, so `?` stands

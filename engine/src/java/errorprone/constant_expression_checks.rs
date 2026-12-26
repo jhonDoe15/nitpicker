@@ -189,46 +189,43 @@ fn assertion_lines(context: &Context, block: Node) -> Vec<Assertion> {
         if statement.kind() != "expression_statement" {
             continue;
         }
-        let Some(top) = named_children(statement)
-            .into_iter()
-            .find(|part| !part.kind().ends_with("comment"))
-            .filter(|part| part.kind() == "method_invocation")
-        else {
-            continue;
-        };
-        let mut current = Some(top);
-        while let Some(method) = current.filter(|part| part.kind() == "method_invocation") {
-            let list = arguments(method);
-            let name = method
-                .child_by_field_name("name")
-                .map_or_default(|name| context.text(name));
-            let junit = matches!(name, "assertEquals" | "assertNotEquals")
-                && JUNIT_ASSERTS
-                    .iter()
-                    .any(|owner| static_on_class(context, method, owner, &[name]));
-            if junit {
-                if let Some(resolved) = context.resolver.resolve_call(method)
-                    && let Some(ce) = list
-                        .get(skipped(&resolved) + 1)
-                        .and_then(|argument| constants.expression(*argument))
-                {
-                    add(context.text(statement).to_string(), ce, line);
-                }
-            } else if is_precondition(context, method) && method.id() == top.id() && !list.is_empty() {
-                let source = context.file.text[method.start_byte()..list[0].end_byte()].to_string();
-                if let Some(ce) = constants.expression(list[0]) {
-                    add(source, ce, line);
-                }
-            } else if (name == "assertThat" || is_subject_builder_that(context, method))
-                && list.len() == 1
-                && let Some(ce) = constants.expression(list[0])
-            {
-                add(context.text(statement).to_string(), ce, line);
+        let mut parts = named_children(statement).into_iter();
+        let top = parts.find(|part| !part.kind().ends_with("comment"));
+        let calls = std::iter::successors(top, |call| call.child_by_field_name("object"));
+        for call in calls.take_while(|call| call.kind() == "method_invocation") {
+            let Some((argument, is_precondition)) = asserted(context, call, Some(call) == top) else {
+                continue;
+            };
+            let source = if is_precondition {
+                context.file.text[call.start_byte()..argument.end_byte()].to_string()
+            } else {
+                context.text(statement).to_string()
+            };
+            if let Some(ce) = constants.expression(argument) {
+                add(source, ce, line);
             }
-            current = method.child_by_field_name("object");
         }
     }
     found
+}
+
+/// The argument a call asserts something about, and whether the call is a precondition.
+fn asserted<'t>(context: &Context, call: Node<'t>, is_top: bool) -> Option<(Node<'t>, bool)> {
+    let list = arguments(call);
+    let name = call
+        .child_by_field_name("name")
+        .map_or_default(|name| context.text(name));
+    let is_on = |owner: &&str| static_on_class(context, call, owner, &[name]);
+    if matches!(name, "assertEquals" | "assertNotEquals") && JUNIT_ASSERTS.iter().any(is_on) {
+        let resolved = context.resolver.resolve_call(call)?;
+        return list.get(skipped(&resolved) + 1).map(|argument| (*argument, false));
+    }
+    let first = *list.first()?;
+    if is_top && is_precondition(context, call) {
+        return Some((first, true));
+    }
+    let is_subject = list.len() == 1 && (name == "assertThat" || is_subject_builder_that(context, call));
+    is_subject.then_some((first, false))
 }
 
 pub fn duplicate_assertion(context: &Context, node: Node) {

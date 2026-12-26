@@ -203,24 +203,19 @@ fn factory_methods(context: &Context, class: Node, getters: &mut [Getter]) {
 }
 
 pub fn auto_value_boxed_values(context: &Context, class: Node) {
-    if !CLASS_KINDS.contains(&class.tag())
-        || !context
-            .resolver
-            .annotation_names(class)
-            .iter()
-            .any(|name| name == AUTO_VALUE)
-    {
-        return;
-    }
-    let body = class.child_by_field_name("body");
-    let builder = body.map_or_default(members).into_iter().find(|member| {
-        CLASS_KINDS.contains(&member.kind())
+    let is_marked = |class: Node, wanted: &str| {
+        CLASS_KINDS.contains(&class.kind())
             && context
                 .resolver
-                .annotation_names(*member)
+                .annotation_names(class)
                 .iter()
-                .any(|name| name == BUILDER)
-    });
+                .any(|name| name == wanted)
+    };
+    if !CLASS_KINDS.contains(&class.tag()) || !is_marked(class, AUTO_VALUE) {
+        return;
+    }
+    let mut inner = class.child_by_field_name("body").map_or_default(members).into_iter();
+    let builder = inner.find(|member| is_marked(*member, BUILDER));
     let builder_shape = builder.and_then(|builder| class_shape(context, builder));
     let mut getters: Vec<Getter> = Vec::new();
     for method in methods(class) {
@@ -233,28 +228,10 @@ pub fn auto_value_boxed_values(context: &Context, class: Node) {
         if to_builder {
             continue;
         }
-        let mut fix = Fix::new();
-        if let Some(kind) = returned(method) {
-            let suppressed = suppressed_here(context, method);
-            if suppressed.is_none() {
-                context.hand_back(CHECK, method);
-                return;
-            }
-            if unboxed(context, kind).is_some()
-                && suppressed == Some(false)
-                && !nullable_declaration(context, method, target::bit("METHOD"))
-            {
-                let Some((origin, declared)) = declared_method(context, method) else {
-                    context.hand_back(CHECK, method);
-                    return;
-                };
-                if super_methods(context.resolver.index, origin, declared).is_empty()
-                    && method.child_by_field_name("dimensions").is_none()
-                {
-                    unbox_edit(context, kind, &mut fix);
-                }
-            }
-        }
+        let Some(fix) = getter_fix(context, method) else {
+            context.hand_back(CHECK, method);
+            return;
+        };
         getters.push(Getter { method, fix });
     }
     if getters.iter().all(|getter| getter.fix.is_empty()) {
@@ -273,4 +250,24 @@ pub fn auto_value_boxed_values(context: &Context, class: Node) {
             std::slice::from_ref(&getter.fix),
         );
     }
+}
+
+/// The change of a getter's boxed type into a primitive one, empty when it stays; none when that is not known.
+fn getter_fix(context: &Context, method: Node) -> Option<Fix> {
+    let mut fix = Fix::new();
+    let Some(kind) = returned(method) else {
+        return Some(fix);
+    };
+    let is_suppressed = suppressed_here(context, method)?;
+    if is_suppressed || unboxed(context, kind).is_none() || nullable_declaration(context, method, target::bit("METHOD"))
+    {
+        return Some(fix);
+    }
+    let (origin, declared) = declared_method(context, method)?;
+    if super_methods(context.resolver.index, origin, declared).is_empty()
+        && method.child_by_field_name("dimensions").is_none()
+    {
+        unbox_edit(context, kind, &mut fix);
+    }
+    Some(fix)
 }

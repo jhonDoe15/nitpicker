@@ -242,30 +242,31 @@ impl<'c> Scanner<'c, '_> {
     /// The method with Lombok's null checks in place: they follow a `this(...)` or `super(...)` call and end the
     /// method when the parameter is null, so the rest of it knows each is not.
     fn visit_with_checks(&mut self, node: Node<'c>, checked: Vec<Ce>) {
+        let is_code = |part: &Node| part.is_named() && !part.kind().ends_with("comment");
         let body = node.child_by_field_name("body");
-        for child in children(node) {
-            if !child.is_named() || child.kind().ends_with("comment") {
-                continue;
-            }
+        let mut pending = Some(checked);
+        for child in children(node).into_iter().filter(is_code) {
             if body.is_none_or(|body| body.id() != child.id()) {
                 self.visit(child);
                 continue;
             }
-            let mut pending = Some(checked.clone());
-            for statement in children(child)
-                .into_iter()
-                .filter(|part| part.is_named() && !part.kind().ends_with("comment"))
-            {
-                if statement.kind() != "explicit_constructor_invocation"
-                    && let Some(facts) = pending.take()
-                {
-                    self.falsehoods.add(&facts);
-                    if let Some(last) = self.falsehoods_in_method.last_mut() {
-                        last.extend(facts);
-                    }
+            for statement in children(child).into_iter().filter(is_code) {
+                if statement.kind() != "explicit_constructor_invocation" {
+                    self.start_with(pending.take().unwrap_or_default());
                 }
                 self.visit(statement);
             }
+        }
+    }
+
+    /// Takes what a method checks before its body as known in it.
+    fn start_with(&mut self, facts: Vec<Ce>) {
+        if facts.is_empty() {
+            return;
+        }
+        self.falsehoods.add(&facts);
+        if let Some(last) = self.falsehoods_in_method.last_mut() {
+            last.extend(facts);
         }
     }
 

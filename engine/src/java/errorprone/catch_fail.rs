@@ -183,26 +183,28 @@ fn delete_fix(context: &Context, tree: Node, blocks: &[Node], catches: usize, ha
                 .any(|above| context.resolver.index.is_subtype(&kind.name(), &above.name()))
         })
         .collect();
-    if !to_throw.is_empty() {
-        if !is_test_case(context, method) {
-            return None;
-        }
-        let mut names: Vec<String> = Vec::new();
-        for kind in &to_throw {
-            let shown = qualify_type(context, tree, &kind.name(), &mut fix);
-            if !names.contains(&shown) {
-                names.push(shown);
-            }
-        }
-        let list = names.join(", ");
-        if let Some(last) = throws.and_then(|list| named_children(list).into_iter().last()) {
-            fix = fix.insert(last.end_byte(), format!(", {list}"));
-        } else {
-            let body = method.child_by_field_name("body")?;
-            fix = fix.insert(body.start_byte(), format!("throws {list}"));
+    if to_throw.is_empty() {
+        return Some(fix);
+    }
+    if !is_test_case(context, method) {
+        return None;
+    }
+    let mut names: Vec<String> = Vec::new();
+    for kind in &to_throw {
+        let shown = qualify_type(context, tree, &kind.name(), &mut fix);
+        if !names.contains(&shown) {
+            names.push(shown);
         }
     }
-    Some(fix)
+    let list = names.join(", ");
+    let last = throws.and_then(|clause| named_children(clause).into_iter().last());
+    Some(match last {
+        Some(last) => fix.insert(last.end_byte(), format!(", {list}")),
+        None => fix.insert(
+            method.child_by_field_name("body")?.start_byte(),
+            format!("throws {list}"),
+        ),
+    })
 }
 
 pub fn catch_fail(context: &Context, tree: Node) {

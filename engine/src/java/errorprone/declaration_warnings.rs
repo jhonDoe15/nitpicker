@@ -238,34 +238,29 @@ pub fn system_console_null(context: &Context, node: Node) {
     let (Some(name), Some(declaration)) = (above.child_by_field_name("name"), parent(above)) else {
         return;
     };
-    let field = declaration.kind() == "field_declaration";
-    if field && !has_modifier(declaration, "final") {
+    let is_field = declaration.kind() == "field_declaration";
+    if is_field && !has_modifier(declaration, "final") {
         return;
     }
-    let owner = if field {
-        super::parts::enclosing_class(context, declaration)
-    } else {
-        None
-    };
+    let owner = Some(declaration)
+        .filter(|_| is_field)
+        .and_then(|declaration| super::parts::enclosing_class(context, declaration));
     let variable = context.text(name);
+    let is_same = |usage: Node| {
+        if is_field {
+            let binding = context.resolver.binding(usage, variable);
+            return matches!(binding, Some(Binding::Field(_, info, _)) if Some(&info.name) == owner.as_ref());
+        }
+        let local = local_of(context, usage, variable);
+        local.is_some_and(|local| local.name.id() == name.id()) && considered_final(context, usage)
+    };
     let mut found = Vec::new();
     walk(context.file.tree.root_node(), |usage| {
-        if usage.kind() != "identifier"
-            || context.text(usage) != variable
-            || parent(usage).is_none_or(|up| is_null_check(context, up).is_none())
+        if usage.kind() == "identifier"
+            && context.text(usage) == variable
+            && parent(usage).is_some_and(|up| is_null_check(context, up).is_some())
+            && is_same(usage)
         {
-            return;
-        }
-        let same = if field {
-            matches!(
-                context.resolver.binding(usage, variable),
-                Some(Binding::Field(_, info, _)) if Some(&info.name) == owner.as_ref()
-            )
-        } else {
-            local_of(context, usage, variable).is_some_and(|local| local.name.id() == name.id())
-                && considered_final(context, usage)
-        };
-        if same {
             found.push(usage);
         }
     });

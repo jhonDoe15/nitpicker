@@ -68,51 +68,38 @@ impl<'t> Build<'_, 't> {
 
     pub fn pattern(&mut self, pattern: Node<'t>, level: usize) {
         match pattern.kind() {
-            "pattern" => {
-                for inner in code_children(pattern) {
-                    self.pattern(inner, level);
-                }
-            }
+            "pattern" => self.patterns(&code_children(pattern), level),
             "type_pattern" | "record_pattern_component" => {
                 let found = code_children(pattern);
-                let name = found.iter().rev().find(|part| part.kind() == "identifier").copied();
-                let written = found
-                    .iter()
-                    .find(|part| !matches!(part.kind(), "identifier" | "modifiers"))
-                    .copied();
-                if found
-                    .iter()
-                    .any(|part| matches!(part.kind(), "underscore_pattern" | "record_pattern"))
-                {
-                    for inner in found {
-                        self.pattern(inner, level);
-                    }
-                    return;
+                let is_nested = |part: &Node| matches!(part.kind(), "underscore_pattern" | "record_pattern");
+                if found.iter().any(is_nested) {
+                    return self.patterns(&found, level);
                 }
-                match written {
-                    Some(written) => self.binding(pattern, written, name, level),
+                let name = found.iter().rev().find(|part| part.kind() == "identifier").copied();
+                let is_type = |part: &&Node| !matches!(part.kind(), "identifier" | "modifiers");
+                match found.iter().find(is_type) {
+                    Some(written) => self.binding(pattern, *written, name, level),
                     None => self.give_up(line!()),
                 }
             }
             "record_pattern" => {
-                self.push(
-                    level,
-                    "DECONSTRUCTION_PATTERN",
-                    Some(pattern.start_byte()),
-                    Some(pattern),
-                );
+                let at = Some(pattern.start_byte());
+                self.push(level, "DECONSTRUCTION_PATTERN", at, Some(pattern));
                 for part in code_children(pattern) {
-                    match part.kind() {
-                        "record_pattern_body" => {
-                            for inner in code_children(part) {
-                                self.pattern(inner, level + 1);
-                            }
-                        }
-                        _ => self.ty(part, level + 1),
+                    if part.kind() == "record_pattern_body" {
+                        self.patterns(&code_children(part), level + 1);
+                    } else {
+                        self.ty(part, level + 1);
                     }
                 }
             }
             _ => self.give_up(line!()),
+        }
+    }
+
+    fn patterns(&mut self, found: &[Node<'t>], level: usize) {
+        for inner in found {
+            self.pattern(*inner, level);
         }
     }
 

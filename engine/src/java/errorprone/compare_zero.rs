@@ -176,12 +176,10 @@ fn visit_binary(context: &Context, binary: Node, child: Node) {
     ) else {
         return;
     };
+    let at = operator.start_byte();
     let operator = context.text(operator);
     let reversed = right == child;
     let (comparator, other) = if reversed { (right, left) } else { (left, right) };
-    let at = binary
-        .child_by_field_name("operator")
-        .map_or(binary.start_byte(), |operator| operator.start_byte());
     if operator == "+" || operator == "-" {
         let string = matches!(
             context.resolver.type_of(other),
@@ -192,39 +190,27 @@ fn visit_binary(context: &Context, binary: Node, child: Node) {
         }
         return;
     }
-    let Some(constant) = int_constant(context, other) else {
+    let Some(constant) = int_constant(context, other).filter(|constant| *constant != 0) else {
         return;
     };
-    if constant == 0 {
-        return;
-    }
-    if operator == "==" {
-        report(
-            context,
-            binary,
-            comparator,
-            if constant < 0 { "<" } else { ">" },
-            SUMMARY,
-        );
-        return;
-    }
-    let kind = if reversed {
-        match reversed_kind(operator) {
-            Some(kind) => kind,
-            None => return,
-        }
+    let kind = if reversed && operator != "==" {
+        reversed_kind(operator)
     } else {
-        operator
+        Some(operator)
     };
-    if (kind == ">" || kind == "!=") && constant == -1 {
-        report(context, binary, comparator, ">=", SUMMARY);
-    } else if (kind == "<" || kind == "!=") && constant == 1 {
-        report(context, binary, comparator, "<=", SUMMARY);
-    } else if kind == "<=" && constant == -1 {
-        report(context, binary, comparator, "<", SUGGEST_IMPROVEMENT);
-    } else if kind == ">=" && constant == 1 {
-        report(context, binary, comparator, ">", SUGGEST_IMPROVEMENT);
-    } else if matches!(operator, "==" | "!=" | "<" | "<=" | ">" | ">=") {
+    let better = match (kind, constant) {
+        (None, _) => return,
+        (Some("=="), ..0) => Some(("<", SUMMARY)),
+        (Some("=="), _) => Some((">", SUMMARY)),
+        (Some(">" | "!="), -1) => Some((">=", SUMMARY)),
+        (Some("<" | "!="), 1) => Some(("<=", SUMMARY)),
+        (Some("<="), -1) => Some(("<", SUGGEST_IMPROVEMENT)),
+        (Some(">="), 1) => Some((">", SUGGEST_IMPROVEMENT)),
+        _ => None,
+    };
+    if let Some((better, message)) = better {
+        report(context, binary, comparator, better, message);
+    } else if matches!(operator, "!=" | "<" | "<=" | ">" | ">=") {
         context.report_fixed("CompareToZero", binary, at, SUMMARY, &[]);
     }
 }

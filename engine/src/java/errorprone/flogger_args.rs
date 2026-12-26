@@ -251,21 +251,22 @@ fn unwrapped(context: &Context, format: &str, args: &[Node]) -> Option<(Fix, Str
             out.push_str("\\n");
             continue;
         }
-        let mut letter = None;
-        if term.len() == 2 {
-            let argument = args.get(index).copied()?;
-            if let Some(unwrapper) = unwrapper(context, argument) {
-                let parameter = unwrap(context, argument, unwrapper, text[begin + 1]);
-                fix = fix.and(argument.start_byte(), argument.end_byte(), parameter.source);
-                letter = Some(match parameter.placeholder {
-                    's' => infer_format_specifier(parameter.kind.as_ref()),
-                    other => other,
-                });
-            }
+        let is_plain = term.len() == 2;
+        if is_plain && index >= args.len() {
+            return None;
         }
-        match letter {
-            Some(letter) => out.extend(['%', letter]),
-            None => out.push_str(&term),
+        let argument = args.get(index).copied().filter(|_| is_plain);
+        let unwrapper = argument.and_then(|argument| Some((argument, unwrapper(context, argument)?)));
+        if let Some((argument, unwrapper)) = unwrapper {
+            let parameter = unwrap(context, argument, unwrapper, text[begin + 1]);
+            fix = fix.and(argument.start_byte(), argument.end_byte(), parameter.source);
+            let letter = match parameter.placeholder {
+                's' => infer_format_specifier(parameter.kind.as_ref()),
+                other => other,
+            };
+            out.extend(['%', letter]);
+        } else {
+            out.push_str(&term);
         }
         index += 1;
     }

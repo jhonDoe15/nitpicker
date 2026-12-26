@@ -62,34 +62,38 @@ fn usable_on_local(context: &Context, declaration: Node) -> bool {
 
 fn collect<'t>(context: &Context, node: Node<'t>, found: &mut Vec<Candidate<'t>>) {
     for part in children(node) {
-        if part.tag() == "field_declaration" && has_modifier(part, "private") && !context.suppressed(CHECK, part) {
-            if !usable_on_local(context, part) || should_keep(context, part, VARIABLES) {
-                continue;
-            }
-            for declarator in children(part)
-                .into_iter()
-                .filter(|inner| inner.kind() == "variable_declarator")
-            {
-                let Some(name) = declarator.child_by_field_name("name") else {
-                    continue;
-                };
-                if context.text(name).starts_with("unused") {
-                    continue;
-                }
-                if let Some(symbol) = field_of_declarator(context, declarator) {
-                    found.push(Candidate {
-                        symbol,
-                        declarator,
-                        declaration: part,
-                    });
-                }
-            }
-        } else if part.tag() != "field_declaration"
-            && !(CLASSES.contains(&part.tag()) && context.suppressed(CHECK, part))
-        {
+        if part.tag() == "field_declaration" {
+            found.extend(private_fields(context, part));
+        } else if !CLASSES.contains(&part.tag()) || !context.suppressed(CHECK, part) {
             collect(context, part, found);
         }
     }
+}
+
+fn private_fields<'t>(context: &Context, declaration: Node<'t>) -> Vec<Candidate<'t>> {
+    if !has_modifier(declaration, "private")
+        || context.suppressed(CHECK, declaration)
+        || !usable_on_local(context, declaration)
+        || should_keep(context, declaration, VARIABLES)
+    {
+        return Vec::new();
+    }
+    let candidate = |declarator: Node<'t>| {
+        let name = declarator.child_by_field_name("name")?;
+        let is_checked = !context.text(name).starts_with("unused");
+        let symbol = Some(declarator)
+            .filter(|_| is_checked)
+            .and_then(|declarator| field_of_declarator(context, declarator))?;
+        Some(Candidate {
+            symbol,
+            declarator,
+            declaration,
+        })
+    };
+    let declarators = children(declaration)
+        .into_iter()
+        .filter(|part| part.kind() == "variable_declarator");
+    declarators.filter_map(candidate).collect()
 }
 
 impl<'t> State<'_, 't> {

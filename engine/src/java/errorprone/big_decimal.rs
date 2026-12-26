@@ -168,28 +168,15 @@ pub fn big_decimal_literal_double(context: &Context, creation: Node) {
     {
         return;
     }
-    let Some(argument) = arguments(creation)
-        .first()
-        .copied()
-        .filter(|_| arguments(creation).len() == 1)
-    else {
-        return;
+    let [argument] = arguments(creation)[..] else { return };
+    let has_body = || {
+        let parts = crate::engine::source::children(creation);
+        parts.iter().any(|part| part.kind() == "class_body")
     };
-    if crate::engine::source::children(creation)
-        .iter()
-        .any(|part| part.kind() == "class_body")
-        || !floating_argument(argument)
-    {
-        return;
-    }
-    if context.resolver.resolve_constructor(creation).is_none_or(|created| {
-        created
-            .method
-            .parameters
-            .iter()
-            .map(super::super::types::model::Type::name)
-            .ne(["double".to_string()])
-    }) {
+    let created = Some(creation)
+        .filter(|_| floating_argument(argument) && !has_body())
+        .and_then(|creation| context.resolver.resolve_constructor(creation));
+    if !created.is_some_and(|created| matches!(&created.method.parameters[..], [only] if only.name() == "double")) {
         return;
     }
     if argument.kind() == "unary_expression"
@@ -216,18 +203,7 @@ pub fn big_decimal_literal_double(context: &Context, creation: Node) {
     if actual == intended {
         return;
     }
-    let integral = if intended.digits.is_empty() {
-        Some(0i128)
-    } else if intended.exp >= 0 {
-        let extra = intended.exp as usize;
-        (intended.digits.len() + extra <= 30)
-            .then(|| format!("{}{}", intended.digits, "0".repeat(extra)).parse::<i128>().ok())
-            .flatten()
-            .map(|value| if intended.negative { -value } else { value })
-    } else {
-        None
-    };
-    let replacement = match integral.filter(|value| i64::try_from(*value).is_ok()) {
+    let replacement = match whole_number(&intended) {
         Some(value) => format!("{value}L"),
         None => format!("\"{source}\""),
     };
@@ -243,4 +219,18 @@ pub fn big_decimal_literal_double(context: &Context, creation: Node) {
         &message,
         &[fix],
     );
+}
+
+/// The value when it is a whole number that fits a `long`.
+fn whole_number(value: &Decimal) -> Option<i64> {
+    if value.digits.is_empty() {
+        return Some(0);
+    }
+    let zeros = usize::try_from(value.exp).ok()?;
+    if value.digits.len() + zeros > 30 {
+        return None;
+    }
+    let shown = format!("{}{}", value.digits, "0".repeat(zeros));
+    let whole: i128 = shown.parse().ok()?;
+    i64::try_from(if value.negative { -whole } else { whole }).ok()
 }

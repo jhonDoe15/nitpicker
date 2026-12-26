@@ -70,14 +70,12 @@ fn last_hit(slots: &[Slot<'_>], max: usize) -> (Hit, Option<usize>) {
             };
             at = Some(parents[slot.level - 1]);
         }
-        if slot.kind == "?" && slot.level <= max + 1 {
-            let (low, high) = slot.span;
-            let reaches = |depth: usize| slot.level + depth >= max + 3;
-            if reaches(low) || reaches(high) {
-                let made = slot.pos.map_or(Hit::Nowhere, |pos| Hit::At(pos, index));
-                hit = if reaches(low) { made } else { Hit::Unsure };
-                at = Some(index);
-            }
+        let reaches = |depth: usize| slot.level + depth >= max + 3;
+        let (low, high) = (reaches(slot.span.0), reaches(slot.span.1));
+        if slot.kind == "?" && slot.level <= max + 1 && (low || high) {
+            let made = slot.pos.map_or(Hit::Nowhere, |pos| Hit::At(pos, index));
+            hit = if low { made } else { Hit::Unsure };
+            at = Some(index);
         }
         parents.push(index);
     }
@@ -225,31 +223,12 @@ fn dump(context: &Context, root: Node, folder: &str) {
     match slots(context, root) {
         Ok(found) => {
             for slot in found {
-                match slot.kind {
-                    "?" => {
-                        let _ = writeln!(
-                            out,
-                            "{} ? {} {} {}",
-                            slot.level,
-                            place(slot.pos),
-                            slot.span.0,
-                            slot.span.1
-                        );
-                    }
-                    "NULL" => {
-                        let _ = writeln!(out, "{} NULL", slot.level);
-                    }
-                    kind => {
-                        let _ = writeln!(
-                            out,
-                            "{} {}{} {}",
-                            slot.level,
-                            kind,
-                            if slot.cut { "!" } else { "" },
-                            place(slot.pos)
-                        );
-                    }
-                }
+                let (level, at, (low, high)) = (slot.level, place(slot.pos), slot.span);
+                let _ = match slot.kind {
+                    "?" => writeln!(out, "{level} ? {at} {low} {high}"),
+                    "NULL" => writeln!(out, "{level} NULL"),
+                    kind => writeln!(out, "{level} {kind}{} {at}", if slot.cut { "!" } else { "" }),
+                };
             }
         }
         Err(line) => {

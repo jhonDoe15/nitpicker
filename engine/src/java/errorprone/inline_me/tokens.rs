@@ -241,6 +241,7 @@ fn tokens(source: &str) -> Vec<Token> {
     while text.last().is_some_and(|last| matches!(last, '\u{0}' | '\u{1a}')) {
         text.pop();
     }
+    let is_word = |character: &char| character.is_alphanumeric() || matches!(character, '_' | '$');
     let mut found = Vec::new();
     let mut at = 0;
     while at < text.len() {
@@ -259,9 +260,7 @@ fn tokens(source: &str) -> Vec<Token> {
             at += 2;
         } else if character.is_alphabetic() || character == '_' || character == '$' {
             let start = at;
-            while at < text.len() && (text[at].is_alphanumeric() || text[at] == '_' || text[at] == '$') {
-                at += 1;
-            }
+            at += text[start..].iter().take_while(|character| is_word(character)).count();
             let word: String = text[start..at].iter().collect();
             found.push(if KEYWORDS.contains(&word.as_str()) {
                 Token::plain(&word)
@@ -281,13 +280,9 @@ fn tokens(source: &str) -> Vec<Token> {
             at = end;
         } else {
             let rest: String = text[at..text.len().min(at + 4)].iter().collect();
-            if let Some(operator) = OPERATORS.iter().find(|operator| rest.starts_with(**operator)) {
-                found.push(Token::plain(operator));
-                at += operator.len();
-            } else {
-                found.push(Token::plain("ERROR"));
-                at += 1;
-            }
+            let operator = OPERATORS.iter().find(|operator| rest.starts_with(**operator));
+            found.push(Token::plain(operator.copied().unwrap_or("ERROR")));
+            at += operator.map_or(1, |operator| operator.len());
         }
     }
     found

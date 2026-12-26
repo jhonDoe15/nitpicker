@@ -82,68 +82,66 @@ fn plan_expectation(context: &Context, call: Node, plan: &mut Plan) {
     let Some(only) = args.first().copied() else { return };
     let source = context.text(only);
     match name_text(context, call) {
-        "expect" => {
-            let Some(kind) = context.resolver.type_of(only) else {
-                return;
-            };
-            if matches!(&kind, Type::Class(name, _) if descends(context, name, "java.lang.Class")) {
-                let first = context
-                    .resolver
-                    .index
-                    .arguments_as(&kind, "java.lang.Class")
-                    .and_then(|shown| shown.into_iter().next());
-                plan.exception = first.map_or(Type::class(THROWABLE), |first| upper_bound(&first));
-            } else if matches!(&kind, Type::Class(name, _) if descends(context, name, MATCHER)) {
-                let shown = context.resolver.index.arguments_as(&kind, MATCHER).unwrap_or_default();
-                if let [Type::Class(matched, _)] = shown.as_slice()
-                    && descends(context, matched, THROWABLE)
-                {
-                    plan.exception = shown[0].clone();
-                }
-                plan.imports = true;
-                plan.asserts.push(format!("assertThat(thrown, {source});"));
-            }
-        }
+        "expect" => plan_expected(context, (only, source), plan),
         "expectCause" => {
             plan.imports = true;
-            let is_a = [
-                "org.hamcrest.Matchers",
-                "org.hamcrest.CoreMatchers",
-                "org.hamcrest.core.Is",
-            ]
-            .iter()
-            .any(|owner| static_on_class(context, only, owner, &["isA"]))
-                && context
-                    .resolver
-                    .resolve_call(only)
-                    .is_some_and(|inner| inner.method.parameters == [Type::class("java.lang.Class")]);
-            if is_a {
-                let inner = arguments(only);
-                let Some(class) = inner.first() else { return };
-                plan.asserts.push(format!(
+            plan.asserts.push(match class_of_is_a(context, only) {
+                Some(class) => format!(
                     "assertThat(thrown).hasCauseThat().isInstanceOf({});",
-                    context.text(*class)
-                ));
-            } else {
-                plan.asserts.push(format!("assertThat(thrown.getCause(), {source});"));
-            }
+                    context.text(class)
+                ),
+                None => format!("assertThat(thrown.getCause(), {source});"),
+            });
         }
         "expectMessage" => {
             plan.imports = true;
-            let string = resolved
-                .method
-                .parameters
-                .first()
-                .is_some_and(|parameter| matches!(parameter, Type::Class(name, _) if name == "java.lang.String"));
-            if string {
-                plan.asserts
-                    .push(format!("assertThat(thrown).hasMessageThat().contains({source});"));
+            let first = resolved.method.parameters.first();
+            let is_text = first.is_some_and(|kind| matches!(kind, Type::Class(name, _) if name == "java.lang.String"));
+            plan.asserts.push(if is_text {
+                format!("assertThat(thrown).hasMessageThat().contains({source});")
             } else {
-                plan.asserts.push(format!("assertThat(thrown.getMessage(), {source});"));
-            }
+                format!("assertThat(thrown.getMessage(), {source});")
+            });
         }
         _ => {}
     }
+}
+
+/// `expect(…)` with an exception class or a matcher.
+fn plan_expected(context: &Context, (argument, source): (Node, &str), plan: &mut Plan) {
+    let Some(kind) = context.resolver.type_of(argument) else {
+        return;
+    };
+    let Type::Class(name, _) = &kind else { return };
+    let arguments_of = |class: &str| context.resolver.index.arguments_as(&kind, class).unwrap_or_default();
+    if descends(context, name, "java.lang.Class") {
+        let shown = arguments_of("java.lang.Class");
+        plan.exception = shown.first().map_or(Type::class(THROWABLE), upper_bound);
+    } else if descends(context, name, MATCHER) {
+        if let [matched] = &arguments_of(MATCHER)[..]
+            && matches!(matched, Type::Class(matched, _) if descends(context, matched, THROWABLE))
+        {
+            plan.exception = matched.clone();
+        }
+        plan.imports = true;
+        plan.asserts.push(format!("assertThat(thrown, {source});"));
+    }
+}
+
+/// The class given to Hamcrest's `isA(…)`.
+fn class_of_is_a<'t>(context: &Context, call: Node<'t>) -> Option<Node<'t>> {
+    let owners = [
+        "org.hamcrest.Matchers",
+        "org.hamcrest.CoreMatchers",
+        "org.hamcrest.core.Is",
+    ];
+    let mut owners = owners.iter();
+    let is_a = owners.any(|owner| static_on_class(context, call, owner, &["isA"]));
+    let resolved = Some(call)
+        .filter(|_| is_a)
+        .and_then(|call| context.resolver.resolve_call(call))?;
+    let takes_class = resolved.method.parameters == [Type::class("java.lang.Class")];
+    arguments(call).first().copied().filter(|_| takes_class)
 }
 
 fn build_fix(context: &Context, method: Node, expectations: &[Node], failure: Option<Node>, suffix: &[Node]) -> Fix {

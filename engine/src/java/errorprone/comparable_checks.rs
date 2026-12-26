@@ -30,19 +30,15 @@ fn both(context: &Context, name: &str) -> bool {
 
 /// The types written after `extends` and `implements` of a class, or after `extends` of an interface.
 pub(super) fn written_supertypes(class: Node<'_>) -> Vec<Node<'_>> {
-    let mut found = Vec::new();
-    for clause in children(class) {
-        if matches!(clause.kind(), "superclass" | "super_interfaces" | "extends_interfaces") {
-            for part in children(clause) {
-                if part.kind() == "type_list" {
-                    found.extend(named_children(part));
-                } else if part.is_named() && !part.kind().ends_with("comment") {
-                    found.push(part);
-                }
-            }
-        }
-    }
-    found
+    let clauses = children(class)
+        .into_iter()
+        .filter(|clause| matches!(clause.kind(), "superclass" | "super_interfaces" | "extends_interfaces"));
+    let types = clauses.flat_map(children).flat_map(|part| match part.kind() {
+        "type_list" => named_children(part),
+        kind if part.is_named() && !kind.ends_with("comment") => vec![part],
+        _ => Vec::new(),
+    });
+    types.collect()
 }
 
 pub fn comparable_and_comparator(context: &Context, class: Node) {
@@ -117,38 +113,16 @@ pub fn bad_comparable(context: &Context, cast: Node) {
     if subtract_is_long(context, subtract) != Some(true) {
         return;
     }
-    let Some(owner) = enclosing_type(context.file, context.resolver.scope, cast) else {
-        return;
-    };
-    if !subtype_of(context, &owner, COMPARABLE) && !subtype_of(context, &owner, COMPARATOR) {
+    let owner = enclosing_type(context.file, context.resolver.scope, cast);
+    if !owner.is_some_and(|owner| subtype_of(context, &owner, COMPARABLE) || subtype_of(context, &owner, COMPARATOR)) {
         return;
     }
-    let Some(method) = ancestor(
-        cast,
-        &[
-            "method_declaration",
-            "constructor_declaration",
-            "compact_constructor_declaration",
-        ],
-    )
-    .filter(|method| method.kind() == "method_declaration") else {
-        return;
-    };
-    let Some(method_owner) = enclosing_type(context.file, context.resolver.scope, method) else {
-        return;
-    };
-    let interface = context
-        .resolver
-        .index
-        .get(&method_owner)
-        .is_some_and(|info| info.is_interface);
-    let name = method
-        .child_by_field_name("name")
-        .map_or_default(|name| context.text(name));
-    let shape = public_method(method, interface) && return_type_is_int(context, method);
-    let matched = shape
-        && ((name == "compareTo" && formals(method).len() == 1) || (name == "compare" && formals(method).len() == 2));
-    if !matched {
+    let methods = [
+        "method_declaration",
+        "constructor_declaration",
+        "compact_constructor_declaration",
+    ];
+    if !ancestor(cast, &methods).is_some_and(|method| is_comparison(context, method)) {
         return;
     }
     let (Some(left), Some(right)) = (
@@ -171,4 +145,20 @@ pub fn bad_comparable(context: &Context, cast: Node) {
         "Possible sign flip from narrowing conversion",
         &[fix],
     );
+}
+
+/// Whether the method has the shape of `compareTo` or `compare`.
+fn is_comparison(context: &Context, method: Node) -> bool {
+    if method.kind() != "method_declaration" {
+        return false;
+    }
+    let name = method
+        .child_by_field_name("name")
+        .map_or_default(|name| context.text(name));
+    let is_named = matches!((name, formals(method).len()), ("compareTo", 1) | ("compare", 2));
+    let owner = enclosing_type(context.file, context.resolver.scope, method).filter(|_| is_named);
+    owner.is_some_and(|owner| {
+        let info = context.resolver.index.get(&owner);
+        public_method(method, info.is_some_and(|info| info.is_interface)) && return_type_is_int(context, method)
+    })
 }

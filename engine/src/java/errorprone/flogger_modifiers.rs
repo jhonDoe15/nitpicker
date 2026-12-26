@@ -236,34 +236,40 @@ impl<'a> Walk<'_, 'a> {
                 }
             })
             .collect();
-        for member in &members {
-            if !matches!(member.kind(), "field_declaration" | "constant_declaration") {
-                continue;
+        let is_logger = |member: Node<'a>, declarator: &Node<'a>| {
+            is_type_logger(context.resolver.declared_type(member, Some(*declarator)).as_ref())
+                && ignored.is_none_or(|skip| skip.id() != declarator.id())
+        };
+        let mut fields = members
+            .iter()
+            .filter(|member| matches!(member.kind(), "field_declaration" | "constant_declaration"));
+        let logger = fields.find_map(|member| {
+            let declarator = field_declarators(*member)
+                .into_iter()
+                .find(|part| is_logger(*member, part))?;
+            Some((member, declarator))
+        });
+        let class = || crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, top);
+        match logger {
+            Some((member, _)) if is_interface(top) => {
+                *fix = std::mem::take(fix).delete(member.start_byte(), member.end_byte());
+                return Some(Self::nested(top, fix));
             }
-            for declarator in field_declarators(*member) {
-                if is_type_logger(context.resolver.declared_type(*member, Some(declarator)).as_ref())
-                    && ignored.is_none_or(|skip| skip.id() != declarator.id())
-                {
-                    if !is_interface(top) {
-                        let class =
-                            crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, top)?;
-                        return Some(LocalLogger {
-                            present: true,
-                            symbol: Some((class, name_text(context, declarator).to_string())),
-                            name: name_text(context, declarator).to_string(),
-                        });
-                    }
-                    *fix = std::mem::take(fix).delete(member.start_byte(), member.end_byte());
-                    return Some(Self::nested(top, fix));
-                }
+            Some((_, declarator)) => {
+                let name = name_text(context, declarator).to_string();
+                return Some(LocalLogger {
+                    present: true,
+                    symbol: Some((class()?, name.clone())),
+                    name,
+                });
             }
+            None => {}
         }
         *fix = std::mem::take(fix).with_imports();
         if is_interface(top) {
             return Some(Self::nested(top, fix));
         }
-        let info = crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, top)
-            .and_then(|name| context.resolver.index.get(&name))?;
+        let info = context.resolver.index.get(&class()?)?;
         let taken = |name: &str| {
             info.fields.iter().any(|field| field.name == name)
                 || info.methods.iter().any(|method| method.name == name)

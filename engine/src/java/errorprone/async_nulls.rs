@@ -47,52 +47,30 @@ fn returned_expression(node: Node) -> Option<Node> {
 }
 
 fn async_returns(context: &Context, node: Node, check: &'static str, async_class: &str, message: &str) {
-    match node.tag() {
-        "lambda_expression" => {
-            let Some(body) = node.child_by_field_name("body").filter(|body| body.kind() != "block") else {
-                return;
-            };
-            if definitely_null(context, body, &[]) && lambda_overrides(context, node, async_class) {
-                context.report_fixed(
-                    check,
-                    node,
-                    node.start_byte(),
-                    message,
-                    &provide_fix(body, async_class != LOADER),
-                );
-            }
-        }
-        "return_statement" => {
-            let Some(expression) = returned_expression(node) else {
-                return;
-            };
-            if !definitely_null(context, expression, &[]) {
-                return;
-            }
-            let mut current = parent(node);
-            while let Some(above) = current {
-                let matched = match above.kind() {
-                    "method_declaration" => Some(method_overrides(context, above, async_class)),
-                    "lambda_expression" => Some(lambda_overrides(context, above, async_class)),
-                    _ => None,
-                };
-                if let Some(matched) = matched {
-                    if matched {
-                        context.report_fixed(
-                            check,
-                            node,
-                            node.start_byte(),
-                            message,
-                            &provide_fix(expression, async_class != LOADER),
-                        );
-                    }
-                    return;
-                }
-                current = parent(above);
-            }
-        }
-        _ => {}
+    let found = match node.tag() {
+        "lambda_expression" => node
+            .child_by_field_name("body")
+            .filter(|body| body.kind() != "block" && definitely_null(context, *body, &[]))
+            .filter(|_| lambda_overrides(context, node, async_class)),
+        "return_statement" => returned_expression(node)
+            .filter(|expression| definitely_null(context, *expression, &[]))
+            .filter(|_| returns_from(context, node, async_class)),
+        _ => None,
+    };
+    if let Some(expression) = found {
+        let fixes = provide_fix(expression, async_class != LOADER);
+        context.report_fixed(check, node, node.start_byte(), message, &fixes);
     }
+}
+
+/// Whether the method or lambda a statement returns from overrides one of the class.
+fn returns_from(context: &Context, statement: Node, class: &str) -> bool {
+    let mut around = std::iter::successors(parent(statement), |at| parent(*at));
+    let body = around.find(|at| matches!(at.kind(), "method_declaration" | "lambda_expression"));
+    body.is_some_and(|body| match body.kind() {
+        "method_declaration" => method_overrides(context, body, class),
+        _ => lambda_overrides(context, body, class),
+    })
 }
 
 const FUNCTION: &str = "com.google.common.util.concurrent.AsyncFunction";

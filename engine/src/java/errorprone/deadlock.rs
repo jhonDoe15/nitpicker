@@ -251,37 +251,26 @@ pub fn class_initialization_deadlock(context: &Context, node: Node) {
         }
     }
     let interface = matches!(node.kind(), "interface_declaration");
-    let mut members: Vec<Node> = Vec::new();
-    for member in children(body) {
-        if member.kind() == "enum_body_declarations" {
-            members.extend(children(member));
-        } else {
-            members.push(member);
-        }
+    let members = children(body).into_iter().flat_map(|member| match member.kind() {
+        "enum_body_declarations" => children(member),
+        _ => vec![member],
+    });
+    for part in members.flat_map(|member| initializing_parts(member, interface)) {
+        visit(context, node, &own, part);
     }
-    for member in members {
-        match member.kind() {
-            "field_declaration" | "constant_declaration" => {
-                if !(interface || has_modifier(member, "static")) {
-                    continue;
-                }
-                for declarator in declarators(member) {
-                    if let Some(value) = declarator.child_by_field_name("value") {
-                        visit(context, node, &own, value);
-                    }
-                }
-            }
-            "static_initializer" => {
-                for part in children(member) {
-                    visit(context, node, &own, part);
-                }
-            }
-            "enum_constant" => {
-                if let Some(arguments) = member.child_by_field_name("arguments") {
-                    visit(context, node, &own, arguments);
-                }
-            }
-            _ => {}
+}
+
+/// The code of a member that runs when its class is initialized.
+fn initializing_parts(member: Node<'_>, in_interface: bool) -> Vec<Node<'_>> {
+    match member.kind() {
+        "field_declaration" | "constant_declaration" if in_interface || has_modifier(member, "static") => {
+            let values = declarators(member).into_iter();
+            values
+                .filter_map(|declarator| declarator.child_by_field_name("value"))
+                .collect()
         }
+        "static_initializer" => children(member),
+        "enum_constant" => member.child_by_field_name("arguments").into_iter().collect(),
+        _ => Vec::new(),
     }
 }
