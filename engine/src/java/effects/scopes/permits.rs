@@ -79,27 +79,26 @@ impl<'a> Permits<'a> {
             return *known;
         }
         let mut count = None;
-        for flow in self.program.all().iter() {
-            for index in 0..flow.len() {
-                if !flow.analyzed() {
-                    break;
-                }
-                let put = flow
-                    .field(index)
-                    .filter(|_| flow.is(index, PUTFIELD) || flow.is(index, PUTSTATIC));
-                if !put.is_some_and(|put| put.name == field.name && put.owner == field.owner) {
-                    continue;
-                }
+        for flow in self.program.all().iter().filter(|flow| flow.analyzed()) {
+            for index in (0..flow.len()).filter(|index| puts(flow, *index, field)) {
                 let operands = flow.operands(index);
                 let Some(stored) = operands.last() else { continue };
-                for source in Origins::new(flow).identity(Some(stored)).terminals.items() {
-                    if let Some(found) = created(flow, *source as usize) {
-                        count = Some(found);
-                    }
-                }
+                let sources = Origins::new(flow).identity(Some(stored)).terminals;
+                let made = sources
+                    .items()
+                    .iter()
+                    .filter_map(|source| created(flow, *source as usize));
+                count = made.last().or(count);
             }
         }
         self.counts.borrow_mut().insert(key, count);
         count
     }
+}
+
+fn puts(flow: &MethodFlow, index: usize, field: &Member) -> bool {
+    (flow.is(index, PUTFIELD) || flow.is(index, PUTSTATIC))
+        && flow
+            .field(index)
+            .is_some_and(|put| put.name == field.name && put.owner == field.owner)
 }

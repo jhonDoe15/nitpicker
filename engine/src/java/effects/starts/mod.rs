@@ -27,7 +27,7 @@ use super::flow::program::{self, Program};
 use super::kinds::imports::Which;
 use super::kinds::summaries::{self, Sum, Summaries};
 use super::kinds::targets::Call;
-use super::report::Report;
+use super::report::{Report, Row};
 use super::writes::events::Events;
 use messages::Messages;
 use pools::{Pool, Pools, Size};
@@ -262,38 +262,37 @@ pub fn report(program: &Program, summaries: &Summaries, report: &mut Report) {
     // A function object's own method is read where it is made, which tells whether it runs there.
     let entry = |flow: &MethodFlow| program::key(flow.owner_name(), &flow.def().name, &flow.def().desc);
     let entries: HashSet<String> = program.entries().iter().map(|flow| entry(flow)).collect();
-    for (_, calls, spared) in sites.iter().filter(|(key, ..)| entries.contains(key)) {
-        for (call, _) in calls.iter().zip(spared).filter(|(_, spared)| !**spared) {
-            for (kind, path) in summaries.at(program, call).0 {
-                let Some(start) = Start::decode(&kind) else {
-                    continue;
-                };
-                let size = start.pool.size.text();
-                let detail = format!(
-                    "{}|{}|{}|{}|{size}",
-                    call.flow.name(),
-                    start.via,
-                    start.task,
-                    start.executor
-                );
-                let extra = vec![
-                    ("via", start.via.into()),
-                    ("executor", start.executor.into()),
-                    ("pool", start.pool.id.into()),
-                    ("threads", start.pool.size.text().into()),
-                    ("returned", start.returned.into()),
-                    ("waited", start.waited.into()),
-                    ("task", start.task.into()),
-                    ("asyncEnabled", enabled.into()),
-                    ("path", (*path).clone().into()),
-                ];
-                if matches!(start.pool.size, Size::Threads(_)) {
-                    report.add(BOUNDED, &call.flow, call.index, detail.clone(), extra.clone());
-                }
-                if all || !start.waited {
-                    report.add(RULE, &call.flow, call.index, detail, extra);
-                }
+    let read = sites.iter().filter(|(key, ..)| entries.contains(key));
+    let calls = read.flat_map(|(_, calls, spared)| calls.iter().zip(spared));
+    for (call, _) in calls.filter(|(_, spared)| !**spared) {
+        for (kind, path) in summaries.at(program, call).0 {
+            let Some(start) = Start::decode(&kind) else {
+                continue;
+            };
+            let (detail, extra) = facts(&call.flow, &start, (enabled, &path));
+            if matches!(start.pool.size, Size::Threads(_)) {
+                report.add(BOUNDED, &call.flow, call.index, detail.clone(), extra.clone());
+            }
+            if all || !start.waited {
+                report.add(RULE, &call.flow, call.index, detail, extra);
             }
         }
     }
+}
+
+fn facts(flow: &MethodFlow, start: &Start, (enabled, path): (bool, &[String])) -> (String, Row) {
+    let size = start.pool.size.text();
+    let detail = format!("{}|{}|{}|{}|{size}", flow.name(), start.via, start.task, start.executor);
+    let extra = vec![
+        ("via", start.via.into()),
+        ("executor", start.executor.clone().into()),
+        ("pool", start.pool.id.clone().into()),
+        ("threads", size.into()),
+        ("returned", start.returned.into()),
+        ("waited", start.waited.into()),
+        ("task", start.task.clone().into()),
+        ("asyncEnabled", enabled.into()),
+        ("path", path.to_vec().into()),
+    ];
+    (detail, extra)
 }

@@ -7,7 +7,7 @@ use serde_json::Value;
 use std::collections::{HashSet, VecDeque};
 use std::fmt::Write;
 
-type Row = Vec<(&'static str, Value)>;
+pub type Row = Vec<(&'static str, Value)>;
 
 /// The detail of the hand-back of a project class file the engine cannot read.
 pub const UNREAD: &str = "unreadable class file";
@@ -139,6 +139,15 @@ impl Report {
     }
 
     /// A call a rule looked at: `owned` when the rule reports such calls, exempt otherwise.
+    /// A class file that could not be read; one of a library is only named in the log.
+    pub fn skip(&mut self, origin: String, external: bool) {
+        eprintln!("Effects skipped {origin}: {UNREAD}");
+        if !external {
+            self.skipped += 1;
+            self.unread.push(origin);
+        }
+    }
+
     pub fn cover(&mut self, rule: &'static str, flow: &MethodFlow, index: usize, kind: &str, form: &str, owned: bool) {
         self.fact(
             rule,

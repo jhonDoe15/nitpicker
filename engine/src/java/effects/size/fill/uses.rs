@@ -7,6 +7,7 @@ use crate::java::bytecode::code::opcodes::{
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::size::{Frame, Size, Sizes};
+use std::rc::Rc;
 
 const READS: &[&str] = &[
     "get",
@@ -214,37 +215,40 @@ impl Sizes<'_> {
         let captured = flow.operands(at);
         let mut grown = None;
         for body in &lambda.bodies {
-            let body_frame = Frame {
-                flow: body.clone(),
-                caller: None,
-                writing: frame.writing,
-            };
             let receiver = usize::from(body.def().access & ACC_STATIC == 0);
-            let held = captured
-                .iter()
-                .skip(receiver)
-                .enumerate()
-                .filter(|(_, value)| holds(flow, Some(value), made));
-            for (position, _) in held {
-                if !body.analyzed() {
-                    return None;
-                }
-                let returns_before =
-                    |add: usize| (0..add).any(|at| (i32::from(IRETURN)..=i32::from(RETURN)).contains(&body.opcode(at)));
-                let slot = body.parameter_slot(position);
-                let mine = |value: Option<Sources<'_>>| Origins::new(body).identity(value).parameters.contains(slot);
-                for found in self.uses(body, &mine) {
-                    match found {
-                        Use::Read(_) => {}
-                        Use::Added(add) if !returns_before(add) && self.always(&body_frame, add, depth) => {
-                            let over = self.value(frame, flow.receiver(consumer), depth + 1);
-                            grown = grown.or(Some(over).filter(Size::is_data));
-                        }
-                        _ => return None,
-                    }
+            let held = captured.iter().skip(receiver).enumerate();
+            for (position, _) in held.filter(|(_, value)| holds(flow, Some(value), made)) {
+                for _ in 0..self.adds_each_time(frame, body, position, depth)? {
+                    let over = self.value(frame, flow.receiver(consumer), depth + 1);
+                    grown = grown.or(Some(over).filter(Size::is_data));
                 }
             }
         }
         self.always(frame, consumer, depth).then_some(grown)
+    }
+
+    /// How many places of a lambda add to the collection it captures at `position`, each on every run. Nothing when it
+    /// does anything else with it than read it.
+    fn adds_each_time(&self, frame: &Frame<'_>, body: &Rc<MethodFlow>, position: usize, depth: usize) -> Option<usize> {
+        if !body.analyzed() {
+            return None;
+        }
+        let body_frame = Frame {
+            flow: body.clone(),
+            caller: None,
+            writing: frame.writing,
+        };
+        let is_return = |at: usize| (i32::from(IRETURN)..=i32::from(RETURN)).contains(&body.opcode(at));
+        let slot = body.parameter_slot(position);
+        let mine = |value: Option<Sources<'_>>| Origins::new(body).identity(value).parameters.contains(slot);
+        let mut count = 0;
+        for found in self.uses(body, &mine) {
+            match found {
+                Use::Read(_) => {}
+                Use::Added(add) if !(0..add).any(is_return) && self.always(&body_frame, add, depth) => count += 1,
+                _ => return None,
+            }
+        }
+        Some(count)
     }
 }

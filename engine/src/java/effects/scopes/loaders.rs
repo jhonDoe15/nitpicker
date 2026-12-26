@@ -29,53 +29,62 @@ pub(super) fn memoized_loader(program: &Program, loader: &MethodFlow) -> bool {
     if method.access & ACC_PRIVATE == 0 || method.access & ACC_SYNCHRONIZED == 0 {
         return false;
     }
-    let all = program.summarised();
-    let mut handed = HashSet::new();
-    let mut referenced = false;
-    for flow in all.iter() {
-        for lambda in program.lambdas(flow).iter() {
-            let memo = memoizes(program, flow, lambda.consumer);
-            let names = |member: &Member| {
-                *member.owner == *loader.owner_name() && *member.name == *method.name && *member.desc == *method.desc
-            };
-            if lambda.reference.as_deref().is_some_and(names) {
-                if !memo {
-                    return false;
-                }
-                referenced = true;
-            }
-            for body in &lambda.bodies {
-                if body.id == loader.id {
-                    if !memo {
-                        return false;
-                    }
-                    referenced = true;
-                } else if memo {
-                    handed.insert(body.id);
-                }
-            }
-        }
-    }
-    let is_static = method.access & ACC_STATIC != 0;
-    for flow in all.iter() {
-        let same_class = flow.owner_name() == loader.owner_name();
-        let def = flow.def();
-        let shares = same_class
-            && flow.id != loader.id
-            && def.access & ACC_SYNCHRONIZED != 0
-            && (def.access & ACC_STATIC != 0) == is_static;
-        if shares || (same_class && (0..flow.len()).any(|at| flow.is(at, MONITORENTER))) {
+    let is_loader = |member: &Member| {
+        *member.owner == *loader.owner_name() && *member.name == *method.name && *member.desc == *method.desc
+    };
+    let Some((handed, referenced)) = handed_to_memo(program, loader, is_loader) else {
+        return false;
+    };
+    let mut called = false;
+    for flow in program.summarised().iter() {
+        if locks_too(flow, loader) {
             return false;
         }
-        let calls = (0..flow.len()).filter_map(|at| flow.call(at)).any(|call| {
-            *call.owner == *loader.owner_name() && *call.name == *method.name && *call.desc == *method.desc
-        });
-        if calls {
+        if (0..flow.len())
+            .filter_map(|at| flow.call(at))
+            .any(|call| is_loader(call))
+        {
             if !handed.contains(&flow.id) {
                 return false;
             }
-            referenced = true;
+            called = true;
         }
     }
-    referenced
+    referenced || called
+}
+
+/// The lambdas handed to something that keeps their answer, and whether the loader is one of them. Nothing when the
+/// loader is also handed elsewhere.
+fn handed_to_memo(
+    program: &Program,
+    loader: &MethodFlow,
+    is_loader: impl Fn(&Member) -> bool,
+) -> Option<(HashSet<usize>, bool)> {
+    let mut handed = HashSet::new();
+    let mut referenced = false;
+    for flow in program.summarised().iter() {
+        for lambda in program.lambdas(flow).iter() {
+            let is_body = lambda.bodies.iter().any(|body| body.id == loader.id);
+            let is_here = is_body || lambda.reference.as_deref().is_some_and(&is_loader);
+            if memoizes(program, flow, lambda.consumer) {
+                let others = lambda.bodies.iter().filter(|body| body.id != loader.id);
+                handed.extend(others.map(|body| body.id));
+            } else if is_here {
+                return None;
+            }
+            referenced |= is_here;
+        }
+    }
+    Some((handed, referenced))
+}
+
+/// Whether another method of the class can hold the lock of the loader.
+fn locks_too(flow: &MethodFlow, loader: &MethodFlow) -> bool {
+    if flow.owner_name() != loader.owner_name() {
+        return false;
+    }
+    let is_static = |flow: &MethodFlow| flow.def().access & ACC_STATIC != 0;
+    let shares =
+        flow.id != loader.id && flow.def().access & ACC_SYNCHRONIZED != 0 && is_static(flow) == is_static(loader);
+    shares || (0..flow.len()).any(|at| flow.is(at, MONITORENTER))
 }

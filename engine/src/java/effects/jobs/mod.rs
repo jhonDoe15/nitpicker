@@ -48,9 +48,12 @@ struct Check<'r, 'a> {
 impl Visitor for Check<'_, '_> {
     fn visit(&mut self, flow: &Rc<MethodFlow>, index: usize, call: &Arc<Member>, ctx: Ctx) {
         if !self.reported && ctx.element && !ctx.concurrent && !ctx.later {
-            self.reported = self
-                .rule
-                .unprotected(self.entry, flow, index, call, self.job, self.report);
+            let call = Call {
+                flow: flow.clone(),
+                index,
+                target: call.clone(),
+            };
+            self.reported = self.rule.unprotected(self.entry, &call, self.job, self.report);
         }
     }
 }
@@ -84,37 +87,26 @@ pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
 }
 
 impl JobLoops<'_> {
-    fn unprotected(
-        &self,
-        entry: &MethodFlow,
-        at: &Rc<MethodFlow>,
-        index: usize,
-        call: &Arc<Member>,
-        job: &str,
-        report: &mut Report,
-    ) -> bool {
-        if *call.owner == *at.owner_name() && self.program.anonymous(&call.owner) {
+    /// Reports a call that reaches a database or a remote service with nothing around it that keeps a failure to one
+    /// element, and tells whether it did.
+    fn unprotected(&self, entry: &MethodFlow, call: &Call, job: &str, report: &mut Report) -> bool {
+        let (at, target) = (&call.flow, &call.target);
+        if *target.owner == *at.owner_name() && self.program.anonymous(&target.owner) {
             return false;
         }
-        let kinds = self.summaries.at(
-            self.program,
-            &Call {
-                flow: at.clone(),
-                index,
-                target: call.clone(),
-            },
-        );
-        let kind = [DATABASE, REMOTE].into_iter().find(|kind| kinds.contains(kind));
-        let helper = self.program.kinds.direct(&call.owner, &call.name, &call.desc).is_none();
-        let swallowed = helper && self.isolation.swallows(&call.owner, &call.name, &call.desc);
-        let Some(kind) = kind else { return false };
-        if self.isolation.isolated(at, index) || swallowed {
+        let kinds = self.summaries.at(self.program, call);
+        let Some(kind) = [DATABASE, REMOTE].into_iter().find(|kind| kinds.contains(kind)) else {
+            return false;
+        };
+        let direct = self.program.kinds.direct(&target.owner, &target.name, &target.desc);
+        let swallowed = direct.is_none() && self.isolation.swallows(&target.owner, &target.name, &target.desc);
+        if swallowed || self.isolation.isolated(at, call.index) {
             return false;
         }
         let path = kinds.get(kind).map_or_default(|path| (**path).clone());
         let detail = format!("{}|{}", entry.name(), path.join(">"));
         let extra = vec![("job", job.into()), ("kind", kind.into()), ("path", path.into())];
-        report.add(RULE, at, index, detail, extra);
+        report.add(RULE, at, call.index, detail, extra);
         true
     }
 

@@ -29,22 +29,31 @@ impl Sizes<'_> {
         let mut bounds = Vec::new();
         for at in exits(flow, found) {
             for operand in flow.operands(at) {
-                for source in origins.identity(Some(operand)).terminals.items() {
-                    let source = *source as usize;
-                    if flow.is(source, ARRAYLENGTH) {
-                        let array = flow.operands(source).first().copied();
-                        bounds.push(self.value(frame, array, depth + 1));
-                    } else if flow.calls_one_of(source, &["size"]) {
-                        bounds.push(self.value(frame, flow.receiver(source), depth + 1));
-                    } else if flow.calls_one_of(source, &["hasNext"]) {
-                        let made = Self::single_call(flow, flow.receiver(source));
-                        let of = made.filter(|made| flow.calls_one_of(*made, &["iterator"]));
-                        bounds.push(of.map_or(Size::Unknown, |made| self.value(frame, flow.receiver(made), depth + 1)));
-                    }
-                }
+                let sources = origins.identity(Some(operand)).terminals;
+                let sources = sources.items().iter().map(|source| *source as usize);
+                bounds.extend(sources.filter_map(|source| self.bound(frame, source, depth)));
             }
         }
         (!bounds.is_empty()).then(|| Size::all(bounds))
+    }
+
+    /// The size of what a loop condition asks for its length, its size or its next element.
+    fn bound(&self, frame: &Frame<'_>, source: usize, depth: usize) -> Option<Size> {
+        let flow = &frame.flow;
+        let asked = if flow.is(source, ARRAYLENGTH) {
+            flow.operands(source).first().copied()
+        } else if flow.calls_one_of(source, &["size"]) {
+            flow.receiver(source)
+        } else if flow.calls_one_of(source, &["hasNext"]) {
+            let made = Self::single_call(flow, flow.receiver(source));
+            let Some(made) = made.filter(|made| flow.calls_one_of(*made, &["iterator"])) else {
+                return Some(Size::Unknown);
+            };
+            flow.receiver(made)
+        } else {
+            return None;
+        };
+        Some(self.value(frame, asked, depth + 1))
     }
 
     pub(super) fn runs_through(flow: &MethodFlow, found: &Loop) -> bool {

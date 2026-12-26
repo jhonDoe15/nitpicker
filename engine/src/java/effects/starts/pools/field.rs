@@ -74,43 +74,39 @@ fn read(pools: &Pools, method: &MethodFlow, at: usize, stores: &mut Stores) {
 /// The stores of the field in its class and the module's subclasses, and the setters called on what it holds.
 fn stores(pools: &Pools, program: &Program, home: &Arc<Loaded>, field: &str) -> Stores {
     let mut found = Stores::default();
-    let subclass = |node: &&Arc<Loaded>| program.index.is_subtype(&node.class.name, &home.class.name);
-    let classes = std::iter::once(home).chain(
-        program
-            .index
-            .project_classes()
-            .iter()
-            .filter(subclass)
-            .filter(|node| node.class.name != home.class.name),
-    );
+    let is_home = |node: &Loaded| node.class.name == home.class.name;
+    let project = program.index.project_classes().iter();
+    let subclasses = project.filter(|node| program.index.is_subtype(&node.class.name, &home.class.name));
+    let classes = std::iter::once(home).chain(subclasses.filter(|node| !is_home(node)));
     let same = |member: &Member| {
         *member.name == *field && declaring(program, member).is_some_and(|node| node.class.name == home.class.name)
     };
     for node in classes {
-        for at in 0..node.class.methods.len() {
-            let method = program.flow(node, at);
-            if !method.analyzed() {
-                continue;
-            }
-            let origins = Origins::new(&method);
+        let methods = (0..node.class.methods.len()).map(|at| program.flow(node, at));
+        for method in methods.filter(|method| method.analyzed()) {
             for index in 0..method.len() {
                 let store = method.is(index, PUTFIELD) || method.is(index, PUTSTATIC);
                 if store && method.field(index).is_some_and(|put| same(put)) {
                     read(pools, &method, index, &mut found);
                 }
-                let setter = method.call(index).is_some_and(|call| call.name.starts_with("set"));
-                if setter {
-                    let held = origins.identity(method.receiver(index)).terminals;
-                    found.other |= held.items().iter().any(|source| {
-                        let source = *source as usize;
-                        let load = method.is(source, GETFIELD) || method.is(source, GETSTATIC);
-                        load && method.field(source).is_some_and(|read| same(read))
-                    });
-                }
+                found.other |= calls_setter(&method, index, same);
             }
         }
     }
     found
+}
+
+/// Whether a call sets something on the object the field holds.
+fn calls_setter(method: &MethodFlow, index: usize, same: impl Fn(&Member) -> bool) -> bool {
+    if !method.call(index).is_some_and(|call| call.name.starts_with("set")) {
+        return false;
+    }
+    let held = Origins::new(method).identity(method.receiver(index)).terminals;
+    held.items().iter().any(|source| {
+        let source = *source as usize;
+        let load = method.is(source, GETFIELD) || method.is(source, GETSTATIC);
+        load && method.field(source).is_some_and(|read| same(read))
+    })
 }
 
 fn resolve(pools: &Pools, program: &Program, home: &Arc<Loaded>, field: &str, unknown: Pool) -> Pool {

@@ -52,13 +52,12 @@ pub fn run(program: &Program, report: &mut Report, shared: bool) {
     let holds = Holds::default();
     let mut judge = Judge::new(&eval, shared);
     let mut found = BTreeMap::new();
-    for flow in eval.flows.iter().filter(|flow| flow.analyzed()) {
-        for range in queries.ranges(flow) {
-            let places = judge.judge(&range);
-            if !places.is_empty() && holds.is_a_moment(&eval, &range.column) {
-                for one in places {
-                    found.entry(one.place).or_insert((one, range.column.shown.clone()));
-                }
+    let analyzed = eval.flows.iter().filter(|flow| flow.analyzed());
+    for range in analyzed.flat_map(|flow| queries.ranges(flow)) {
+        let places = judge.judge(&range);
+        if !places.is_empty() && holds.is_a_moment(&eval, &range.column) {
+            for one in places {
+                found.entry(one.place).or_insert((one, range.column.shown.clone()));
             }
         }
     }

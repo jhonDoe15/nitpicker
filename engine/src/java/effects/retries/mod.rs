@@ -90,11 +90,15 @@ impl StaleRetry<'_> {
             for at in chain.items() {
                 let at = *at as usize;
                 if let Some(call) = flow.call(at) {
-                    let fresh = |inside: usize| chain.contains(inside as u32);
-                    let mut rows = Vec::new();
-                    self.stale(flow, &origins, call, at, &fresh, &|_| false, &mut rows);
-                    for (identity, call, at) in rows {
-                        self.flag(flow, &identity, &call, at, "Reactor retry");
+                    for identity in self.written_rows(flow, &origins, at) {
+                        if !identity
+                            .terminals
+                            .items()
+                            .iter()
+                            .any(|terminal| chain.contains(*terminal))
+                        {
+                            self.flag(flow, &identity, call, at, "Reactor retry");
+                        }
                     }
                 }
             }
@@ -181,51 +185,36 @@ impl StaleRetry<'_> {
         let origins = Origins::new(flow);
         for found in self.program.loops(flow).iter() {
             for attempt in &found.attempts {
-                if !self.catches(flow, *attempt) {
-                    continue;
-                }
-                for at in attempt.0..attempt.1.min(flow.len()) {
-                    let Some(call) = flow.call(at) else { continue };
-                    let inside = |index: usize| found.contains(index);
-                    let refreshed = |identity: &Identity| Self::refreshes(flow, &origins, found, identity);
-                    let mut rows = Vec::new();
-                    self.stale(flow, &origins, call, at, &inside, &refreshed, &mut rows);
-                    for (identity, call, at) in rows {
-                        self.flag(flow, &identity, &call, at, "retry loop");
-                    }
+                if self.catches(flow, *attempt) {
+                    self.attempt(flow, &origins, (found, *attempt));
                 }
             }
         }
     }
 
-    /// `StaleRetry.stale`: the objects a write inside a retry gets that were not made or refreshed inside it. The
-    /// rows are handed back, as the tests may borrow the rule.
-    #[allow(clippy::too_many_arguments)]
-    fn stale(
-        &self,
-        flow: &Rc<MethodFlow>,
-        origins: &Origins<'_>,
-        call: &Arc<Member>,
-        at: usize,
-        fresh: &dyn Fn(usize) -> bool,
-        refreshed: &dyn Fn(&Identity) -> bool,
-        rows: &mut Vec<(Identity, Arc<Member>, usize)>,
-    ) {
-        if !self.write(flow, at, call) {
-            return;
-        }
-        for (position, argument) in descriptor::arguments(&call.desc).iter().enumerate() {
-            if !entity(argument) {
-                continue;
-            }
-            let identity = origins.identity(flow.argument(at, position));
-            let produced = identity
-                .terminals
-                .items()
-                .iter()
-                .any(|terminal| fresh(*terminal as usize));
-            if !produced && !refreshed(&identity) {
-                rows.push((identity, call.clone(), at));
+    /// The entities a write at `at` gets, by where they come from.
+    fn written_rows(&self, flow: &Rc<MethodFlow>, origins: &Origins<'_>, at: usize) -> Vec<Identity> {
+        let Some(call) = flow.call(at).filter(|call| self.write(flow, at, call)) else {
+            return Vec::new();
+        };
+        let arguments = descriptor::arguments(&call.desc).into_iter().enumerate();
+        arguments
+            .filter(|(_, argument)| entity(argument))
+            .map(|(position, _)| origins.identity(flow.argument(at, position)))
+            .collect()
+    }
+
+    /// Reports the writes of one attempt with a row that was read before the loop.
+    fn attempt(&mut self, flow: &Rc<MethodFlow>, origins: &Origins<'_>, (found, attempt): (&Loop, (usize, usize))) {
+        for at in attempt.0..attempt.1.min(flow.len()) {
+            let Some(call) = flow.call(at) else { continue };
+            for identity in self.written_rows(flow, origins, at) {
+                let mut produced = identity.terminals.items().iter();
+                if !produced.any(|terminal| found.contains(*terminal as usize))
+                    && !Self::refreshes(flow, origins, found, &identity)
+                {
+                    self.flag(flow, &identity, call, at, "retry loop");
+                }
             }
         }
     }
@@ -262,19 +251,15 @@ impl StaleRetry<'_> {
 
     fn annotated(&mut self, flow: &Rc<MethodFlow>) {
         let origins = Origins::new(flow);
-        let parameters = descriptor::arguments(&flow.def().desc);
+        let kinds = descriptor::arguments(&flow.def().desc);
+        let entities = kinds.iter().enumerate().filter(|(_, kind)| entity(kind));
+        let slots: Vec<_> = entities.map(|(parameter, _)| flow.parameter_slot(parameter)).collect();
         for at in 0..flow.len() {
-            let Some(call) = flow.call(at).filter(|call| self.write(flow, at, call)) else {
-                continue;
-            };
-            for (position, argument) in descriptor::arguments(&call.desc).iter().enumerate() {
-                let identity = origins.identity(flow.argument(at, position));
-                for (parameter, kind) in parameters.iter().enumerate() {
-                    let passed =
-                        identity.terminals.is_empty() && identity.parameters.contains(flow.parameter_slot(parameter));
-                    if entity(argument) && entity(kind) && passed {
-                        self.flag(flow, &identity, call, at, "@Retryable");
-                    }
+            let Some(call) = flow.call(at) else { continue };
+            for identity in self.written_rows(flow, &origins, at) {
+                let passed = slots.iter().filter(|slot| identity.parameters.contains(**slot));
+                for _ in passed.filter(|_| identity.terminals.is_empty()) {
+                    self.flag(flow, &identity, call, at, "@Retryable");
                 }
             }
         }

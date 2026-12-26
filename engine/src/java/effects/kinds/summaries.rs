@@ -221,30 +221,45 @@ impl Summaries {
             if !changed && !self.held.get() {
                 break;
             }
-            changed = false;
             self.held.set(false);
             self.depth.set(Some(round + 1));
-            self.memo.borrow_mut().clear();
-            self.pruned.borrow_mut().clear();
-            for ((key, calls, spared), seen) in sites.iter().zip(&mut seen) {
-                for ((call, spared), seen) in calls.iter().zip(spared).zip(seen) {
-                    if (self.pruning && *spared) || (round > 0 && self.unchanged(program, seen)) {
-                        continue;
-                    }
-                    *self.trace.borrow_mut() = Some(Trace::default());
-                    let found = self.at(program, call);
-                    *seen = self.trace.borrow_mut().take().map_or_default(|trace| trace.reads);
-                    #[cfg(test)]
-                    self.longest.set(self.longest.get().max(each(seen).count()));
-                    for (kind, path) in found.0 {
-                        changed |= self.put(key, kind, path);
-                    }
+            self.forget();
+            changed = self.round(program, &sites, (&mut seen, round > 0));
+        }
+        self.depth.set(None);
+        self.forget();
+    }
+
+    fn forget(&self) {
+        self.memo.borrow_mut().clear();
+        self.pruned.borrow_mut().clear();
+    }
+
+    /// Reads every call once more, `again` only those that something they read has changed for. Tells whether a method
+    /// got a new kind.
+    fn round(
+        &self,
+        program: &Program,
+        sites: &super::sites::CallSites,
+        (seen, again): (&mut [Vec<Vec<Read>>], bool),
+    ) -> bool {
+        let mut changed = false;
+        for ((key, calls, spared), seen) in sites.iter().zip(seen) {
+            for ((call, spared), seen) in calls.iter().zip(spared).zip(seen) {
+                if (self.pruning && *spared) || (again && self.unchanged(program, seen)) {
+                    continue;
+                }
+                *self.trace.borrow_mut() = Some(Trace::default());
+                let found = self.at(program, call);
+                *seen = self.trace.borrow_mut().take().map_or_default(|trace| trace.reads);
+                #[cfg(test)]
+                self.longest.set(self.longest.get().max(each(seen).count()));
+                for (kind, path) in found.0 {
+                    changed |= self.put(key, kind, path);
                 }
             }
         }
-        self.depth.set(None);
-        self.memo.borrow_mut().clear();
-        self.pruned.borrow_mut().clear();
+        changed
     }
 
     /// Whether every summary a site read is as long as it was; looks them up in the order the site did.

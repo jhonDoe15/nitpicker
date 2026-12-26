@@ -75,20 +75,7 @@ impl Rule<'_> {
         if !flow.analyzed() || decides(flow) {
             return;
         }
-        let turns = self.program.loops(flow);
-        let (after, now) = (
-            reach::after(flow, save.index, false),
-            reach::after(flow, save.index, true),
-        );
-        let round = |at: usize| turns.iter().any(|turn| turn.contains(save.index) && turn.contains(at));
-        let after = |at: usize| if round(at) { now[at] } else { after[at] };
-        let later = |site: &&Call| site.flow.id == flow.id && after(site.index) && flow.call(site.index).is_some();
-        let direct = || self.direct.get_or_init(|| Direct::new(self.program));
-        let started = sites
-            .iter()
-            .filter(later)
-            .map(|site| (site, direct().of(self.program, site)));
-        let started: Vec<_> = started.filter(|(_, starts)| !starts.is_empty()).collect();
+        let started = self.started_after(save, sites);
         if started.is_empty() {
             return;
         }
@@ -118,6 +105,25 @@ impl Rule<'_> {
             ];
             report.add(RULE, flow, site.index, detail, extra);
         }
+    }
+
+    /// The calls that can run after the save, in the same turn of a loop, and start work elsewhere.
+    fn started_after<'s>(&self, save: &Call, sites: &'s [Call]) -> Vec<(&'s Call, Vec<Start>)> {
+        let flow = &save.flow;
+        let turns = self.program.loops(flow);
+        let (after, now) = (
+            reach::after(flow, save.index, false),
+            reach::after(flow, save.index, true),
+        );
+        let round = |at: usize| turns.iter().any(|turn| turn.contains(save.index) && turn.contains(at));
+        let after = |at: usize| if round(at) { now[at] } else { after[at] };
+        let direct = || self.direct.get_or_init(|| Direct::new(self.program));
+        sites
+            .iter()
+            .filter(|site| site.flow.id == flow.id && after(site.index) && flow.call(site.index).is_some())
+            .map(|site| (site, direct().of(self.program, site)))
+            .filter(|(_, starts)| !starts.is_empty())
+            .collect()
     }
 
     fn lookup(&self, tracer: &Tracer<'_>, site: &Call, start: &Start) -> Option<Path> {

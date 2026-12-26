@@ -18,7 +18,7 @@ use super::class_file;
 use super::classes::store::{Entry, Jar, Store};
 use super::request::Module;
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// Where the classes of a dependency entry were compiled: all in one module, or each class of a jar by its
@@ -51,17 +51,25 @@ fn compiled(store: &Store, modules: &[&Module]) -> Compiled {
     let mut found = Compiled::new();
     for (at, module) in modules.iter().enumerate() {
         for folder in unique(module.main.iter().map(|folder| real(folder))) {
-            for name in store.files_in(&folder).iter().filter(|name| class_file(name)) {
-                let file = folder.join(name);
-                let size = std::fs::metadata(&file).map(|file| file.len()).ok();
-                let owner = found.entry(name.clone()).or_insert(size.map(|size| (at, size, file)));
-                if owner.as_ref().is_some_and(|(known, ..)| *known != at) || size.is_none() {
-                    *owner = None;
-                }
+            let names = store.files_in(&folder);
+            for name in names.iter().filter(|name| class_file(name)) {
+                add_compiled(&mut found, at, (&folder, name));
             }
         }
     }
     found
+}
+
+/// Keeps a class file that one module alone has, and that can be read.
+fn add_compiled(found: &mut Compiled, at: usize, (folder, name): (&Path, &str)) {
+    let file = folder.join(name);
+    let size = std::fs::metadata(&file).map(|file| file.len()).ok();
+    let owner = found
+        .entry(name.to_string())
+        .or_insert(size.map(|size| (at, size, file)));
+    if owner.as_ref().is_some_and(|(known, ..)| *known != at) || size.is_none() {
+        *owner = None;
+    }
 }
 
 /// The home of each class of a jar that is a copy of a class file of a module.
