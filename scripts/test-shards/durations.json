@@ -997,7 +997,6 @@
   "languages/typescript/preset/eslint-plugin/react-rules.test.mts": 3,
   "languages/typescript/preset/eslint-plugin/replay/engine-replay.test.mts": 2,
   "languages/typescript/preset/eslint-plugin/rules/affixes/no-prefix-without-boundary.test.mts": 2,
-  "languages/typescript/preset/eslint-plugin/rules/analysis/logic/estree-terms.test.mts": 2,
   "languages/typescript/preset/eslint-plugin/rules/api-shape/exhaustive-union-predicate.test.mts": 4,
   "languages/typescript/preset/eslint-plugin/rules/api-shape/no-forwarding-method-alias.test.mts": 6,
   "languages/typescript/preset/eslint-plugin/rules/api-shape/no-forwarding-wrapper.test.mts": 4,

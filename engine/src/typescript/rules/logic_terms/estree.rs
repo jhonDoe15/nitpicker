@@ -1,4 +1,4 @@
-//! `toTerm` of `analysis/logic/estree-terms.mts`: an ESTree node as a term, its unmodeled parts kept as source text.
+//! An ESTree node as a term, its unmodeled parts kept as source text.
 use super::{Term, json_units};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::support::numbers::js_number;

@@ -3,10 +3,9 @@ import {
   type ParserServicesWithTypeInformation,
   type TSESTree,
 } from '@typescript-eslint/utils';
-import { toTerm } from '../../../eslint-plugin/rules/analysis/logic/estree-terms.mts';
 import { outsideFunctions } from '../../../eslint-plugin/rules/decided/syntax.mts';
 import { nodeChildren } from '../../../eslint-plugin/rules/typed/node-views.mts';
-import { isSideEffectFree } from '../../../../../../shared/logic/purity.mts';
+import { isPureExpression } from '../purity/expression-terms.mts';
 import { depthFirst } from '../../../../../../shared/traversal.mts';
 import { isCallback, soleReturnedValue } from '../../../eslint-plugin/rules/typed/syntax-views.mts';
 import { ts } from '../../../eslint-plugin/rules/typed/typescript-views.mts';
@@ -68,7 +67,7 @@ function returnsPureValue(callback: Callback, sourceCode: SourceText): boolean {
   return (
     returned !== undefined &&
     callback.params.every((param) => param.type === AST_NODE_TYPES.Identifier) &&
-    isSideEffectFree(toTerm(returned, sourceCode)) &&
+    isPureExpression(returned) &&
     readsNoAccessor(returned, sourceCode)
   );
 }

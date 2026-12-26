@@ -134,6 +134,11 @@ describe('the require-await guard', () => {
   it.each([
     ['awaited', `${ONE}${AWAITED}`, SUGGESTED],
     [
+      'awaited, with a function in it that throws',
+      `async function one() {\n  return () => {\n    throw new Error();\n  };\n}\n${AWAITED}`,
+      SUGGESTED,
+    ],
+    [
       'returned from an async function',
       `${ONE}export async function use() {\n  return one();\n}\n`,
       SUGGESTED,

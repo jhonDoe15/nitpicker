@@ -48,6 +48,7 @@ const typedFixture = 'src/fixture.ts';
 const typedStrictConfig = strictPresetConfig(defaultResolvedLayout, {
   project: 'tsconfig.json',
   tsconfigRootDir: FIXTURE_ROOT,
+  disallowAutomaticSingleRunInference: true,
 });
 
 const failureMessageCases: FailureMessageCase[] = [

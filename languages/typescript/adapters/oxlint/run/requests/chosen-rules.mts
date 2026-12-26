@@ -39,16 +39,26 @@ export type EngineRules = {
   readonly unfilteredKeys: boolean;
 };
 
+function pluginRules({ groups }: OxlintPlan, requests: EngineRequests): string[] {
+  const ruleIds = groups.flatMap((group) => Object.keys(group.rules));
+  return [
+    ...pluginRulesOnEngine(groups, requests),
+    ...new Set(ruleIds.filter(requests.isReactXRuleOnEngine)),
+    ...thirdPartyRulesOnEngine(groups, requests),
+  ];
+}
+
+function testingLibraryRules({ groups }: OxlintPlan, requests: EngineRequests): string[] {
+  return groups
+    .flatMap((group) => Object.keys(group.rules))
+    .filter(requests.isTestingLibraryRuleOnEngine);
+}
+
 export function engineRulesOf(pass: EnginePass): EngineRules {
   const { plan, requests } = pass;
   const testingLibrary = testingLibraryOnEngine(plan.groups);
-  const ruleIds = plan.groups.flatMap((group) => Object.keys(group.rules));
-  const library = testingLibrary ? ruleIds.filter(requests.isTestingLibraryRuleOnEngine) : [];
-  const plugin = [
-    ...pluginRulesOnEngine(plan.groups, requests),
-    ...new Set(ruleIds.filter(requests.isReactXRuleOnEngine)),
-    ...thirdPartyRulesOnEngine(plan.groups, requests),
-  ];
+  const library = testingLibrary ? testingLibraryRules(plan, requests) : [];
+  const plugin = pluginRules(plan, requests);
   const groups = typedGroups(plan, new Set(plugin.filter(requests.isTypedOnEngine)));
   const wanted = new Set(groups.flatMap(residualRulesOf(plan)));
   const ownOnly = pass.parityOracle === 'original-plugins';
