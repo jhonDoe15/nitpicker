@@ -25,7 +25,8 @@ impl Changes<'_> {
         };
         let matters = |change: &Change| {
             let read = change.field.as_ref().zip(search.tested.as_ref());
-            change.list == *list && read.is_none_or(|(field, tested)| tested.contains(field))
+            let harmless = change.only_grows && matches!(search.list, List::Own(_));
+            !harmless && change.list == *list && read.is_none_or(|(field, tested)| tested.contains(field))
         };
         let other = |name: &String| {
             self.index

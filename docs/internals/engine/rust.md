@@ -64,7 +64,8 @@ keys, any of them may come from the item. Left alone:
 
 - an array of fixed size or an `ArrayVec`, and a caller that walks one value or a few written-out items;
 - a list that the loop changes or replaces, also through a method it calls, and a change to one field of an element
-  (`nodes[k].alive = false`) when the search reads that field (`changes.rs`);
+  (`nodes[k].alive = false`) when the search reads that field (`changes.rs`); a list of the type itself may grow, because
+  a map beside it can grow with it;
 - a list reached through a value that the loop replaces, such as `node = node.child(part)` (`during.rs`);
 - a list that the search itself reorders or shortens, and a `&mut` list parameter;
 - a search that only runs when a map lookup with the same key found nothing (`if let`, `match`, `let .. else`, `or_else`) (`few.rs`);

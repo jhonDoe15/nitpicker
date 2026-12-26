@@ -112,6 +112,14 @@ fn a_list_that_a_called_method_changes_is_left() {
         fn f(node: &Node, other: &mut Other, names: &[&str]) {
             for name in names { send(node.child(name)); other.grow(); } }";
     judged("scan-grow-other", true, &[other]);
+    let grown = "pub struct Seen { ids: Vec<u64> }
+        impl Seen {
+            fn has(&self, id: u64) -> bool { self.ids.iter().any(|one| one.key() == id) }
+            fn put(&mut self, id: u64) { self.ids.push(id); }
+            fn f(&mut self, ids: &[u64]) { for id in ids { if !self.has(*id) { self.put(*id); } } }
+        }";
+    judged("scan-grown", true, &[grown]);
+    judged("scan-emptied", false, &[&grown.replace("push(id)", "clear()")]);
     let given = "pub struct All { all: Vec<Node> }\nimpl All { fn put(&mut self, id: u64) { self.all.push(of(id)); }
         fn f(&mut self, ids: &[u64]) { for id in ids { if !alive(&self.all, *id) { self.put(*id); } } } }";
     judged("scan-put", false, &[given]);

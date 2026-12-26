@@ -22,6 +22,7 @@ const ASSIGNS: &[&str] = &["assignment_expression", "compound_assignment_expr"];
 pub struct Change {
     pub list: String,
     pub field: Option<String>,
+    pub only_grows: bool,
 }
 
 pub fn moves(name: &str) -> bool {
@@ -76,29 +77,53 @@ fn element(view: &View, node: u32) -> Option<(u32, Option<String>)> {
     }
 }
 
-fn changed_places(view: &View, body: u32) -> Vec<(u32, Option<String>)> {
-    let called = calls(view, body).into_iter();
-    let called = called.filter(|call| callee(view, *call).is_some_and(|name| moves(name) || ADDS.contains(&name)));
+struct Place {
+    list: u32,
+    field: Option<String>,
+    only_grows: bool,
+}
+
+fn part((list, field): (u32, Option<String>)) -> Place {
+    Place {
+        list,
+        field,
+        only_grows: false,
+    }
+}
+
+fn changed_places(view: &View, body: u32) -> Vec<Place> {
     let mut found = Vec::new();
-    for on in called.filter_map(|call| receiver(view, call)) {
-        found.push((on, None));
-        found.extend(element(view, on));
+    for call in calls(view, body) {
+        let Some((name, on)) = callee(view, call).zip(receiver(view, call)) else {
+            continue;
+        };
+        let only_grows = ADDS.contains(&name);
+        if !only_grows && !moves(name) {
+            continue;
+        }
+        found.push(Place {
+            list: on,
+            field: None,
+            only_grows,
+        });
+        found.extend(element(view, on).map(part));
     }
     for assigned in view.below(body).filter(|node| ASSIGNS.contains(&view.kind(*node))) {
         let Some(left) = view.field(assigned, "left") else {
             continue;
         };
-        let part = element(view, left);
-        let whole = part.is_none() && view.kind(assigned) == ASSIGNS[0];
-        found.extend(part.or_else(|| whole.then_some((left, None))));
+        let inside = element(view, left);
+        let whole = inside.is_none() && view.kind(assigned) == ASSIGNS[0];
+        found.extend(inside.or_else(|| whole.then_some((left, None))).map(part));
     }
     found
 }
 
-fn change(view: &View, (list, field): (u32, Option<String>)) -> Change {
+fn change(view: &View, place: Place) -> Change {
     Change {
-        list: last_name(collection(view, list)).to_string(),
-        field,
+        list: last_name(collection(view, place.list)).to_string(),
+        field: place.field,
+        only_grows: place.only_grows,
     }
 }
 
@@ -113,7 +138,7 @@ pub fn changes_itself(view: &View, function: u32) -> Vec<Change> {
     let places = body.map_or_default(|body| changed_places(view, body));
     places
         .into_iter()
-        .filter(|(list, _)| view.text(*list).starts_with("self."))
+        .filter(|place| view.text(place.list).starts_with("self."))
         .map(|place| change(view, place))
         .collect()
 }
