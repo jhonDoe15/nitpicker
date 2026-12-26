@@ -100,9 +100,6 @@ pub(super) fn find(code: &Code, handlers: &[Vec<u32>]) -> Analysed<Vec<Option<Su
     Ok(walk.found)
 }
 
-/// `Analyzer.findSubroutine`: gives every node control reaches from `start` without a `jsr` the subroutine, and
-/// collects the `jsr` nodes on the way. A switch's default target is followed first and to the end, as ASM's
-/// recursive call does; the nested list of pending nodes stands in for that recursion.
 struct Walk<'c> {
     code: &'c Code,
     handlers: &'c [Vec<u32>],
@@ -111,6 +108,9 @@ struct Walk<'c> {
 }
 
 impl Walk<'_> {
+    /// `Analyzer.findSubroutine`: gives every node control reaches from `start` without a `jsr` the subroutine, and
+    /// collects the `jsr` nodes on the way. A switch's default target is followed first and to the end, as ASM's
+    /// recursive call does; the nested list of pending nodes stands in for that recursion.
     fn follow(&mut self, start: usize, subroutine: &Subroutine) -> Analysed<()> {
         let mut pending: Vec<Vec<usize>> = vec![vec![start]];
         while let Some(top) = pending.last_mut() {

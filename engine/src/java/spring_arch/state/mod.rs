@@ -51,13 +51,14 @@ pub fn check(report: &mut Report) {
             }
         }
     }
-    let per_use = beans::per_use_beans(classes);
+    let beans = Beans {
+        per_use: beans::per_use_beans(classes),
+        shared,
+    };
     for ((owner, field), used) in reached {
         let owner = dotted(&owner);
         let held = field_of(classes, &owner, &field);
-        if !held
-            .is_some_and(|held| is_managed(classes, &held) || holds_per_use_bean(classes, &held, (&per_use, &shared)))
-        {
+        if !held.is_some_and(|held| is_managed(classes, &held) || beans.is_per_use(classes, &held)) {
             report.add(REQUEST_STATE, &owner, &format!("{field}:{used}"));
         }
     }
@@ -144,14 +145,18 @@ fn is_object(name: &str, class: &CompiledClass) -> bool {
         .any(|field| field.name == "INSTANCE" && field.access & ACC_STATIC != 0 && field.descriptor == own)
 }
 
-fn holds_per_use_bean(
-    classes: &Classes,
-    field: &CompiledField,
-    (per_use, shared): (&BTreeSet<String>, &BTreeSet<String>),
-) -> bool {
-    let kind = beans::descriptor_name(&field.descriptor);
-    per_use.iter().any(|bean| beans::is_assignable(classes, bean, &kind))
-        && !shared.iter().any(|bean| beans::is_assignable(classes, bean, &kind))
+/// The beans made anew for each use, and the ones that all users share.
+struct Beans {
+    per_use: BTreeSet<String>,
+    shared: BTreeSet<String>,
+}
+
+impl Beans {
+    fn is_per_use(&self, classes: &Classes, field: &CompiledField) -> bool {
+        let kind = beans::descriptor_name(&field.descriptor);
+        let fits = |beans: &BTreeSet<String>| beans.iter().any(|bean| beans::is_assignable(classes, bean, &kind));
+        fits(&self.per_use) && !fits(&self.shared)
+    }
 }
 
 /// The supertypes ArchUnit walks for `getAllFields` and the inherited declarations: the superclasses nearest

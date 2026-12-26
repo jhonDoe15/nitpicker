@@ -85,7 +85,7 @@ fn is_narrow(view: &View, holder: u32) -> bool {
         .is_some_and(|kind| NARROW.contains(&view.text(kind)))
 }
 
-/// The only argument of a call or macro that gives it back.
+/// The receiver or only argument that a call or macro gives back.
 fn carried(view: &View, node: u32) -> Option<u32> {
     if view.kind(node) == "macro_invocation" {
         let name = view.field(node, "macro").map_or("", |name| view.text(name));

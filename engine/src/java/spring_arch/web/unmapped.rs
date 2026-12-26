@@ -51,12 +51,8 @@ pub fn check(roles: &Roles, report: &mut Report) {
     for controller in roles.controllers(classes) {
         let mut handled = rule.handled(controller);
         handled.extend(global.iter().cloned());
-        for route in rule.routes(controller) {
-            for (raised, path) in rule.thrown(&route) {
-                if !rule.is_mapped(&raised, &handled) {
-                    report.add(RULE, controller, &format!("{}:{}:{path}", route.1, label(&raised)));
-                }
-            }
+        for detail in rule.unmapped(controller, &handled) {
+            report.add(RULE, controller, &detail);
         }
     }
 }
@@ -67,6 +63,17 @@ fn label(class: &str) -> String {
 }
 
 impl Unmapped<'_> {
+    /// Each exception a route of the controller throws that nothing handles, with the path to where it is thrown.
+    fn unmapped(&self, controller: &str, handled: &HashSet<String>) -> Vec<String> {
+        let mut found = Vec::new();
+        for route in self.routes(controller) {
+            let thrown = self.thrown(&route).into_iter();
+            let unmapped = thrown.filter(|(raised, _)| !self.is_mapped(raised, handled));
+            found.extend(unmapped.map(|(raised, path)| format!("{}:{}:{path}", route.1, label(&raised))));
+        }
+        found
+    }
+
     fn project(&self, class: &str) -> bool {
         self.classes.main.contains_key(class)
     }

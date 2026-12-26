@@ -37,34 +37,44 @@ fn named<'a>(source: &Source, packages: &HashSet<&'a str>, lengths: &BTreeSet<us
     found
 }
 
+/// What each file imports, or for Java each package.
+fn edges<'a>(language: &str, sources: &'a [Source]) -> HashMap<&'a str, HashSet<&'a str>> {
+    let mut edges: HashMap<&str, HashSet<&str>> = HashMap::new();
+    match language {
+        "typescript" => {
+            for source in sources {
+                let targets = source.imports.iter().map(String::as_str);
+                edges.entry(&source.file).or_default().extend(targets);
+            }
+        }
+        "java" => {
+            let packages: HashSet<&str> = sources.iter().map(java_node).collect();
+            let lengths: BTreeSet<usize> = packages.iter().map(|one| one.len()).filter(|one| *one > 0).collect();
+            for source in sources {
+                let targets = java_targets(source, &packages);
+                let spelled = named(source, &packages, &lengths);
+                edges
+                    .entry(java_node(source))
+                    .or_default()
+                    .extend(targets.chain(spelled));
+            }
+        }
+        _ => {}
+    }
+    edges
+}
+
+/// The listed package of each import of a Java file.
+fn java_targets<'a>(source: &'a Source, packages: &HashSet<&'a str>) -> impl Iterator<Item = &'a str> {
+    source.imports.iter().filter_map(|full| {
+        let mut dots = full.match_indices('.').rev();
+        dots.find_map(|(at, _)| packages.get(&full[..at]).copied())
+    })
+}
+
 impl<'a> Graph<'a> {
     pub fn new(language: &str, sources: &'a [Source]) -> Self {
-        let mut edges: HashMap<&str, HashSet<&str>> = HashMap::new();
-        match language {
-            "typescript" => {
-                for source in sources {
-                    let targets = source.imports.iter().map(String::as_str);
-                    edges.entry(&source.file).or_default().extend(targets);
-                }
-            }
-            "java" => {
-                let packages: HashSet<&str> = sources.iter().map(java_node).collect();
-                let lengths: BTreeSet<usize> = packages.iter().map(|one| one.len()).filter(|one| *one > 0).collect();
-                for source in sources {
-                    let imported = source.imports.iter().filter_map(|full| {
-                        full.match_indices('.')
-                            .rev()
-                            .find_map(|(at, _)| packages.get(&full[..at]))
-                    });
-                    let spelled = named(source, &packages, &lengths);
-                    edges
-                        .entry(java_node(source))
-                        .or_default()
-                        .extend(imported.copied().chain(spelled));
-                }
-            }
-            _ => {}
-        }
+        let edges = edges(language, sources);
         let node = |source: &'a Source| {
             if language == "java" {
                 java_node(source)

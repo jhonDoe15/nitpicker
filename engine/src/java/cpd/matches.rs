@@ -29,7 +29,7 @@ fn groups(code: &Code, window: usize) -> Vec<Vec<u32>> {
         .collect()
 }
 
-/// The rolling hash of the window at every token, over image ids from the last to the first.
+/// The rolling hash of every window that fits in its file, from the last to the first.
 fn hashes(ids: &[i32], window: usize) -> Vec<(i32, u32)> {
     let add = |hash: i32, id: i32| MOD.wrapping_mul(hash).wrapping_add(id);
     let last_mod = (0..window).fold(1i32, |acc, _| acc.wrapping_mul(MOD));
@@ -44,7 +44,7 @@ fn hashes(ids: &[i32], window: usize) -> Vec<(i32, u32)> {
             hashed.push((last_hash, at as u32));
             continue;
         }
-        let before = &ids[(at + 1).saturating_sub(window)..at];
+        let before = &ids[(at + 1).saturating_sub(window).min(at)..at];
         let whole = before
             .iter()
             .rposition(|id| *id == 0)

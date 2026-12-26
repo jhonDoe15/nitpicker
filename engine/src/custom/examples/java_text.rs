@@ -1,5 +1,6 @@
 //! Makes a Java file of an example's snippet.
 use crate::engine::Language as _;
+use crate::engine::source::named_children;
 use tree_sitter::Node;
 
 /// Java wrappings tried in order until the snippet parses: as a file, as class members, as a method body.
@@ -82,10 +83,6 @@ fn held_kinds(parser: &mut tree_sitter::Parser, text: &str) -> Option<Vec<String
             .map(str::to_string)
             .collect(),
     )
-}
-
-fn named_children(node: Node) -> Vec<Node> {
-    node.named_children(&mut node.walk()).collect()
 }
 
 /// The grammar reads `new Order();` in a class body as a method of the type `new`.

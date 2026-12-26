@@ -63,6 +63,34 @@ pub(in crate::java::bytecode) fn read(pool: &Pool, at: usize, size: usize, optio
     let mut labels = Labels {
         nodes: vec![None; length + 1],
     };
+    let decoded = decoded(pool, start, &mut labels)?;
+    code.try_catch = try_catch(pool, start + length, &mut labels)?;
+    let after = start + length + 2 + 8 * code.try_catch.len();
+    let mut tables = attributes(pool, after, options, &mut labels)?;
+    if options.skip_debug {
+        tables.lines.clear();
+    }
+    if let Some(map) = &tables.stack_map {
+        map.uninitialized_labels(pool, start, &mut labels)?;
+    }
+    let mut emitter = Emitter {
+        pool,
+        labels: &mut labels,
+        nodes: &mut code.nodes,
+        lines: tables.lines.into_iter().peekable(),
+        stack_map: tables.stack_map,
+    };
+    emitter.emit(decoded)?;
+    if let Some(table) = tables.variables {
+        code.locals = variables(pool, table, tables.variable_types)?;
+    }
+    resolve(&mut code, &labels)?;
+    Ok(code)
+}
+
+/// Each instruction with its offset; the offsets it jumps to get a label.
+fn decoded(pool: &Pool, start: usize, labels: &mut Labels) -> Read<Vec<(usize, super::Insn)>> {
+    let length = labels.code_length();
     let mut decoded = Vec::new();
     let mut offset = 0;
     while offset < length {
@@ -70,23 +98,26 @@ pub(in crate::java::bytecode) fn read(pool: &Pool, at: usize, size: usize, optio
         match &insn.operand {
             Operand::Jump(target) => labels.create(i64::from(*target))?,
             Operand::Switch(switch) => {
-                labels.create(i64::from(switch.default))?;
-                switch
-                    .targets
-                    .iter()
-                    .try_for_each(|target| labels.create(i64::from(*target)))?;
+                for target in std::iter::once(&switch.default).chain(&switch.targets) {
+                    labels.create(i64::from(*target))?;
+                }
             }
             _ => {}
         }
         decoded.push((offset, insn));
         offset += size;
     }
-    let mut at = start + length;
+    Ok(decoded)
+}
+
+/// The exception table at `at`; the bounds and handler of each entry get a label.
+fn try_catch(pool: &Pool, mut at: usize, labels: &mut Labels) -> Read<Vec<TryCatch>> {
+    let mut found = Vec::new();
     for _ in 0..pool.u2(at)? {
         let range = [pool.u2(at + 2)?, pool.u2(at + 4)?, pool.u2(at + 6)?].map(u32::from);
         range.iter().try_for_each(|offset| labels.create(i64::from(*offset)))?;
         let kind = pool.optional_text(pool.entry(pool.u2(at + 8)?)?)?;
-        code.try_catch.push(TryCatch {
+        found.push(TryCatch {
             start: range[0],
             end: range[1],
             handler: range[2],
@@ -94,24 +125,7 @@ pub(in crate::java::bytecode) fn read(pool: &Pool, at: usize, size: usize, optio
         });
         at += 8;
     }
-    let tables = attributes(pool, at + 2, options, &mut labels)?;
-    if let Some(map) = &tables.stack_map {
-        map.uninitialized_labels(pool, start, &mut labels)?;
-    }
-    let variables_at = (tables.variables, tables.variable_types);
-    let mut emitter = Emitter {
-        pool,
-        labels: &mut labels,
-        nodes: &mut code.nodes,
-        lines: tables.lines.into_iter().filter(|_| !options.skip_debug).peekable(),
-        stack_map: tables.stack_map,
-    };
-    emitter.emit(decoded)?;
-    if let (Some(table), types) = variables_at {
-        code.locals = variables(pool, table, types)?;
-    }
-    resolve(&mut code, &labels)?;
-    Ok(code)
+    Ok(found)
 }
 
 /// The attributes of the `Code` attribute at `at` (its `attributes_count`), with the labels they create.
@@ -153,7 +167,6 @@ fn attributes(pool: &Pool, at: usize, options: Options, labels: &mut Labels) -> 
     Ok(tables)
 }
 
-/// The second pass of `readCode`: for each instruction its label and lines, then its frames, then the instruction.
 struct Emitter<'a, L: Iterator<Item = (u16, u16)>> {
     pool: &'a Pool<'a>,
     labels: &'a mut Labels,
@@ -163,6 +176,7 @@ struct Emitter<'a, L: Iterator<Item = (u16, u16)>> {
 }
 
 impl<L: Iterator<Item = (u16, u16)>> Emitter<'_, L> {
+    /// The second pass of `readCode`: for each instruction its label and lines, then its frames, then the instruction.
     fn emit(&mut self, decoded: Vec<(usize, super::Insn)>) -> Read<()> {
         for (offset, insn) in decoded {
             if self.labels.nodes[offset].is_some() {

@@ -10,7 +10,7 @@ pub struct Eval<'r, 't> {
     pub text: &'t str,
 }
 
-/// A node, what a node related to it must match, and where the search for that one ends.
+/// A node, what a node related to it must match, the field that one is in, and where the search for it ends.
 struct Asked<'r> {
     inner: Option<&'r M>,
     stop: &'r Stop,

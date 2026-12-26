@@ -103,6 +103,22 @@ impl Asked {
     }
 }
 
+/// `typescript-lint --files <list> [--rules <a,b>] [--out <file>] [--testing-library-utils-module <suffix>]
+/// [--compiler <tsc of TypeScript 7> --project <tsconfig.json> [--server <address>] [--typed-sessions <n>]]`: each line
+/// of the list is the path to read, the path to report and `key=value` settings for that file, tabs between them; a
+/// setting `<rule>.<fact>=<answer>` is a fact the caller worked out for that rule and file from its options. The
+/// module suffix is `test-utils` unless given, and empty for none; `testing-library/utils-module=<suffix>` sets it for
+/// one file and `testing-library/scope=off` leaves the file to no testing-library rule.
+/// `testing-library/fallback-utils-module=<suffix>` is the module for a file under `--testing-library-scope` that
+/// reaches no helper through its imports (empty for none); the scope check stays on.
+/// A finding that holds only if the caller agrees has the `[kind, value]` questions to ask in `data.conditions`.
+/// `--testing-library-scope` has the engine decide both for every file without such settings, by following the file's
+/// imports as the preset does; `--end-to-end-root <folder>` names the folder of browser tests for that decision.
+/// Rules that ask about types get them with `--compiler` and `--project`, on the files of that program; every other
+/// file is handed back with `no-types`, and so is every file when the compiler's types are not available. There the rules that
+/// can answer from names, imports and syntax do so. With `--server`,
+/// the run's shared compiler server runs the rules that ask about types, when one listens there and no custom rule
+/// is given; otherwise up to `--typed-sessions` compilers of the call's own, 1 unless given, share the files out.
 pub fn lint(rest: &[String]) {
     let format = report::Format::given();
     let asked = Asked::read(rest);

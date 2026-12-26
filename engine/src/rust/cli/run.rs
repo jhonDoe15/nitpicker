@@ -122,6 +122,12 @@ fn read(given: &Given, rules: &Rules) -> Read {
     Read { files, tests, result }
 }
 
+/// `rust <folder or file>... [--files <list>] [--custom-rules <path>]... [--rules <id>|custom/<id>,...] [--duplicates
+/// <tokens>] [--depth] [--imports]
+/// [--out <file>]`: the findings report with each function's metrics and the token duplicates. Without
+/// `--rules` every built-in rule runs, and the custom rules of `--custom-rules`; with it, only the rules it names.
+/// `--depth` adds one row per module with its interface, implementation and shallow verdict, and the design facts
+/// (`design`); `--imports` one row per import from a listed file to a listed file, and the module path of each file.
 pub fn run(rest: &[String]) {
     let started = Instant::now();
     let mut rest = rest.to_vec();

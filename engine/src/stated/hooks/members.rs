@@ -127,19 +127,18 @@ fn is_hook(name: &str) -> bool {
 pub fn members(body: &FunctionBody) -> (Vec<Member>, Vec<Rest>) {
     let setters = setters(body);
     let (mut found, mut rest) = (Vec::new(), Vec::new());
+    let mut keep = |read: Result<Member, Rest>| match read {
+        Ok(held) => found.push(held),
+        Err(other) => rest.push(other),
+    };
     for statement in &body.statements {
         if let Statement::VariableDeclaration(declaration) = statement {
-            for declarator in &declaration.declarations {
-                match declared(declarator, &setters) {
-                    Ok(held) => found.push(held),
-                    Err(other) => rest.push(other),
-                }
-            }
-            continue;
-        }
-        match stated(statement, &setters) {
-            Ok(held) => found.push(held),
-            Err(other) => rest.push(other),
+            let declarators = declaration.declarations.iter();
+            declarators
+                .map(|declarator| declared(declarator, &setters))
+                .for_each(&mut keep);
+        } else {
+            keep(stated(statement, &setters));
         }
     }
     (found, rest)

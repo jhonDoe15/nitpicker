@@ -31,7 +31,7 @@ impl Siblings {
     }
 }
 
-/// A node, what a node related to it must match, and where the search for that one ends.
+/// A node, what a node related to it must match, the field that one is in, and where the search for it ends.
 struct Asked<'p, 'v> {
     inner: Option<&'p M>,
     stop: &'p Stop,

@@ -83,7 +83,7 @@ fn places(linker: &mut Linker<Host>, tree: &str) -> Result<(), Error> {
     Ok(())
 }
 
-/// The nodes around a node.
+/// The nodes above, below and beside a node.
 fn relatives(linker: &mut Linker<Host>, tree: &str) -> Result<(), Error> {
     linker.func_wrap(
         tree,
