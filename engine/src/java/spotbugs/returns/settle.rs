@@ -310,7 +310,7 @@ impl Judge<'_> {
 
 /// Removes from the clean set every key that `loses` says it no longer belongs to, to a fixed point: a key is judged
 /// once, and again only after one of its callees in `callers` was removed.
-fn shrink<S, K: Clone>(
+fn shrink<S, K>(
     state: &mut S,
     start: Vec<K>,
     callers: &HashMap<K, Vec<K>>,
@@ -318,7 +318,7 @@ fn shrink<S, K: Clone>(
     loses: impl Fn(&S, &K) -> bool,
     remove: impl Fn(&mut S, &K),
 ) where
-    K: Eq + std::hash::Hash,
+    K: Clone + Eq + std::hash::Hash,
 {
     let mut pending = start;
     while let Some(key) = pending.pop() {
@@ -334,53 +334,6 @@ fn shrink<S, K: Clone>(
                 .filter(|caller| clean(state, caller))
                 .cloned(),
         );
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A chain of N calls whose last link has an effect settles in a number of judgments linear in N.
-    #[test]
-    fn long_chain_is_judged_linearly() {
-        let n = 2000usize;
-        let mut clean: HashSet<usize> = (0..n).collect();
-        let callers: HashMap<usize, Vec<usize>> = (1..n).map(|link| (link, vec![link - 1])).collect();
-        let judged = std::cell::Cell::new(0usize);
-        let start: Vec<usize> = (0..n).collect();
-        shrink(
-            &mut clean,
-            start,
-            &callers,
-            HashSet::contains,
-            |clean, key| {
-                judged.set(judged.get() + 1);
-                *key == n - 1 || !clean.contains(&(key + 1))
-            },
-            |clean, key| {
-                clean.remove(key);
-            },
-        );
-        assert!(clean.is_empty());
-        assert!(judged.get() <= 3 * n, "judged {} times", judged.get());
-    }
-
-    #[test]
-    fn unaffected_methods_stay_clean() {
-        let mut clean: HashSet<usize> = (0..4).collect();
-        let callers: HashMap<usize, Vec<usize>> = HashMap::from([(1, vec![0])]);
-        shrink(
-            &mut clean,
-            (0..4).collect(),
-            &callers,
-            HashSet::contains,
-            |_, key| *key == 1,
-            |clean, key| {
-                clean.remove(key);
-            },
-        );
-        assert_eq!(clean, HashSet::from([0, 2, 3]));
     }
 }
 
@@ -573,4 +526,51 @@ pub fn referenced(context: &super::super::Context) -> std::collections::HashSet<
         found.extend(named);
     });
     found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A chain of N calls whose last link has an effect settles in a number of judgments linear in N.
+    #[test]
+    fn long_chain_is_judged_linearly() {
+        let n = 2000usize;
+        let mut clean: HashSet<usize> = (0..n).collect();
+        let callers: HashMap<usize, Vec<usize>> = (1..n).map(|link| (link, vec![link - 1])).collect();
+        let judged = std::cell::Cell::new(0usize);
+        let start: Vec<usize> = (0..n).collect();
+        shrink(
+            &mut clean,
+            start,
+            &callers,
+            HashSet::contains,
+            |clean, key| {
+                judged.set(judged.get() + 1);
+                *key == n - 1 || !clean.contains(&(key + 1))
+            },
+            |clean, key| {
+                clean.remove(key);
+            },
+        );
+        assert!(clean.is_empty());
+        assert!(judged.get() <= 3 * n, "judged {} times", judged.get());
+    }
+
+    #[test]
+    fn unaffected_methods_stay_clean() {
+        let mut clean: HashSet<usize> = (0..4).collect();
+        let callers: HashMap<usize, Vec<usize>> = HashMap::from([(1, vec![0])]);
+        shrink(
+            &mut clean,
+            (0..4).collect(),
+            &callers,
+            HashSet::contains,
+            |_, key| *key == 1,
+            |clean, key| {
+                clean.remove(key);
+            },
+        );
+        assert_eq!(clean, HashSet::from([0, 2, 3]));
+    }
 }

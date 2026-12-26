@@ -42,11 +42,11 @@ fn names_declaration(found: Option<Named>, matched: Node) -> bool {
 }
 
 /// A use of a field through an object: `this.name`, `other.name`, `Type.name`.
-fn field_use(context: &Context, access: Node, class: &Option<String>) -> bool {
+fn field_use(context: &Context, access: Node, class: Option<&str>) -> bool {
     let Some(object) = access.child_by_field_name("object") else {
         return false;
     };
-    receiver_class(context, object).is_some_and(|found| Some(&found) == class.as_ref())
+    receiver_class(context, object).is_some_and(|found| Some(found.as_str()) == class)
 }
 
 /// A use of a variable the file declares: a plain name, or a field read through an object.
@@ -79,7 +79,7 @@ pub fn variable_uses<'t>(context: &Context<'t>, root: Node<'t>, matched: Node, n
             "field_access" if field => {
                 if let Some(object) = node
                     .child_by_field_name("object")
-                    .filter(|_| field_use(context, node, &class))
+                    .filter(|_| field_use(context, node, class.as_deref()))
                 {
                     uses.push(Use::Select(node, object));
                 }

@@ -3,7 +3,14 @@
 //! `instanceof` or `**`, where TypeScript reads an operator, decorators on exports that are not classes, `let` or
 //! `await` as a `for...in` target, a reserved word naming a type predicate, and the `await` forms in parameters that
 //! TypeScript reads as a name. A file with any of them is `!parse`, as ESLint cannot lint it either.
-use oxc_ast::ast::*;
+use oxc_ast::ast::{
+    AccessorProperty, ArrowFunctionExpression, AwaitExpression, BinaryExpression, BinaryOperator, BindingPattern,
+    Class, Decorator, Expression, ForInStatement, ForOfStatement, ForStatementLeft, FormalParameter,
+    FormalParameterRest, FormalParameters, Function, IdentifierReference, JSXAttribute, JSXAttributeValue,
+    LabelIdentifier, MethodDefinition, MethodDefinitionKind, NumericLiteral, ObjectProperty, Program,
+    PropertyDefinition, PropertyKey, Statement, StaticBlock, StringLiteral, TSEnumMember, TSEnumMemberName,
+    TSTypePredicate, TSTypePredicateName,
+};
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::{GetSpan, Span};
 use oxc_syntax::scope::ScopeFlags;
@@ -359,7 +366,10 @@ impl<'a> Visit<'a> for Check<'_> {
     }
 
     fn visit_ts_type_predicate(&mut self, it: &TSTypePredicate<'a>) {
-        self.refused |= matches!(&it.parameter_name, TSTypePredicateName::Identifier(name) if RESERVED.contains(&name.name.as_str()));
+        self.refused |= matches!(
+            &it.parameter_name,
+            TSTypePredicateName::Identifier(name) if RESERVED.contains(&name.name.as_str())
+        );
         walk::walk_ts_type_predicate(self, it);
     }
 
@@ -396,8 +406,15 @@ impl<'a> Visit<'a> for Check<'_> {
     }
 
     fn visit_for_in_statement(&mut self, it: &ForInStatement<'a>) {
-        self.refused |= matches!(&it.left, ForStatementLeft::VariableDeclaration(declaration) if declaration.declarations.iter().any(|declarator| declarator.init.is_some()));
-        self.refused |= matches!(&it.left, ForStatementLeft::AssignmentTargetIdentifier(name) if name.name == "let" || name.name == "await");
+        self.refused |= matches!(
+            &it.left,
+            ForStatementLeft::VariableDeclaration(declaration)
+                if declaration.declarations.iter().any(|declarator| declarator.init.is_some())
+        );
+        self.refused |= matches!(
+            &it.left,
+            ForStatementLeft::AssignmentTargetIdentifier(name) if name.name == "let" || name.name == "await"
+        );
         walk::walk_for_in_statement(self, it);
     }
 

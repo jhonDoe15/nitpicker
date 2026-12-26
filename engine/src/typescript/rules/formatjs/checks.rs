@@ -471,9 +471,22 @@ fn is_count(element: &Element, name: &str) -> bool {
 /// or one inside a plural's options (through tags and selects) that names the plural's argument.
 fn repeats_count(elements: &[Element]) -> bool {
     elements.iter().enumerate().any(|(at, element)| match element {
-        Element::Argument(name) | Element::Formatted { kind: Format::Number, name, styled: false } => {
-            let plural_named = |element: Option<&Element>| matches!(element, Some(Element::Plural { name: plural, .. }) if plural == name);
-            let spaced = matches!(elements.get(at + 1), Some(Element::Literal(space)) if space == " ") && plural_named(elements.get(at + 2));
+        Element::Argument(name)
+        | Element::Formatted {
+            kind: Format::Number,
+            name,
+            styled: false,
+        } => {
+            let plural_named = |element: Option<&Element>| {
+                matches!(
+                    element,
+                    Some(Element::Plural { name: plural, .. }) if plural == name
+                )
+            };
+            let spaced = matches!(
+                elements.get(at + 1),
+                Some(Element::Literal(space)) if space == " "
+            ) && plural_named(elements.get(at + 2));
             spaced || plural_named(elements.get(at + 1))
         }
         Element::Plural { name, .. } => element.choices().iter().any(|(_, value)| names_count(value, name)),

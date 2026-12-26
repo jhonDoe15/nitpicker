@@ -4,9 +4,9 @@ mod judge;
 
 use super::super::cast::typed_by_cast;
 use super::{Unchecked, cast_reifiable, object_bound_array, object_bound_unbounded};
-use crate::engine::source::SourceFile;
 use crate::java::errorprone::nodes::position;
 use crate::java::helpers::declares_anonymous_class;
+use crate::java::javac::lint::cast::var_local;
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
@@ -135,33 +135,4 @@ fn mixed_branches(unchecked: &Unchecked, value: Node) -> bool {
     one.is_none()
         || other.is_none()
         || (one != object && other != object && one != other && one != Some(Type::Null) && other != Some(Type::Null))
-}
-
-pub fn var_local(file: &SourceFile, name: Node) -> bool {
-    let Some(body) = crate::engine::source::ancestor(
-        name,
-        &[
-            "method_declaration",
-            "constructor_declaration",
-            "lambda_expression",
-            "class_body",
-        ],
-    ) else {
-        return false;
-    };
-    let mut found = false;
-    crate::engine::source::walk(body, |node| {
-        if node.kind() == "local_variable_declaration"
-            && node
-                .child_by_field_name("type")
-                .is_some_and(|written| file.text_of(written) == "var")
-        {
-            let declared = node
-                .children_by_field_name("declarator", &mut node.walk())
-                .filter_map(|part| part.child_by_field_name("name"))
-                .any(|declared| file.text_of(declared) == file.text_of(name));
-            found |= declared;
-        }
-    });
-    found
 }

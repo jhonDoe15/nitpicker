@@ -109,6 +109,14 @@ function isLoggedRuleCrash(
   );
 }
 
+function reportedPath(notification: Fields, sarifRoots: SarifRoots): string {
+  const prepared = prepareSarif(
+    { runs: [{ results: [asResult(notification)] }] },
+    { ...sarifRoots, identityKey: () => '' },
+  );
+  return relativePath(listOf(fieldOf(listOf(prepared['runs'])[0], 'results'))[0]);
+}
+
 export function pmdProcessingErrors(
   log: unknown,
   { roots, sourceRoots, projectRoot, loggedCrashFiles = new Set<string>() }: ProcessingOptions,
@@ -116,17 +124,9 @@ export function pmdProcessingErrors(
   const notifications = notificationsOf(log)
     .filter(isPlainObject)
     .filter((notification) => !isLoggedRuleCrash(notification, loggedCrashFiles, projectRoot));
-  if (notifications.length === 0) {
-    return [];
-  }
-  const prepared = prepareSarif(
-    { runs: [{ results: notifications.map(asResult) }] },
-    { roots, sourceRoots, projectRoot, identityKey: () => '' },
-  );
-  const results = listOf(fieldOf(listOf(prepared['runs'])[0], 'results'));
   const identities = new Set<string>();
-  return notifications.flatMap((notification, index) => {
-    const filePath = relativePath(results[index]);
+  return notifications.flatMap((notification) => {
+    const filePath = reportedPath(notification, { roots, sourceRoots, projectRoot });
     const cause = shortened(
       withoutRoots(firstLine(messageText(notification)), [...roots, projectRoot]),
     );

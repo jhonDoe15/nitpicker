@@ -17,9 +17,12 @@ const PARENT_LINKS: &[&str] = &["parent", "parentElement", "parentNode", "parent
 const PARENT_CALLS: &[&str] = &["getParent", "getParentNode"];
 const MEMO_READS: &[&str] = &["get", "has"];
 const EXITS: &[&str] = &["BreakStatement", "ReturnStatement", "ThrowStatement"];
-const CLIMB: &str = "This loop climbs from the node to the root, and its function runs for every node of the tree, so every level \
-                     repeats the climb of the levels above it: the cost grows with the square of the depth. Stop at the first \
-                     ancestor that answers, pass the depth or the enclosing node down the walk, or keep the answer per node.";
+const CLIMB: &str = "This loop climbs from the node to the root, and its function runs for every node of the tree, so \
+                     every level \
+                     repeats the climb of the levels above it: the cost grows with the square of the depth. Stop at \
+                     the first \
+                     ancestor that answers, pass the depth or the enclosing node down the walk, or keep the answer per \
+                     node.";
 
 fn member_of(node: Node, param: &str, names: &[&str]) -> bool {
     node.is("MemberExpression")
@@ -157,10 +160,12 @@ fn climbs<'v>(own: &[Node<'v>], param: &str) -> Vec<Node<'v>> {
 
 fn walk_message(helper: &str) -> String {
     format!(
-        "This function runs for every node of the tree and calls `{helper}`, which walks the whole subtree under the node again, so \
-         every level repeats the work of the levels below it: the cost grows with the square of the depth and one deep chain (a long \
-         `a + b + c + ...`) can take minutes. Act only at the outermost node (check whether the parent is part of the same chain), keep \
-         the answer per node in a map, or pass what the walk already knows down to the children."
+        "This function runs for every node of the tree and calls `{helper}`, which walks the whole subtree under the \
+         node again, so \
+         every level repeats the work of the levels below it: the cost grows with the square of the depth and one deep \
+         chain (a long \
+         `a + b + c + ...`) can take minutes. Act only at the outermost node (check whether the parent is part of the \
+         same chain), keep the answer per node in a map, or pass what the walk already knows down to the children."
     )
 }
 

@@ -72,7 +72,6 @@ impl Floats {
 
 /// The two sides of a comparison that compares as `double` or `float`, each with whether it has that type before
 /// javac converts it. `==` and `!=` are always candidates; `<`, `>`, `<=` and `>=` only matter against a NaN constant.
-
 fn sides<'t>(context: &Context, compare: Node<'t>) -> Option<((Node<'t>, bool), (Node<'t>, bool))> {
     let operator = compare
         .child_by_field_name("operator")

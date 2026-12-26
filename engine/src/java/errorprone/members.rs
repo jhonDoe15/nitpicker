@@ -6,6 +6,7 @@ use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::nodes::sitter::ancestors;
 use crate::engine::source::{children, named_children};
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 pub const BODIES: &[&str] = &["class_body", "interface_body", "enum_body", "annotation_type_body"];
@@ -293,7 +294,7 @@ pub(super) fn printed_type(context: &Context, node: Node) -> String {
                         .into_iter()
                         .map(|argument| printed_type(context, argument))
                         .collect();
-                    text.push_str(&format!("<{}>", inner.join(", ")));
+                    let _ = write!(text, "<{}>", inner.join(", "));
                 } else {
                     text.push_str(&printed_type(context, part));
                 }

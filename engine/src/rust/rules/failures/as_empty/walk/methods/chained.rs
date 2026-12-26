@@ -1,6 +1,6 @@
 use super::super::Walk;
 use super::super::values::{OTHER, Value, What};
-use super::{GROWS, is_heavy, is_silent_log};
+use super::{GROWS, is_silent_log};
 use crate::rust::rules::support::arguments;
 
 const STAYS_FAILED: &[&str] = &[
@@ -136,7 +136,7 @@ impl Walk<'_, '_> {
         }
         let is_log = is_silent_log(self.view, node, name);
         let values = self.given_values(node);
-        if values.iter().any(is_heavy) {
+        if values.iter().any(Value::is_due_failure) {
             if !is_log {
                 self.keeps();
             }

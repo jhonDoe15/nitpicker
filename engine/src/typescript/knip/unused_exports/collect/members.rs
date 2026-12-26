@@ -74,7 +74,7 @@ impl Collector<'_> {
         }
         if let Some(path) = Path::of(object) {
             let is_chained = self.chained.contains(&span);
-            self.member_of(&path, last, is_chained);
+            self.member_of(&path, &last, is_chained);
         }
     }
 
@@ -90,18 +90,18 @@ impl Collector<'_> {
                 parts,
             };
             let is_chained = length < whole.parts.len() && length >= 2;
-            self.member_of(&path, Last::Static(whole.parts[length - 1].clone()), is_chained);
+            self.member_of(&path, &Last::Static(whole.parts[length - 1].clone()), is_chained);
         }
     }
 
-    fn member_of(&mut self, path: &Path, last: Last, is_chained: bool) {
+    fn member_of(&mut self, path: &Path, last: &Last, is_chained: bool) {
         match path.parts.as_slice() {
-            [] => self.direct_member(path, &last),
+            [] => self.direct_member(path, last),
             [middle] => {
                 if let Last::Static(name) = &last {
                     self.second_member(path, middle, name, is_chained);
                 }
-                self.container_member(&path.root, middle, &last);
+                self.container_member(&path.root, middle, last);
             }
             [first, second] => {
                 if let Last::Static(name) = &last {
@@ -165,7 +165,7 @@ impl Collector<'_> {
         let is_import = self.locals.contains_key(&path.root);
         for member in members {
             if is_import {
-                self.add_ref(&path.root, format!("{}.{member}", path.root))
+                self.add_ref(&path.root, format!("{}.{member}", path.root));
             } else {
                 self.member_refs.insert((path.root.clone(), member.clone()));
             }

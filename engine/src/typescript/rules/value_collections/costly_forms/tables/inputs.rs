@@ -83,7 +83,7 @@ impl<'v> Reading<'_, '_, 'v> {
             self.follow(made);
             return true;
         }
-        if matches!(definition.kind, DefKind::Parameter | DefKind::Variable) {
+        if definition.kind.is_variable() {
             return self.held(name, definition);
         }
         !self.function.contains(definition.name) && (is_method_owner(name) || !changes_within(self.scopes, name, None))

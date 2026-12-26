@@ -3,19 +3,17 @@
 use super::queries::QueryOrigin;
 use super::schema::Relation;
 use crate::typescript::rules::Context;
+use crate::typescript::rules::naming::forms::IDENTIFIER;
 use crate::typescript::rules::support::fixes::edits::{
     adding_property, appending_argument, has_comment_in, is_plain_object, key_name, text_of,
 };
 use crate::typescript::rules::support::fixes::{Edit, Fixes, Suggestion};
 use crate::typescript::rules::support::view::{Node, Value};
-use regex::Regex;
 use std::borrow::Cow;
-use std::sync::LazyLock;
 
 const FINDERS: [&str; 2] = ["find", "findAndCount"];
 const BLOCKING_KEYS: [&str; 4] = ["select", "join", "loadRelationIds", "relationLoadStrategy"];
 const RELATIONS: &str = "relations";
-static IDENTIFIER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z_$][A-Za-z0-9_$]*$").expect("pattern"));
 
 fn name_of_element(element: Option<Node>) -> Option<String> {
     let element = element.filter(|element| element.is("Literal"))?;

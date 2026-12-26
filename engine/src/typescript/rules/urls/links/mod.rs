@@ -9,6 +9,7 @@ use crate::typescript::rules::handlers::walk::{enclosing_function, first_def};
 use crate::typescript::rules::security_values::resolve_constant;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::writes::syntax::root_identifier;
 use crate::typescript::rules::writes::syntax::unwrapped;
 use regex::Regex;
 use std::borrow::Cow;
@@ -59,16 +60,8 @@ fn starts_safely(node: Node) -> bool {
     }
 }
 
-fn root_of(node: Node) -> Option<Node> {
-    let mut value = unwrapped(node);
-    while value.is("MemberExpression") {
-        value = unwrapped(value.node("object")?);
-    }
-    value.is("Identifier").then_some(value)
-}
-
 fn root_name(node: Node) -> Option<String> {
-    root_of(node).and_then(|root| root.name()).map(Cow::into_owned)
+    root_identifier(node).and_then(|root| root.name()).map(Cow::into_owned)
 }
 
 fn is_wrapper(name: &str) -> bool {
@@ -88,7 +81,7 @@ struct Check<'c, 'a, 's> {
 
 impl<'s> Check<'_, '_, 's> {
     fn is_literal_list_item(&self, node: Node<'s>) -> bool {
-        let Some(definition) = root_of(node).and_then(|root| first_def(self.scopes, root)) else {
+        let Some(definition) = root_identifier(node).and_then(|root| first_def(self.scopes, root)) else {
             return false;
         };
         if definition.kind != DefKind::Parameter {

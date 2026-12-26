@@ -12,18 +12,11 @@ const TYPE_WRAPPERS: [&str; 4] = [
     "TSTypeAssertion",
 ];
 
+#[derive(Clone, Copy)]
 pub struct Env<'a, 's> {
     pub scopes: &'s Scopes<'a, 's>,
     pub source: &'a str,
 }
-
-impl Clone for Env<'_, '_> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl Copy for Env<'_, '_> {}
 
 /// The only definition of the variable an identifier names.
 pub fn single_def<'s>(env: Env<'_, 's>, identifier: Node<'s>) -> Option<Def<'s>> {

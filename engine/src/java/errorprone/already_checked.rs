@@ -174,7 +174,7 @@ impl<'c> Scanner<'c, '_> {
         truthiness(self.context, &self.constants, condition, not)
     }
 
-    fn within_scope(&mut self, truthiness: Truthiness, statement: Option<Node<'c>>) {
+    fn within_scope(&mut self, truthiness: &Truthiness, statement: Option<Node<'c>>) {
         self.truths.add(&truthiness.required_true);
         self.falsehoods.add(&truthiness.required_false);
         if let Some(statement) = statement {
@@ -190,9 +190,9 @@ impl<'c> Scanner<'c, '_> {
         };
         self.visit(condition);
         let when_true = self.truthiness(condition, false);
-        self.within_scope(when_true, node.child_by_field_name(then));
+        self.within_scope(&when_true, node.child_by_field_name(then));
         let when_false = self.truthiness(condition, true);
-        self.within_scope(when_false, node.child_by_field_name(otherwise));
+        self.within_scope(&when_false, node.child_by_field_name(otherwise));
     }
 
     fn within_method(&mut self, node: Node<'c>) {

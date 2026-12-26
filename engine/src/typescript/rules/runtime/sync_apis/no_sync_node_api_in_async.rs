@@ -13,8 +13,9 @@ use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::module_values::{Bindings, bindings_of, imported_function, is_module_value};
 use crate::typescript::rules::security_values::{defs, member_name, unwrapped, variable_of};
 use crate::typescript::rules::support::fixes::Fixes;
-use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
+use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::writes::syntax::root_identifier;
 
 const RULE: &str = "no-sync-node-api-in-async";
 const WORKER_SCRIPT_BINDINGS: &[&str] = &["parentPort", "workerData"];
@@ -37,14 +38,6 @@ fn is_worker_script(bindings: &Bindings, text: &str) -> bool {
         })
 }
 
-fn root_identifier(node: Node) -> Option<Node> {
-    let mut current = unwrapped(node);
-    while current.is("MemberExpression") {
-        current = unwrapped(current.node("object")?);
-    }
-    current.is("Identifier").then_some(current)
-}
-
 fn is_shadowed(scopes: &Scopes, callee: Node) -> bool {
     let Some(root) = root_identifier(callee) else {
         return false;
@@ -52,10 +45,7 @@ fn is_shadowed(scopes: &Scopes, callee: Node) -> bool {
     let Some(variable) = variable_of(scopes, root) else {
         return false;
     };
-    if scopes
-        .scope_of(variable)
-        .is_some_and(|(kind, _)| matches!(kind, ScopeKind::Module | ScopeKind::Global))
-    {
+    if scopes.scope_of(variable).is_some_and(|(kind, _)| kind.is_top_level()) {
         return false;
     }
     let definitions = defs(scopes, root);

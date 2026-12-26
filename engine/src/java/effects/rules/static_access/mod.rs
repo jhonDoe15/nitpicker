@@ -11,8 +11,9 @@ use crate::java::bytecode::code::opcodes::INVOKESTATIC;
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::{Program, is_abstract};
-use crate::java::effects::kinds::summaries::{Call, Summaries};
+use crate::java::effects::kinds::summaries::Summaries;
 use crate::java::effects::kinds::table::{DATABASE, MESSAGE, REMOTE};
+use crate::java::effects::kinds::targets::Call;
 use crate::java::effects::races::beans;
 use crate::java::effects::report::Report;
 use std::collections::{HashMap, HashSet};
@@ -178,6 +179,6 @@ impl Access<'_> {
             return self.without_body(next) || self.through(next, true, depth + 1);
         }
         held && (self.own_field(body, body.receiver(at))
-            || self.is_this(body, body.receiver(at)) && self.through(next, true, depth + 1))
+            || Self::is_this(body, body.receiver(at)) && self.through(next, true, depth + 1))
     }
 }

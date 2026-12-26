@@ -115,7 +115,12 @@ fn variable_bound(context: &Context, usage: Node, name: &str) -> Option<Type> {
                         .filter_map(|part| symbolic.type_node(part))
                         .collect();
                     let index = &context.resolver.index;
-                    let lazy = types.iter().find(|kind| matches!(kind, Type::Class(class, _) if class == LAZY_ARG || index.is_subtype(class, LAZY_ARG)));
+                    let lazy = types.iter().find(|kind| {
+                        matches!(
+                            kind,
+                            Type::Class(class, _) if class == LAZY_ARG || index.is_subtype(class, LAZY_ARG)
+                        )
+                    });
                     return lazy.or(types.first()).cloned();
                 }
             }
@@ -153,9 +158,9 @@ fn lazy_argument(context: &Context, written: &Type, depth: usize) -> Option<Opti
     None
 }
 
-fn of_constant(value: Const) -> Arg {
+fn of_constant(value: &Const) -> Arg {
     match value {
-        Const::Int(value) => Arg::Int(value),
+        Const::Int(value) => Arg::Int(*value),
         Const::Long(_) => Arg::Long,
         Const::Float(_) => Arg::Float,
         Const::Double(_) => Arg::Double,
@@ -172,7 +177,7 @@ fn keeps_bound(kind: &Type) -> bool {
 /// The sample instance for an argument expression: its constant value, else one for its type.
 pub fn instance(context: &Context, node: Node) -> Option<Arg> {
     if let Some(value) = constant(context, node) {
-        return Some(of_constant(value));
+        return Some(of_constant(&value));
     }
     // The plain type loses a type variable's bounds and a `? super` wildcard; the type as written keeps both, but is
     // coarser elsewhere (a call on a bounded receiver), so it is used only where it has one of them.

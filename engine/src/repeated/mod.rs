@@ -41,7 +41,9 @@ pub type Key = (String, Vec<Atom>);
 
 pub fn decided(mut atoms: Vec<Atom>, negated: bool) -> Option<Vec<Atom>> {
     if negated {
-        atoms.iter_mut().for_each(|atom| atom.negated = !atom.negated);
+        for atom in &mut atoms {
+            atom.negated = !atom.negated;
+        }
     }
     atoms.sort();
     atoms.dedup();

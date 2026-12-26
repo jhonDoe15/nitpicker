@@ -9,8 +9,9 @@ use crate::java::effects::classes::annotations::{self, Annotated};
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::Program;
 use crate::java::effects::flow::walk::{Ctx, Visitor, Walker};
-use crate::java::effects::kinds::summaries::{Call, Sum, Summaries};
+use crate::java::effects::kinds::summaries::{Sum, Summaries};
 use crate::java::effects::kinds::table::{DATABASE, REMOTE};
+use crate::java::effects::kinds::targets::Call;
 use crate::java::effects::report::Report;
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -121,7 +122,7 @@ pub fn run(program: &Program, summaries: &Summaries, list_types: Option<&HashSet
         walker.walk(entry, Ctx::NONE, &mut first);
         let Some((call, kinds)) = first.hit else { continue };
         let kind = if kinds.contains(DATABASE) { DATABASE } else { REMOTE };
-        let path: Vec<String> = kinds.get(kind).map(|path| path.to_vec()).unwrap_or_default();
+        let path: Vec<String> = kinds.get(kind).map_or_default(|path| path.to_vec());
         let detail = format!("{}|{}", entry.name(), path.join(">"));
         let framework = if spring.is_some() { "spring" } else { "dgs" };
         let extra = vec![

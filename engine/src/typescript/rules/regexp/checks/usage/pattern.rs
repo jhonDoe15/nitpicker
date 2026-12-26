@@ -41,7 +41,7 @@ fn lazy_end_quantifiers(run: &Run, alternatives: &[Id], found: &mut Vec<Id>) {
                     found.push(last);
                 } else if node.max == 1.0 {
                     let element = run.pattern.element(last);
-                    if matches!(run.pattern.node(element).kind, Kind::Group | Kind::CapturingGroup) {
+                    if run.pattern.node(element).kind.is_group() {
                         lazy_end_quantifiers(run, run.pattern.children(element), found);
                     }
                 }

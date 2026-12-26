@@ -418,7 +418,8 @@ fn index_formals(context: &Context, resolved: &crate::java::types::expr::Call) -
         .to_vec()
 }
 
-/// The formal parameter a diamond is passed for, when the method is not generic in it: its type as the receiver sees it.
+/// The formal parameter a diamond is passed for, when the method is not generic in it: its type as the receiver sees
+/// it.
 fn argument_target(context: &Context, list: Node, inner: Node, class: &str, bare: bool) -> Target {
     let Some(call) = crate::engine::source::parent(list).filter(|call| call.kind() == "method_invocation") else {
         return Target::Unknown;

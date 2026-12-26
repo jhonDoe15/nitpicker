@@ -2,6 +2,7 @@
 use super::{Resolver, leaves, unwrap};
 use crate::engine::source::{SourceFile, children, named_children, parent, walk};
 use crate::java::fields::Fields;
+use crate::java::types::completion::literal_truth;
 use crate::java::types::completion::{Facts, completes};
 use crate::java::types::model::Type;
 use std::collections::HashMap;
@@ -164,11 +165,7 @@ impl Facts for Resolver<'_> {
     }
 
     fn truth(&self, condition: Node) -> Option<bool> {
-        match unwrap(condition).kind() {
-            "true" => Some(true),
-            "false" => Some(false),
-            _ => None,
-        }
+        literal_truth(condition)
     }
 
     fn exits(&self, _: Node) -> bool {

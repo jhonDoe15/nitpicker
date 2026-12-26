@@ -362,7 +362,11 @@ fn pairs<'a>(
                         && super::super::super::catches::store_gap(context, local, &between, second.at) <= WINDOW
                     {
                         let values = (stored_value(first.at), value);
-                        let same = matches!(values, (Some(one), Some(two)) if item(context, one, &first.value) == item(context, two, &second.value));
+                        let same = matches!(
+                            values,
+                            (Some(one), Some(two))
+                                if item(context, one, &first.value) == item(context, two, &second.value)
+                        );
                         out.push((second.at, same, second.field.clone(), second.qualifying.clone()));
                     }
                     break;

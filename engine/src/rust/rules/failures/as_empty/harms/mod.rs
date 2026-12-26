@@ -12,7 +12,6 @@ use super::walk::{Calls, Outcome};
 use crate::rust::rules::support::{View, bound};
 use crate::wording::things::things;
 use crate::wording::verbs::Act;
-pub use again::is_harmless;
 
 pub struct Judge<'a, 'f> {
     pub view: &'a View<'f>,

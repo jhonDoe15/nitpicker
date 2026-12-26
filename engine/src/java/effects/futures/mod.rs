@@ -15,8 +15,9 @@ use crate::java::effects::classes::index::ACC_PUBLIC;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::Program;
-use crate::java::effects::kinds::summaries::{self, Call, Summaries};
+use crate::java::effects::kinds::summaries::{self, Summaries};
 use crate::java::effects::kinds::table::{DATABASE, REMOTE};
+use crate::java::effects::kinds::targets::Call;
 use crate::java::effects::report::Report;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -159,7 +160,7 @@ impl AsyncBlocking<'_> {
             let returned = flow.operands(index).first().copied();
             for source in origins.identity(returned).terminals.items() {
                 let source = *source as usize;
-                let Some(call) = flow.call(source).filter(|call| self.completed_call(call)) else {
+                let Some(call) = flow.call(source).filter(|call| Self::completed_call(call)) else {
                     continue;
                 };
                 let Some(blocking) = self.blocking(flow, &origins, source) else {
@@ -176,7 +177,7 @@ impl AsyncBlocking<'_> {
         }
     }
 
-    fn completed_call(&self, call: &Member) -> bool {
+    fn completed_call(call: &Member) -> bool {
         listed(COMPLETED_CALLS, call) && descriptor::argument_count(&call.desc) == 1
     }
 

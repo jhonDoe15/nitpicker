@@ -1,5 +1,6 @@
 //! Code that only runs on the server: the branches of a test such as `typeof window === 'undefined'`.
-use super::module::{Module, literal};
+use super::module::Module;
+use crate::typescript::client_env::apps::config::literal;
 mod answers;
 pub mod fallbacks;
 mod names;

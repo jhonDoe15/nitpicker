@@ -162,13 +162,13 @@ impl Streams {
     }
 
     /// The objects a value may be, for what hands it on: both arms of a conditional.
-    fn objects(&self, context: &Context, keys: &Keys, node: Node) -> Vec<String> {
+    fn objects(context: &Context, keys: &Keys, node: Node) -> Vec<String> {
         let node = unwrap(node);
         if node.kind() == "ternary_expression" {
             let arms = ["consequence", "alternative"]
                 .into_iter()
                 .filter_map(|field| node.child_by_field_name(field));
-            let mut found: Vec<String> = arms.flat_map(|arm| self.objects(context, keys, arm)).collect();
+            let mut found: Vec<String> = arms.flat_map(|arm| Self::objects(context, keys, arm)).collect();
             found.push(keys.of(context, node));
             return found;
         }
@@ -176,7 +176,7 @@ impl Streams {
     }
 
     fn handed(&self, context: &Context, keys: &Keys, node: Node) -> Vec<Event> {
-        self.objects(context, keys, node)
+        Self::objects(context, keys, node)
             .into_iter()
             .map(Event::Close)
             .collect()
@@ -212,7 +212,7 @@ impl Streams {
     }
 
     /// The stream arguments of a constructor: those its parameter types say are streams.
-    fn stream_arguments<'t>(&self, context: &Context, creation: Node<'t>) -> Vec<Node<'t>> {
+    fn stream_arguments<'t>(context: &Context, creation: Node<'t>) -> Vec<Node<'t>> {
         let listed = arguments(creation);
         let formals = context
             .resolver
@@ -245,14 +245,14 @@ impl Streams {
             self.quiet.borrow_mut().insert(own);
             return Vec::new();
         }
-        let streams = self.stream_arguments(context, step);
+        let streams = Self::stream_arguments(context, step);
         if streams.iter().any(|arg| self.borrowed(context, keys, *arg)) {
             self.quiet.borrow_mut().insert(own);
             return Vec::new();
         }
         let inner: Vec<String> = streams
             .iter()
-            .flat_map(|arg| self.objects(context, keys, *arg))
+            .flat_map(|arg| Self::objects(context, keys, *arg))
             .filter(|key| {
                 opened
                     .iter()
@@ -443,6 +443,13 @@ fn through(graph: &Cfg, mut block: usize) -> usize {
 /// The line javac gives a `new` or a call: that of its statement (of a variable, of its name), or of the last
 /// call that finished before it.
 pub(super) fn line_of(context: &Context, site: Node) -> usize {
+    const STATEMENTS: &[&str] = &[
+        "local_variable_declaration",
+        "expression_statement",
+        "return_statement",
+        "resource",
+    ];
+
     let call_line = |call: Node| {
         call.child_by_field_name("arguments")
             .map_or_else(|| context.line(call), |list| context.line(list))
@@ -450,12 +457,6 @@ pub(super) fn line_of(context: &Context, site: Node) -> usize {
     if site.kind() == "method_invocation" {
         return call_line(site);
     }
-    const STATEMENTS: &[&str] = &[
-        "local_variable_declaration",
-        "expression_statement",
-        "return_statement",
-        "resource",
-    ];
     let Some(statement) = ancestor(site, STATEMENTS) else {
         return context.line(site);
     };

@@ -122,7 +122,7 @@ impl Collector<'_> {
                 let Argument::Identifier(name) = argument else { continue };
                 let name = name.name.to_string();
                 if self.is_namespace(&name) {
-                    self.add_opaque(&name)
+                    self.add_opaque(&name);
                 } else {
                     self.add_ref(&name, name.clone());
                     self.add_enumerated(&name);

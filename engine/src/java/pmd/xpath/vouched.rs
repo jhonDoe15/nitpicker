@@ -76,14 +76,18 @@ pub fn used(expr: &Expr, facts: &mut Facts) {
         }
         Expr::Call(name, arguments) => {
             facts.functions.insert(format!("{name}/{}", arguments.len()));
-            arguments.iter().for_each(|argument| used(argument, facts));
+            for argument in arguments {
+                used(argument, facts);
+            }
         }
         Expr::Reference(name, arity) => {
             facts.functions.insert(format!("{name}/{arity}"));
         }
         Expr::Dynamic(base, arguments) => {
             used(base, facts);
-            arguments.iter().for_each(|argument| used(argument, facts));
+            for argument in arguments {
+                used(argument, facts);
+            }
         }
         Expr::Inline(lambda) => used(&lambda.body, facts),
         Expr::Map(entries) => entries.iter().for_each(|(key, value)| {

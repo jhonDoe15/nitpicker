@@ -12,7 +12,7 @@ type Profile = {
   readonly analyzerNames?: readonly string[];
 };
 
-const QUICK_SKIPPED_ANALYZERS = ['coverage', 'crap', 'mutation', 'test-console'];
+const QUICK_SKIPPED_ANALYZERS = ['coverage', 'crap', 'mutation', 'rust-tests', 'test-console'];
 
 const JVM_SKIPPED_TOOLS = ['tests', 'jacoco', 'crap', 'pit', 'test-runtime'];
 

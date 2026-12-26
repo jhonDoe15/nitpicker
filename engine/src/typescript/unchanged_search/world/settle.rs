@@ -168,7 +168,7 @@ impl World {
                     Some(field) if field.written.is_none() => {
                         return field
                             .value
-                            .map_or_else(|| self.unknown(), |value| self.type_of(object.module, value));
+                            .map_or_else(Self::unknown, |value| self.type_of(object.module, value));
                     }
                     field => field.and_then(|field| field.written.clone()).unwrap_or(Type::Unknown),
                 }
@@ -178,7 +178,7 @@ impl World {
         self.settled(object.module, &written)
     }
 
-    pub fn unknown(&self) -> Typed {
+    pub fn unknown() -> Typed {
         Typed {
             module: 0,
             written: Type::Unknown,

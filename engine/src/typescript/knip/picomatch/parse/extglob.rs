@@ -45,7 +45,7 @@ impl Parser {
 }
 
 /// `extglobClose`.
-pub fn close_kind(parser: &mut Parser, extglob: Extglob) -> Option<()> {
+pub fn close_kind(parser: &mut Parser, extglob: &Extglob) -> Option<()> {
     let start = extglob.start_index as usize;
     let end = parser.index as usize;
     let literal: String = parser.input[start..=end].iter().collect();

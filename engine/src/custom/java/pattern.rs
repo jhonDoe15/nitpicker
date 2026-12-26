@@ -193,7 +193,12 @@ pub fn compile(snippet: &str) -> Result<Pat, String> {
     let root = root as u32;
     let inside = (root..=built.last[root as usize]).map(|id| &built.nodes[id as usize]);
     for node in inside.filter(|node| NAMES.contains(&node.name)) {
-        let dotted = node.attributes.iter().any(|(key, value)| matches!((*key, value), ("Name" | "Image", Value::Text(name)) if name.contains('.') && name.contains('$')));
+        let dotted = node.attributes.iter().any(|(key, value)| {
+            matches!(
+                (*key, value),
+                ("Name" | "Image", Value::Text(name)) if name.contains('.') && name.contains('$')
+            )
+        });
         if dotted {
             return Err("a metavariable inside a dotted name cannot match; write `$A.name` with one metavariable before the last dot".into());
         }

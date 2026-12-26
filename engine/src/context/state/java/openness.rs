@@ -180,10 +180,9 @@ pub(super) fn unaccounted(lower: &Lower, owner: Node) -> Vec<String> {
     walk(top, |node| {
         let name = match node.kind() {
             "field_access" => node.child_by_field_name("field"),
-            "identifier" => Some(node).filter(|_| {
-                parent(node).is_none_or(|holder| holder.kind() != "field_access")
-                    || parent(node).and_then(|holder| holder.child_by_field_name("object")) == Some(node)
-            }),
+            "identifier" => (parent(node).is_none_or(|holder| holder.kind() != "field_access")
+                || parent(node).and_then(|holder| holder.child_by_field_name("object")) == Some(node))
+            .then_some(node),
             _ => None,
         };
         let Some(name) = name.map(|it| &lower.file.text[it.byte_range()]) else {

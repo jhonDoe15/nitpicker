@@ -111,7 +111,7 @@ impl Machine<'_, '_> {
     pub(super) fn quiet_join(&self, node: u32) -> bool {
         let operator = self.text_of(node, "Operator");
         let joins = matches!(operator.as_deref(), Some("+" | "+="))
-            && self.class_name(self.node_type(node)).as_deref() == Some("java.lang.String");
+            && Self::class_name(self.node_type(node)).as_deref() == Some("java.lang.String");
         !joins
             || self.tree.nodes[node as usize]
                 .children

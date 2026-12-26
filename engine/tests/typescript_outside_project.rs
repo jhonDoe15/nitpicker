@@ -111,7 +111,7 @@ fn rules_about_calls_answer_from_names_and_imports_without_types() {
     );
     let reports = |rule: &&str| expected.iter().any(|row| row[1] == format!("nitpicker/{rule}"));
     assert!(
-        expected.is_empty() || NAMED_RULES.iter().all(|rule| reports(&rule)),
+        expected.is_empty() || NAMED_RULES.iter().all(|rule| reports(rule)),
         "{expected:?}"
     );
 }

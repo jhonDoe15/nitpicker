@@ -2,10 +2,10 @@
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::processes::bindings::subprocess_bindings;
 use crate::typescript::rules::runtime::processes::callees::callee_method;
+use crate::typescript::rules::runtime::processes::calls::option_lookup::static_text;
 use crate::typescript::rules::support::nodes::name_or_empty;
-use crate::typescript::rules::support::view::{Node, Value, View};
+use crate::typescript::rules::support::view::{Node, View};
 use regex::Regex;
-use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const CHILD_STARTS: [&str; 6] = ["spawn", "spawnSync", "execFile", "execFileSync", "execa", "execaSync"];
@@ -63,24 +63,6 @@ pub fn child_call<'v>(env: Env<'_, '_, 'v>, call: Node<'v>) -> ChildCall<'v> {
             options: options_argument(argument(1)),
         },
     }
-}
-
-/// `staticText`: the string a literal or a plain template stands for, through constants.
-pub fn static_text<'v>(env: Env<'_, '_, 'v>, node: Option<Node<'v>>) -> Option<String> {
-    let value = env.resolve_constant(node)?;
-    if value.is("Literal") {
-        return matches!(value.get("value"), Value::Text(..))
-            .then(|| value.text("value").map(Cow::into_owned))
-            .flatten();
-    }
-    if !value.is("TemplateLiteral") {
-        return None;
-    }
-    let cooked = |quasi: Node| match quasi.get("value") {
-        Value::Node(index) => value.view.at(index).text("cooked").map_or_default(Cow::into_owned),
-        _ => String::new(),
-    };
-    Some(value.nodes("quasis").into_iter().map(cooked).collect())
 }
 
 /// `isCommand`: a command whose text matches the path pattern, or whose name matches the name pattern.

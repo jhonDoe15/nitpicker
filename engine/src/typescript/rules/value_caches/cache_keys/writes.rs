@@ -1,6 +1,6 @@
 //! `reference.writeExpr` of the ESLint scope manager: the expressions a variable is written from.
 use crate::typescript::rules::support::nodes::is_assignment_left;
-use crate::typescript::rules::support::scope::{DefKind, Scopes};
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
 
@@ -69,12 +69,7 @@ pub fn write_exprs<'v>(scopes: &Scopes<'_, 'v>, symbol: SymbolId) -> Vec<Node<'v
     let names: Vec<Node> = defs.iter().map(|definition| definition.name).collect();
     let mut found: Vec<(u32, Vec<Node<'v>>)> = defs
         .iter()
-        .filter(|definition| {
-            matches!(
-                definition.kind,
-                DefKind::Variable | DefKind::Parameter | DefKind::CatchClause
-            )
-        })
+        .filter(|definition| definition.kind.is_binding())
         .map(|definition| (definition.name.start(), pattern_writes(definition.name)))
         .collect();
     for reference in scopes.references(symbol) {

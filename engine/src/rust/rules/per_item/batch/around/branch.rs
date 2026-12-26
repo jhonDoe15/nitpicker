@@ -1,6 +1,7 @@
 use crate::rust::rules::per_item::batch::around::order::plain;
-use crate::rust::rules::per_item::batch::{Statement, sql, statement, within};
+use crate::rust::rules::per_item::batch::{Statement, sql, statement};
 use crate::rust::rules::per_item::queries::library;
+use crate::rust::rules::per_item::shape::{pattern, within};
 use crate::rust::rules::support::{View, bound, callee, calls, declaration, reads};
 
 const LOOKS_UP: &[&str] = &["get", "get_mut", "contains_key", "contains", "remove", "insert", "find"];
@@ -77,10 +78,7 @@ fn names_one(view: &View, items: &[String], condition: u32, how: &str) -> bool {
 }
 
 pub fn picks_one(view: &View, around: u32, call: u32) -> bool {
-    let pattern = view
-        .field(around, "pattern")
-        .or_else(|| view.field(around, "parameters"));
-    let items = pattern.map_or_default(|pattern| bound(view, pattern));
+    let items = pattern(view, around).map_or_default(|pattern| bound(view, pattern));
     view.below(around)
         .filter(|node| view.kind(*node) == "if_expression")
         .any(|node| {
@@ -204,6 +202,33 @@ pub fn one_of_several_actions(view: &View, around: u32, call: u32, own: Option<S
         at = outer;
     }
     false
+}
+
+fn gives_up_on_the_item(view: &View, node: u32) -> bool {
+    let Some(condition) = view.field(node, "condition") else {
+        return false;
+    };
+    let failed = view
+        .field(condition, "pattern")
+        .is_some_and(|pattern| view.text(pattern).starts_with("Err("));
+    let waits = || {
+        view.below(condition)
+            .any(|inner| view.kind(inner) == "await_expression")
+    };
+    let skips = || {
+        let branch = view.field(node, "consequence");
+        branch.is_some_and(|branch| {
+            view.below(branch)
+                .any(|inner| view.kind(inner) == "continue_expression")
+        })
+    };
+    failed && waits() && skips()
+}
+
+pub fn after_a_failure_that_skips(view: &View, around: u32, call: u32) -> bool {
+    let start = view.nodes[call as usize].start;
+    let mut before = view.below(around).filter(|node| view.kind(*node) == "if_expression");
+    before.any(|node| view.nodes[node as usize].end <= start && gives_up_on_the_item(view, node))
 }
 
 pub fn in_a_scope_of_its_own(view: &View, around: u32, call: u32) -> bool {

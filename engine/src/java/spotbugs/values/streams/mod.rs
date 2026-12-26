@@ -59,8 +59,8 @@ pub(super) enum Value {
 type State = HashMap<String, Value>;
 
 /// The key for `home` among the entries of a `State`.
-fn counted(home: &Option<String>) -> String {
-    format!("\0{}", home.as_deref().unwrap_or_default())
+fn counted(home: Option<&str>) -> String {
+    format!("\0{}", home.unwrap_or_default())
 }
 
 /// The comparison, and the homes counted when the code gets to it.
@@ -148,8 +148,8 @@ impl<'t> Walk<'_, '_, 't> {
         (node.kind() == "identifier" && bound && self.locals.contains(name)).then(|| name.to_string())
     }
 
-    fn store(&mut self, name: String, value: Value, state: &mut State) {
-        state.remove(&counted(&Some(name.clone())));
+    fn store(name: String, value: Value, state: &mut State) {
+        state.remove(&counted(Some(&name)));
         state.insert(name.clone(), kept(value, &name));
     }
 
@@ -196,13 +196,13 @@ impl<'t> Walk<'_, '_, 't> {
                     .child_by_field_name("right")
                     .map_or(Value::Other, |right| self.value(right));
                 if let Some(name) = left {
-                    self.store(name, if simple { right.clone() } else { Value::Other }, state);
+                    Self::store(name, if simple { right.clone() } else { Value::Other }, state);
                 }
                 if simple { right } else { Value::Other }
             }
             "update_expression" => {
                 if let Some(name) = named_children(node).into_iter().find_map(|part| self.local(part)) {
-                    self.store(name, Value::Other, state);
+                    Self::store(name, Value::Other, state);
                 }
                 Value::Other
             }
@@ -216,9 +216,9 @@ impl<'t> Walk<'_, '_, 't> {
                 let constant = parent(node).is_some_and(|declaration| context.text(declaration).starts_with("final"));
                 match node.child_by_field_name("value").map(|value| self.value(value)) {
                     Some(Value::Number { value, .. }) => {
-                        self.store(name, Value::Number { value, fixed: constant }, state);
+                        Self::store(name, Value::Number { value, fixed: constant }, state);
                     }
-                    Some(value) => self.store(name, value, state),
+                    Some(value) => Self::store(name, value, state),
                     None => {
                         state.remove(&name);
                     }
@@ -243,7 +243,7 @@ impl<'t> Walk<'_, '_, 't> {
             .map_or(Value::Other, |value| self.value(value));
         match (kind, inner) {
             ("byte" | "char", Value::Read { home, call }) => {
-                state.insert(counted(&home), Value::Other);
+                state.insert(counted(home.as_deref()), Value::Other);
                 Value::Cast {
                     home,
                     call,

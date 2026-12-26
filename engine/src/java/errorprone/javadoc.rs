@@ -8,6 +8,7 @@ use crate::engine::source::{children, parent};
 use crate::java::helpers::edit_distance;
 use crate::java::helpers::has_modifier;
 use regex::Regex;
+use std::fmt::Write as _;
 use std::sync::LazyLock;
 use tree_sitter::Node;
 
@@ -152,8 +153,10 @@ pub fn javadoc(context: &Context, node: Node) {
 }
 
 fn empty_block_tag(documented: &Documented) {
-    const TEXT: &str = "A block tag (@param, @return, @throws, @deprecated) has an empty description. Block tags without descriptions don't add \
-                        much value for future readers of the code; consider removing the tag entirely or adding a description.";
+    const TEXT: &str = "A block tag (@param, @return, @throws, @deprecated) has an empty description. Block tags \
+                        without descriptions don't add \
+                        much value for future readers of the code; consider removing the tag entirely or adding a \
+                        description.";
     documented.doc.visit(&mut |tree, _| {
         let described = match tree.kind {
             Kind::Block => matches!(
@@ -253,11 +256,12 @@ fn printed_description(documented: &Documented, tree: &Tree, from: usize) -> Str
         out.push_str(&documented.printed(at, part.pos));
         match (part.kind, part.children.first()) {
             (Kind::Inline, Some(body)) if matches!(part.name.as_str(), "code" | "literal") => {
-                out.push_str(&format!(
+                let _ = write!(
+                    out,
                     "{{@{} {}}}",
                     part.name,
                     documented.printed(body.pos, body.end).trim_start_matches([' ', '\t'])
-                ));
+                );
             }
             (Kind::Inline, Some(reference)) if matches!(part.name.as_str(), "link" | "linkplain") => {
                 let label = part.children.get(1).map_or_default(|label| {
@@ -266,11 +270,12 @@ fn printed_description(documented: &Documented, tree: &Tree, from: usize) -> Str
                         documented.printed(label.pos, part.children.last().map_or(label.end, |last| last.end))
                     )
                 });
-                out.push_str(&format!(
+                let _ = write!(
+                    out,
                     "{{@{} {}{label}}}",
                     part.name,
                     documented.printed(reference.pos, reference.end)
-                ));
+                );
             }
             _ => out.push_str(&documented.printed(part.pos, part.end)),
         }
@@ -310,9 +315,7 @@ fn missing_summary(documented: &Documented, declaration: Node) {
     if super::naming::effectively_private(documented.node) {
         return;
     }
-    let returned = last_scanned(&documented.doc, &|tree| {
-        matches!(tree.kind, Kind::Block | Kind::Inline) && tree.name == "return"
-    });
+    let returned = last_scanned(&documented.doc, &|tree| tree.kind.is_tag() && tree.name == "return");
     let seen = last_scanned(&documented.doc, &|tree| tree.kind == Kind::Block && tree.name == "see");
     let instead = |tag: &str| {
         format!(
@@ -404,7 +407,8 @@ fn invalid_block_tag(documented: &Documented, declaration: Node) {
             Kind::EndElement if matches!(name, "code" | "pre") => depth -= 1,
             Kind::Erroneous if tree.code == "dc.bad.inline.tag" => {
                 let inline = name.trim_start_matches('@');
-                let fixed = INLINE_COMMON.contains(&inline) || (inline == "value") || (inline == "inheritDoc" && documented.element != Element::Variable);
+                let inherits = inline == "inheritDoc" && documented.element != Element::Variable;
+                let fixed = inherits || inline == "value" || INLINE_COMMON.contains(&inline);
                 let fix = if fixed { documented.replace(tree, &format!("{{{name}}}")) } else { Fix::new() };
                 documented.report_fixed(CHECK, tree.pos, &format!("{name} is not a valid block tag. Should it be an inline tag instead?"), &[fix]);
             }
@@ -414,8 +418,8 @@ fn invalid_block_tag(documented: &Documented, declaration: Node) {
             }
             Kind::UnknownBlock if depth > 0 => {
                 let text = format!(
-                    "@{name} is not a valid block tag. Did you mean to escape it? Annotations must be escaped even within <pre> and <code>, \
-                     but will be rendered correctly inside {{@code blocks."
+                    "@{name} is not a valid block tag. Did you mean to escape it? Annotations must be escaped even \
+                     within <pre> and <code>, but will be rendered correctly inside {{@code blocks."
                 );
                 let fix = documented.source(tree.pos);
                 documented.report_fixed(CHECK, tree.pos, &text, &[Fix::replace(fix, fix + 1, "{@literal @}")]);
@@ -440,7 +444,9 @@ fn invalid_block_tag(documented: &Documented, declaration: Node) {
                 };
                 documented.report_fixed(CHECK, tree.pos, &format!("Tag name `{name}` is unknown.{hint}"), &fixes);
             }
-            Kind::Block | Kind::Inline if tree.is_block_tag() && !valid.contains(&name) && !OTHER_BLOCKS.contains(&name) => {
+            Kind::Block | Kind::Inline
+                if tree.is_block_tag() && !valid.contains(&name) && !OTHER_BLOCKS.contains(&name) =>
+            {
                 let message = format!("The tag @{name} is not allowed on this type of element.");
                 let fixes = [documented.replace(tree, "")];
                 match parent {
@@ -548,8 +554,8 @@ fn unescaped_entity(documented: &Documented) {
             .copied()
             .unwrap_or(*range);
         emitted.push(region);
-        let text = "This looks like a type with type parameters. The < and > characters here will be interpreted as HTML, which can be \
-                    avoided by wrapping it in a {@code } tag.";
+        let text = "This looks like a type with type parameters. The < and > characters here will be interpreted as \
+                    HTML, which can be avoided by wrapping it in a {@code } tag.";
         documented
             .context
             .report_fixed(CHECK, documented.node, range.from, text, &[wrap_in_code(region)]);
@@ -565,23 +571,32 @@ fn unescaped_entity(documented: &Documented) {
         match pre.iter().find(|around| around.contains(start)).copied() {
             None => {
                 if generics.iter().any(|range| range.contains(start)) {
-                    let text = "Javadoc is interpreted as HTML, so HTML entities such as &, <, > must be escaped. If this finding seems wrong \
-                                (e.g. is within a @code or @literal tag), check whether the tag could be malformed and not recognised by the \
-                                compiler.";
+                    let text = "Javadoc is interpreted as HTML, so HTML entities such as &, <, > must be escaped. If \
+                                this finding seems wrong \
+                                (e.g. is within a @code or @literal tag), check whether the tag could be malformed and \
+                                not recognised by the compiler.";
                     let entity = match tree.name.as_str() {
                         "&" => "&amp;",
                         "<" => "&lt;",
                         _ => "&gt;",
                     };
-                    documented.context.report_fixed(CHECK, documented.node, start, text, &[documented.replace(tree, entity)]);
+                    documented.context.report_fixed(
+                        CHECK,
+                        documented.node,
+                        start,
+                        text,
+                        &[documented.replace(tree, entity)],
+                    );
                 }
             }
             Some(around) => {
                 if !emitted.iter().any(|range| range.intersects(&around)) {
                     emitted.push(around);
-                    let text = "This HTML entity is invalid. Enclosing the code in this <pre>/<code> tag with a {@code } block will force \
-                                Javadoc to interpret HTML literally.";
-                    documented.context.report_fixed(CHECK, documented.node, start, text, &[wrap_in_code(around)]);
+                    let text = "This HTML entity is invalid. Enclosing the code in this <pre>/<code> tag with a {@code \
+                                } block will force Javadoc to interpret HTML literally.";
+                    documented
+                        .context
+                        .report_fixed(CHECK, documented.node, start, text, &[wrap_in_code(around)]);
                 }
             }
         }

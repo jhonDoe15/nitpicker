@@ -26,7 +26,7 @@ impl Sizes<'_> {
         plain && private
     }
 
-    pub(super) fn read_field(&self, flow: &MethodFlow, at: usize) -> Option<Named> {
+    pub(super) fn read_field(flow: &MethodFlow, at: usize) -> Option<Named> {
         flow.is(at, GETFIELD)
             .then(|| flow.field(at))
             .flatten()
@@ -99,9 +99,7 @@ impl Sizes<'_> {
     }
 
     pub(super) fn skipped(&self, frame: &Frame<'_>, at: usize) -> bool {
-        let cycle = self
-            .read_field(&frame.flow, at)
-            .is_some_and(|field| self.active.borrow().contains(&field));
+        let cycle = Self::read_field(&frame.flow, at).is_some_and(|field| self.active.borrow().contains(&field));
         cycle || self.empty(&frame.flow, at, 0)
     }
 

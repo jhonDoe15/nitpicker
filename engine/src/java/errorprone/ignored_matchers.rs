@@ -97,7 +97,7 @@ pub fn expected(index: &TypeIndex, receiver: &str, package: &str, method: &Metho
     }
     if receiver == "java.lang.Class"
         && !(method.is_static && name == "forName")
-        && !(!method.is_static && name == "getMethod")
+        && (method.is_static || name != "getMethod")
     {
         return true;
     }

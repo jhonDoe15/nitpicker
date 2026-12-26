@@ -3,6 +3,7 @@ use super::keys::{is_null_literal, property_key_name};
 use super::mutations::options_may_change;
 use crate::typescript::rules::fan_out::resolve::{Env, is_function_node};
 pub use crate::typescript::rules::runtime::processes::calls::option_lookup::resolved_through;
+use crate::typescript::rules::runtime::processes::calls::options_argument::is_argument_list;
 use crate::typescript::rules::runtime::processes::calls::options_argument::is_undefined;
 use crate::typescript::rules::support::view::Node;
 
@@ -77,11 +78,6 @@ fn read_option<'v>(env: Env<'_, '_, 'v>, call: Node<'v>, options: Option<Node<'v
         index += 1;
     }
     value
-}
-
-fn is_argument_list<'v>(env: Env<'_, '_, 'v>, node: Option<Node<'v>>) -> bool {
-    let value = resolved_through(env, node);
-    value.is_some_and(|value| value.is("ArrayExpression")) || is_nothing(env, value)
 }
 
 /// `optionsArgument`: the options of a call, unless that argument is a callback.

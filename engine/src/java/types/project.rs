@@ -655,7 +655,10 @@ fn loaded_by_name(resolver: &Resolver, index: &TypeIndex, call: Node) -> Option<
     if resolver.file.text_of(call.child_by_field_name("name")?) != "forName" || arguments.named_child_count() != 1 {
         return None;
     }
-    let on_class = matches!(resolver.receiver(call.child_by_field_name("object")?)?, super::expr::Receiver::Static(owner) if owner == "java.lang.Class");
+    let on_class = matches!(
+        resolver.receiver(call.child_by_field_name("object")?)?,
+        super::expr::Receiver::Static(owner) if owner == "java.lang.Class"
+    );
     let binary = resolver
         .constant_string(arguments.named_child(0)?)
         .filter(|_| on_class)?;

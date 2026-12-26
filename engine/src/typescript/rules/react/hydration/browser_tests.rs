@@ -4,7 +4,7 @@ use super::browser_hooks::Hooks;
 use super::hook_returns::BROWSER_GLOBALS;
 use crate::typescript::rules::react::{name_of, own_nodes, string_of};
 use crate::typescript::rules::security_values::defs;
-use crate::typescript::rules::support::scope::{ScopeKind, Scopes};
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use oxc_ast::ast::Program;
 
@@ -112,7 +112,7 @@ impl<'s> Browser<'_, '_, 's> {
             .scopes
             .find_by_name(&name, callee)
             .and_then(|symbol| self.scopes.scope_of(symbol));
-        let top_level = scope.is_some_and(|(kind, _)| matches!(kind, ScopeKind::Module | ScopeKind::Global));
+        let top_level = scope.is_some_and(|(kind, _)| kind.is_top_level());
         let hook_name = name
             .strip_prefix("use")
             .and_then(|rest| rest.chars().next())

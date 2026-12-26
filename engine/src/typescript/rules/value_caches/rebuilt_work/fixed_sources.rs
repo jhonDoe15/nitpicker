@@ -1,7 +1,7 @@
 //! `fixed-sources.mts`: whether a scanned collection is set up once and never changed afterwards.
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::nodes::{is_assignment_left, name_of};
-use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
+use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
 const MUTATORS: &[&str] = &[
@@ -141,11 +141,7 @@ fn fixed_module_value(scopes: &Scopes, node: Node) -> bool {
         && declaration.is_some_and(|declaration| {
             declaration.is("VariableDeclaration") && declaration.text("kind").as_deref() == Some("const")
         });
-    if !declared
-        || !scopes
-            .scope_of(symbol)
-            .is_some_and(|(kind, _)| matches!(kind, ScopeKind::Module | ScopeKind::Global))
-    {
+    if !declared || !scopes.scope_of(symbol).is_some_and(|(kind, _)| kind.is_top_level()) {
         return false;
     }
     let exported = declaration

@@ -70,6 +70,10 @@ pub struct Check {
 }
 
 impl Value {
+    pub fn is_known(&self) -> bool {
+        matches!(self, Value::Null | Value::Literal { .. } | Value::Constant { .. })
+    }
+
     /// The value, or the source text on one line when nothing is known about it.
     pub fn or_written(self, source: &str) -> Value {
         match self {
@@ -260,7 +264,9 @@ pub fn each(steps: &[Step], visit: &mut dyn FnMut(&Step)) {
             Step::Loop(body) => each(body, visit),
             Step::Try { body, handlers, last } => {
                 each(body, visit);
-                handlers.iter().for_each(|handler| each(handler, visit));
+                for handler in handlers {
+                    each(handler, visit);
+                }
                 each(last, visit);
             }
             _ => {}

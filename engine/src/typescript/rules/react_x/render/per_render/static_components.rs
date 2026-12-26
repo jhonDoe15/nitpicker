@@ -10,8 +10,8 @@ use oxc_semantic::SymbolId;
 
 pub const RULE: &str = "react-x/static-components";
 
-const MESSAGE: &str = "Cannot create components during render. Components created during render will reset their state each time they are \
-                       created. Declare components outside of render.";
+const MESSAGE: &str = "Cannot create components during render. Components created during render will reset their state \
+                       each time they are created. Declare components outside of render.";
 const DYNAMIC: [&str; 5] = [
     "ArrowFunctionExpression",
     "CallExpression",

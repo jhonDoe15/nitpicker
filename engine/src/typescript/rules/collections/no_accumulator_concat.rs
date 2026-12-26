@@ -24,7 +24,8 @@ const CONCAT: &str = "Concatenating onto the accumulator copies it on every step
 
 fn copy_message(copy: &str) -> String {
     format!(
-        "Copying the accumulator with `{copy}` on every step of `reduce` makes the work grow with the square of the list. Build the \
+        "Copying the accumulator with `{copy}` on every step of `reduce` makes the work grow with the square of the \
+         list. Build the \
          result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or change a fresh accumulator created \
          for this `reduce` in place and return it. An exception fits only when the list is always tiny."
     )
@@ -32,7 +33,8 @@ fn copy_message(copy: &str) -> String {
 
 fn loop_concat(name: &str) -> String {
     format!(
-        "This loop copies `{name}` with `concat` on every pass, so the work grows with the square of the list. Build the result in one \
+        "This loop copies `{name}` with `concat` on every pass, so the work grows with the square of the list. Build \
+         the result in one \
          pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only \
          when the list is always tiny."
     )
@@ -47,8 +49,8 @@ fn bytes_message(name: &str) -> String {
 
 fn collection_message(name: &str, copy: &str) -> String {
     format!(
-        "This loop copies `{name}` with `{copy}` on every pass, so the work grows with the square of the list. Create it once before \
-         the loop and change it in place. An exception fits only when the list is always tiny."
+        "This loop copies `{name}` with `{copy}` on every pass, so the work grows with the square of the list. Create \
+         it once before the loop and change it in place. An exception fits only when the list is always tiny."
     )
 }
 

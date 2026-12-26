@@ -173,7 +173,12 @@ fn single_instances(context: &Context, field: &Field) -> bool {
     let simple = class
         .child_by_field_name("name")
         .map_or_default(|name| context.text(name));
-    let is_class = |kind: Option<Node>| matches!(kind.and_then(|kind| context.resolver.type_node(kind)), Some(Type::Class(found, _)) if found == field.name);
+    let is_class = |kind: Option<Node>| {
+        matches!(
+            kind.and_then(|kind| context.resolver.type_node(kind)),
+            Some(Type::Class(found, _)) if found == field.name
+        )
+    };
     // Any spelling of the simple name counts against the class, so a name the resolver misses keeps the finding.
     let may_be_class = |kind: Option<Node>| {
         is_class(kind) || kind.is_some_and(|kind| context.text(kind).rsplit('.').next() == Some(simple))

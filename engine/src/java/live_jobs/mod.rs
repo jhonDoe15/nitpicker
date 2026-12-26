@@ -25,7 +25,7 @@ use scene::{Application, Scene, is_within, package_of};
 use settings::Settings;
 use settings::files::{Files, module, source_set};
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use stores::Reach;
 use tree_sitter::Node;
@@ -236,8 +236,8 @@ impl LiveScheduledJobInTest {
     }
 
     /// The settings files of the job's module and the test's, read once for each pair.
-    fn files_of(&self, scene: &Scene, job_module: &PathBuf, test: &str) -> Option<Arc<Files>> {
-        let mut modules = vec![module(test)?, job_module.clone()];
+    fn files_of(&self, scene: &Scene, job_module: &Path, test: &str) -> Option<Arc<Files>> {
+        let mut modules = vec![module(test)?, job_module.to_path_buf()];
         modules.dedup();
         let set = source_set(test)?;
         let key: Vec<PathBuf> = modules.iter().cloned().chain([PathBuf::from(set)]).collect();

@@ -183,7 +183,10 @@ fn visit_binary(context: &Context, binary: Node, child: Node) {
         .child_by_field_name("operator")
         .map_or(binary.start_byte(), |operator| operator.start_byte());
     if operator == "+" || operator == "-" {
-        let string = matches!(context.resolver.type_of(other), Some(crate::java::types::model::Type::Class(name, _)) if name == "java.lang.String");
+        let string = matches!(
+            context.resolver.type_of(other),
+            Some(crate::java::types::model::Type::Class(name, _)) if name == "java.lang.String"
+        );
         if !(operator == "+" && string) {
             context.report_fixed("CompareToZero", binary, at, SUMMARY, &[]);
         }

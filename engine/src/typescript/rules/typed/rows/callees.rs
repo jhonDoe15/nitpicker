@@ -1,22 +1,20 @@
 //! What the existence suggestions ask about a query: the ORM family of the called method's declaration, the class
 //! that declares it, whether the receiver has a method, and the plain field a Prisma row is selected by.
 use crate::engine::encoding::read_typescript;
+use crate::typescript::rules::naming::forms::IDENTIFIER;
 use crate::typescript::rules::query_rows::calls::orm_family_of;
 use crate::typescript::rules::typed::types::{Types, is_declaration_file};
 use crate::typescript::types::nodes::parse_handle;
 use crate::typescript::types::server::{Symbol, Type};
 use crate::typescript::types::tables::{kind, type_flags};
-use regex::Regex;
 use serde_json::json;
 use std::borrow::Cow;
 use std::path::Path;
-use std::sync::LazyLock;
 
 pub const PRISMA: &str = "prisma";
 const PRIMARY: &str = "id";
 const SCALARS: u32 =
     type_flags::STRING_LIKE | type_flags::NUMBER_LIKE | type_flags::BOOLEAN_LIKE | type_flags::BIG_INT_LIKE;
-static IDENTIFIER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z_$][A-Za-z0-9_$]*$").expect("pattern"));
 
 impl Types {
     /// `calleeFamily`: the ORM family of the package that declares the signature the call resolves to.

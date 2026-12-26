@@ -15,9 +15,8 @@ pub fn period_from(context: &Context, node: Node) {
         return;
     };
     let message = "Period.from(Period) returns itself; from(Duration) throws a runtime exception.";
-    let class = match context.resolver.type_of(first) {
-        Some(Type::Class(name, _)) => name,
-        _ => return,
+    let Some(Type::Class(class, _)) = context.resolver.type_of(first) else {
+        return;
     };
     let fixes = match class.as_str() {
         "java.time.Duration" => Vec::new(),

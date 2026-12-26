@@ -11,8 +11,8 @@ const LIB: &[(&str, &str)] = &[
     ),
     (
         "lib/Base.java",
-        "package lib; public class Base { public static final int LIMIT = 3; public String field; public void start() {} \
-         public void unused() {} void quiet() {} }",
+        "package lib; public class Base { public static final int LIMIT = 3; public String field; public void start() \
+         {} public void unused() {} void quiet() {} }",
     ),
     (
         "lib/Reflected.java",
@@ -45,7 +45,7 @@ fn build(root: &Path, name: &str, requests: &[Value]) -> Built {
         root,
         name,
         requests,
-        json!([{ "id": "lib" }, { "id": "app", "needs": ["lib"] }]),
+        &json!([{ "id": "lib" }, { "id": "app", "needs": ["lib"] }]),
     )
 }
 

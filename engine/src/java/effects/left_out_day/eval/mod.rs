@@ -6,7 +6,10 @@ mod times;
 
 use super::exprs::{Expr, Exprs, Id, NOTHING, Place, UNKNOWN};
 use crate::java::bytecode::code::Operand;
-use crate::java::bytecode::code::opcodes::*;
+use crate::java::bytecode::code::opcodes::{
+    ACONST_NULL, ARETURN, CHECKCAST, DREM, DUP, GETFIELD, GETSTATIC, I2L, IADD, ICONST_0, ICONST_5, ICONST_M1, L2I,
+    LCONST_0, LCONST_1, LRETURN, NEW, NEWARRAY,
+};
 use crate::java::bytecode::pool::Const;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::is_load;
@@ -75,10 +78,6 @@ impl<'a> Eval<'a> {
             .collect()
     }
 
-    fn top(&self, flow: &Rc<MethodFlow>, index: usize) -> Id {
-        flow.top(index).map_or(UNKNOWN, |sources| self.value(flow, sources))
-    }
-
     pub fn node(&self, flow: &Rc<MethodFlow>, index: usize) -> Id {
         let key = (flow.id, index);
         if let Some(known) = self.nodes.borrow().get(&key) {
@@ -103,10 +102,10 @@ impl<'a> Eval<'a> {
         };
         let expr = match &insn.operand {
             Operand::Var(slot) if is_load(flow, index) => return self.local(flow, index, u32::from(*slot)),
-            Operand::Var(_) => return self.top(flow, index),
+            Operand::Var(_) => return self.written(flow, index),
             Operand::Ldc(value) => constant(value),
             Operand::Int(number) if insn.opcode != NEWARRAY => Expr::Int(i64::from(*number)),
-            Operand::Type(_) if insn.opcode == CHECKCAST => return self.top(flow, index),
+            Operand::Type(_) if insn.opcode == CHECKCAST => return self.written(flow, index),
             Operand::Type(class) if insn.opcode == NEW => return self.object(flow, index, class),
             Operand::Field(member) if insn.opcode == GETSTATIC => {
                 Expr::Constant(Arc::from(format!("{}.{}", member.owner, member.name)))
@@ -114,7 +113,7 @@ impl<'a> Eval<'a> {
             Operand::Field(member) if insn.opcode == GETFIELD => {
                 let class = self.declaring(&member.owner, &member.name);
                 let field = Expr::Field {
-                    of: self.top(flow, index),
+                    of: self.written(flow, index),
                     class,
                     name: member.name.clone(),
                 };
@@ -127,7 +126,7 @@ impl<'a> Eval<'a> {
                 ACONST_NULL => return NOTHING,
                 ICONST_M1..=ICONST_5 => Expr::Int(i64::from(insn.opcode) - i64::from(ICONST_0)),
                 LCONST_0 | LCONST_1 => Expr::Int(i64::from(insn.opcode - LCONST_0)),
-                DUP | I2L | L2I => return self.top(flow, index),
+                DUP | I2L | L2I => return self.written(flow, index),
                 IADD..=DREM => call(&self.operands(flow, index)),
                 _ => Expr::Unknown,
             },
@@ -178,7 +177,7 @@ impl<'a> Eval<'a> {
         self.returned.borrow_mut().insert(flow.id, UNKNOWN);
         let ends = (0..flow.len()).filter(|index| flow.reached(*index));
         let ends = ends.filter(|index| flow.is(*index, ARETURN) || flow.is(*index, LRETURN));
-        let found = self.exprs.any(ends.map(|index| self.top(flow, index)));
+        let found = self.exprs.any(ends.map(|index| self.written(flow, index)));
         self.returned.borrow_mut().insert(flow.id, found);
         found
     }

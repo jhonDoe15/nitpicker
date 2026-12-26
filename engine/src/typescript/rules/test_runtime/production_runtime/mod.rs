@@ -105,8 +105,8 @@ pub fn first_token(text: &str) -> usize {
             at += next.len_utf8();
         } else if rest.starts_with("//") {
             at += rest.find(['\n', '\r', '\u{2028}', '\u{2029}']).unwrap_or(rest.len());
-        } else if rest.starts_with("/*") {
-            at += rest[2..].find("*/").map_or(rest.len(), |close| close + 4);
+        } else if let Some(body) = rest.strip_prefix("/*") {
+            at += body.find("*/").map_or(rest.len(), |close| close + 4);
         } else {
             return at;
         }

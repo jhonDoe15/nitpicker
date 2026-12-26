@@ -6,14 +6,12 @@ mod loops;
 pub mod stages;
 pub mod state;
 
-use super::File;
 use super::answers::{Answer, is_any_answer, response};
 use super::branches::{Branch, Kind};
 use super::conditions::{Conditions, bare, plain_text};
-use super::flags;
-use super::work;
+use super::{File, flags, work};
 use crate::typescript::rules::support::view::Node;
-pub use climb::is_loop;
+
 pub use flow::{Exit, Flow, Jump, Met};
 use state::{Stage, State, settled};
 use std::borrow::Cow;
@@ -124,7 +122,9 @@ impl<'r, 'a, 's> Run<'r, 'a, 's> {
             return;
         }
         if let Some(fact) = self.conditions().assigned(target, value) {
-            states.iter_mut().for_each(|state| state.learn(fact.clone()));
+            for state in states.iter_mut() {
+                state.learn(fact.clone());
+            }
         }
     }
 
@@ -135,7 +135,9 @@ impl<'r, 'a, 's> Run<'r, 'a, 's> {
                 states = self.evaluate(statement, init, states);
             }
             let written = self.file.written(declarator);
-            states.iter_mut().for_each(|state| state.forget(&written));
+            for state in &mut states {
+                state.forget(&written);
+            }
             if let Some(target) = declarator.node("id") {
                 self.assign(target, init, &mut states);
             }
@@ -277,7 +279,7 @@ impl<'r, 'a, 's> Run<'r, 'a, 's> {
                 let body = statement
                     .node("body")
                     .map_or_else(Flow::default, |body| self.statement(body, states));
-                self.after_label(statement, body)
+                Self::after_label(statement, body)
             }
             "WhileStatement" | "DoWhileStatement" | "ForStatement" | "ForInStatement" | "ForOfStatement" => {
                 self.loop_statement(statement, states)

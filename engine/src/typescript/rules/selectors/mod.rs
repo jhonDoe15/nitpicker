@@ -1,6 +1,7 @@
 //! `no-unescaped-css-selector`: a runtime value put in a CSS selector by a DOM query, Cypress or Puppeteer call
 //! without `CSS.escape`.
 use crate::typescript::rules::Context;
+use crate::typescript::rules::naming::forms::CONSTANT_NAME;
 use crate::typescript::rules::security_values::{member_name, resolve_constant, unwrapped};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
@@ -27,7 +28,6 @@ static NAME_POSITION: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(&format!(r#"(?:[#.]|\[[^\]]*={SPACE}*["']?)$"#)).expect("pattern"));
 static SAFE_TEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_-]*$").expect("pattern"));
 static CLASS_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)class|cls").expect("pattern"));
-static CONSTANT_ROOT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Z][A-Z0-9_]*$").expect("pattern"));
 static COUNT_NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)(?:index|idx|count|month|year|num)$").expect("pattern"));
 static ESCAPE_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)escape").expect("pattern"));
@@ -181,7 +181,7 @@ fn root_name(node: Node) -> String {
 
 fn is_constant_or_count(node: Node) -> bool {
     let plain = unwrapped(node);
-    (plain.is("MemberExpression") && CONSTANT_ROOT.is_match(&root_name(plain)))
+    (plain.is("MemberExpression") && CONSTANT_NAME.is_match(&root_name(plain)))
         || COUNT_NAME.is_match(&last_name(plain))
 }
 

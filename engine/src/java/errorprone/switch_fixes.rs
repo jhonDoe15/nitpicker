@@ -125,7 +125,10 @@ pub(super) fn is_variable_use(identifier: Node) -> bool {
 }
 
 fn enum_type(context: &Context, kind: &Type) -> bool {
-    matches!(kind, Type::Class(class, _) if context.resolver.index.get(class).is_some_and(|info| info.enum_constants.is_some()))
+    matches!(
+        kind,
+        Type::Class(class, _) if context.resolver.index.get(class).is_some_and(|info| info.enum_constants.is_some())
+    )
 }
 
 /// `SwitchUtils.noReadsOfVariable`: no use of the name inside the switch except as the whole target of a plain `=`.
@@ -213,8 +216,7 @@ pub(super) fn combinable<'t>(
 fn comments(context: &Context, declaration: Node, declarator: Node) -> Vec<String> {
     let last = children(declaration)
         .into_iter()
-        .filter(|part| part.kind() == "variable_declarator")
-        .next_back();
+        .rfind(|part| part.kind() == "variable_declarator");
     let end = if last.is_some_and(|last| last.id() == declarator.id()) {
         declaration.end_byte()
     } else {

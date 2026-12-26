@@ -13,7 +13,7 @@ fn specifiers(answer: &Value, field: &str) -> Vec<String> {
         .collect()
 }
 
-fn scripts(scripts: Value, production: bool) -> Value {
+fn scripts(scripts: &Value, production: bool) -> Value {
     workspace_scripts(
         Path::new("/work/app"),
         &json!({ "name": "app", "scripts": scripts }),
@@ -24,7 +24,7 @@ fn scripts(scripts: Value, production: bool) -> Value {
 #[test]
 fn reads_binaries_configs_and_expanded_scripts() {
     let answer = scripts(
-        json!({
+        &json!({
             "build": "tsc -p tsconfig.build.json && vite build",
             "test": "NODE_OPTIONS='-r dotenv/config' vitest run --coverage",
             "e2e": "pnpm build --watch",
@@ -59,7 +59,7 @@ fn reads_binaries_configs_and_expanded_scripts() {
 #[test]
 fn production_keeps_start_inputs_and_inputs_marked_production() {
     let answer = scripts(
-        json!({ "start": "node server.js", "dev": "node server.js && tailwindcss -i in.css" }),
+        &json!({ "start": "node server.js", "dev": "node server.js && tailwindcss -i in.css" }),
         true,
     );
     assert_eq!(
@@ -77,7 +77,7 @@ fn production_keeps_start_inputs_and_inputs_marked_production() {
 #[test]
 fn leaves_scripts_outside_the_supported_syntax_to_knip() {
     let answer = scripts(
-        json!({
+        &json!({
             "a": "echo ${HOME:-$(x)}",
             "b": "vite |& tsc",
             "c": "select x in a; do y; done",
@@ -190,7 +190,7 @@ fn knip_sources_are_the_ones_this_port_follows() {
 #[test]
 fn review_edge_cases_are_left_to_knip_or_read_like_knip() {
     let answer = scripts(
-        json!({
+        &json!({
             "a": "node --_=abc",
             "b": "foo ----=x -- tsc",
             "c": "'$(npm bin)/tsc' -p x",
@@ -200,10 +200,10 @@ fn review_edge_cases_are_left_to_knip_or_read_like_knip() {
         false,
     );
     assert_eq!(answer["pending"], json!(["a", "b", "d", "__proto__"]));
-    let npm_bin = scripts(json!({ "c": "'$(npm bin)/tsc' -p x" }), false);
+    let npm_bin = scripts(&json!({ "c": "'$(npm bin)/tsc' -p x" }), false);
     assert_eq!(specifiers(&npm_bin, "inputs"), ["binary:\"tsc\""]);
     assert_eq!(specifiers(&npm_bin, "configs"), ["config:\"x/tsconfig.json\""]);
-    let entries = scripts(json!({ "build": "tsdown --entry.2=a --entry.1=b --entry.x=c" }), false);
+    let entries = scripts(&json!({ "build": "tsdown --entry.2=a --entry.1=b --entry.x=c" }), false);
     let entries = specifiers(&entries, "inputs");
     assert_eq!(
         entries,
@@ -214,7 +214,7 @@ fn review_edge_cases_are_left_to_knip_or_read_like_knip() {
 #[test]
 fn reads_line_breaks_comments_expansions_and_command_substitutions_like_knip() {
     let lines = scripts(
-        json!({ "a": "tsc -p a.json \\\n  && vite build # done\n\n# next\neslint $DIR ${{ inputs.x }}" }),
+        &json!({ "a": "tsc -p a.json \\\n  && vite build # done\n\n# next\neslint $DIR ${{ inputs.x }}" }),
         false,
     );
     assert_eq!(lines["pending"], json!([]));
@@ -224,7 +224,7 @@ fn reads_line_breaks_comments_expansions_and_command_substitutions_like_knip() {
     );
     assert_eq!(specifiers(&lines, "configs"), ["config:\"a.json\""]);
     let substituted = scripts(
-        json!({ "a": "V=$(tsx gen.ts) node \"$(pwd)/x.js\" $(echo \"a b\")" }),
+        &json!({ "a": "V=$(tsx gen.ts) node \"$(pwd)/x.js\" $(echo \"a b\")" }),
         false,
     );
     assert_eq!(
@@ -249,14 +249,14 @@ fn reads_line_breaks_comments_expansions_and_command_substitutions_like_knip() {
         "node ${{ a ' }} b",
     ] {
         assert_eq!(
-            scripts(json!({ "a": refused }), false)["pending"],
+            scripts(&json!({ "a": refused }), false)["pending"],
             json!(["a"]),
             "{refused}"
         );
     }
     let nested = |depth: usize| format!("{}b{}", "if a; then ".repeat(depth), "; fi".repeat(depth));
-    assert_eq!(scripts(json!({ "a": nested(64) }), false)["pending"], json!([]));
-    assert_eq!(scripts(json!({ "a": nested(65) }), false)["pending"], json!(["a"]));
+    assert_eq!(scripts(&json!({ "a": nested(64) }), false)["pending"], json!([]));
+    assert_eq!(scripts(&json!({ "a": nested(65) }), false)["pending"], json!(["a"]));
 }
 
 #[test]
@@ -267,7 +267,7 @@ fn reads_if_for_while_and_until_blocks_in_the_order_knip_walks_them() {
         "for f in $(rimraf x) *.js; do node \"$f\" b.js; done\n",
         "cat list | while read -r f; do prettier \"$f\"; done\nuntil ! mocha; do sleep 1; done",
     );
-    let answer = scripts(json!({ "a": script }), false);
+    let answer = scripts(&json!({ "a": script }), false);
     assert_eq!(answer["pending"], json!([]));
     assert_eq!(
         specifiers(&answer, "inputs"),
@@ -301,14 +301,14 @@ fn reads_if_for_while_and_until_blocks_in_the_order_knip_walks_them() {
         "[[ a ]]x",
     ] {
         assert_eq!(
-            scripts(json!({ "a": refused }), false)["pending"],
+            scripts(&json!({ "a": refused }), false)["pending"],
             json!(["a"]),
             "{refused}"
         );
     }
     let nested = |depth: usize| format!("{}b{}", "if a; then ".repeat(depth), "; fi".repeat(depth));
-    assert_eq!(scripts(json!({ "a": nested(64) }), false)["pending"], json!([]));
-    assert_eq!(scripts(json!({ "a": nested(65) }), false)["pending"], json!(["a"]));
+    assert_eq!(scripts(&json!({ "a": nested(64) }), false)["pending"], json!([]));
+    assert_eq!(scripts(&json!({ "a": nested(65) }), false)["pending"], json!(["a"]));
 }
 
 #[test]
@@ -318,7 +318,7 @@ fn reads_groups_escapes_and_parameter_operators_like_knip() {
         "node ${SCRIPT:-scripts/a.js} \"${{ inputs.x || 'b' }}\" $(node -p \"require('./v.js')\")\n",
         "find dist -exec sha256sum {} + ; eslint {a,b}.js",
     );
-    let answer = scripts(json!({ "a": script }), false);
+    let answer = scripts(&json!({ "a": script }), false);
     assert_eq!(answer["pending"], json!([]));
     assert_eq!(
         specifiers(&answer, "inputs"),
@@ -348,7 +348,7 @@ fn reads_groups_escapes_and_parameter_operators_like_knip() {
         "echo $'a",
     ] {
         assert_eq!(
-            scripts(json!({ "a": refused }), false)["pending"],
+            scripts(&json!({ "a": refused }), false)["pending"],
             json!(["a"]),
             "{refused}"
         );
@@ -364,7 +364,7 @@ fn reads_redirections_here_documents_and_quoted_line_breaks_like_knip() {
         "cat <<EOF 3<in | prettier --check\n$(tsx gen.ts)\nEOF\n",
         "mocha 'a\n b.js' \"c\td.js\"",
     );
-    let answer = scripts(json!({ "a": script }), false);
+    let answer = scripts(&json!({ "a": script }), false);
     assert_eq!(answer["pending"], json!([]));
     assert_eq!(
         specifiers(&answer, "inputs"),
@@ -397,7 +397,7 @@ fn reads_redirections_here_documents_and_quoted_line_breaks_like_knip() {
         "cat <<'E\nb",
     ] {
         assert_eq!(
-            scripts(json!({ "a": refused }), false)["pending"],
+            scripts(&json!({ "a": refused }), false)["pending"],
             json!(["a"]),
             "{refused}"
         );
@@ -407,7 +407,7 @@ fn reads_redirections_here_documents_and_quoted_line_breaks_like_knip() {
 #[test]
 fn reads_backquotes_like_knip() {
     let script = "VERSION=`node -p 1` tsx \"`dirname a`/b.ts\" && echo \"v`eslint \\`c8 x\\` \\\"d.js\\\"`\"";
-    let answer = scripts(json!({ "a": script }), false);
+    let answer = scripts(&json!({ "a": script }), false);
     assert_eq!(answer["pending"], json!([]));
     let binaries = ["tsx", "echo", "node", "dirname", "eslint", "c8", "x"].map(|name| format!("binary:\"{name}\""));
     let mut expected = binaries.to_vec();
@@ -415,7 +415,7 @@ fn reads_backquotes_like_knip() {
     assert_eq!(specifiers(&answer, "inputs"), expected);
     for refused in ["echo `a", "echo `a\\", "echo ${X:-`a`}", "echo $(a `b`)"] {
         assert_eq!(
-            scripts(json!({ "a": refused }), false)["pending"],
+            scripts(&json!({ "a": refused }), false)["pending"],
             json!(["a"]),
             "{refused}"
         );
@@ -428,7 +428,7 @@ fn reads_case_blocks_without_walking_them_like_knip() {
         "tsc; case \"$1\" in\n  -h|--help) mocha a.js ;;\n  (*.js) vitest; jest ;&\n",
         "  *) prettier ;;&\nesac > out && rimraf dist",
     );
-    let answer = scripts(json!({ "a": script }), false);
+    let answer = scripts(&json!({ "a": script }), false);
     assert_eq!(answer["pending"], json!([]));
     assert_eq!(specifiers(&answer, "inputs"), ["binary:\"tsc\"", "binary:\"rimraf\""]);
     for refused in [
@@ -445,7 +445,7 @@ fn reads_case_blocks_without_walking_them_like_knip() {
         "case x in a) if b; then c;; fi;; esac",
     ] {
         assert_eq!(
-            scripts(json!({ "a": refused }), false)["pending"],
+            scripts(&json!({ "a": refused }), false)["pending"],
             json!(["a"]),
             "{refused}"
         );
@@ -458,7 +458,7 @@ fn reads_multi_line_and_nested_command_substitutions_like_knip() {
         "X=$(dirname $(which node)) tsx a.ts; echo \"$(\n  # a comment )\n  eslint \"(x)\" && ",
         "(cd y && c8) )\" $(\nmocha\n)",
     );
-    let answer = scripts(json!({ "a": script }), false);
+    let answer = scripts(&json!({ "a": script }), false);
     assert_eq!(answer["pending"], json!([]));
     let names = ["tsx", "echo", "dirname", "which", "eslint", "cd", "c8", "mocha"];
     let mut expected: Vec<String> = names.iter().map(|name| format!("binary:\"{name}\"")).collect();
@@ -472,7 +472,7 @@ fn reads_multi_line_and_nested_command_substitutions_like_knip() {
         "echo $(a ((b)))",
     ] {
         assert_eq!(
-            scripts(json!({ "a": refused }), false)["pending"],
+            scripts(&json!({ "a": refused }), false)["pending"],
             json!(["a"]),
             "{refused}"
         );
@@ -482,7 +482,7 @@ fn reads_multi_line_and_nested_command_substitutions_like_knip() {
 #[test]
 fn reads_background_jobs_like_knip() {
     let answer = scripts(
-        json!({ "a": "vite & tsc && (mocha &); eslint . &\nc8 & (rimraf dist)" }),
+        &json!({ "a": "vite & tsc && (mocha &); eslint . &\nc8 & (rimraf dist)" }),
         false,
     );
     assert_eq!(answer["pending"], json!([]));
@@ -491,7 +491,7 @@ fn reads_background_jobs_like_knip() {
     assert_eq!(specifiers(&answer, "inputs"), expected);
     for refused in ["a |& b", "a & && b", "a &; b", "& a"] {
         assert_eq!(
-            scripts(json!({ "a": refused }), false)["pending"],
+            scripts(&json!({ "a": refused }), false)["pending"],
             json!(["a"]),
             "{refused}"
         );
@@ -501,7 +501,7 @@ fn reads_background_jobs_like_knip() {
 #[test]
 fn reads_ansi_c_and_locale_quotes_like_knip() {
     let answer = scripts(
-        json!({ "a": "node $'b\\x2ejs' && tsx $\"c.ts\" $\"$(eslint)\"" }),
+        &json!({ "a": "node $'b\\x2ejs' && tsx $\"c.ts\" $\"$(eslint)\"" }),
         false,
     );
     assert_eq!(answer["pending"], json!([]));
@@ -515,7 +515,7 @@ fn reads_ansi_c_and_locale_quotes_like_knip() {
     assert_eq!(specifiers(&answer, "inputs"), expected);
     for refused in ["echo $'\\uD800'", "echo $'a", "echo $'\\c\u{1F600}'"] {
         assert_eq!(
-            scripts(json!({ "a": refused }), false)["pending"],
+            scripts(&json!({ "a": refused }), false)["pending"],
             json!(["a"]),
             "{refused}"
         );
@@ -526,14 +526,14 @@ fn reads_ansi_c_and_locale_quotes_like_knip() {
 fn skips_calls_to_functions_defined_by_a_whole_statement_like_knip() {
     let script =
         "f() { tsc; }; f && function g { eslint; }; g; f; h() ( mocha ) > o\nh && echo $(function k { c8; }; k) && k";
-    let answer = scripts(json!({ "a": script }), false);
+    let answer = scripts(&json!({ "a": script }), false);
     assert_eq!(answer["pending"], json!([]));
     let names = ["tsc", "eslint", "g", "mocha", "echo", "k", "c8"];
     let expected: Vec<String> = names.iter().map(|name| format!("binary:\"{name}\"")).collect();
     assert_eq!(specifiers(&answer, "inputs"), expected);
     for refused in ["f!() { a; }", "A=1 f() { a; }", "f() ;", "f (x) { a; }", "echo a(b)"] {
         assert_eq!(
-            scripts(json!({ "a": refused }), false)["pending"],
+            scripts(&json!({ "a": refused }), false)["pending"],
             json!(["a"]),
             "{refused}"
         );

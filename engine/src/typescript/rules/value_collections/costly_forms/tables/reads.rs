@@ -3,6 +3,7 @@ use crate::typescript::rules::repeated_runs::{is_function, outer_of};
 use crate::typescript::rules::repeated_work::{code_nodes, is_const_declarator};
 use crate::typescript::rules::support::scope::{Def, DefKind};
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::value_collections::costly_forms::lookup::receivers::is_callee;
 
 fn member_of(name: Node) -> Option<Node> {
     let outer = outer_of(name);
@@ -11,20 +12,14 @@ fn member_of(name: Node) -> Option<Node> {
         .filter(|member| member.is("MemberExpression") && member.node("object") == Some(outer))
 }
 
-fn is_called(member: Node) -> bool {
-    let read = outer_of(member);
-    read.parent()
-        .is_some_and(|call| call.is("CallExpression") && call.node("callee") == Some(read))
-}
-
 /// `isMemberRead`: a member of the name is read, not called.
 pub fn is_member_read(name: Node) -> bool {
-    member_of(name).is_some_and(|member| !is_called(member))
+    member_of(name).is_some_and(|member| !is_callee(member))
 }
 
 /// `isMethodOwner`: a method of the name is called.
 pub fn is_method_owner(name: Node) -> bool {
-    member_of(name).is_some_and(is_called)
+    member_of(name).is_some_and(is_callee)
 }
 
 /// `isPolling`: a loop without items that waits for something.

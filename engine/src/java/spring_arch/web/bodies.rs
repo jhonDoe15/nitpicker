@@ -139,8 +139,8 @@ impl Bodies<'_> {
 
     fn controller(&mut self, controller: &str) {
         let mut declaring: Vec<(String, Rc<Scope>)> = Vec::new();
-        self.declare(controller, Rc::default(), &mut declaring, 0);
-        let simple = super::super::contracts::simple_name(self.classes, controller).to_string();
+        self.declare(controller, &Rc::default(), &mut declaring, 0);
+        let simple = super::types::simple_name(self.classes, controller).to_string();
         for (owner, scope) in declaring {
             let Some(class) = self.classes.class(&owner) else {
                 continue;
@@ -166,7 +166,7 @@ impl Bodies<'_> {
         }
     }
 
-    fn declare(&self, class: &str, scope: Rc<Scope>, sink: &mut Vec<(String, Rc<Scope>)>, depth: usize) {
+    fn declare(&self, class: &str, scope: &Rc<Scope>, sink: &mut Vec<(String, Rc<Scope>)>, depth: usize) {
         if !self.project(class) || sink.iter().any(|(found, _)| found == class) || depth > DEPTH {
             return;
         }
@@ -174,8 +174,8 @@ impl Bodies<'_> {
         let (superclass, mut interfaces) = self.classes.supertypes(class);
         interfaces.sort_by(|a, b| utf16_order(&name(a), &name(b)));
         for supertype in superclass.into_iter().chain(interfaces) {
-            let bound = self.types.supertype_scope(&supertype, &scope);
-            self.declare(&self.classes.erasure(&supertype), bound, sink, depth + 1);
+            let bound = self.types.supertype_scope(&supertype, scope);
+            self.declare(&self.classes.erasure(&supertype), &bound, sink, depth + 1);
         }
     }
 

@@ -288,8 +288,7 @@ fn range_scope<'v>(
     let last = markers
         .iter()
         .filter(|marker| marker.call.end() <= node.start())
-        .filter(|marker| marker.role == Role::Begins || closes(marker, node) || ends_after(markers, marker, node))
-        .next_back()?;
+        .rfind(|marker| marker.role == Role::Begins || closes(marker, node) || ends_after(markers, marker, node))?;
     if last.role != Role::Begins {
         return None;
     }

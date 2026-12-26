@@ -435,15 +435,30 @@ fn same_name(source: &str, compiled: &str) -> bool {
 /// type annotation counts as kept in `kept` too.
 fn dropped(written: &[String], kept: &[String], index: &TypeIndex, target: &str) -> Option<String> {
     let kept: Vec<String> = kept.iter().map(|name| name.replace('$', ".")).collect();
-    written.iter().find(|name| {
-        let Some(info) = index.get(name) else { return false };
-        // Retention is the type's own `@Retention`, from its class file or its source; none means the class file keeps it.
-        let known = info.flags & flag::ANNOTATION != 0 && info.flags & flag::SOURCE_RETENTION == 0;
-        let places = crate::java::types::model::target::bit(target) | crate::java::types::model::target::bit("TYPE_USE");
-        let allowed = info.targets.is_none_or(|bits| bits & places != 0);
-        let held = kept.iter().any(|found| found == *name || index.get(found).is_some_and(|holder| holder.methods.iter().any(|method| method.name == "value" && matches!(&method.returns, Type::Array(element) if element.name().replace('$', ".") == **name))));
-        known && allowed && !held
-    }).cloned()
+    written
+        .iter()
+        .find(|name| {
+            let Some(info) = index.get(name) else { return false };
+            // Retention is the type's own `@Retention`, from its class file or its source; none means the class file keeps it.
+            let known = info.flags & flag::ANNOTATION != 0 && info.flags & flag::SOURCE_RETENTION == 0;
+            let places =
+                crate::java::types::model::target::bit(target) | crate::java::types::model::target::bit("TYPE_USE");
+            let allowed = info.targets.is_none_or(|bits| bits & places != 0);
+            let held = kept.iter().any(|found| {
+                found == *name
+                    || index.get(found).is_some_and(|holder| {
+                        holder.methods.iter().any(|method| {
+                            method.name == "value"
+                                && matches!(
+                                    &method.returns,
+                                    Type::Array(element) if element.name().replace('$', ".") == **name
+                                )
+                        })
+                    })
+            });
+            known && allowed && !held
+        })
+        .cloned()
 }
 
 /// The first annotation javac kept that the source does not write. Each written annotation accounts for one kept one,
@@ -454,7 +469,12 @@ fn unkept(written: &[String], kept: &[String], index: &TypeIndex) -> Option<Stri
     let container = |name: &str| {
         index.get(name).is_some_and(|info| {
             info.methods.iter().any(|method| {
-                method.name == "value" && matches!(&method.returns, Type::Array(element) if written.iter().filter(|written| names_match(written, &element.name())).count() >= 2)
+                method.name == "value"
+                    && matches!(
+                        &method.returns,
+                        Type::Array(element)
+                            if written.iter().filter(|written| names_match(written, &element.name())).count() >= 2
+                    )
             })
         })
     };

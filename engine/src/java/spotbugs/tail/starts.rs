@@ -138,8 +138,7 @@ fn returns_next(context: &Context, statement: Node, body: Node) -> bool {
                     let last = block.and_then(|block| {
                         named_children(block)
                             .into_iter()
-                            .filter(|part| part.kind() == "switch_block_statement_group")
-                            .next_back()
+                            .rfind(|part| part.kind() == "switch_block_statement_group")
                     }) == Some(up);
                     let defaulted = block.is_some_and(|block| {
                         named_children(block)

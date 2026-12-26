@@ -183,9 +183,9 @@ impl<'a, 's> References<'a, 's> {
         match self.scopes.defs(symbol).first() {
             Some(definition) => variable_scope_of(definition.name),
             None => self.scopes.scope_of(symbol).and_then(|(_, block)| {
-                std::iter::once(block).chain(block.ancestors()).find_map(|node| {
+                std::iter::once(block).chain(block.ancestors()).find(|node| {
                     let owner = node.node("body").and_then(variable_scope_of);
-                    (owner == Some(node) || node.is("Program")).then_some(node)
+                    owner == Some(*node) || node.is("Program")
                 })
             }),
         }

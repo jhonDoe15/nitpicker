@@ -75,7 +75,7 @@ impl<'s> Builder<'s> {
             }),
             ("macro_invocation", "select") => self.select(&found()),
             ("macro_invocation", "join" | "try_join") => self.joined(&found()),
-            ("macro_invocation", _) => family(name).and_then(|format| self.listed(&found(), format)),
+            ("macro_invocation", _) => family(name).as_ref().and_then(|format| self.listed(&found(), format)),
             _ => None,
         };
         let Some(plan) = plan else { return false };
@@ -112,7 +112,7 @@ impl<'s> Builder<'s> {
                 for part in parts {
                     self.emit(part, id);
                 }
-                self.nodes[id as usize].marks = marks.clone();
+                self.nodes[id as usize].marks.clone_from(marks);
                 self.close(id);
             }
         }
@@ -134,7 +134,7 @@ impl<'s> Builder<'s> {
     }
 
     /// The arguments of a format or `log`/`tracing` macro, with the place of its format string.
-    fn listed(&self, tokens: &[Tok], format: Format) -> Option<Plan> {
+    fn listed(&self, tokens: &[Tok], format: &Format) -> Option<Plan> {
         let mut parts = Vec::new();
         let mut named = Vec::new();
         for run in split(tokens, ",")? {
@@ -149,7 +149,7 @@ impl<'s> Builder<'s> {
             _ => false,
         };
         let at = match format {
-            Format::At(place) => plain.get(place).filter(string),
+            Format::At(place) => plain.get(*place).filter(string),
             Format::First => plain.iter().find(string),
             Format::Off => None,
         };

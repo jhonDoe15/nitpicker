@@ -1,5 +1,6 @@
 //! MutableEnum rebuilt from what SpotBugs 4.9.8 reports on test code, for a public enum (or one inside an interface):
 //! - ME_MUTABLE_ENUM_FIELD: each public instance field that is not final, written or not; priority 2, no line.
+//!
 //! A protected enum nested in a class counts as public (javac marks its class file public).
 //! - ME_ENUM_FIELD_SETTER: a public method (static ones too) that stores the value of one of its parameters (through casts
 //!   and locals copied from it, while nothing writes them again) into an instance field of the enum, of `this` or

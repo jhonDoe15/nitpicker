@@ -350,8 +350,8 @@ impl<'a> Gate<'a> {
                         );
                     }
                 }
-                // A class written in a method sees that method's variables, unless the class itself has a field of the name.
-                // Enums, interfaces and records written in a method are static: they see none of its variables.
+                // A class written in a method sees that method's variables, unless the class itself has a field of the
+                // name. Enums, interfaces and records written in a method are static: they see none of its variables.
                 "enum_body" | "interface_body" | "annotation_type_body" => return None,
                 "class_body" => match self.resolver.binding(usage, name) {
                     Some(Binding::Local(_))
@@ -378,7 +378,8 @@ impl<'a> Gate<'a> {
         None
     }
 
-    /// A pattern binding of that name anywhere in a member, whose flow scope is not worked out: it may report when any may.
+    /// A pattern binding of that name anywhere in a member, whose flow scope is not worked out: it may report when any
+    /// may.
     fn pattern_binding(&self, member: Node<'a>, name: &str) -> Option<bool> {
         let mut found = Vec::new();
         walk(member, |node| {
@@ -540,7 +541,7 @@ impl<'a> Gate<'a> {
     }
 
     /// The members a type declaration writes directly.
-    fn members(&self, class: Node<'a>) -> Vec<Node<'a>> {
+    fn members(class: Node<'a>) -> Vec<Node<'a>> {
         let body = class.child_by_field_name("body").map_or_default(children);
         body.into_iter()
             .flat_map(|part| {
@@ -553,7 +554,8 @@ impl<'a> Gate<'a> {
             .collect()
     }
 
-    /// A field of the index: from this file's source, from another source file (left to the cross-file ticket), or from a class file.
+    /// A field of the index: from this file's source, from another source file (left to the cross-file ticket), or from
+    /// a class file.
     fn field(&self, class: &ClassInfo, field: &Field) -> bool {
         if class.flags & flag::SOURCE != 0 {
             return self.source_field(class, &field.name);
@@ -601,7 +603,7 @@ impl<'a> Gate<'a> {
         if let Some(found) = self.record_field(declaration, name) {
             return found;
         }
-        for member in self.members(declaration) {
+        for member in Self::members(declaration) {
             match member.kind() {
                 "field_declaration" => {
                     let named = declarators(member)
@@ -732,8 +734,7 @@ impl<'a> Gate<'a> {
                 .elsewhere(&class.name, |other| other.source_method(class, method))
                 .unwrap_or_else(|| self.guess());
         };
-        let mut declared: Vec<Node> = self
-            .members(declaration)
+        let mut declared: Vec<Node> = Self::members(declaration)
             .into_iter()
             .filter(|member| {
                 member.kind() == "method_declaration"

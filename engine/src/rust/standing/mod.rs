@@ -66,7 +66,9 @@ pub fn settle(files: &mut [&mut Read]) {
         settle_tree(&mut unit.tree, &first);
         if let Some(converts) = &mut unit.converts {
             let named: [&mut Named; 2] = [&mut converts.from, &mut converts.to];
-            named.into_iter().for_each(|named| settled(&mut named.item, &first));
+            for named in named {
+                settled(&mut named.item, &first);
+            }
         }
     });
 }

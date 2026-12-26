@@ -109,7 +109,7 @@ fn emits_declarations(project: &Project) -> bool {
 }
 
 /// The program's files and those of the scoped tsconfig, which is opened after the checked project is done.
-fn files(server: &mut Server, complete: Vec<String>, scoped: Option<&str>) -> Result<Value, String> {
+fn files(server: &mut Server, complete: &[String], scoped: Option<&str>) -> Result<Value, String> {
     let Some(scoped) = scoped else {
         return Ok(Value::Null);
     };
@@ -195,7 +195,7 @@ fn checked(server: &mut Server, call: &Call) -> Result<Value, String> {
         declarations,
     } = checked;
     diagnostics.extend(declarations);
-    let files = files(server, complete, call.scoped.as_deref())?;
+    let files = files(server, &complete, call.scoped.as_deref())?;
     let root_files = project
         .root_files
         .ok_or_else(|| format!("{} came back without its root files", call.project))?;

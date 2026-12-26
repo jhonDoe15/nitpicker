@@ -256,8 +256,7 @@ fn lambda_results(lambda: Node) -> (bool, bool) {
     }
     let last = crate::engine::source::named_children(body)
         .into_iter()
-        .filter(|kid| !kid.kind().ends_with("comment"))
-        .next_back();
+        .rfind(|kid| !kid.kind().ends_with("comment"));
     let ends = last.is_some_and(|last| last.kind() == "throw_statement" || endless(last));
     (!valued, !bare && (valued || ends))
 }
@@ -445,7 +444,8 @@ impl<'a> Resolver<'a> {
             let named = |holder: Node| holder.field("name").is_some_and(|n| self.file.text_of(n) == name);
             match node.kind() {
                 "block" | "constructor_body" | "switch_block_statement_group" | "program" => {
-                    // A switch group also sees the locals of the groups before it; no other block sees those of a sibling.
+                    // A switch group also sees the locals of the groups before it; no other block sees those of a
+                    // sibling.
                     let first = if node.kind() == "switch_block_statement_group" {
                         node.prev_named_sibling()
                     } else {
@@ -719,7 +719,7 @@ impl<'a> Resolver<'a> {
                     Receiver::Static(owner) | Receiver::Value(Type::Class(owner, _)) => {
                         self.index.field(&owner, field)?.1.constant.clone()
                     }
-                    _ => None,
+                    Receiver::Value(_) => None,
                 }
             }
             "ternary_expression" => {
@@ -765,7 +765,7 @@ impl<'a> Resolver<'a> {
                     Receiver::Static(owner) | Receiver::Value(Type::Class(owner, _)) => {
                         Some(self.index.field(&owner, name)?.1)
                     }
-                    _ => None,
+                    Receiver::Value(_) => None,
                 }
             }
             _ => None,
@@ -1147,8 +1147,7 @@ impl<'a> Resolver<'a> {
                         && *primitive
                         && !matches!(method.returns, Type::Primitive(_))
                         && !matches!(method.generic_returns, Type::Variable(_));
-                    let declared = !method.generic_returns.mentions_variable()
-                        && matches!(method.returns, Type::Class(..) | Type::Array(_));
+                    let declared = !method.generic_returns.mentions_variable() && method.returns.is_class_or_array();
                     let taken = !declared || returned.iter().all(|result| self.takes(&method.returns, result));
                     let fitting = if method.returns == Type::Primitive("void") {
                         *plain
@@ -1651,7 +1650,8 @@ impl<'a> Resolver<'a> {
         let method = &resolved.method;
         let listed = method.throws.iter().map(|thrown| {
             let fitted = thrown.substitute(&map);
-            // A type variable that stayed at its bound was not decided by the arguments we can read: a lambda body decides it.
+            // A type variable that stayed at its bound was not decided by the arguments we can read: a lambda body
+            // decides it.
             let own = matches!(thrown, Type::Variable(name) if method.type_parameters.contains(name));
             let bound = method
                 .type_parameters
@@ -1809,7 +1809,8 @@ impl<'a> Resolver<'a> {
                 _ => None,
             })
             .collect();
-        // For a lambda, the function type with a result is the more specific one, then the one with the narrower result.
+        // For a lambda, the function type with a result is the more specific one, then the one with the narrower
+        // result.
         let narrower_function = |a: &Type, b: &Type| {
             let (Some((_, first)), Some((_, second))) = (
                 self.index.functional_method(&a.name()),
@@ -1819,8 +1820,8 @@ impl<'a> Resolver<'a> {
             };
             let void = Type::Primitive("void");
             first.parameters.len() == second.parameters.len()
-                && (second.returns == void && first.returns != void
-                    || (first.returns != void && self.assignable(&first.returns, &second.returns, true)))
+                && first.returns != void
+                && (second.returns == void || self.assignable(&first.returns, &second.returns, true))
         };
         let narrower = |method: &Method, other: &Method| {
             method.parameters.len() == other.parameters.len()
@@ -2901,16 +2902,16 @@ impl<'a> Resolver<'a> {
     /// The constructor an enum constant calls, with the constant's arguments.
     pub fn resolve_enum_constant(&self, constant: Node) -> Option<Call> {
         let own = enclosing_type(self.file, self.scope, constant)?;
-        self.constructor_of(constant, self.own_type(&own))
+        self.constructor_of(constant, &self.own_type(&own))
     }
 
     /// The constructor of the superclass that a constructor without `this(...)` or `super(...)` calls.
     pub fn resolve_implicit_super(&self, constructor: Node) -> Option<Call> {
         let own = enclosing_type(self.file, self.scope, constructor)?;
-        self.constructor_of(constructor, self.type_of_super(&own)?)
+        self.constructor_of(constructor, &self.type_of_super(&own)?)
     }
 
-    fn constructor_of(&self, node: Node, owner: Type) -> Option<Call> {
+    fn constructor_of(&self, node: Node, owner: &Type) -> Option<Call> {
         if self.spent() {
             return None;
         }
@@ -3238,7 +3239,7 @@ impl<'a> Resolver<'a> {
         if self.skipped.get() == before || (!self.exact && self.busy.borrow().is_empty()) {
             self.cache.borrow_mut().insert(expression.id(), kind.clone());
         } else if self.exact {
-            self.keep_guarded(expression.id(), mark, &kind);
+            self.keep_guarded(expression.id(), mark, kind.as_ref());
         }
         kind
     }
@@ -3302,7 +3303,7 @@ impl<'a> Resolver<'a> {
                         self.field_of(&self.member_owner(object, owner, field, false), field)
                     }
                     Receiver::Static(owner) => self.field_of(&Type::class(&owner), field),
-                    _ => None,
+                    Receiver::Value(_) => None,
                 }
             }
             "method_invocation" => self.call_type(expression),

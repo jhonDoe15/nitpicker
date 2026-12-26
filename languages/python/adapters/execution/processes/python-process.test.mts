@@ -1,6 +1,6 @@
 import type { SpawnOptions } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { probe, run } from './python-process.mts';
+import { begin, probe, run } from './python-process.mts';
 import type { ProcessContext, SpawnResult } from '../typed/process-types.mts';
 
 function contextOf(result: Partial<SpawnResult>): ProcessContext {
@@ -28,6 +28,19 @@ describe('running a tool', () => {
     expect(() => run(context, ['ruff', 'check'], { rule: 'ruff-failed' })).toThrow(
       'ruff check could not run in the test environment: permission denied',
     );
+  });
+
+  it.each([
+    ['takes the result of the side lane', { status: 0, stdout: 'lane', stderr: '' }, 'lane'],
+    ['runs the command itself when the lane has no result', undefined, 'own'],
+  ])('%s', (_, result, stdout) => {
+    const context = {
+      ...contextOf({ stdout: 'own' }),
+      lane: { begin: () => () => result, stop: () => undefined },
+    };
+
+    expect(begin(context, ['mypy'], { rule: 'types-failed' })().stdout).toBe(stdout);
+    expect(run(context, ['mypy'], { rule: 'types-failed' }).stdout).toBe('own');
   });
 
   it('probes without a cache to keep the answer in', () => {

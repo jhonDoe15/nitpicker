@@ -45,15 +45,15 @@ const TYPES: [&str; 5] = [
     "annotation_type_declaration",
 ];
 
-fn wrapper(kind: &Option<Type>) -> bool {
+fn wrapper(kind: Option<&Type>) -> bool {
     matches!(kind, Some(Type::Class(name, _)) if WRAPPERS.contains(&name.as_str()))
 }
 
-fn primitive(kind: &Option<Type>) -> bool {
+fn primitive(kind: Option<&Type>) -> bool {
     matches!(kind, Some(Type::Primitive(name)) if *name != "void")
 }
 
-fn numeric(kind: &Option<Type>) -> bool {
+fn numeric(kind: Option<&Type>) -> bool {
     matches!(kind, Some(Type::Primitive(name)) if !matches!(*name, "void" | "boolean"))
 }
 
@@ -139,7 +139,9 @@ fn kind_of(context: &Context, expression: Node) -> Option<Type> {
         let second = expression
             .child_by_field_name("alternative")
             .and_then(|branch| kind_of(context, branch));
-        if (primitive(&first) && (primitive(&second) || wrapper(&second))) || (primitive(&second) && wrapper(&first)) {
+        if (primitive(first.as_ref()) && (primitive(second.as_ref()) || wrapper(second.as_ref())))
+            || (primitive(second.as_ref()) && wrapper(first.as_ref()))
+        {
             return first.map(Type::unboxed_or_same);
         }
     }
@@ -207,7 +209,7 @@ impl<'t> Usages<'_, '_, 't> {
                 .inferred
                 .borrow_mut()
                 .entry(found.id())
-                .or_insert_with(|| wrapper(&self.context.resolver.type_of(usage))),
+                .or_insert_with(|| wrapper(self.context.resolver.type_of(usage).as_ref())),
             Some(written) => {
                 let simple = written.strip_prefix("java.lang.").unwrap_or(written);
                 found.child_by_field_name("dimensions").is_none()
@@ -252,16 +254,24 @@ impl<'t> Usages<'_, '_, 't> {
                 .is_some_and(|part| part.id() == inner.id())
         };
         let typed = |node: Option<Node>| node.and_then(|node| kind_of(self.context, node));
-        let expected = || Some(primitive(&resolver.expected(expression)));
+        let expected = || Some(primitive(resolver.expected(expression).as_ref()));
         match holder.kind() {
             "array_access" => Some(field("index")),
             "assert_statement" => Some(holder.named_child(0).is_some_and(|first| first.id() == inner.id())),
             "assignment_expression" => {
                 let left = typed(holder.child_by_field_name("left"));
-                match holder.child_by_field_name("operator").map(|operator| self.context.text(operator)) {
-                    Some("=") => Some(primitive(&left)),
+                match holder
+                    .child_by_field_name("operator")
+                    .map(|operator| self.context.text(operator))
+                {
+                    Some("=") => Some(primitive(left.as_ref())),
                     Some("<<=" | ">>=" | ">>>=") => Some(true),
-                    Some("+=") => Some(!left.is_some_and(|kind| matches!(&kind, Type::Class(name, _) if resolver.index.is_subtype("java.lang.String", name)))),
+                    Some("+=") => Some(!left.is_some_and(|kind| {
+                        matches!(
+                            &kind,
+                            Type::Class(name, _) if resolver.index.is_subtype("java.lang.String", name)
+                        )
+                    })),
                     _ => Some(true),
                 }
             }
@@ -272,9 +282,10 @@ impl<'t> Usages<'_, '_, 't> {
             | "update_expression"
             | "field_access" => Some(false),
             "cast_expression" => Some(primitive(
-                &holder
+                holder
                     .child_by_field_name("type")
-                    .and_then(|kind| resolver.type_node(kind)),
+                    .and_then(|kind| resolver.type_node(kind))
+                    .as_ref(),
             )),
             "variable_declarator" => {
                 let declaration = parent(holder)?;
@@ -284,7 +295,7 @@ impl<'t> Usages<'_, '_, 't> {
                 } else {
                     resolver.declared_type(declaration, Some(holder))
                 };
-                Some(primitive(&kind))
+                Some(primitive(kind.as_ref()))
             }
             "unary_expression" => Some(true),
             "binary_expression" => {
@@ -297,8 +308,9 @@ impl<'t> Usages<'_, '_, 't> {
                     "==" | "!=" => {
                         let open = |kind: &Option<Type>| kind.clone().map(Type::unboxed_or_same);
                         let boolean = |kind: &Option<Type>| matches!(kind, Some(Type::Primitive("boolean")));
-                        let numbers = (numeric(&left) && numeric(&right))
-                            || (numeric(&left) != numeric(&right) && (numeric(&open(&left)) || numeric(&open(&right))));
+                        let numbers = (numeric(left.as_ref()) && numeric(right.as_ref()))
+                            || (numeric(left.as_ref()) != numeric(right.as_ref())
+                                && (numeric(open(&left).as_ref()) || numeric(open(&right).as_ref())));
                         let booleans = (boolean(&left) && boolean(&right))
                             || (boolean(&left) != boolean(&right) && (boolean(&open(&left)) || boolean(&open(&right))));
                         Some(numbers || booleans)
@@ -306,7 +318,7 @@ impl<'t> Usages<'_, '_, 't> {
                     _ => Some(true),
                 }
             }
-            "ternary_expression" => Some(field("condition") || primitive(&typed(Some(holder)))),
+            "ternary_expression" => Some(field("condition") || primitive(typed(Some(holder)).as_ref())),
             "if_statement" | "while_statement" | "do_statement" | "switch_expression" => Some(true),
             "for_statement" => field("condition").then_some(true),
             "dimensions_expr" => Some(true),
@@ -315,7 +327,7 @@ impl<'t> Usages<'_, '_, 't> {
             "yield_statement" => {
                 let switch =
                     std::iter::successors(parent(holder), |at| parent(*at)).find(|at| at.kind() == "switch_expression");
-                Some(primitive(&typed(switch)))
+                Some(primitive(typed(switch).as_ref()))
             }
             _ => None,
         }
@@ -414,7 +426,7 @@ impl<'t> Usages<'_, '_, 't> {
                 }
                 let kind = kind_of(self.context, right);
                 let made = self.value_of(right) || right.kind() == "object_creation_expression";
-                let plain = primitive(&kind) || (kind.is_some() && made);
+                let plain = primitive(kind.as_ref()) || (kind.is_some() && made);
                 if let Some(symbol) = self.symbol(left) {
                     self.edits.entry(symbol).or_default().push(Pending::Assignment(right));
                     if plain {
@@ -427,7 +439,7 @@ impl<'t> Usages<'_, '_, 't> {
                 // object or a parameter too: `bin.height = height` is no use that needs `height` boxed. An array
                 // element has no variable symbol, so `slots[0] = height` still scans the value as a use.
                 let variable = matches!(left.kind(), "identifier" | "field_access");
-                if !plain && variable && wrapper(&kind_of(self.context, left)) {
+                if !plain && variable && wrapper(kind_of(self.context, left).as_ref()) {
                     return;
                 }
             }
@@ -588,7 +600,9 @@ pub fn unnecessary_boxed_variable(context: &Context, root: Node) {
         "local_variable_declaration" | "field_declaration" | "constant_declaration" => {
             let field = node.kind() != "local_variable_declaration";
             for declarator in declarators(node) {
-                if !wrapper(&declared(context, node, Some(declarator))) || usages.boxed.contains(&declarator.id()) {
+                if !wrapper(declared(context, node, Some(declarator)).as_ref())
+                    || usages.boxed.contains(&declarator.id())
+                {
                     continue;
                 }
                 let value = declarator.child_by_field_name("value");
@@ -596,9 +610,12 @@ pub fn unnecessary_boxed_variable(context: &Context, root: Node) {
                 let fits = if field {
                     let fixed = node.kind() == "constant_declaration"
                         || (has_modifier(node, "static") && has_modifier(node, "final"));
-                    fixed && effectively_private(node) && primitive(&kind) && !should_keep(context, node, VARIABLES)
+                    fixed
+                        && effectively_private(node)
+                        && primitive(kind.as_ref())
+                        && !should_keep(context, node, VARIABLES)
                 } else {
-                    value.is_none_or(|value| primitive(&kind) || (kind.is_some() && usages.value_of(value)))
+                    value.is_none_or(|value| primitive(kind.as_ref()) || (kind.is_some() && usages.value_of(value)))
                 };
                 if fits {
                     let unboxed = primitive_name(declared(context, node, Some(declarator))).unwrap_or_default();
@@ -620,7 +637,7 @@ pub fn unnecessary_boxed_variable(context: &Context, root: Node) {
                 .child_by_field_name("value")
                 .and_then(|value| resolver.type_of(value));
             let fits = matches!(&over, Some(Type::Array(element)) if matches!(**element, Type::Primitive(_)));
-            if fits && wrapper(&declared(context, node, None)) && !usages.boxed.contains(&node.id()) {
+            if fits && wrapper(declared(context, node, None).as_ref()) && !usages.boxed.contains(&node.id()) {
                 let unboxed = primitive_name(declared(context, node, None)).unwrap_or_default();
                 let edits = &usages.edits_of(node.id());
                 report(
@@ -637,7 +654,7 @@ pub fn unnecessary_boxed_variable(context: &Context, root: Node) {
                 return;
             };
             if !matches!(method.kind(), "method_declaration" | "constructor_declaration")
-                || !wrapper(&resolver.declared_type(node, None))
+                || !wrapper(resolver.declared_type(node, None).as_ref())
             {
                 return;
             }

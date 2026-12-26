@@ -153,7 +153,12 @@ fn declares(program: &Program, name: &str) -> bool {
     let Some(factory) = factory_name(program) else {
         return false;
     };
-    let local = |statement: &Statement| matches!(statement, Statement::VariableDeclaration(found) if creates(found, name, factory));
+    let local = |statement: &Statement| {
+        matches!(
+            statement,
+            Statement::VariableDeclaration(found) if creates(found, name, factory)
+        )
+    };
     let exported_here = program.body.iter().any(|statement| {
         let Statement::ExportDeclaration(export) = statement else {
             return false;

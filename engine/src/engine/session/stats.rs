@@ -30,7 +30,7 @@ impl Stats {
         }
     }
 
-    fn line(&mut self, value: Value) {
+    fn line(&mut self, value: &Value) {
         if let Some(file) = &mut self.file {
             let _ = writeln!(file, "{value}");
         }
@@ -53,7 +53,7 @@ impl Stats {
             ),
             Err(stopped) => ("failed", stopped.line.clone(), 0, Vec::new()),
         };
-        self.line(json!({
+        self.line(&json!({
             "unit": unit.id,
             "kind": self.kinds[unit.kind].suffix(),
             "status": status,
@@ -78,12 +78,12 @@ impl Stats {
             return;
         }
         self.evicted = (self.evicted.0 + entries, self.evicted.1 + bytes);
-        self.line(json!({ "evicted": entries, "freedMb": bytes >> 20, "rssMb": mb(budget::resident()) }));
+        self.line(&json!({ "evicted": entries, "freedMb": bytes >> 20, "rssMb": mb(budget::resident()) }));
     }
 
     pub fn session(&mut self, units: usize, took: std::time::Duration) {
         let evicted = self.evicted;
-        self.line(json!({
+        self.line(&json!({
             "session": units,
             "ms": took.as_millis() as u64,
             "peakMb": mb(budget::peak()),

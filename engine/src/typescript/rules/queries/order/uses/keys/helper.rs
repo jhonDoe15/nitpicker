@@ -87,12 +87,12 @@ impl<'s, 'p> Bindings<'_, '_, '_, 's, '_, '_, 'p> {
     }
 
     /// `writtenSlot`: the part of an object literal that a property of a pattern takes.
-    fn written_slot(&self, pattern: Node<'p>, key: Option<String>, object: Node<'s>) -> Slot<'p, 's> {
+    fn written_slot(&self, pattern: Node<'p>, key: Option<&str>, object: Node<'s>) -> Slot<'p, 's> {
         let found = object
             .nodes("properties")
             .into_iter()
             .rev()
-            .find(|other| !is_plain(*other) || static_key(*other) == key);
+            .find(|other| !is_plain(*other) || static_key(*other).as_deref() == key);
         let known = found.filter(|found| is_plain(*found));
         let closed = found.filter(|_| known.is_none()).map(|_| self.given.is_closed(object));
         Slot {
@@ -122,7 +122,7 @@ impl<'s, 'p> Bindings<'_, '_, '_, 's, '_, '_, 'p> {
             }
             let (pattern, key) = (property.node("value")?, static_key(property));
             if let Some(object) = object {
-                return Some(self.written_slot(pattern, key, object));
+                return Some(self.written_slot(pattern, key.as_deref(), object));
             }
             let column = owner.clone().map(|owner| Column {
                 owner: Some(owner),

@@ -14,9 +14,10 @@ use tree_sitter::Node;
 fn static_member(context: &Context, node: Node, object: Node) -> Option<(String, String, bool)> {
     if node.kind() == "field_access" {
         let name = context.text(node.child_by_field_name("field")?);
-        let class = match variable_bound(context, object, name).or_else(|| context.resolver.receiver(object))? {
-            Receiver::Static(owner) | Receiver::Value(Type::Class(owner, _)) => owner,
-            _ => return None,
+        let (Receiver::Static(class) | Receiver::Value(Type::Class(class, _))) =
+            variable_bound(context, object, name).or_else(|| context.resolver.receiver(object))?
+        else {
+            return None;
         };
         let (info, field) = context.resolver.index.field(&class, name)?;
         return (field.flags & flag::STATIC != 0 || info.is_interface)
@@ -57,7 +58,10 @@ fn names_subclass(context: &Context, object: Node, owner: &str) -> bool {
         && !context.resolver.is_variable(object, context.text(object));
     !variable
         && matches!(object.kind(), "identifier" | "field_access" | "scoped_identifier")
-        && matches!(context.resolver.receiver(object), Some(Receiver::Static(class)) if context.resolver.index.is_subtype(&class, owner))
+        && matches!(
+            context.resolver.receiver(object),
+            Some(Receiver::Static(class)) if context.resolver.index.is_subtype(&class, owner)
+        )
 }
 
 fn declares_variable(context: &Context, scope: Node, name: &str) -> bool {

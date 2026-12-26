@@ -119,7 +119,7 @@ impl Machine<'_, '_> {
                 };
                 let jdk = || {
                     receiver
-                        .and_then(|receiver| self.class_name(self.node_type(receiver)))
+                        .and_then(|receiver| Self::class_name(self.node_type(receiver)))
                         .is_none_or(|owner| signal_owner(&owner))
                 };
                 bare && name.is_some_and(|name| {

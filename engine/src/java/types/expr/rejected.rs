@@ -52,7 +52,7 @@ impl Resolver<'_> {
                 .filter(|at| self.applicable(candidates[*at].1, &formals[*at], &shapes, phase))
                 .collect();
             match applicable.as_slice() {
-                [] => continue,
+                [] => {}
                 [_] => return false,
                 several => return phase < 2 && self.ambiguous(&candidates, &formals, several),
             }
@@ -77,7 +77,10 @@ impl Resolver<'_> {
             Type::Primitive(_) => true,
             Type::Class(..) => {
                 self.decided_type(kind)
-                    && matches!(kind, Type::Class(_, arguments) if arguments.iter().all(|argument| *argument == Type::Wildcard))
+                    && matches!(
+                        kind,
+                        Type::Class(_, arguments) if arguments.iter().all(|argument| *argument == Type::Wildcard)
+                    )
             }
             Type::Array(element) => self.plain_formal(element),
             _ => false,

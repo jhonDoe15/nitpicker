@@ -17,8 +17,10 @@ struct Merge<'v> {
 
 fn message(call: &str, target: &str) -> String {
     format!(
-        "`{call}` merges into `{target}`, whose values are collections, by replacing the whole collection of a key that an earlier source \
-         already filled, so the values of a key seen twice are lost and the result depends on the order of the sources. Merge the values \
+        "`{call}` merges into `{target}`, whose values are collections, by replacing the whole collection of a key \
+         that an earlier source \
+         already filled, so the values of a key seen twice are lost and the result depends on the order of the \
+         sources. Merge the values \
          instead: get the collection of the key and add to it, creating it when it is missing."
     )
 }

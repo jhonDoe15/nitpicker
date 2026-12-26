@@ -2,6 +2,7 @@
 use super::nodes::{env_key, member_name, unwrapped};
 use super::words::is_secret_name;
 use crate::typescript::rules::escaping::is_valid_regex;
+use crate::typescript::rules::naming::forms::CONSTANT_NAME;
 use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::string_value;
@@ -11,13 +12,12 @@ use std::borrow::Cow;
 use std::sync::LazyLock;
 
 static STATE_PREFIX: LazyLock<Regex> = LazyLock::new(|| Regex::new("^(?:has|is)[A-Z_]").expect("pattern"));
-static SCREAMING_CASE: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[A-Z][A-Z0-9_]*$").expect("pattern"));
 const NOT_SECRET_OWNERS: [&str; 2] = ["tokenizer", "tokenizers"];
 const TEXT_CALLS: [&str; 2] = ["String", "JSON.stringify"];
 const PLAIN_VALUES: [&str; 3] = ["Identifier", "MemberExpression", "TemplateLiteral"];
 
 fn names_a_secret(name: Option<&str>) -> bool {
-    name.is_some_and(|name| !STATE_PREFIX.is_match(name) && !SCREAMING_CASE.is_match(name) && is_secret_name(name))
+    name.is_some_and(|name| !STATE_PREFIX.is_match(name) && !CONSTANT_NAME.is_match(name) && is_secret_name(name))
 }
 
 fn owner_name(member: Node) -> Option<String> {

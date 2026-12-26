@@ -209,7 +209,7 @@ impl<'b> Reader<'_, 'b> {
     }
 
     /// The key under which a name takes an object apart.
-    pub(super) fn key_of(&self, pattern: &BindingPattern<'b>, symbol: SymbolId) -> Option<String> {
+    pub(super) fn key_of(pattern: &BindingPattern<'b>, symbol: SymbolId) -> Option<String> {
         let BindingPattern::ObjectPattern(pattern) = pattern else {
             return None;
         };

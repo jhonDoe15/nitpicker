@@ -626,8 +626,8 @@ fn reads_more(file: &Path) -> Option<&'static str> {
 /// (`import.meta.glob`, `require.context`), the entries of `handleCallExpression` and
 /// `handleNewExpression` (`require.resolve`, `import.meta.resolve`, `new URL(.., import.meta.url)`, a `worker_threads`
 /// Worker) and what `extractImportsFromComments` reads from comments, but for the `import()` types that the facts of a
-/// file look for. Read from the text, so a file that only mentions one goes back to knip too. A call that the text hides
-/// behind a comment, type arguments or an optional chain is found by `calls_of_files`.
+/// file look for. Read from the text, so a file that only mentions one goes back to knip too. A call that the text
+/// hides behind a comment, type arguments or an optional chain is found by `calls_of_files`.
 fn more_reads(text: &str) -> Option<&'static str> {
     let plain = [
         ("import.meta.glob", "import glob"),

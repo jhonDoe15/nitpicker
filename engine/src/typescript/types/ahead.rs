@@ -1,6 +1,10 @@
 //! The types typed rules are likely to ask for in one file, so they can be asked for in one question.
 use super::nodes::{NODE_LIST, NodeTable, ROOT};
-use super::tables::kind::*;
+use super::tables::kind::{
+    ARROW_FUNCTION, AS_EXPRESSION, BINARY_EXPRESSION, CALL_EXPRESSION, CONDITIONAL_EXPRESSION,
+    ELEMENT_ACCESS_EXPRESSION, EXPRESSION_STATEMENT, IDENTIFIER, IF_STATEMENT, PARAMETER, PREFIX_UNARY_EXPRESSION,
+    PROPERTY_ACCESS_EXPRESSION, RETURN_STATEMENT, THIS_KEYWORD, TYPE_OF_EXPRESSION,
+};
 
 /// Single questions about a file before the rest of its likely nodes are asked for together. Files with
 /// only a few questions are cheaper one by one.
@@ -73,6 +77,7 @@ fn is_value_place(table: &NodeTable, owner: u32, index: u32) -> bool {
 mod tests {
     use super::*;
     use crate::typescript::types::nodes::tests::table_with_children;
+    use crate::typescript::types::tables::kind::{NUMERIC_LITERAL, SOURCE_FILE};
 
     #[test]
     fn asks_once_for_a_file_after_a_few_single_questions() {

@@ -2,7 +2,7 @@
 //! that could carry a shorter delay.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::nodes::name_of;
-use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
+use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{
     ModuleBindings, imported_callee_name, module_bindings,
@@ -105,9 +105,7 @@ fn is_module_constant(scopes: &Scopes, identifier: Node) -> bool {
     };
     let defs = scopes.defs(symbol);
     let [definition] = defs.as_slice() else { return false };
-    let module = scopes
-        .scope_of(symbol)
-        .is_some_and(|(kind, _)| matches!(kind, ScopeKind::Module | ScopeKind::Global));
+    let module = scopes.scope_of(symbol).is_some_and(|(kind, _)| kind.is_top_level());
     let kind = definition
         .node
         .parent()

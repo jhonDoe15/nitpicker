@@ -42,8 +42,7 @@ fn ends(node: Node) -> bool {
         "return_statement" | "throw_statement" | "break_statement" | "continue_statement" => true,
         "block" => children(node)
             .into_iter()
-            .filter(|part| part.is_named() && !part.kind().ends_with("comment"))
-            .next_back()
+            .rfind(|part| part.is_named() && !part.kind().ends_with("comment"))
             .is_some_and(ends),
         "if_statement" => {
             named(node, "consequence")

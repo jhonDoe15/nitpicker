@@ -8,6 +8,7 @@ use super::super::fixes::Fix;
 use super::Slot;
 use crate::engine::source::{children, parent};
 use crate::java::types::model::Type;
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 /// What the fix comes to.
@@ -170,7 +171,12 @@ fn inferred(context: &Context, first: Node) -> bool {
 /// declared wildcard (the engine reads `? extends T` as `T`). The first link is `new X<A>()` or a static generic method
 /// returning `Builder<T, ..>` of its own variables; every later call returns the builder of the class's variables.
 fn written_arguments(context: &Context, links: &[Node]) -> bool {
-    let variables = |kind: &Type| matches!(kind, Type::Class(_, arguments) if arguments.iter().all(|argument| matches!(argument, Type::Variable(_))));
+    let variables = |kind: &Type| {
+        matches!(
+            kind,
+            Type::Class(_, arguments) if arguments.iter().all(|argument| matches!(argument, Type::Variable(_)))
+        )
+    };
     let first = links[0];
     let origin = match first.kind() {
         "object_creation_expression" => true,
@@ -415,7 +421,7 @@ fn fixed(chain: &Chain) -> Result<Option<Fix>, ()> {
     for pair in links.windows(2) {
         let (start, end) = (pair[0].end_byte(), pair[1].end_byte());
         let dot = first_dot(pair[1], start).filter(|dot| *dot < end).ok_or(())?;
-        replacement.push_str(&format!("{}builder{};", &text[start..dot], &text[dot..end]));
+        let _ = write!(replacement, "{}builder{};", &text[start..dot], &text[dot..end]);
     }
     if returned {
         let statement = enclosing.node.ok_or(())?;

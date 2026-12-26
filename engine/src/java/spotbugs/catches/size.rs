@@ -195,7 +195,7 @@ impl<'t> Size<'_, '_, 't> {
         if given == formals.len()
             && last
                 .and_then(|last| self.kind(last))
-                .is_none_or(|kind| matches!(kind, Type::Array(_) | Type::Null))
+                .is_none_or(|kind| kind.fills_varargs())
         {
             return 0;
         }
@@ -220,7 +220,11 @@ impl<'t> Size<'_, '_, 't> {
         if let Some(slot) = self.local(node) {
             Self::slot_bytes(slot)
         } else {
-            let is_static = matches!(self.context.resolver.binding(node, self.context.text(node)), Some(crate::java::types::expr::Binding::Field(_, _, field)) if field.flags & crate::java::types::model::flag::STATIC != 0);
+            let is_static = matches!(
+                self.context.resolver.binding(node, self.context.text(node)),
+                Some(crate::java::types::expr::Binding::Field(_, _, field))
+                    if field.flags & crate::java::types::model::flag::STATIC != 0
+            );
             if is_static { 3 } else { 4 }
         }
     }

@@ -10,6 +10,7 @@
 //!   itself; priority 2.
 //! - RV_01_TO_INT: `(int)`, `(short)`, `(byte)` or `(char)` of `nextDouble()` or `nextFloat()` of
 //!   `java.util.Random` or `Math.random()`, directly or through a local holding only those; priority 1.
+//!
 //! Each is on the line of the call's `(`, or the line in effect at the remainder or cast.
 use super::super::super::Context;
 use super::super::super::idioms::encoding::written_owner;

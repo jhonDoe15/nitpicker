@@ -48,7 +48,7 @@ impl Parser<'_> {
         without_lookarounds(&mut expression.alternatives, true);
         without_lookarounds(&mut expression.alternatives, false);
         let folding = self.env.folding;
-        let result = match at_most(Source::Alternatives(&expression.alternatives), folding, 1) {
+        let result = match at_most(&Source::Alternatives(&expression.alternatives), folding, 1) {
             Ok(mut words) => Some(words.pop().unwrap_or_default()),
             Err(Fail::Refused) => return Err(Fail::Refused),
             Err(Fail::Thrown) => None,
@@ -69,7 +69,7 @@ impl Parser<'_> {
         if self.references_under(group, parent).is_empty() {
             return Err(Fail::Thrown);
         }
-        let words = at_most(Source::Element(made), self.env.folding, super::MAX_BACKREFERENCE_WORDS)?;
+        let words = at_most(&Source::Element(made), self.env.folding, super::MAX_BACKREFERENCE_WORDS)?;
         if words.is_empty() {
             return Err(Fail::Thrown);
         }

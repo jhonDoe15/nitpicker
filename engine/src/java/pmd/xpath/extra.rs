@@ -58,8 +58,8 @@ impl Machine<'_, '_> {
         (owner != ROOT).then_some(owner)
     }
 
-    /// The annotations PMD counts as declared on a node: those of its modifier list (for a variable name, the list of its
-    /// declaration), else the annotations directly under it.
+    /// The annotations PMD counts as declared on a node: those of its modifier list (for a variable name, the list of
+    /// its declaration), else the annotations directly under it.
     pub(crate) fn declared_annotations(&self, id: u32) -> Vec<u32> {
         let tree = self.tree;
         let kids_named = |of: u32, name: &str| -> Vec<u32> {

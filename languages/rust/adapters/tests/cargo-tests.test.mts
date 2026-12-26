@@ -9,24 +9,31 @@ const temporaryRoot = temporaryRootMaker('rust-tests-');
 
 type Replies = (args: readonly string[]) => ProcessResult;
 
-function contextOf(reply: Replies): { context: RustContext; calls: string[] } {
+function contextOf(reply: Replies): {
+  context: RustContext;
+  calls: string[];
+  incremental: ReadonlySet<string | undefined>;
+} {
   const root = temporaryRoot();
   const calls: string[] = [];
-  const spawn: Spawn = (program, args) => {
+  const incremental = new Set<string | undefined>();
+  const spawn: Spawn = (program, args, { env }) => {
     calls.push([program, ...args].join(' '));
+    incremental.add(env?.['CARGO_INCREMENTAL']);
     return reply(args);
   };
   return {
     context: {
       projectRoot: root,
       liveRoot: root,
-      environment: {},
+      environment: { CARGO_INCREMENTAL: '1' },
       spawn,
       timeoutMs: 1000,
       targetDirectory: root,
       snapshot: 'head',
     },
     calls,
+    incremental,
   };
 }
 
@@ -51,6 +58,17 @@ function reportWriter(args: readonly string[]): ProcessResult {
 }
 
 describe('runTests', () => {
+  it('builds without incremental data, whatever the project asks for', () => {
+    const { context, incremental } = contextOf((args) => {
+      writeFileSync(path.join(context.targetDirectory, 'nextest-junit.xml'), '<testsuites/>');
+      return reportWriter(args);
+    });
+
+    runTests(context, workspaceOf(context));
+
+    expect([...incremental]).toEqual(['0']);
+  });
+
   it('runs cargo test under coverage when nextest is missing, then writes the JSON report', () => {
     const { context, calls } = contextOf((args) => {
       if (args[0] === 'nextest') {

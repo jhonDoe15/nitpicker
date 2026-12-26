@@ -10,7 +10,7 @@ use self::orm::{orm_options_timeout, sequelize_url_timeout};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::database::modules::{ModuleScope, OrmBinding};
 use crate::typescript::rules::security_values::{defs, member_name, static_key, unwrapped, variable_of};
-use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
+use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::string_value;
 use regex::Regex;
@@ -53,7 +53,7 @@ fn module_binding<'s>(scope: &ModuleScope<'_, '_, 's>, target: Node<'s>) -> Opti
     let top = scope
         .scopes
         .scope_of(variable)
-        .is_some_and(|(kind, _)| matches!(kind, ScopeKind::Module | ScopeKind::Global));
+        .is_some_and(|(kind, _)| kind.is_top_level());
     if !top {
         return None;
     }

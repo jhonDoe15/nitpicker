@@ -54,7 +54,10 @@ fn changed(view: &View, condition: u32, state: &str) -> bool {
 fn reads_state(view: &View, value: u32, state: &str, key: &str) -> bool {
     let through = |node: u32| {
         view.kind(node) == "identifier"
-            && matches!(origin(view, node, view.text(node)), Origin::Value(source) if reads(view, source, state) && reads(view, source, key))
+            && matches!(
+                origin(view, node, view.text(node)),
+                Origin::Value(source) if reads(view, source, state) && reads(view, source, key)
+            )
     };
     reads(view, value, state) || view.below(value).any(through)
 }
@@ -105,16 +108,29 @@ fn kills(view: &View, body: u32, state: &str) -> bool {
         }
     }
     calls(view, body).into_iter().any(|call| {
-        let Some(on) = receiver(view, call).filter(|on| view.kind(*on) == "identifier" && copies.iter().any(|copy| copy == view.text(*on))) else { return false };
+        let Some(on) = receiver(view, call)
+            .filter(|on| view.kind(*on) == "identifier" && copies.iter().any(|copy| copy == view.text(*on)))
+        else {
+            return false;
+        };
         let copy = view.text(on);
         let given = arguments(view, call);
         let depends = |argument: &u32| {
             let argument = *argument;
-            reads(view, argument, copy) || reads(view, argument, state) || view.kind(argument) == "identifier" && matches!(origin(view, argument, view.text(argument)), Origin::Value(value) if reads(view, value, copy) || reads(view, value, state))
+            reads(view, argument, copy)
+                || reads(view, argument, state)
+                || view.kind(argument) == "identifier"
+                    && matches!(
+                        origin(view, argument, view.text(argument)),
+                        Origin::Value(value) if reads(view, value, copy) || reads(view, value, state)
+                    )
         };
         match callee(view, call).unwrap_or_default() {
             "clear" => true,
-            "retain" | "retain_mut" => given.iter().any(|test| view.field(*test, "body").is_some_and(|body| reads(view, body, copy) || reads(view, body, state))),
+            "retain" | "retain_mut" => given.iter().any(|test| {
+                view.field(*test, "body")
+                    .is_some_and(|body| reads(view, body, copy) || reads(view, body, state))
+            }),
             name if REMOVES.contains(&name) => given.iter().any(depends),
             _ => false,
         }

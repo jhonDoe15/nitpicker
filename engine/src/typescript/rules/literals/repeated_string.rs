@@ -6,6 +6,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::support::nodes::name_or_empty;
 use crate::typescript::rules::support::view::{Node, Value};
 use std::collections::HashMap;
+use std::fmt::Write as _;
 
 const RULE: &str = "no-repeated-string-literal";
 const SHOWN_LENGTH: usize = 30;
@@ -170,7 +171,10 @@ fn is_countable(node: Node, text: &[u16]) -> bool {
 
 /// `\s` of a JavaScript pattern: every white space character is one UTF-16 unit.
 fn is_space(unit: u16) -> bool {
-    matches!(unit, 0x09..=0x0d | 0x20 | 0xa0 | 0x1680 | 0x2000..=0x200a | 0x2028 | 0x2029 | 0x202f | 0x205f | 0x3000 | 0xfeff)
+    matches!(
+        unit,
+        0x09..=0x0d | 0x20 | 0xa0 | 0x1680 | 0x2000..=0x200a | 0x2028 | 0x2029 | 0x202f | 0x205f | 0x3000 | 0xfeff
+    )
 }
 
 /// `JSON.stringify` of UTF-16 text, lone surrogates escaped.
@@ -185,9 +189,13 @@ fn json_quoted(units: &[u16]) -> String {
             Ok('\n') => quoted.push_str("\\n"),
             Ok('\r') => quoted.push_str("\\r"),
             Ok('\t') => quoted.push_str("\\t"),
-            Ok(control) if (control as u32) < 0x20 => quoted.push_str(&format!("\\u{:04x}", control as u32)),
+            Ok(control) if (control as u32) < 0x20 => {
+                let _ = write!(quoted, "\\u{:04x}", control as u32);
+            }
             Ok(other) => quoted.push(other),
-            Err(lone) => quoted.push_str(&format!("\\u{:04x}", lone.unpaired_surrogate())),
+            Err(lone) => {
+                let _ = write!(quoted, "\\u{:04x}", lone.unpaired_surrogate());
+            }
         }
     }
     quoted.push('"');

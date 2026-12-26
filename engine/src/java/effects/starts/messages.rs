@@ -11,7 +11,9 @@ use crate::java::effects::classes::store::Loaded;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::{self, Program};
-use crate::java::effects::kinds::summaries::{self, Call, Sum};
+use crate::java::effects::kinds::summaries;
+use crate::java::effects::kinds::summaries::Sum;
+use crate::java::effects::kinds::targets::Call;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -167,9 +169,9 @@ fn listeners(node: &Arc<Loaded>, found: &mut Vec<Listener>) {
             });
         };
         for (at, method) in node.class.methods.iter().enumerate() {
-            named(method, kind)
-                .into_iter()
-                .for_each(|destination| add(destination, Some(at)));
+            for destination in named(method, kind) {
+                add(destination, Some(at));
+            }
         }
         let handles = |method: &Method| method.annotation(kind.handler).is_some();
         let handlers: Vec<usize> = (0..node.class.methods.len())
@@ -179,9 +181,9 @@ fn listeners(node: &Arc<Loaded>, found: &mut Vec<Listener>) {
             continue;
         }
         let only = (handlers.len() == 1).then(|| handlers[0]);
-        named(&node.class, kind)
-            .into_iter()
-            .for_each(|destination| add(destination, only));
+        for destination in named(&node.class, kind) {
+            add(destination, only);
+        }
     }
 }
 

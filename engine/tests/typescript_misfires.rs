@@ -36,8 +36,8 @@ const SHAPES: [&str; 8] = [
     "preconditions.ts",
     "sockets.ts",
 ];
-const SHAPE_RULES: &str = "no-unescaped-html-interpolation,no-cleanup-skipped-on-failure,no-mismatched-precondition-message,\
-                           require-error-listener,report-module-load-effects";
+const SHAPE_RULES: &str = "no-unescaped-html-interpolation,no-cleanup-skipped-on-failure,\
+                           no-mismatched-precondition-message,require-error-listener,report-module-load-effects";
 const LOGGER_SETTINGS: &str = "\tno-dropped-log-arguments.loggers=[\"winston\"]";
 const TYPED: [&str; 5] = [
     "branches.ts",

@@ -38,7 +38,7 @@ impl<'a> Source<'a> {
         node.child_by_field_name(name).map_or("", |part| self.of(part))
     }
 
-    pub(super) fn arguments(&self, call: Node<'a>) -> Vec<Node<'a>> {
+    pub(super) fn arguments(call: Node<'a>) -> Vec<Node<'a>> {
         call.child_by_field_name("arguments").map_or_default(children)
     }
 
@@ -60,7 +60,7 @@ impl<'a> Source<'a> {
         value.kind() == "method_invocation"
             && self.field(value, "name") == "mock"
             && matches!(self.field(value, "object"), "" | "Mockito")
-            && self.arguments(value).len() <= 1
+            && Self::arguments(value).len() <= 1
     }
 
     pub(super) fn declare(&self, declaration: Node<'a>, mocks: &mut HashMap<&'a str, bool>) {

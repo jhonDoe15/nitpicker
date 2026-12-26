@@ -168,7 +168,8 @@ fn call(context: &Context, node: Node) {
             verdict = verdict.and(expected_to_throw(context, node).not());
         }
         if verdict == Know::Yes && anonymous {
-            // The anonymous class's own constructor is what Error Prone reads: its parameters and scope are not modelled.
+            // The anonymous class's own constructor is what Error Prone reads: its parameters and scope are not
+            // modelled.
             verdict = Know::Unsure;
         }
         match verdict {
@@ -286,8 +287,7 @@ fn switch_rules(switch: Node) -> Vec<Node> {
         .filter_map(|rule| {
             named_children(rule)
                 .into_iter()
-                .filter(|part| part.kind() != "switch_label" && !part.kind().ends_with("comment"))
-                .next_back()
+                .rfind(|part| part.kind() != "switch_label" && !part.kind().ends_with("comment"))
         })
         .filter(|body| body.kind() == "expression_statement")
         .filter_map(|body| body.named_child(0))

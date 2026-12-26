@@ -13,8 +13,8 @@ pub struct Rational {
 }
 
 impl Rational {
-    pub fn new(numerator: BigInt, denominator: BigInt) -> Rational {
-        let divisor = numerator.gcd(&denominator);
+    pub fn new(numerator: &BigInt, denominator: &BigInt) -> Rational {
+        let divisor = numerator.gcd(denominator);
         let sign = if denominator.is_negative() {
             -BigInt::one()
         } else {
@@ -24,8 +24,8 @@ impl Rational {
             return Rational::zero();
         }
         Rational {
-            numerator: &numerator / &divisor * &sign,
-            denominator: &denominator / &divisor * &sign,
+            numerator: numerator / &divisor * &sign,
+            denominator: denominator / &divisor * &sign,
         }
     }
 
@@ -63,7 +63,7 @@ impl Rational {
         Some(if negative_zero {
             Rational::zero()
         } else {
-            Rational::new(digits, scale)
+            Rational::new(&digits, &scale)
         })
     }
 
@@ -108,8 +108,8 @@ impl Rational {
 
     pub fn add(&self, other: &Rational) -> Rational {
         Rational::new(
-            &self.numerator * &other.denominator + &other.numerator * &self.denominator,
-            &self.denominator * &other.denominator,
+            &(&self.numerator * &other.denominator + &other.numerator * &self.denominator),
+            &(&self.denominator * &other.denominator),
         )
     }
 
@@ -119,15 +119,15 @@ impl Rational {
 
     pub fn mul(&self, other: &Rational) -> Rational {
         Rational::new(
-            &self.numerator * &other.numerator,
-            &self.denominator * &other.denominator,
+            &(&self.numerator * &other.numerator),
+            &(&self.denominator * &other.denominator),
         )
     }
 
     pub fn div(&self, other: &Rational) -> Rational {
         Rational::new(
-            &self.numerator * &other.denominator,
-            &self.denominator * &other.numerator,
+            &(&self.numerator * &other.denominator),
+            &(&self.denominator * &other.numerator),
         )
     }
 }

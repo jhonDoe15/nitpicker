@@ -61,12 +61,12 @@ impl<'w> Follow<'_, 'w> {
 impl<'w> World<'w> {
     /// Whether each turn of a loop does the same until it succeeds.
     pub fn is_retry(&self, work: At<'w>, around: At<'w>) -> bool {
-        self.leaves_on_success(around) && !self.varies(work, around)
+        Self::leaves_on_success(around) && !self.varies(work, around)
     }
 
     /// Whether a success ends the loop: a `return` or `break` outside of the handlers, or a test on something that the
     /// loop sets.
-    fn leaves_on_success(&self, around: At<'w>) -> bool {
+    fn leaves_on_success(around: At<'w>) -> bool {
         let is_handled = |at: At<'w>| {
             at.ancestors()
                 .take_while(|above| *above != around)

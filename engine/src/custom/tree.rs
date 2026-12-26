@@ -76,7 +76,7 @@ impl Builder {
                 }
                 None => {
                     if let Value::Text(name) = item.value {
-                        *key = Some((name, item.at))
+                        *key = Some((name, item.at));
                     } else {
                         self.problems.push((item.at, "a key must be a text".into()));
                         *key = Some((String::new(), item.at));

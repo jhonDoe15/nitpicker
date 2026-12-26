@@ -216,7 +216,10 @@ fn collect(path: &Path, found: &mut Vec<(PathBuf, bool)>, problems: &mut Vec<Pro
 /// Whether a file found in a rules folder reads as a rule rather than another JSON or YAML file kept there, such as
 /// a `package.json` or CI settings: a map with a rule key other than the ones common elsewhere.
 fn looks_like_rule(document: &tree::Item) -> bool {
-    matches!(&document.value, tree::Value::Map(entries) if entries.iter().any(|(key, _, _)| RULE_ONLY_KEYS.contains(&key.as_str())))
+    matches!(
+        &document.value,
+        tree::Value::Map(entries) if entries.iter().any(|(key, _, _)| RULE_ONLY_KEYS.contains(&key.as_str()))
+    )
 }
 
 /// The keys that tell a rule file from other JSON and YAML: every rule key but `files`, `labels` and `$schema`.
@@ -350,9 +353,9 @@ pub fn check_rules(args: &[String]) {
     if args.is_empty() {
         crate::cli::fail("check-rules: needs a rule file or folder");
     }
-    args.iter().for_each(|arg| {
+    for arg in args {
         arguments.positional(arg.clone());
-    });
+    }
     let loaded = load(&args.iter().map(PathBuf::from).collect::<Vec<_>>());
     if json && loaded.problems.is_empty() {
         let rules = loaded.rules.iter().map(|(file, rule)| described(file, rule)).collect();

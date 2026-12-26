@@ -74,7 +74,9 @@ impl<F: Fn(usize) + Sync> Schedule<'_, F> {
 pub fn run<F: Fn(usize) + Sync>(needs: &[Vec<usize>], work: F) {
     let mut users = vec![Vec::new(); needs.len()];
     for (at, homes) in needs.iter().enumerate() {
-        homes.iter().for_each(|home| users[*home].push(at));
+        for home in homes {
+            users[*home].push(at);
+        }
     }
     let waiting = needs.iter().map(|homes| AtomicUsize::new(homes.len())).collect();
     let schedule = Schedule {

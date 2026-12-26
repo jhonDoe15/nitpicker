@@ -20,7 +20,9 @@ impl Lower<'_> {
                 names.push(self.text(node).to_string());
             }
         });
-        names.iter().for_each(|name| self.declare(name, None));
+        for name in &names {
+            self.declare(name, None);
+        }
     }
 
     pub(super) fn conditional(&mut self, node: Node, tail: bool, out: &mut Vec<Step>) {
@@ -51,13 +53,17 @@ impl Lower<'_> {
 
     pub(super) fn matched(&mut self, node: Node, tail: bool, out: &mut Vec<Step>) {
         let subject = node.child_by_field_name("value");
-        subject.into_iter().for_each(|it| self.expression(it, out));
+        if let Some(it) = subject {
+            self.expression(it, out);
+        }
         let arms = node.child_by_field_name("body").map_or_default(children);
         let mut chain: Option<Vec<Step>> = None;
         for arm in arms.into_iter().rev().filter(|arm| arm.kind() == "match_arm") {
             self.scopes.push(HashMap::new());
             let pattern = arm.child_by_field_name("pattern");
-            pattern.into_iter().for_each(|it| self.pattern(it));
+            if let Some(it) = pattern {
+                self.pattern(it);
+            }
             let mut steps = Vec::new();
             if let (Some(subject), Some(pattern)) = (subject, pattern) {
                 let subject = self.value(subject);

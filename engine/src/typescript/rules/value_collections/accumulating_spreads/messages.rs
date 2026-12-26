@@ -72,7 +72,8 @@ pub fn text_of(kind: Kind, path: &str) -> String {
 /// The message of a property that is spread into its own next value.
 pub fn property_text(name: &str) -> String {
     format!(
-        "Spreading `{name}` into its own next value copies it on every pass, which is quadratic: collect the new entries in a const \
+        "Spreading `{name}` into its own next value copies it on every pass, which is quadratic: collect the new \
+         entries in a const \
          array or object, and write `{name}` once after the loop. An exception fits only when the input stays small."
     )
 }

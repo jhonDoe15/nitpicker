@@ -3,13 +3,15 @@
 //! call under a lock only runs while a field the lock fills is still empty.
 use super::permits::Permits;
 use super::{Scope, simple};
-use crate::java::bytecode::code::opcodes::*;
+use crate::java::bytecode::code::opcodes::{
+    ATHROW, GETFIELD, GETSTATIC, GOTO, ICONST_0, IRETURN, MONITORENTER, MONITOREXIT, PUTFIELD, PUTSTATIC, RETURN,
+};
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::classes::index::ACC_SYNCHRONIZED;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::Program;
-use crate::java::effects::kinds::summaries::Call;
+use crate::java::effects::kinds::targets::Call;
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -141,7 +143,7 @@ impl<'a> Locks<'a> {
                     continue;
                 }
                 let connection = "java/sql/Connection";
-                let end = self.last(
+                let end = Self::last(
                     flow,
                     index,
                     &|at| self.calls(flow, at, connection, &["commit", "rollback"]),
@@ -161,7 +163,7 @@ impl<'a> Locks<'a> {
 
     fn open(&self, flow: &Rc<MethodFlow>, index: usize) -> Option<Scope> {
         if flow.is(index, MONITORENTER) {
-            let end = self.last(flow, index, &|at| flow.is(at, MONITOREXIT), &|at| {
+            let end = Self::last(flow, index, &|at| flow.is(at, MONITOREXIT), &|at| {
                 flow.is(at, MONITORENTER)
             });
             return Some(Scope {
@@ -176,7 +178,7 @@ impl<'a> Locks<'a> {
         for (kind, open, close) in PAIRS {
             let guard = &*call.name == "tryLock" && &*call.desc == "()Z";
             if open.contains(&&*call.name) && !guard && self.program.index.is_subtype(&call.owner, kind) {
-                let end = self.last(flow, index, &|at| self.calls(flow, at, kind, close), &|at| {
+                let end = Self::last(flow, index, &|at| self.calls(flow, at, kind, close), &|at| {
                     self.calls(flow, at, kind, open)
                 });
                 return Some(Scope {
@@ -189,7 +191,7 @@ impl<'a> Locks<'a> {
         }
         let semaphore = ACQUIRE.contains(&&*call.name) && self.program.index.is_subtype_of_any(&call.owner, SEMAPHORES);
         if semaphore && self.permits.single(flow, index) {
-            let end = self.last(
+            let end = Self::last(
                 flow,
                 index,
                 &|at| self.calls(flow, at, &call.owner, &["release"]),
@@ -211,13 +213,7 @@ impl<'a> Locks<'a> {
     }
 
     /// `Locks.last`: the last close of the same object before it is opened again, or the reopening, or the end.
-    fn last(
-        &self,
-        flow: &MethodFlow,
-        open: usize,
-        close: &dyn Fn(usize) -> bool,
-        reopen: &dyn Fn(usize) -> bool,
-    ) -> usize {
+    fn last(flow: &MethodFlow, open: usize, close: &dyn Fn(usize) -> bool, reopen: &dyn Fn(usize) -> bool) -> usize {
         let opened = object(flow, open);
         let mut end = flow.len().saturating_sub(1);
         let mut found = None;

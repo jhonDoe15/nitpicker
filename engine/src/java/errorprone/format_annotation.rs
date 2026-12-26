@@ -13,6 +13,7 @@ use crate::engine::nodes::sitter::ancestor_until;
 use crate::engine::source::{children, named_children, parent};
 use crate::java::types::expr::Binding;
 use crate::java::types::model::{Method, Type};
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 const FORMAT_METHOD: &str = "com.google.errorprone.annotations.FormatMethod";
@@ -75,9 +76,7 @@ fn parameter_rule(context: &Context, format: Node, name: Node, arguments: &[Node
     ) else {
         return invalid();
     };
-    let Some((_, declared)) = declared_method(context, method) else {
-        return None;
-    };
+    let (_, declared) = declared_method(context, method)?;
     let position = super::hierarchy::formals(method).iter().position(|formal| {
         formal
             .child_by_field_name("name")
@@ -168,9 +167,9 @@ fn declaration_text(context: &Context, declaration: Node, declarator: Node) -> S
         .map_or_default(|name| context.text(name));
     let mut text = annotations;
     text.extend(modifiers.iter().map(|keyword| format!("{keyword} ")));
-    text.push_str(&format!("{written} {name}"));
+    let _ = write!(text, "{written} {name}");
     if let Some(value) = declarator.child_by_field_name("value") {
-        text.push_str(&format!(" = {}", printed(context.file, value)));
+        let _ = write!(text, " = {}", printed(context.file, value));
     }
     text
 }
@@ -272,9 +271,7 @@ fn strict(context: &Context, format: Node, arguments: &[Node]) -> Option<String>
     if matches!(binding, Binding::Field(..)) || format.kind() != "identifier" {
         return not_local();
     }
-    let Some(local) = local_of(context, format, name).or_else(|| captured(context, format, name)) else {
-        return None;
-    };
+    let local = local_of(context, format, name).or_else(|| captured(context, format, name))?;
     let holder = parent(local.name)?;
     match holder.kind() {
         "formal_parameter" | "spread_parameter" => parameter_rule(context, format, local.name, arguments),
@@ -380,8 +377,7 @@ fn pattern_binding<'t>(context: &Context, usage: Node<'t>, name: &str) -> Option
             "instanceof_expression" => node.child_by_field_name("name"),
             "type_pattern" => named_children(node)
                 .into_iter()
-                .filter(|part| !part.kind().ends_with("comment"))
-                .next_back()
+                .rfind(|part| !part.kind().ends_with("comment"))
                 .filter(|part| part.kind() == "identifier"),
             _ => None,
         };

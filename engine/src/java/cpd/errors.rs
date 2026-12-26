@@ -3,6 +3,7 @@
 //! `cpd-skipped.txt` for a malformed Unicode escape, and the file text as Java decodes bytes that are not UTF-8.
 use super::lexer::Stop;
 use super::text::{Lines, Malformed, Translated};
+use std::fmt::Write as _;
 
 const REPLACEMENT: char = '\u{fffd}';
 
@@ -21,7 +22,9 @@ fn escaped_java(units: &[u16]) -> String {
             0x27 => out.push_str("\\'"),
             0x5c => out.push_str("\\\\"),
             0x20..=0x7e => out.push(char::from(unit as u8)),
-            _ => out.push_str(&format!("\\u{unit:04x}")),
+            _ => {
+                let _ = write!(out, "\\u{unit:04x}");
+            }
         }
     }
     out

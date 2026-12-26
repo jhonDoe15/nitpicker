@@ -158,7 +158,7 @@ impl Analysis<'_> {
         let Some(parent) = self.pattern.parent(class[0]) else {
             return false;
         };
-        if matches!(self.pattern.node(parent).kind, Kind::Pattern | Kind::Assertion(_)) {
+        if self.pattern.node(parent).kind.is_boundary() {
             return false;
         }
         self.first_char_after(parent, backward).char.is_disjoint_with(&consumed)
@@ -175,10 +175,7 @@ impl Analysis<'_> {
                 }
                 let element = elements[if backward { elements.len() - 1 - index } else { index }];
                 let kind = self.pattern.node(element).kind;
-                if !matches!(
-                    kind,
-                    Kind::Character | Kind::CharacterClass | Kind::CharacterSet(_) | Kind::ExpressionCharacterClass
-                ) {
+                if !kind.is_one_character() {
                     break 'outer;
                 }
                 let set = self.set(element);

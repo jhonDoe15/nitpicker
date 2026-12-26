@@ -13,7 +13,7 @@ use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::{self, Program};
 use crate::java::effects::inheritance::state::is_this;
-use crate::java::effects::kinds::summaries::Call;
+use crate::java::effects::kinds::targets::Call;
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -242,7 +242,7 @@ impl<'a> Tracer<'a> {
             return Some(Given::Row);
         }
         let body = self.bound(at, index, call, receiver.clone(), depth)?;
-        self.returned(&body, receiver, depth)
+        self.returned(&body, receiver.as_ref(), depth)
     }
 
     /// Whether the call saves the row once more, which gives the same row back.
@@ -306,7 +306,7 @@ impl<'a> Tracer<'a> {
         self.program.body(&declaring, method)
     }
 
-    pub fn returned(&self, body: &Bound, receiver: Option<Given>, depth: usize) -> Option<Given> {
+    pub fn returned(&self, body: &Bound, receiver: Option<&Given>, depth: usize) -> Option<Given> {
         let flow = &body.flow;
         let mut found = None;
         for index in (0..flow.len()).filter(|index| (IRETURN..=ARETURN).contains(&(flow.opcode(*index) as u8))) {

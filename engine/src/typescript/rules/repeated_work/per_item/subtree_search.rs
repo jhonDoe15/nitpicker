@@ -82,7 +82,8 @@ pub fn check(context: &mut Context) {
             let shown = shown(text_of(text, search_shown(search)), context.file.halves);
             found.push((search, format!(
                 "This loop climbs from `{name}` towards the root and runs `{shown}` at every level, so one lookup costs depth times \
-                 width, and near the root that is the whole document or file. Check the kind of the level first and search only the \
+                 width, and near the root that is the whole document or file. Check the kind of the level first and \
+                 search only the \
                  levels that can answer (`closest(selector)` for an element), or keep the answer per level."
             )));
         }

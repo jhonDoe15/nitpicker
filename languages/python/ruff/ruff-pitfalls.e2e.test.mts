@@ -9,7 +9,7 @@ import { ruffFindings } from '../adapters/python-reports.mts';
 import { applyPythonExceptions } from '../adapters/configuration/python-exceptions.mts';
 import {
   RULES_REPORT,
-  checkRules,
+  beginRules,
   readAllowances,
   readTestFiles,
 } from '../adapters/analysis/python-ast-rules.mts';
@@ -202,7 +202,7 @@ function readFindings(
     settings: { environment: 'path', sourceRoots: ['.'] },
     reportRoot,
   });
-  checkRules(context);
+  beginRules(context)();
   lint(context);
   const report = readJson(readFileSync(path.join(reportRoot, RUFF_REPORT), 'utf8'));
   const testFiles = readTestFiles(reportRoot);

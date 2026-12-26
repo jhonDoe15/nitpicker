@@ -38,7 +38,7 @@ public class Handlers {
 }
 "#;
 
-const LOOKALIKES: &str = r#"package demo;
+const LOOKALIKES: &str = r"package demo;
 
 import com.example.Argument;
 
@@ -52,7 +52,7 @@ public class Lookalikes {
 
   public void bare(@ContextValue String a) {}
 }
-"#;
+";
 
 fn scratch(name: &str) -> PathBuf {
     let folder = std::env::temp_dir().join(format!("nitpicker-engine-{name}-{}", std::process::id()));

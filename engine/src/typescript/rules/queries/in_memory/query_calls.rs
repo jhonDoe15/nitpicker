@@ -3,11 +3,9 @@
 use crate::typescript::rules::database::modules::{Family, ModuleScope};
 use crate::typescript::rules::queries::js_patterns::member_name;
 use crate::typescript::rules::security_values::{is_function_node, static_key, unwrapped};
+use crate::typescript::rules::stale_retries::receivers::{is_repository_like, names_prisma, receiver_names};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::string_value;
-use regex::Regex;
-use std::borrow::Cow;
-use std::sync::LazyLock;
 
 const LIST_QUERIES: [&str; 6] = ["find", "findBy", "findByIds", "findMany", "findAll", "getMany"];
 const PRISMA_PACKAGE: &str = "@prisma/";
@@ -15,12 +13,6 @@ const DRIZZLE_FROM: &str = "from";
 const DRIZZLE_SELECTS: [&str; 2] = ["select", "selectDistinct"];
 const DRIZZLE_GROUPING: &str = "groupBy";
 const PAGES: [&str; 5] = ["take", "skip", "limit", "offset", "cursor"];
-const RECEIVER_NAMES: [&str; 5] = ["em", "db", "tx", "trx", "query"];
-
-static PRISMA_NAME: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)^prisma(?:service|client)?$").expect("pattern"));
-static RECEIVER_WORDS: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)repo|manager|model|prisma|orm|entit").expect("pattern"));
 
 /// `queryScope`: whether the file loads an ORM or Prisma, and whether it loads Drizzle.
 pub struct QueryScope {
@@ -108,36 +100,6 @@ fn is_drizzle_select(scope: &QueryScope, call: Node) -> bool {
     selects && !is_aggregate_select(*select) && !names.iter().any(|name| name.as_deref() == Some(DRIZZLE_GROUPING))
 }
 
-/// `receiverNames`: the identifiers and member names of a receiver chain, outermost first.
-pub fn receiver_names(receiver: Node) -> Vec<String> {
-    let mut names = Vec::new();
-    let mut current = Some(unwrapped(receiver));
-    while let Some(step) = current {
-        if step.is("Identifier") {
-            names.extend(step.name().map(Cow::into_owned));
-        } else if step.is("MemberExpression") {
-            names.extend(member_name(step));
-        }
-        current = match step.kind() {
-            "CallExpression" => step.node("callee").map(unwrapped),
-            "MemberExpression" => step.node("object").map(unwrapped),
-            _ => None,
-        };
-    }
-    names
-}
-
-/// `isRepositoryLike`.
-pub fn is_repository_like(names: &[String]) -> bool {
-    let model = names
-        .first()
-        .is_some_and(|last| last.chars().next().is_some_and(|first| first.is_ascii_uppercase()));
-    model
-        || names
-            .iter()
-            .any(|name| RECEIVER_NAMES.contains(&name.as_str()) || RECEIVER_WORDS.is_match(name))
-}
-
 fn is_paged(call: Node) -> bool {
     let keyed = call
         .nodes("arguments")
@@ -158,7 +120,7 @@ pub fn is_orm_call(scope: &QueryScope, call: Node) -> bool {
         return false;
     };
     let names = callee.node("object").map_or_default(receiver_names);
-    let prisma = names.iter().any(|name| PRISMA_NAME.is_match(name));
+    let prisma = names_prisma(&names);
     let textual = string_value(call.nodes("arguments").first().copied().map(unwrapped)).is_some();
     let listed = member_name(callee).is_some_and(|method| LIST_QUERIES.contains(&method.as_str()));
     listed && !textual && (scope.orm || prisma) && is_repository_like(&names)

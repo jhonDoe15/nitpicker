@@ -94,7 +94,9 @@ impl Lower<'_> {
         let Some((field, object)) = self.field_of(target) else {
             self.within(node, target, out);
             self.expression(target, out);
-            value.into_iter().for_each(|value| self.expression(value, out));
+            if let Some(value) = value {
+                self.expression(value, out);
+            }
             return;
         };
         let plain = value.is_some()
@@ -104,7 +106,9 @@ impl Lower<'_> {
         if !plain {
             out.push(Step::Read(field.clone()));
         }
-        value.into_iter().for_each(|value| self.expression(value, out));
+        if let Some(value) = value {
+            self.expression(value, out);
+        }
         let Some(other_instance) = self.receiver(&field, target, object) else {
             self.accounted.insert(target.id());
             return;

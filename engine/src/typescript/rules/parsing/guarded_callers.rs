@@ -14,7 +14,7 @@ fn is_module_level<'s>(scopes: &Scopes<'_, 's>, callee: Node<'s>) -> bool {
     if definition.kind == DefKind::ImportBinding {
         return true;
     }
-    if !matches!(definition.kind, DefKind::Variable | DefKind::FunctionName) {
+    if !definition.kind.is_declaration() {
         return false;
     }
     let declared = if definition.node.is("VariableDeclarator") {

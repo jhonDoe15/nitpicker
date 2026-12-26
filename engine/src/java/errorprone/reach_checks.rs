@@ -29,8 +29,7 @@ fn case_end(case: Node) -> usize {
     }
     children(case)
         .into_iter()
-        .filter(|part| matches!(part.kind(), ":" | "switch_label"))
-        .next_back()
+        .rfind(|part| matches!(part.kind(), ":" | "switch_label"))
         .map_or(case.end_byte(), |part| part.end_byte())
 }
 
@@ -156,7 +155,11 @@ fn selects_enum(context: &Context, node: Node) -> bool {
     else {
         return false;
     };
-    matches!(context.resolver.type_of(selector), Some(Type::Class(name, _)) if context.resolver.index.get(&name).is_some_and(|info| info.enum_constants.is_some()))
+    matches!(
+        context.resolver.type_of(selector),
+        Some(Type::Class(name, _))
+            if context.resolver.index.get(&name).is_some_and(|info| info.enum_constants.is_some())
+    )
 }
 
 fn has_comment_between(text: &str, start: usize, end: usize) -> bool {
@@ -253,7 +256,9 @@ pub fn switch_default(context: &Context, node: Node) {
         if !can_fall_through(context, last_of_group) {
             let start = case_start(group[0]);
             let end = case_end(last_of_group);
-            let mut replacement = if index != group.len() - 1 {
+            let mut replacement = if index == group.len() - 1 {
+                text[start..end].to_string()
+            } else {
                 let body_start = case_statements(last_of_group).first().map_or(end, Node::start_byte);
                 let (cut_start, cut_end) = (case_start(default), case_end(default));
                 format!(
@@ -263,8 +268,6 @@ pub fn switch_default(context: &Context, node: Node) {
                     &text[cut_start..cut_end],
                     &text[body_start..end]
                 )
-            } else {
-                text[start..end].to_string()
             };
             let last = *all.last().unwrap();
             if is_default(context, last) || can_fall_through(context, last) {

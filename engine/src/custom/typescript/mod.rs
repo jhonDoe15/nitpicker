@@ -157,7 +157,7 @@ fn compile(rule: Rule) -> Compiled {
 pub fn activate(rules: Vec<Rule>) -> usize {
     let rules: Vec<Compiled> = rules
         .into_iter()
-        .filter(|rule| matches!(rule.language, Language::TypeScript | Language::JavaScript))
+        .filter(|rule| rule.language.is_script())
         .map(compile)
         .collect();
     let (mut by_kind, mut anywhere) = (HashMap::<String, Vec<usize>>::new(), Vec::new());
@@ -166,9 +166,9 @@ pub fn activate(rules: Vec<Rule>) -> usize {
             Some(mut found) => {
                 found.sort();
                 found.dedup();
-                found
-                    .into_iter()
-                    .for_each(|kind| by_kind.entry(kind).or_default().push(index));
+                for kind in found {
+                    by_kind.entry(kind).or_default().push(index);
+                }
             }
             None => anywhere.push(index),
         }

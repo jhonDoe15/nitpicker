@@ -114,7 +114,7 @@ impl<'s> Run<'_, '_, 's> {
     }
 
     /// Ends the jumps that a loop or a `switch` catches; they go on after it.
-    pub fn caught(&self, node: Node<'s>, flow: &mut Flow<'s>, takes_continue: bool) -> Vec<State> {
+    pub fn caught(node: Node<'s>, flow: &mut Flow<'s>, takes_continue: bool) -> Vec<State> {
         let own = label_of(node);
         let is_caught = |jump: &Jump| (jump.breaks || takes_continue) && (jump.label.is_none() || jump.label == own);
         let (caught, left) = std::mem::take(&mut flow.jumps).into_iter().partition(is_caught);
@@ -122,7 +122,7 @@ impl<'s> Run<'_, '_, 's> {
         caught.into_iter().map(|jump: Jump| jump.state).collect()
     }
 
-    pub fn after_label(&self, statement: Node<'s>, mut flow: Flow<'s>) -> Flow<'s> {
+    pub fn after_label(statement: Node<'s>, mut flow: Flow<'s>) -> Flow<'s> {
         let label = statement
             .node("label")
             .and_then(|label| label.name())
@@ -148,20 +148,24 @@ impl<'s> Run<'_, '_, 's> {
     /// Where a loop goes on once its body is through: other rounds may have changed what the body writes.
     pub fn after_loop(&self, statement: Node<'s>, flow: &mut Flow<'s>, mut ended: Vec<State>) -> Vec<State> {
         let written = self.file.written(statement);
-        ended.iter_mut().for_each(|state| state.forget(&written));
+        for state in &mut ended {
+            state.forget(&written);
+        }
         if Self::never_ends(statement, self.file.text) {
             ended.clear();
         }
         let is_break = |jump: &Jump| jump.breaks;
         let (breaks, rounds): (Vec<Jump>, Vec<Jump>) = std::mem::take(&mut flow.jumps).into_iter().partition(is_break);
         flow.jumps = breaks;
-        ended.extend(self.caught(statement, flow, true));
+        ended.extend(Self::caught(statement, flow, true));
         flow.jumps.extend(rounds);
         if Self::never_ends(statement, self.file.text) {
-            self.caught(statement, flow, true);
+            Self::caught(statement, flow, true);
         } else {
-            let mut again = self.caught(statement, flow, true);
-            again.iter_mut().for_each(|state| state.forget(&written));
+            let mut again = Self::caught(statement, flow, true);
+            for state in &mut again {
+                state.forget(&written);
+            }
             ended.extend(again);
         }
         settled(ended)
@@ -182,7 +186,9 @@ impl<'s> Run<'_, '_, 's> {
             .into_iter()
             .partition(|state| empty::has_no_rounds(self.file, statement, state));
         let written = self.file.written(statement);
-        states.iter_mut().for_each(|state| state.forget(&written));
+        for state in &mut states {
+            state.forget(&written);
+        }
         let tested = statement.node("test").filter(|_| !statement.is("DoWhileStatement"));
         let (entered, skipped) = match tested {
             Some(test) => self.split(statement, test, &states),
@@ -224,7 +230,7 @@ impl<'s> Run<'_, '_, 's> {
                     taken.learn(same.clone());
                     entry.push(taken);
                 }
-                rest = Some(open).filter(|_| verdict != Some(true));
+                rest = (verdict != Some(true)).then_some(open);
                 if let Some(rest) = &mut rest {
                     rest.learn(conditions.opposite(&same));
                 }
@@ -256,7 +262,7 @@ impl<'s> Run<'_, '_, 's> {
             through = flow.leave(body);
         }
         through.extend(left);
-        through.extend(self.caught(statement, &mut flow, false));
+        through.extend(Self::caught(statement, &mut flow, false));
         flow.next = settled(through);
         flow
     }

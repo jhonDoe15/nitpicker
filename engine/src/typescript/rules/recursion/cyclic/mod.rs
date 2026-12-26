@@ -212,9 +212,10 @@ fn byte_of(text: &str, unit: u32) -> u32 {
     text.len() as u32
 }
 
-const MESSAGE: &str = "`{name}` recurses into `{via}` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an \
-                       error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at \
-                       a depth limit.";
+const MESSAGE: &str = "`{name}` recurses into `{via}` with no visited set or depth limit, so a cycle (a recursive \
+                       type, a dependency graph, an \
+                       error cause chain) overflows the stack. Pass a `Set` of visited values and return when the \
+                       value is in it, or stop at a depth limit.";
 
 pub fn check(context: &mut Context) {
     let Some(types) = context.types else { return };

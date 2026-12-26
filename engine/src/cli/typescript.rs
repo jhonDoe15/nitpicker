@@ -237,10 +237,7 @@ pub fn lint(rest: &[String]) {
     }
     if !custom_paths.is_empty() || only.iter().flatten().any(|name| name.starts_with("custom/")) {
         crate::custom::typescript::activate(super::java::custom_rules(&custom_paths, only.as_deref(), |language| {
-            matches!(
-                language,
-                crate::custom::language::Language::TypeScript | crate::custom::language::Language::JavaScript
-            )
+            language.is_script()
         }));
     }
     let rules = typescript::rules::selected(only.as_deref());
@@ -410,6 +407,6 @@ fn lint_report(
     }
     match format {
         report::Format::Sarif => report::sarif(&listed, hand_backs.list()),
-        _ => report::report("typescript-lint", listed, hand_backs.list(), serde_json::Map::new()),
+        report::Format::Report => report::report("typescript-lint", listed, hand_backs.list(), serde_json::Map::new()),
     }
 }

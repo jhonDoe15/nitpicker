@@ -81,9 +81,10 @@ fn variable_annotations(context: &Context, target: Node) -> Vec<String> {
             ) else {
                 return Vec::new();
             };
-            let owner = match context.resolver.receiver(object) {
-                Some(Receiver::Static(owner) | Receiver::Value(Type::Class(owner, _))) => owner,
-                _ => return Vec::new(),
+            let Some(Receiver::Static(owner) | Receiver::Value(Type::Class(owner, _))) =
+                context.resolver.receiver(object)
+            else {
+                return Vec::new();
             };
             context
                 .resolver

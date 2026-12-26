@@ -10,8 +10,8 @@ use tree_sitter::Node;
 const CLASSES: &[(&str, &str)] = &[
     (
         "java.util.LinkedList",
-        "It is very rare for LinkedList to out-perform ArrayList or ArrayDeque. Avoid it unless you're willing to invest a lot of \
-         time into benchmarking. Caveat: LinkedList supports null elements, but ArrayDeque does not.",
+        "It is very rare for LinkedList to out-perform ArrayList or ArrayDeque. Avoid it unless you're willing to \
+         invest a lot of time into benchmarking. Caveat: LinkedList supports null elements, but ArrayDeque does not.",
     ),
     (
         "java.util.Vector",
@@ -23,8 +23,8 @@ const CLASSES: &[(&str, &str)] = &[
     ),
     (
         "java.util.Stack",
-        "Stack is a nonstandard class that predates the Java Collections Framework; prefer ArrayDeque. Note that the Stack methods \
-         push/pop/peek correspond to the Deque methods addFirst/removeFirst/peekFirst.",
+        "Stack is a nonstandard class that predates the Java Collections Framework; prefer ArrayDeque. Note that the \
+         Stack methods push/pop/peek correspond to the Deque methods addFirst/removeFirst/peekFirst.",
     ),
     (
         "java.lang.StringBuffer",
@@ -49,9 +49,10 @@ const CLASSES: &[(&str, &str)] = &[
     ("junit.framework.TestCase", "JUnit3 is obsolete."),
 ];
 
-const HIT_END: &str = "The hitEnd() and requireEnd() methods are mostly for implementing java.util.Scanner or similar streaming APIs. \
-                       If you only want to know if a match extends to the end of the input, compare matcher.end() to the input \
-                       length instead.";
+const HIT_END: &str = "The hitEnd() and requireEnd() methods are mostly for implementing java.util.Scanner or similar \
+                       streaming APIs. \
+                       If you only want to know if a match extends to the end of the input, compare matcher.end() to \
+                       the input length instead.";
 
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {

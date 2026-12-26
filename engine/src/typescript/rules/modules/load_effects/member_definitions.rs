@@ -1,6 +1,6 @@
 //! `isMemberDefinition`: a top-level statement that only fills in a function, class or object defined in this file
 //! with values that run nothing: functions, classes, literals, static templates and plain names or member chains.
-use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
+use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
 const DESCRIPTOR_CALLS: [&str; 3] = ["assign", "defineProperty", "defineProperties"];
@@ -89,7 +89,7 @@ fn is_local_definition(scopes: &Scopes, identifier: Node) -> bool {
     };
     let top_level = scopes
         .scope_of(symbol)
-        .is_some_and(|(kind, block)| block.is("Program") && matches!(kind, ScopeKind::Module | ScopeKind::Global));
+        .is_some_and(|(kind, block)| block.is("Program") && kind.is_top_level());
     let defs = scopes.defs(symbol);
     let Some(definition) = defs.first() else { return false };
     if !top_level {

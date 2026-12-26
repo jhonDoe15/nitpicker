@@ -5,6 +5,7 @@ use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{parent, walk};
 use crate::java::helpers::arguments;
 use crate::java::types::expr::literal_text;
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 const MESSAGE: &str = "This string literal can be written more clearly as a text block";
@@ -64,7 +65,9 @@ fn escape(line: &str) -> String {
             9 => out.push_str("\\t"),
             92 => out.push_str("\\\\"),
             0x20..=0x7e => out.push(char::from(unit as u8)),
-            other => out.push_str(&format!("\\u{other:04x}")),
+            other => {
+                let _ = write!(out, "\\u{other:04x}");
+            }
         }
     }
     out

@@ -64,7 +64,7 @@ pub fn method(context: &Context, class: &str, declaration: Node, outer: Option<&
             local
                 .map_or_default(|local| context.compiled().local_class_extras(context.resolver, local))
                 .iter()
-                .map(|kind| shown_type(context, kind)),
+                .map(|kind| shown_type(context, kind.as_ref())),
         );
         return format!("new {owner}({})", shown.join(", "));
     }
@@ -74,9 +74,8 @@ pub fn method(context: &Context, class: &str, declaration: Node, outer: Option<&
     format!("{owner}.{name}({})", shown.join(", "))
 }
 
-fn shown_type(context: &Context, kind: &Option<Type>) -> String {
-    kind.as_ref()
-        .map_or_else(|| "?".to_string(), |kind| simple(context, kind))
+fn shown_type(context: &Context, kind: Option<&Type>) -> String {
+    kind.map_or_else(|| "?".to_string(), |kind| simple(context, kind))
 }
 
 /// `new pkg.Outer$1(Outer, A)`: the constructor the compiler writes for an anonymous class.
@@ -85,7 +84,7 @@ pub fn anonymous(context: &Context, class: &str, creation: Node) -> String {
         .compiled()
         .anonymous_constructor(context.resolver, creation)
         .iter()
-        .map(|kind| shown_type(context, kind))
+        .map(|kind| shown_type(context, kind.as_ref()))
         .collect();
     format!("new {}({})", binary(context, class), shown.join(", "))
 }
@@ -98,7 +97,7 @@ pub fn lambda(context: &Context, lambda: Node) -> Option<String> {
     let shown: Vec<String> = compiled
         .lambda_parameters(context.resolver, lambda)
         .iter()
-        .map(|kind| shown_type(context, kind))
+        .map(|kind| shown_type(context, kind.as_ref()))
         .collect();
     Some(format!(
         "{}.{}({})",

@@ -1,9 +1,9 @@
 mod under;
 
+use crate::rust::rules::per_item::shape::within;
 pub use under::{Under, may_limit};
 
 use crate::rust::bindings::Bindings;
-use crate::rust::rules::per_item::batch::within;
 use crate::rust::rules::support::{View, arguments, callee, calls, in_test, receiver};
 use crate::rust::rules::timeouts::flow::{BODIES, Flow, Values, holds};
 use crate::rust::rules::timeouts::site::Sites;
@@ -251,8 +251,7 @@ impl<'l, 'v, 'f> Limits<'l, 'v, 'f> {
         };
         let taken = view
             .field(item, "parameters")
-            .map(|list| view.children(list))
-            .unwrap_or_default();
+            .map_or_default(|list| view.children(list));
         let taken = taken.iter().filter(|one| view.kind(**one) == "parameter").nth(at);
         let Some(taken) = taken
             .and_then(|one| view.field(*one, "pattern"))

@@ -5,6 +5,7 @@ use crate::typescript::rules::urls::values::SPACE;
 use crate::typescript::strings::is_space;
 use fancy_regex::Regex as Fancy;
 use regex::Regex;
+use std::fmt::Write as _;
 use std::sync::LazyLock;
 
 pub struct Parsed {
@@ -48,6 +49,10 @@ static SUFFIX_NULLABLE: LazyLock<Fancy> =
     LazyLock::new(|| Fancy::new(&format!(r"[0-9A-Za-z_$>\])]{SPACE}*\?(?={SPACE}*(?:$|[|>]))")).expect("pattern"));
 static ANY_WORD: LazyLock<Fancy> = LazyLock::new(|| word("any"));
 static NULL_WORD: LazyLock<Fancy> = LazyLock::new(|| word("null"));
+
+pub fn without_strings(kind: &str) -> String {
+    STRING_LITERAL.replace_all(kind, "\"\"").into_owned()
+}
 
 fn word(name: &str) -> Fancy {
     Fancy::new(&format!(r"(?<![0-9A-Za-z_$.]){name}(?![0-9A-Za-z_$])(?!{SPACE}*\??:)")).expect("pattern")
@@ -170,14 +175,14 @@ fn parse_body(grammar: &Grammar, body: &str) -> Option<(Option<String>, Option<S
 }
 
 fn mentions_any(kind: &str) -> bool {
-    let text = STRING_LITERAL.replace_all(kind, "\"\"");
+    let text = without_strings(kind);
     ANY_WORD.is_match(&text).unwrap_or(false)
         || STAR_TYPE.is_match(&text).unwrap_or(false)
         || BARE_NULLABLE.is_match(&text).unwrap_or(false)
 }
 
 fn mentions_null(kind: &str) -> bool {
-    let text = STRING_LITERAL.replace_all(kind, "\"\"");
+    let text = without_strings(kind);
     NULL_WORD.is_match(&text).unwrap_or(false)
         || PREFIX_NULLABLE.is_match(&text).unwrap_or(false)
         || SUFFIX_NULLABLE.is_match(&text).unwrap_or(false)
@@ -200,8 +205,12 @@ pub fn parse(value: &str) -> Parsed {
         match tag_line(line) {
             Some((tag, rest)) => tagged.push((tag.to_string(), format!("{rest}\n"))),
             None => match tagged.last_mut() {
-                Some((_, text)) => text.push_str(&format!("{line}\n")),
-                None => leading.push_str(&format!("{line}\n")),
+                Some((_, text)) => {
+                    let _ = writeln!(text, "{line}");
+                }
+                None => {
+                    let _ = writeln!(leading, "{line}");
+                }
             },
         }
     }

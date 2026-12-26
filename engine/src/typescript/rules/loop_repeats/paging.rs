@@ -28,8 +28,8 @@ fn left_name(node: Node) -> Option<String> {
     name_of(node.node("left"))
 }
 
-fn is_named(node: Option<Node>, name: &Option<String>) -> bool {
-    node.is_some_and(|node| node.is("Identifier") && name_of(Some(node)) == *name)
+fn is_named(node: Option<Node>, name: Option<&str>) -> bool {
+    node.is_some_and(|node| node.is("Identifier") && name_of(Some(node)).as_deref() == name)
 }
 
 pub fn is_arithmetic_self_update(node: Node) -> bool {
@@ -44,7 +44,7 @@ pub fn is_arithmetic_self_update(node: Node) -> bool {
     ARITHMETIC_OPERATORS.contains(&operator(right).as_str())
         && [right.node("left"), right.node("right")]
             .into_iter()
-            .any(|side| is_named(side, &name))
+            .any(|side| is_named(side, name.as_deref()))
 }
 
 pub fn is_open_loop(lp: Node) -> bool {
@@ -72,7 +72,7 @@ pub fn is_counter_step(node: Node) -> bool {
     let Some(right) = node.node("right").filter(|right| right.is("BinaryExpression")) else {
         return false;
     };
-    let step = if is_named(right.node("left"), &left_name(node)) {
+    let step = if is_named(right.node("left"), left_name(node).as_deref()) {
         right.node("right")
     } else {
         right.node("left")

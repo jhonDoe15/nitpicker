@@ -42,7 +42,7 @@ fn is_amount_like(name: &str) -> bool {
             .any(|word| word == "amount")
 }
 
-pub(super) fn scaled<'a>(left: Value<'a>, right: Value<'a>) -> Value<'a> {
+pub(super) fn scaled<'a>(left: &Value<'a>, right: &Value<'a>) -> Value<'a> {
     let by_record = |one: &Value<'a>, other: &Value<'a>| {
         let mut origins = one.reaching();
         if other.is_only_stored() {
@@ -52,8 +52,8 @@ pub(super) fn scaled<'a>(left: Value<'a>, right: Value<'a>) -> Value<'a> {
         }
         origins
     };
-    let mut origins = by_record(&left, &right);
-    for origin in by_record(&right, &left) {
+    let mut origins = by_record(left, right);
+    for origin in by_record(right, left) {
         if !origins.contains(&origin) {
             origins.push(origin);
         }
@@ -65,11 +65,11 @@ pub(super) fn scaled<'a>(left: Value<'a>, right: Value<'a>) -> Value<'a> {
     }
 }
 
-pub(super) fn fallback<'a>(left: Value<'a>, right: Value<'a>) -> Value<'a> {
+pub(super) fn fallback<'a>(left: Value<'a>, right: &Value<'a>) -> Value<'a> {
     if right.is_empty_default() || left.is_only_stored() {
         left
     } else {
-        left.with(&right)
+        left.with(right)
     }
 }
 
@@ -96,12 +96,12 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
             }
             Expression::StaticMemberExpression(member) => {
                 let base = self.evaluate(&member.object);
-                self.read(base, &member.property.name, member.span)
+                self.read(&base, &member.property.name, member.span)
             }
             Expression::ComputedMemberExpression(member) => {
                 let base = self.evaluate(&member.object);
                 let key = self.evaluate(&member.expression);
-                self.indexed(base, &key, member.span)
+                self.indexed(&base, &key, member.span)
             }
             Expression::CallExpression(call) => self.call(call),
             Expression::NewExpression(new) => self.construct(new),
@@ -137,7 +137,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
                 let right = self.evaluate(&logical.right);
                 match logical.operator {
                     LogicalOperator::And => right,
-                    _ => fallback(left, right),
+                    _ => fallback(left, &right),
                 }
             }
             Expression::ConditionalExpression(found) => {
@@ -172,12 +172,12 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
                 ChainElement::TSNonNullExpression(found) => self.evaluate(&found.expression),
                 ChainElement::StaticMemberExpression(member) => {
                     let base = self.evaluate(&member.object);
-                    self.read(base, &member.property.name, member.span)
+                    self.read(&base, &member.property.name, member.span)
                 }
                 ChainElement::ComputedMemberExpression(member) => {
                     let base = self.evaluate(&member.object);
                     let key = self.evaluate(&member.expression);
-                    self.indexed(base, &key, member.span)
+                    self.indexed(&base, &key, member.span)
                 }
                 ChainElement::PrivateFieldExpression(_) => Value::plain(),
             },
@@ -185,18 +185,18 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         }
     }
 
-    fn read(&mut self, base: Value<'a>, key: &str, span: oxc_span::Span) -> Value<'a> {
-        let mut value = self.member(&base, key);
+    fn read(&mut self, base: &Value<'a>, key: &str, span: oxc_span::Span) -> Value<'a> {
+        let mut value = self.member(base, key);
         if self.written(span).is_some() {
             value.rename(self.text(span));
         }
         value
     }
 
-    fn indexed(&mut self, base: Value<'a>, key: &Value<'a>, span: oxc_span::Span) -> Value<'a> {
+    fn indexed(&mut self, base: &Value<'a>, key: &Value<'a>, span: oxc_span::Span) -> Value<'a> {
         let mut value = match &key.shape {
             Shape::Literal(key) if matches!(base.shape, Shape::Caller | Shape::Object(_) | Shape::Request(_)) => {
-                self.member(&base, key)
+                self.member(base, key)
             }
             _ if !base.reaching().is_empty() => base.element(),
             _ => Value::server(),
@@ -261,7 +261,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         let left = self.evaluate(&binary.left);
         let right = self.evaluate(&binary.right);
         match binary.operator {
-            BinaryOperator::Multiplication | BinaryOperator::Division => scaled(left, right),
+            BinaryOperator::Multiplication | BinaryOperator::Division => scaled(&left, &right),
             BinaryOperator::Addition | BinaryOperator::Subtraction => {
                 let joined = left.clone().with(&right);
                 match (&left.shape, &right.shape) {

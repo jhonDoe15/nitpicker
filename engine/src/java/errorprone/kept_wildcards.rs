@@ -16,7 +16,7 @@ use tree_sitter::Node;
 pub(super) const CAPTURED: &str = "?";
 
 pub(super) fn is_captured(kind: &Type) -> bool {
-    matches!(kind, Type::Wildcard | Type::Bounded(..)) || matches!(kind, Type::Variable(name) if name == CAPTURED)
+    kind.is_wildcard() || matches!(kind, Type::Variable(name) if name == CAPTURED)
 }
 
 pub(super) fn has_wildcard(kind: &Type) -> bool {
@@ -198,7 +198,7 @@ impl<'t> Walk<'_, 't> {
                 let mut owner = crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, name)?;
                 loop {
                     if index.field(&owner, context.text(name)).is_some() {
-                        return self.member_field(own_type(context, &owner), context.text(name));
+                        return self.member_field(&own_type(context, &owner), context.text(name));
                     }
                     owner = owner
                         .rsplit_once(['.', '$'])
@@ -209,11 +209,11 @@ impl<'t> Walk<'_, 't> {
         }
     }
 
-    fn member_field(&self, owner: Type, name: &str) -> Option<Type> {
+    fn member_field(&self, owner: &Type, name: &str) -> Option<Type> {
         let index = self.context.resolver.index;
         let (declaring, field) = index.field(&owner.name(), name)?;
         let declared = declaring.bounded_member(name, None).unwrap_or(&field.generic);
-        Some(declared.substitute(&member_map(self.context, &owner, &declaring.name)))
+        Some(declared.substitute(&member_map(self.context, owner, &declaring.name)))
     }
 
     fn field(&self, access: Node) -> Option<Type> {
@@ -232,7 +232,7 @@ impl<'t> Walk<'_, 't> {
             None => return self.doubt(),
         };
         match owner {
-            Type::Class(..) => self.member_field(owner, context.text(field)),
+            Type::Class(..) => self.member_field(&owner, context.text(field)),
             _ => self.plain(access),
         }
     }
@@ -292,8 +292,7 @@ impl<'t> Walk<'_, 't> {
             let solved = self.solve_call(call, &resolved, receiver.as_ref(), true)?;
             let map = receiver
                 .as_ref()
-                .map(|receiver| member_map(context, receiver, &resolved.declaring))
-                .unwrap_or_default();
+                .map_or_default(|receiver| member_map(context, receiver, &resolved.declaring));
             let fresh: Bindings = method
                 .type_parameters
                 .iter()

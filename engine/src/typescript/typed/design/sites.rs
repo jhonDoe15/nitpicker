@@ -1,6 +1,9 @@
 //! The project's callables: functions, methods, constructors, getters and callbacks passed at module level.
 use super::names::may_be_script;
-use super::syntax::*;
+use super::syntax::{
+    T, depth_first, expression, has_modifier, is_class_like, is_closure, is_hidden, is_type_node, line_of, member_name,
+    name_of, own_text, unwrap, wrapped_function,
+};
 use super::targets::target_site;
 use super::types::{Scoped, scoped_statements};
 use super::{At, Cx, Found, Site};

@@ -108,9 +108,9 @@ fn the_result_does_not_depend_on_the_number_of_threads() {
         assert!(run.status.success());
         let read = |name: &str| std::fs::read_to_string(folder.join(name)).expect("file");
         let written = files.map(read);
-        files
-            .iter()
-            .for_each(|name| std::fs::remove_file(folder.join(name)).expect("removed"));
+        for name in &files {
+            std::fs::remove_file(folder.join(name)).expect("removed");
+        }
         written
     };
     assert_eq!(with("8"), with("1"));

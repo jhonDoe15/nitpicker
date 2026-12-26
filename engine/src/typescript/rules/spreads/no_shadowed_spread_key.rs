@@ -14,15 +14,15 @@ const RULE: &str = "no-shadowed-spread-key";
 
 fn explicit_first(key: &str) -> String {
     format!(
-        "`{key}` is written before a spread whose type can carry `{key}`, so the spread value replaces this one. Write the spread first \
-         (`{{ ...data, {key} }}`)."
+        "`{key}` is written before a spread whose type can carry `{key}`, so the spread value replaces this one. Write \
+         the spread first (`{{ ...data, {key} }}`)."
     )
 }
 
 fn default_after(key: &str) -> String {
     format!(
-        "`{key}` is set after a spread of caller options whose type allows `{key}`, so the caller value is ignored. Put the default \
-         before the spread, or use `options.{key} ?? value`."
+        "`{key}` is set after a spread of caller options whose type allows `{key}`, so the caller value is ignored. \
+         Put the default before the spread, or use `options.{key} ?? value`."
     )
 }
 

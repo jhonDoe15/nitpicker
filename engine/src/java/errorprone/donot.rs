@@ -7,11 +7,15 @@ use super::keep::annotations;
 use super::nodes::{name_position, position};
 use super::vars::{Named, named};
 use crate::engine::nodes::java_kinds::Tag;
+use crate::engine::request::cache::Kept;
 use crate::engine::request::cache::for_request;
 use crate::engine::source::{children, named_children, parent, walk};
 use crate::java::helpers::has_modifier;
 use crate::java::types::expr::Call;
 use crate::java::types::model::{ClassInfo, Method, Type, flag};
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 const DO_NOT_CALL: &str = "com.google.errorprone.annotations.DoNotCall";
@@ -20,7 +24,8 @@ fn annotated(method: &Method) -> bool {
     method.detail.annotations.iter().any(|name| name == DO_NOT_CALL)
 }
 
-/// Whether a method that is not abstract could be overridden: not static, private, final or a constructor, in a class that is not final or anonymous.
+/// Whether a method that is not abstract could be overridden: not static, private, final or a constructor, in a class
+/// that is not final or anonymous.
 fn can_be_overridden(context: &Context, node: Node, info: &ClassInfo, method: &Method) -> bool {
     if has_modifier(node, "abstract") || method.is_abstract {
         return true;
@@ -56,7 +61,7 @@ fn has_constant_body(_context: &Context, method: Node) -> bool {
 }
 
 thread_local! {
-    static INHERITS: std::cell::RefCell<crate::engine::request::cache::Kept<std::collections::HashMap<String, bool>>> = const { std::cell::RefCell::new(crate::engine::request::cache::Kept::new()) };
+    static INHERITS: RefCell<Kept<HashMap<String, bool>>> = const { RefCell::new(Kept::new()) };
 }
 
 /// Whether a class or one of its supertypes declares a method annotated `@DoNotCall`.
@@ -356,7 +361,7 @@ fn describe(context: &Context, node: Node, call: &Call, at: usize) {
     if value.is_empty() {
         message.push_str(", see its documentation for details.");
     } else {
-        message.push_str(&format!(": {value}"));
+        let _ = write!(message, ": {value}");
     }
     context.report_fixed("DoNotCall", node, at, &message, &[]);
 }

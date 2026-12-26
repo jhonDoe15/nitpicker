@@ -1,25 +1,12 @@
 use super::{Flow, Walk, Way};
 use crate::typescript::support::words::words;
+use crate::typescript::unrounded_cents::known::client::callee;
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Argument, CallExpression, Expression, NewExpression, StaticMemberExpression};
 use oxc_semantic::NodeId;
 use oxc_span::{GetSpan, Span};
 
 const SAME: [&str; 6] = ["Number", "String", "parseFloat", "abs", "max", "min"];
-
-pub fn callee<'b>(expression: &'b Expression<'b>) -> Option<(Option<&'b str>, &'b str)> {
-    match expression.without_parentheses() {
-        Expression::Identifier(name) => Some((None, name.name.as_str())),
-        Expression::StaticMemberExpression(member) => {
-            let object = match member.object.without_parentheses() {
-                Expression::Identifier(object) => Some(object.name.as_str()),
-                _ => Some(""),
-            };
-            Some((object, member.property.name.as_str()))
-        }
-        _ => None,
-    }
-}
 
 fn unwrapped<'b>(expression: &'b Expression<'b>) -> &'b Expression<'b> {
     let expression = expression.without_parentheses();

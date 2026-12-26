@@ -93,10 +93,7 @@ impl<'b> Picks<'_, '_, 'b> {
             nodes.kind(declared),
             AstKind::Function(_) | AstKind::ArrowFunctionExpression(_)
         );
-        let Some(function) = Some(declared)
-            .filter(|_| own)
-            .or_else(|| self.states.nodes.function(declared))
-        else {
+        let Some(function) = own.then_some(declared).or_else(|| self.states.nodes.function(declared)) else {
             return false;
         };
         let span = self.states.nodes.semantic.scoping().symbol_span(symbol);

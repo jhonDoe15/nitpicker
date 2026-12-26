@@ -120,10 +120,7 @@ impl Lower<'_> {
             return Value::Opaque;
         };
         let operator = self.text(operator);
-        let known = matches!(
-            self.value(right),
-            Value::Null | Value::Literal { .. } | Value::Constant { .. }
-        );
+        let known = self.value(right).is_known();
         let compared = (known && COMPARISONS.contains(&operator))
             .then(|| How::Compare(format!("{operator} {}", self.text(right))));
         compared

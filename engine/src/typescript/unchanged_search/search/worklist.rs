@@ -38,9 +38,8 @@ fn is_own(code: &Module, value: Id, list: Symbol) -> bool {
         return false;
     };
     code.symbols[*symbol].sources.iter().any(|source| {
-        let from = match source.from {
-            From::Element(id) | From::Key(id) | From::Value(id) => id,
-            _ => return false,
+        let (From::Element(from) | From::Key(from) | From::Value(from)) = source.from else {
+            return false;
         };
         let steps = source.path.iter().any(|part| matches!(part, Part::Named(_)));
         let taken = match code.kind(from) {

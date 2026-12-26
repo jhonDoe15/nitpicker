@@ -229,7 +229,9 @@ fn step(uses: &Uses, parent: u32, node: u32) -> Step {
         }
         let mut places = uses.of_variable(name);
         if kind == K::BINARY_EXPRESSION {
-            places.iter_mut().for_each(|places| places.push(parent));
+            if let Some(places) = &mut places {
+                places.push(parent);
+            }
         }
         let is_function = kind == K::VARIABLE_DECLARATION && not_followed == Placement::Returned;
         return through(
@@ -312,7 +314,7 @@ pub fn placements_from(uses: &Uses, start: Start) -> Vec<Spot> {
                 node,
                 placement,
                 by_function,
-            })
+            });
         };
         if is_kept_by(table, parent) && is_kept_by_name(table, parent) {
             end_at(Placement::Tested);

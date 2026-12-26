@@ -6,7 +6,7 @@ import { containedPath } from '../../../../../../../core/fix/tool-steps/paths/co
 import {
   ALLOWANCES_REPORT,
   RULES_REPORT,
-  checkRules,
+  beginRules,
   readAllowances,
   readTestFiles,
 } from '../../../../../adapters/analysis/python-ast-rules.mts';
@@ -66,7 +66,7 @@ function analyse(
     settings: { environment: 'path', sourceRoots: ['.'] },
     reportRoot,
   });
-  checkRules(context);
+  beginRules(context)();
   const rules = parseRules(readText(reportRoot, RULES_REPORT));
   const sidecar = parseSidecar(readText(reportRoot, ALLOWANCES_REPORT));
   if (!ruff) {

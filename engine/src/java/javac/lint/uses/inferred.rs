@@ -89,13 +89,18 @@ fn elements_known(lint: &Lint, value: Node) -> bool {
     let call = (value.kind() == "method_invocation")
         .then(|| lint.resolver.resolve_call(value))
         .flatten();
-    if call.is_some_and(|call| matches!(&call.method.generic_returns, Type::Variable(name) if call.method.type_parameters.contains(name))) {
+    if call.is_some_and(|call| {
+        matches!(
+            &call.method.generic_returns,
+            Type::Variable(name) if call.method.type_parameters.contains(name)
+        )
+    }) {
         return false;
     }
     let sure = |resolver: &Resolver| {
         resolver
             .type_of(value)
-            .is_some_and(|kind| matches!(kind, Type::Class(..) | Type::Array(_)) && !resolver.raw(&kind))
+            .is_some_and(|kind| kind.is_class_or_array() && !resolver.raw(&kind))
     };
     !matches!(value.kind(), "ternary_expression" | "switch_expression")
         && sure(lint.resolver)
@@ -213,7 +218,9 @@ fn named(kind: &Type, visit: &mut dyn FnMut(&str)) {
     match kind {
         Type::Class(name, arguments) => {
             visit(name);
-            arguments.iter().for_each(|argument| named(argument, visit));
+            for argument in arguments {
+                named(argument, visit);
+            }
         }
         Type::Array(part) | Type::Bounded(_, part) => named(part, visit),
         _ => {}

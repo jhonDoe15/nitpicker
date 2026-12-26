@@ -133,10 +133,7 @@ fn is_signature(declaration: &str) -> bool {
 impl Maker {
     fn read(types: &mut Types, maker: &At, name: &str) -> Self {
         let member = member_of(maker);
-        let contracts = member
-            .as_ref()
-            .map(|member| contracts_of(types, member))
-            .unwrap_or_default();
+        let contracts = member.as_ref().map_or_default(|member| contracts_of(types, member));
         let kept_to = contracts.iter().filter_map(|contract| types.property(contract, name));
         let promised = kept_to.flat_map(|property| property.declarations.clone()).collect();
         let module = module_name_of(&maker.path).to_string();
@@ -170,10 +167,7 @@ impl Maker {
 
     /// `declarationsAt`: what the type of the reference is declared by, and the property it reads.
     fn declarations_at(types: &mut Types, reference: &At, kind: &Type) -> Vec<String> {
-        let mut found = types
-            .symbol(kind)
-            .map(|symbol| symbol.declarations.clone())
-            .unwrap_or_default();
+        let mut found = types.symbol(kind).map_or_default(|symbol| symbol.declarations.clone());
         let property = reference
             .child("name")
             .filter(|_| reference.is(k::PROPERTY_ACCESS_EXPRESSION));

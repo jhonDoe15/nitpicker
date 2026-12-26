@@ -137,7 +137,9 @@ impl<'c, 't> Stream<'c, 't> {
                     .into_iter()
                     .for_each(|test| self.operand(test, true));
                 let consequence = node.child_by_field_name("consequence");
-                consequence.into_iter().for_each(|then| self.walk(then, false));
+                if let Some(then) = consequence {
+                    self.walk(then, false);
+                }
                 if let Some(alternative) = node.child_by_field_name("alternative") {
                     if !consequence.is_some_and(ends_abruptly) {
                         self.reset();
@@ -148,7 +150,9 @@ impl<'c, 't> Stream<'c, 't> {
             "while_statement" | "for_statement" => {
                 let mut cursor = node.walk();
                 let starts: Vec<Node> = node.children_by_field_name("init", &mut cursor).collect();
-                starts.into_iter().for_each(|start| self.walk(start, false));
+                for start in starts {
+                    self.walk(start, false);
+                }
                 node.child_by_field_name("condition")
                     .into_iter()
                     .for_each(|test| self.operand(test, true));
@@ -157,12 +161,16 @@ impl<'c, 't> Stream<'c, 't> {
                     .for_each(|body| self.walk(body, false));
                 let mut cursor = node.walk();
                 let updates: Vec<Node> = node.children_by_field_name("update", &mut cursor).collect();
-                updates.into_iter().for_each(|update| self.walk(update, false));
+                for update in updates {
+                    self.walk(update, false);
+                }
                 self.reset();
             }
             "enhanced_for_statement" => {
                 let iterated = node.child_by_field_name("value");
-                iterated.into_iter().for_each(|value| self.walk(value, false));
+                if let Some(value) = iterated {
+                    self.walk(value, false);
+                }
                 if iterated.is_some_and(|value| matches!(context.resolver.type_of(value), Some(Type::Array(_)))) {
                     self.open.array = true;
                 } else {
@@ -213,7 +221,9 @@ impl<'c, 't> Stream<'c, 't> {
                     .into_iter()
                     .for_each(|test| self.operand(test, true));
                 let consequence = node.child_by_field_name("consequence");
-                consequence.into_iter().for_each(|value| self.walk(value, condition));
+                if let Some(value) = consequence {
+                    self.walk(value, condition);
+                }
                 let constant = consequence.is_some_and(|value| constant_branch(context, value));
                 if !constant {
                     self.reset();
@@ -231,9 +241,9 @@ impl<'c, 't> Stream<'c, 't> {
                 }
             }
             "unary_expression" if operator(context, node) == "!" => {
-                named_children(node)
-                    .into_iter()
-                    .for_each(|part| self.operand(part, true));
+                for part in named_children(node) {
+                    self.operand(part, true);
+                }
                 if !condition {
                     self.close(false);
                 }
@@ -244,7 +254,9 @@ impl<'c, 't> Stream<'c, 't> {
                 left.filter(|left| left.kind() != "identifier")
                     .into_iter()
                     .for_each(|left| self.walk_target(left));
-                right.into_iter().for_each(|right| self.walk(right, false));
+                if let Some(right) = right {
+                    self.walk(right, false);
+                }
                 if operator(context, node) == "&=" && left.is_some_and(|left| boolean(context, left)) {
                     self.reached(node);
                 }
@@ -266,9 +278,9 @@ impl<'c, 't> Stream<'c, 't> {
                 self.invoked(node);
             }
             "array_access" => {
-                named_children(node)
-                    .into_iter()
-                    .for_each(|part| self.operand(part, false));
+                for part in named_children(node) {
+                    self.operand(part, false);
+                }
                 self.open.array = true;
             }
             _ => {

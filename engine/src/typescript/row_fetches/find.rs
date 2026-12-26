@@ -211,9 +211,9 @@ struct Search<'v, 'w> {
 }
 
 impl Search<'_, '_> {
-    fn found(&mut self, module: Module, found: Declared, depth: usize) {
+    fn found(&mut self, module: Module, found: &Declared, depth: usize) {
         match found {
-            Declared::Function(callable) => (self.visit)(module, callable),
+            Declared::Function(callable) => (self.visit)(module, *callable),
             Declared::Alias(name) => self.local(module, name, depth + 1),
         }
     }
@@ -224,7 +224,7 @@ impl Search<'_, '_> {
         }
         if let Some(found) = declared(module, name, false) {
             if let Some(found) = found {
-                self.found(module, found, depth);
+                self.found(module, &found, depth);
             }
         } else if let Some((source, exported)) = module.import(name) {
             self.file(module, source, exported, depth + 1);
@@ -259,7 +259,7 @@ impl Search<'_, '_> {
         if name == "default"
             && let Some(found) = default_value(module)
         {
-            return self.found(module, found, depth);
+            return self.found(module, &found, depth);
         }
         for statement in &module.program.body {
             match statement {
@@ -287,7 +287,7 @@ impl Search<'_, '_> {
         }
         if let Some(found) = declared(module, name, true) {
             if let Some(found) = found {
-                self.found(module, found, depth);
+                self.found(module, &found, depth);
             }
             return;
         }
@@ -335,6 +335,6 @@ pub fn default_function(module: Module, visit: &mut Visit) {
             batched: false,
             reads_batching: false,
         }
-        .found(module, found, 0);
+        .found(module, &found, 0);
     }
 }

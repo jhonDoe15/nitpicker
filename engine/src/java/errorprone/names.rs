@@ -321,7 +321,8 @@ fn qualified_class(context: &Context, node: Node, name: &str) -> Option<String> 
     Some(class)
 }
 
-/// What a simple name means where the node stands: a variable hides a class; a resource is not seen in its own declaration.
+/// What a simple name means where the node stands: a variable hides a class; a resource is not seen in its own
+/// declaration.
 fn meaning(context: &Context, at: Node, name: &str) -> Option<String> {
     let seen_from = crate::engine::source::ancestor(at, &["resource", "block"])
         .filter(|holder| holder.kind() == "resource")
@@ -463,15 +464,23 @@ pub fn unnecessarily_fully_qualified(context: &Context, node: Node) {
         {
             continue;
         }
-        let clash = seen.iter().filter(|(other, _)| context.text(*other) == simple).any(|(other, call)| {
-            *call || match other.kind() {
-                "type_identifier" => context.resolver.class_name(*other, &simple).as_ref() != Some(class),
-                _ if context.resolver.is_variable(*other, &simple) => {
-                    !matches!(context.resolver.type_of(*other), Some(crate::java::types::model::Type::Class(name, _)) if &name == class)
-                }
-                _ => context.resolver.class_name(*other, &simple).is_some_and(|name| &name != class),
-            }
-        });
+        let clash = seen
+            .iter()
+            .filter(|(other, _)| context.text(*other) == simple)
+            .any(|(other, call)| {
+                *call
+                    || match other.kind() {
+                        "type_identifier" => context.resolver.class_name(*other, &simple).as_ref() != Some(class),
+                        _ if context.resolver.is_variable(*other, &simple) => !matches!(
+                            context.resolver.type_of(*other),
+                            Some(crate::java::types::model::Type::Class(name, _)) if &name == class
+                        ),
+                        _ => context
+                            .resolver
+                            .class_name(*other, &simple)
+                            .is_some_and(|name| &name != class),
+                    }
+            });
         if clash
             || uses
                 .iter()
@@ -665,9 +674,6 @@ fn javac_qualified_name(class: &str) -> String {
 /// Whether a use names a class that the class around it could also see by that name: a qualified use always does,
 /// a simple name does when it is found from that class's own scope, which does not see the method-local classes inside.
 fn shadows(context: &Context, at: Node, written: &str) -> bool {
-    if CHAINS.contains(&at.kind()) {
-        return true;
-    }
     const CLASSES: &[&str] = &[
         "class_declaration",
         "interface_declaration",
@@ -675,6 +681,10 @@ fn shadows(context: &Context, at: Node, written: &str) -> bool {
         "record_declaration",
         "annotation_type_declaration",
     ];
+
+    if CHAINS.contains(&at.kind()) {
+        return true;
+    }
     let mut holder = crate::engine::source::parent(at);
     let body = loop {
         let Some(node) = holder else { return false };

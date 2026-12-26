@@ -237,9 +237,10 @@ fn priority(index: &TypeIndex, kind: &Type) -> u8 {
         .collect();
     if own.iter().any(|field| container(index, &field.kind)) {
         1
-    } else if info.is_interface || info.flags & flag::ABSTRACT != 0 {
-        2
-    } else if own.iter().any(|field| field.flags & flag::FINAL == 0) {
+    } else if info.is_interface
+        || info.flags & flag::ABSTRACT != 0
+        || own.iter().any(|field| field.flags & flag::FINAL == 0)
+    {
         2
     } else {
         3

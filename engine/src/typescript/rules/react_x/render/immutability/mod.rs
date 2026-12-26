@@ -6,7 +6,7 @@ use super::components::{components, hint, hooks, is_hook_call, rets};
 use super::{assignment_targets, enclosing_function, is_function, is_identifier, is_ref_name, member_chain, variable};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::react_x::{callee_name, unwrap};
-use crate::typescript::rules::support::scope::{ScopeKind, Scopes};
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use origins::{Frozen, frozen, is_handle_call, is_ref_chain, is_router_call, variable_origin};
 use std::collections::HashMap;
@@ -29,8 +29,8 @@ const MUTATING_METHODS: [&str; 13] = [
     "unshift",
 ];
 
-const INDIRECT: &str = "This function may (indirectly) reassign or modify '{name}' after render, which can cause inconsistent behavior on \
-                        subsequent renders. Consider using state instead.";
+const INDIRECT: &str = "This function may (indirectly) reassign or modify '{name}' after render, which can cause \
+                        inconsistent behavior on subsequent renders. Consider using state instead.";
 
 struct Mutation<'v> {
     binding: bool,
@@ -168,10 +168,7 @@ fn mutable_functions<'v>(
         } else {
             variable_origin(scopes, symbol, &mut Vec::new())
         };
-        if scopes
-            .scope_of(origin)
-            .is_none_or(|(kind, _)| matches!(kind, ScopeKind::Global | ScopeKind::Module))
-        {
+        if scopes.scope_of(origin).is_none_or(|(kind, _)| kind.is_top_level()) {
             continue;
         }
         let declaration = super::defs_of(scopes, origin)

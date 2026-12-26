@@ -32,7 +32,7 @@ fn bad_comparison_of_a_captured_local_is_placed_at_its_synthetic_field() {
             )
         })
         .collect();
-    places.sort();
+    places.sort_unstable();
     assert_eq!(places.len(), 2, "{places:?}");
     assert!(places[0].1.starts_with("member:p.A$1.val$b"), "{places:?}");
     assert!(places[1].1.starts_with("variable:"), "{places:?}");

@@ -33,7 +33,13 @@ pub fn counts() -> serde_json::Value {
         UNRESOLVED.load(Ordering::Relaxed),
         UNMATCHED.load(Ordering::Relaxed),
     );
-    serde_json::json!({ "compared": matched + differ + unresolved + unmatched, "matched": matched, "differ": differ, "unresolved": unresolved, "unmatched": unmatched })
+    serde_json::json!({
+        "compared": matched + differ + unresolved + unmatched,
+        "matched": matched,
+        "differ": differ,
+        "unresolved": unresolved,
+        "unmatched": unmatched,
+    })
 }
 
 #[derive(Debug, PartialEq)]

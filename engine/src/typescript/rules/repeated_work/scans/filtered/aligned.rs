@@ -22,7 +22,7 @@ fn maps_over(node: Node, name: &str) -> bool {
 }
 
 /// The list a call takes its entries from.
-fn called_on<'s>(call: Node<'s>) -> Option<Node<'s>> {
+fn called_on(call: Node<'_>) -> Option<Node<'_>> {
     let callee = call.node("callee")?;
     let given = call.nodes("arguments");
     let only = given

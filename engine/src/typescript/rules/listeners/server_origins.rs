@@ -55,7 +55,11 @@ pub fn server_bindings(context: &Context) -> Bindings {
                     );
                 }
             }
-            AstKind::CallExpression(call) if matches!(call.callee.without_parentheses(), Expression::Identifier(callee) if callee.name == "require") =>
+            AstKind::CallExpression(call)
+                if matches!(
+                    call.callee.without_parentheses(),
+                    Expression::Identifier(callee) if callee.name == "require"
+                ) =>
             {
                 let Some(source) = literal_argument(call.arguments.first()) else {
                     continue;
@@ -94,7 +98,12 @@ pub fn callee_name<'a>(callee: &Expression<'a>) -> Option<&'a str> {
 }
 
 fn is_bound(callee: &Expression, names: &HashSet<String>) -> bool {
-    let named = |expression: &Expression| matches!(expression, Expression::Identifier(identifier) if names.contains(identifier.name.as_str()));
+    let named = |expression: &Expression| {
+        matches!(
+            expression,
+            Expression::Identifier(identifier) if names.contains(identifier.name.as_str())
+        )
+    };
     named(callee) || object_of(callee).is_some_and(|object| named(object.without_parentheses()))
 }
 

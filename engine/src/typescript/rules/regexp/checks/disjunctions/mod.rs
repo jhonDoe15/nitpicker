@@ -59,7 +59,7 @@ fn nothing_after(run: &Run, node: Id) -> bool {
     let mut at = node;
     loop {
         let kind = pattern.node(at).kind;
-        if matches!(kind, Kind::Assertion(_) | Kind::Pattern) {
+        if kind.is_boundary() {
             return true;
         }
         let Some(parent) = pattern.parent(at) else { return true };
@@ -176,11 +176,11 @@ pub fn check(run: &mut Run) {
         }
     }
     for (result, stared) in all {
-        report(run, result, stared);
+        report(run, &result, stared);
     }
 }
 
-fn report(run: &mut Run, result: Found, stared: Maybe) {
+fn report(run: &mut Run, result: &Found, stared: Maybe) {
     let exp = match stared {
         Maybe::True => " This ambiguity is likely to cause exponential backtracking.",
         Maybe::Maybe => " This ambiguity might cause exponential backtracking.",

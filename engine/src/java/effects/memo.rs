@@ -8,7 +8,10 @@ use super::flow::method::{MethodFlow, Sources};
 use super::flow::origins::Origins;
 use super::flow::program::Program;
 use crate::java::bytecode::code::Operand;
-use crate::java::bytecode::code::opcodes::*;
+use crate::java::bytecode::code::opcodes::{
+    ATHROW, GETFIELD, GETSTATIC, GOTO, ICONST_M1, IFEQ, IFNE, IFNONNULL, IFNULL, INVOKESTATIC, IRETURN, NEW, PUTSTATIC,
+    RETURN, SIPUSH,
+};
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::classes::index::ACC_FINAL;
 use std::cell::RefCell;
@@ -78,7 +81,7 @@ impl<'a> Memo<'a> {
     pub fn guarded(&self, flow: &MethodFlow, index: usize) -> bool {
         let known = self.branches.borrow().get(&flow.id).cloned();
         let ranges = known.unwrap_or_else(|| {
-            let found = Rc::new(self.find(flow));
+            let found = Rc::new(Self::find(flow));
             self.branches.borrow_mut().insert(flow.id, found.clone());
             found
         });
@@ -203,7 +206,7 @@ impl<'a> Memo<'a> {
             .is_some_and(|field| field.access & ACC_FINAL != 0)
     }
 
-    fn find(&self, flow: &MethodFlow) -> Vec<(usize, usize)> {
+    fn find(flow: &MethodFlow) -> Vec<(usize, usize)> {
         let mut found = Vec::new();
         if !flow.analyzed() {
             return found;

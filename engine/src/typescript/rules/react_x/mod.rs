@@ -126,7 +126,7 @@ pub(crate) fn qualified_name(context: &Context, node: Node) -> String {
             format!("{}:{}", part("namespace"), part("name"))
         }
         "JSXText" => expression.text("value").map_or_default(Cow::into_owned),
-        "Literal" => expression.text("raw").map(Cow::into_owned).unwrap_or_else(text),
+        "Literal" => expression.text("raw").map_or_else(text, Cow::into_owned),
         _ => text(),
     }
 }

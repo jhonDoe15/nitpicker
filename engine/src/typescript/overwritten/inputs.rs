@@ -29,11 +29,11 @@ pub struct Inputs<'a, 'b> {
 }
 
 impl<'b> Inputs<'_, 'b> {
-    pub fn path(&self, expression: &Expression<'b>) -> Option<Path> {
+    pub fn path(self, expression: &Expression<'b>) -> Option<Path> {
         self.followed(expression, ALIASES)
     }
 
-    fn followed(&self, expression: &Expression<'b>, left: usize) -> Option<Path> {
+    fn followed(self, expression: &Expression<'b>, left: usize) -> Option<Path> {
         match expression.get_inner_expression() {
             Expression::Identifier(identifier) => Some(self.variable(identifier, left)),
             Expression::ThisExpression(_) => Some(vec![Part::Name("this".to_string())]),
@@ -49,14 +49,14 @@ impl<'b> Inputs<'_, 'b> {
         }
     }
 
-    fn member(&self, member: &StaticMemberExpression<'b>, left: usize) -> Option<Path> {
+    fn member(self, member: &StaticMemberExpression<'b>, left: usize) -> Option<Path> {
         let mut path = self.followed(&member.object, left)?;
         path.push(Part::Name(member.property.name.to_string()));
         Some(path)
     }
 
     /// A member that is read by a written text.
-    fn keyed(&self, member: &ComputedMemberExpression<'b>, left: usize) -> Option<Path> {
+    fn keyed(self, member: &ComputedMemberExpression<'b>, left: usize) -> Option<Path> {
         let Expression::StringLiteral(name) = &member.expression else {
             return None;
         };
@@ -66,14 +66,14 @@ impl<'b> Inputs<'_, 'b> {
     }
 
     /// A constant that only names a member of something else stands for that member.
-    fn variable(&self, identifier: &IdentifierReference<'b>, left: usize) -> Path {
+    fn variable(self, identifier: &IdentifierReference<'b>, left: usize) -> Path {
         let Some(symbol) = self.nodes.symbol(identifier) else {
             return vec![Part::Name(identifier.name.to_string())];
         };
         self.alias(symbol, left).unwrap_or_else(|| vec![Part::Variable(symbol)])
     }
 
-    fn alias(&self, symbol: SymbolId, left: usize) -> Option<Path> {
+    fn alias(self, symbol: SymbolId, left: usize) -> Option<Path> {
         if left == 0 || self.nodes.semantic.scoping().symbol_is_mutated(symbol) {
             return None;
         }
@@ -98,7 +98,7 @@ impl<'b> Inputs<'_, 'b> {
     }
 
     /// The inputs a piece of code reads, and the variables that they are made from.
-    fn reads(&self, region: Span, seen: &mut HashSet<SymbolId>, found: &mut Vec<Path>) {
+    fn reads(self, region: Span, seen: &mut HashSet<SymbolId>, found: &mut Vec<Path>) {
         for (_, kind) in self.nodes.within(region) {
             match kind {
                 AstKind::IdentifierReference(identifier) => {
@@ -115,7 +115,7 @@ impl<'b> Inputs<'_, 'b> {
     }
 
     /// What a variable is made from: what it starts as, what it is set to, and the conditions of setting it.
-    fn sources(&self, symbol: SymbolId, seen: &mut HashSet<SymbolId>, found: &mut Vec<Path>) {
+    fn sources(self, symbol: SymbolId, seen: &mut HashSet<SymbolId>, found: &mut Vec<Path>) {
         if let Some(declarator) = self.nodes.declarator(symbol) {
             if let Some(init) = &declarator.init {
                 self.reads(init.span(), seen, found);
@@ -143,7 +143,7 @@ impl<'b> Inputs<'_, 'b> {
     }
 
     /// The inputs a piece of code names, without what they are made from.
-    pub fn named_in(&self, region: Span) -> Vec<Path> {
+    pub fn named_in(self, region: Span) -> Vec<Path> {
         let paths = self.nodes.within(region).filter_map(|(_, kind)| match kind {
             AstKind::IdentifierReference(identifier) => Some(self.variable(identifier, ALIASES)),
             AstKind::StaticMemberExpression(member) => self.member(member, ALIASES),
@@ -154,20 +154,20 @@ impl<'b> Inputs<'_, 'b> {
     }
 
     /// A condition that reads the variable itself only gives it a default, which makes it from nothing.
-    fn decides(&self, symbol: SymbolId, test: Span, seen: &mut HashSet<SymbolId>, found: &mut Vec<Path>) {
+    fn decides(self, symbol: SymbolId, test: Span, seen: &mut HashSet<SymbolId>, found: &mut Vec<Path>) {
         if !self.nodes.names(test).any(|named| named == symbol) {
             self.reads(test, seen, found);
         }
     }
 
-    pub fn uses(&self, region: Span, input: &[Part]) -> bool {
+    pub fn uses(self, region: Span, input: &[Part]) -> bool {
         let mut found = Vec::new();
         self.reads(region, &mut HashSet::new(), &mut found);
         found.iter().any(|path| path.starts_with(input))
     }
 
     /// The first input is the second one, a part of it, or computed from it.
-    pub fn made_from(&self, input: &[Part], other: &[Part]) -> bool {
+    pub fn made_from(self, input: &[Part], other: &[Part]) -> bool {
         if input.starts_with(other) {
             return true;
         }

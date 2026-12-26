@@ -119,7 +119,7 @@ impl<'a, R: Rules<'a>> Machine<'_, 'a, R> {
         parsed
     }
 
-    pub(super) fn zod(&mut self, name: &str, arguments: &[Value<'a>]) -> Value<'a> {
+    pub(super) fn zod(name: &str, arguments: &[Value<'a>]) -> Value<'a> {
         let mut built = Schema {
             literal: matches!(name, "literal" | "enum" | "nativeEnum"),
             ..Schema::default()

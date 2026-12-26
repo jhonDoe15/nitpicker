@@ -8,8 +8,9 @@ use crate::java::effects::classes::store::Loaded;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::Program;
-use crate::java::effects::kinds::summaries::{self, Call, Sum, Summaries};
+use crate::java::effects::kinds::summaries::{self, Sum, Summaries};
 use crate::java::effects::kinds::table::{self, DATABASE, MESSAGE as MESSAGE_KIND};
+use crate::java::effects::kinds::targets::Call;
 use fancy_regex::Regex;
 use std::rc::Rc;
 use std::sync::{Arc, LazyLock};
@@ -147,7 +148,7 @@ impl Events {
 
     /// The listeners of the event a `publishEvent` call sends.
     pub fn receiving<'a>(&'a self, program: &'a Program, call: &Call) -> impl Iterator<Item = &'a Listener> {
-        let event = self.event_type(call);
+        let event = Self::event_type(call);
         self.listeners.iter().filter(move |listener| {
             let events: Vec<&str> = listener.events.iter().map(String::as_str).collect();
             event
@@ -157,7 +158,7 @@ impl Events {
     }
 
     /// The class of the event a `publishEvent` call sends.
-    fn event_type(&self, call: &Call) -> Option<String> {
+    fn event_type(call: &Call) -> Option<String> {
         let flow = &call.flow;
         if flow.call(call.index).is_none() || !flow.analyzed() {
             return None;

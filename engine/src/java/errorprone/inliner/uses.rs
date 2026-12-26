@@ -68,8 +68,7 @@ fn created(context: &Context, node: Node) -> Option<String> {
         let extends = class.child_by_field_name("superclass")?;
         children(extends)
             .into_iter()
-            .filter(Node::is_named)
-            .next_back()
+            .rfind(Node::is_named)
             .map(|kind| last_part(context.text(kind)))
     };
     match node.kind() {

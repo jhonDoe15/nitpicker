@@ -1,7 +1,10 @@
 //! Template literal types without placeholders. The TypeScript scanner reads an escape that is not valid in one as
 //! written and reports nothing, so typescript-estree accepts the file; oxc reports the same error it reports for an
 //! untagged template in an expression, which typescript-estree refuses.
-use oxc_ast::ast::*;
+use oxc_ast::ast::{
+    Program, TSLiteral, TSLiteralType, TSTemplateLiteralType, TaggedTemplateExpression, TemplateElement,
+    TemplateLiteral,
+};
 use oxc_ast_visit::{Visit, walk};
 
 pub const BAD_ESCAPE: &str = "Bad escape sequence in untagged template literal";

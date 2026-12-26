@@ -100,7 +100,10 @@ fn verdict(context: &Context, written: Node, bound: &Type) -> Verdict {
         Type::Array(element) => match element.as_ref() {
             Type::Class(name, _) if name.contains('&') || !known(context, name) => Verdict::Unsure,
             Type::Class(name, _) => {
-                let variable = matches!(context.resolver.written(written, true), Some(Type::Array(own)) if matches!(*own, Type::Variable(_)));
+                let variable = matches!(
+                    context.resolver.written(written, true),
+                    Some(Type::Array(own)) if matches!(*own, Type::Variable(_))
+                );
                 let index = context.resolver.index;
                 let char_sequence = index.is_subtype(name, "java.lang.CharSequence")
                     && !matches!(name.as_str(), "java.lang.CharSequence" | "java.lang.String");

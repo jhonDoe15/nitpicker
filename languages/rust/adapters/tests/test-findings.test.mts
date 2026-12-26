@@ -65,6 +65,15 @@ describe('testFindings', () => {
     ).toEqual([]);
   });
 
+  it('places a slow test at the first of two functions with its name', () => {
+    const twice = { ...SOURCE, text: `${SOURCE.text}mod more {\n    fn slow() {}\n}\n` };
+    const slow = testRun([{ name: 'price::tests::slow', outcome: 'passed', seconds: 6.2 }]);
+
+    const findings = testFindings(RUN, { testRun: slow, sources: [twice] });
+
+    expect(findings.map(({ location }) => location?.line)).toEqual([6]);
+  });
+
   it('places a slow test in the file its module path names', () => {
     const other = { ...SOURCE, path: 'src/cart.rs' };
     const slow = testRun([{ name: 'price::tests::slow', outcome: 'passed', seconds: 6.2 }]);

@@ -382,10 +382,11 @@ fn lower_keeps_bound(site: &Site, bound: &str, classes: &impl Classes) -> bool {
 /// 2. G is a source class: unsafe.
 /// 3. G's parameter at the position is bounded by `Object` only: safe.
 /// 4. Otherwise the parameter needs exactly one bound B, a class type.
-/// 5. L a type variable: safe when its one class bound is B or inherits B (a variable of the method, the class or a class
-///    around it). When B has type arguments, a bound of B's own class must hold no wildcard and no other variable, and
-///    belong to a variable of a named class, not of the method, and not be the raw class.
-/// 6. L a class type: safe when it is B itself, B having no type arguments, or when it is not B's class and inherits it.
+/// 5. L a type variable: safe when its one class bound is B or inherits B (a variable of the method, the class or a
+///    class around it). When B has type arguments, a bound of B's own class must hold no wildcard and no other
+///    variable, and belong to a variable of a named class, not of the method, and not be the raw class.
+/// 6. L a class type: safe when it is B itself, B having no type arguments, or when it is not B's class and inherits
+///    it.
 /// 7. Anything else is unsafe.
 ///
 /// A site in a bound of a method's type variable that names the variable itself (`<T extends G<? super T>>`) is safe
@@ -619,8 +620,7 @@ fn written_lower_is_safe(
     }
     let lower = crate::engine::source::named_children(wildcard)
         .into_iter()
-        .filter(|part| !part.kind().ends_with("comment"))
-        .next_back();
+        .rfind(|part| !part.kind().ends_with("comment"));
     let Some(Type::Class(lower, arguments)) = lower.and_then(|lower| resolver.generic_type_node(lower)) else {
         return false;
     };
@@ -717,8 +717,8 @@ pub(super) fn unsafe_sites<'t>(
 }
 
 /// Whether a `? super` wildcard written in the sources is unsafe. A unicode escape can spell `super`, so a file with
-/// one that is not plainly harmless counts as unsafe. The sources are the outlines the project is built from, which keep
-/// the method bodies that hold a `? super` wildcard or an escape.
+/// one that is not plainly harmless counts as unsafe. The sources are the outlines the project is built from, which
+/// keep the method bodies that hold a `? super` wildcard or an escape.
 pub(super) fn sources_unsafe(files: &[SourceFile], scopes: &[FileScope], index: &TypeIndex) -> bool {
     let classes = Indexed::new(index);
     files.par_iter().zip(scopes).any(|(file, scope)| {

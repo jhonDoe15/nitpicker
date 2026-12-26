@@ -65,7 +65,8 @@ fn class_members(call: Node<'_>) -> Vec<Node<'_>> {
     members
 }
 
-/// A record's components are its fields, but the tree declares them as parameters of the record, not as field declarations.
+/// A record's components are its fields, but the tree declares them as parameters of the record, not as field
+/// declarations.
 fn record_components(call: Node<'_>) -> Vec<Node<'_>> {
     let Some(record) = crate::engine::source::ancestor(call, &["class_body"])
         .and_then(parent)

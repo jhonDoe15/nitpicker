@@ -1,6 +1,7 @@
 //! `secret-words.mts` of the shared naming helpers: which names name a secret, and which strings look like one.
 //! JavaScript's `\s`, `\d`, `\w`, `\b`, `.` and the `i` flag without `u` are ASCII or have their own sets, so the
 //! patterns spell those out; lengths are counted in UTF-16 code units, as `length` counts them.
+use crate::typescript::rules::naming::forms::spaced_words;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -48,8 +49,6 @@ fn compiled(pattern: &str) -> Regex {
     Regex::new(pattern).expect("pattern")
 }
 
-static LOWER_UPPER: LazyLock<Regex> = LazyLock::new(|| compiled("([a-z0-9])([A-Z])"));
-static UPPER_RUN: LazyLock<Regex> = LazyLock::new(|| compiled("([A-Z]+)([A-Z][a-z])"));
 static WORD_SPLIT: LazyLock<Regex> = LazyLock::new(|| compiled("[^A-Za-z0-9]+"));
 static SECRET_NAME: LazyLock<Regex> = LazyLock::new(|| compiled(&format!("(?:{})$", SECRET_NAME_WORDS.join("|"))));
 static SECRET_WORD: LazyLock<Regex> = LazyLock::new(|| {
@@ -133,10 +132,8 @@ pub fn length(text: &str) -> usize {
 
 /// `wordsOf`: the lower-case ASCII words of a name, split at case changes and at other characters.
 pub fn words_of(name: &str) -> Vec<String> {
-    let spaced = LOWER_UPPER.replace_all(name, "${1} ${2}");
-    let spaced = UPPER_RUN.replace_all(&spaced, "${1} ${2}");
     WORD_SPLIT
-        .split(&spaced)
+        .split(&spaced_words(name))
         .filter(|word| !word.is_empty())
         .map(str::to_ascii_lowercase)
         .collect()

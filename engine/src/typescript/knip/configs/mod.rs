@@ -91,3 +91,11 @@ pub fn truthy(value: &Value) -> bool {
         _ => true,
     }
 }
+
+pub fn dirname(path: &str) -> String {
+    match path.rfind('/') {
+        Some(0) => "/".to_string(),
+        Some(slash) => path[..slash].to_string(),
+        None => ".".to_string(),
+    }
+}

@@ -168,8 +168,10 @@ fn check_call(resolver: &Resolver, node: Node, out: &mut Vec<Finding>) {
     let simple = class.rsplit('.').next().unwrap_or(&class);
     if !declared_here(resolver.file, simple) && is_private(resolver.index, &class, &member, access) {
         let message = format!(
-            "This test reaches the private `{member}` of {simple} by reflection, so {simple} cannot change behind its interface. \
-             Test it through a method callers use, or move the hidden logic into a class of its own with its own interface."
+            "This test reaches the private `{member}` of {simple} by reflection, so {simple} cannot change behind its \
+             interface. \
+             Test it through a method callers use, or move the hidden logic into a class of its own with its own \
+             interface."
         );
         report(out, resolver.file, at, ID, message);
     }

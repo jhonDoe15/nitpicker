@@ -132,7 +132,8 @@ pub fn reaching<'t>(usage: Node<'t>, writes: &[Node<'t>], body: Node<'t>) -> Vec
 }
 
 /// `reaching` with the caller's own idea of a write that always runs: `floor` gives the position from which the writes
-/// reach the use (a write's own start, or the start of the `if`/`else` that stores on both sides), or `None` when it is conditional.
+/// reach the use (a write's own start, or the start of the `if`/`else` that stores on both sides), or `None` when it is
+/// conditional.
 pub fn reaching_from<'t>(
     usage: Node<'t>,
     writes: &[Node<'t>],

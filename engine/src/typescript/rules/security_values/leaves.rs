@@ -350,11 +350,7 @@ fn writes_of<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>, defaults: bool) 
     let names: Vec<Node> = definitions.iter().map(|definition| definition.name).collect();
     for definition in &definitions {
         let caught = definition.kind == DefKind::Variable && catching_clause(definition.name).is_some();
-        if matches!(
-            definition.kind,
-            DefKind::Variable | DefKind::Parameter | DefKind::CatchClause
-        ) && !caught
-        {
+        if definition.kind.is_binding() && !caught {
             declared_writes(definition.name).into_iter().for_each(&mut add);
         }
         if definition.kind == DefKind::CatchClause && definition.node.node("param") == Some(definition.name) {

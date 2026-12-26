@@ -293,7 +293,9 @@ fn summaries_with(context: &Context, lenient: bool, selfish: bool) -> Vec<Summar
                     .and_then(|first| first.child_by_field_name("constructor"))
                     .is_some_and(|called| called.kind() == "this");
                 if constructor && !this {
-                    initializers.iter().for_each(|initializer| scan.visit(*initializer));
+                    for initializer in &initializers {
+                        scan.visit(*initializer);
+                    }
                 }
             } else {
                 scan.summary.clean = false;
@@ -321,7 +323,9 @@ fn summaries_with(context: &Context, lenient: bool, selfish: bool) -> Vec<Summar
                 },
             };
             anonymous_super(&mut scan, creation);
-            initializers.iter().for_each(|initializer| scan.visit(*initializer));
+            for initializer in &initializers {
+                scan.visit(*initializer);
+            }
             found.push(scan.summary);
         }
         if constructors == 0 && plain {
@@ -347,7 +351,9 @@ fn summaries_with(context: &Context, lenient: bool, selfish: bool) -> Vec<Summar
                 },
             };
             super_call(&mut scan, *class);
-            initializers.iter().for_each(|initializer| scan.visit(*initializer));
+            for initializer in &initializers {
+                scan.visit(*initializer);
+            }
             found.push(scan.summary);
         }
         let key = (own.clone(), CLINIT.to_string(), String::new());

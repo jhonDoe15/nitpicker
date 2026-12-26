@@ -26,10 +26,6 @@ fn always(context: &Context, condition: Option<Node>) -> bool {
 /// A `break` (or `continue`) in `body` that leaves the statement it belongs to: unlabeled ones not inside a nested
 /// loop (or switch, for `break`), labeled ones naming `wanted`.
 fn jumps(context: &Context, body: Node, kind: &str, wanted: Option<&str>) -> bool {
-    let nested = |node: Node| {
-        LOOPS.contains(&node.kind())
-            || (kind == "break_statement" && matches!(node.kind(), "switch_expression" | "switch_statement"))
-    };
     fn find(
         context: &Context,
         node: Node,
@@ -52,6 +48,11 @@ fn jumps(context: &Context, body: Node, kind: &str, wanted: Option<&str>) -> boo
             .into_iter()
             .any(|part| find(context, part, kind, wanted, inside, nested))
     }
+
+    let nested = |node: Node| {
+        LOOPS.contains(&node.kind())
+            || (kind == "break_statement" && matches!(node.kind(), "switch_expression" | "switch_statement"))
+    };
     find(context, body, kind, wanted, false, &nested)
 }
 

@@ -3,7 +3,7 @@
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::nodes::{fills, name_of};
-use crate::typescript::rules::support::scope::{ScopeKind, Scopes};
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use std::collections::{HashMap, HashSet};
 
@@ -45,7 +45,7 @@ fn private_map_declarator<'s>(scopes: &Scopes<'_, 's>, variable: oxc_semantic::S
 fn module_cache<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Option<Cache<'s>> {
     let variable = variable_of(scopes, node)?;
     let (kind, _) = scopes.scope_of(variable)?;
-    if !matches!(kind, ScopeKind::Module | ScopeKind::Global) {
+    if !kind.is_top_level() {
         return None;
     }
     let declarator = private_map_declarator(scopes, variable)?;
@@ -81,18 +81,18 @@ fn this_members<'a, 's>(owner: Node<'s>, fields: &'a mut Fields<'s>) -> &'a Hash
     })
 }
 
-fn declares_map_field(owner: Node, name: &Option<String>) -> bool {
+fn declares_map_field(owner: Node, name: Option<&str>) -> bool {
     let field = owner
         .nodes("body")
         .into_iter()
-        .find(|element| element.is("PropertyDefinition") && &name_of(element.node("key")) == name);
+        .find(|element| element.is("PropertyDefinition") && name_of(element.node("key")).as_deref() == name);
     field.is_some_and(|field| is_new_map(field.node("value")))
 }
 
 fn field_cache<'s>(member: Node<'s>, fields: &mut Fields<'s>) -> Option<Cache<'s>> {
     let name = name_of(member.node("property"));
     let owner = member.ancestors().find(|ancestor| ancestor.is("ClassBody"))?;
-    if !declares_map_field(owner, &name) {
+    if !declares_map_field(owner, name.as_deref()) {
         return None;
     }
     let accesses = this_members(owner, fields)

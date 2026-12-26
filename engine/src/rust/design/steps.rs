@@ -361,7 +361,7 @@ pub fn add(design: &mut Design, read: Vec<Design>) {
         }
         for callable in found.callables {
             if let Some(at) = callables.get(&callable.id) {
-                design.callables[*at].calls.extend(callable.calls)
+                design.callables[*at].calls.extend(callable.calls);
             } else {
                 callables.insert(callable.id.clone(), design.callables.len());
                 design.callables.push(callable);

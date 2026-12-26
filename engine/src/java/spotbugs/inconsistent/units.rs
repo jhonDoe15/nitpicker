@@ -194,7 +194,8 @@ impl<'c, 'a> Units<'c, 'a> {
 }
 
 /// The methods of a class file in javac's order: the default constructor when none is written, then the members,
-/// the methods of lambdas, an enum's `$values`, then the static initializer. Each with its name and descriptor when it can hold an access.
+/// the methods of lambdas, an enum's `$values`, then the static initializer. Each with its name and descriptor when it
+/// can hold an access.
 fn table(context: &Context, class: &str, declaration: Node) -> Table {
     let mut methods: Vec<Option<(usize, String, String)>> = Vec::new();
     let body = declaration.child_by_field_name("body").or_else(|| {

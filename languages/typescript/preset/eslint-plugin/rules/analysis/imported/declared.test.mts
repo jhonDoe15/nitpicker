@@ -108,6 +108,18 @@ it('reports a whole file that is imported with require', () => {
   ]);
 });
 
+it('still reports the result of a function that another file only declares', () => {
+  const root = temporary();
+  writeFiles(root, {
+    'names.ts': 'export declare const names: () => string;',
+    'names.test.ts': "import { names } from './names';\nexpect(names()).toContain('a');",
+  });
+
+  expect(reportedLines(partialOutput, 'names.test.ts', root)).toEqual([
+    "expect(names()).toContain('a');",
+  ]);
+});
+
 it('still reports a list from a file that does not parse or does not exist', () => {
   expect(reportedLines(partialOutput, 'lists/broken.test.ts')).toEqual([
     "expect(BROKEN).toContain('a');",

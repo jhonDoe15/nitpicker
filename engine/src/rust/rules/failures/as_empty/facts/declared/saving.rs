@@ -1,5 +1,5 @@
 use crate::rust::rules::failures::as_empty::calls::{Called, store_of};
-use crate::rust::rules::failures::as_empty::harms::is_harmless;
+use crate::rust::rules::failures::as_empty::facts::declared::is_harmless;
 use crate::rust::rules::per_item::queries::connection;
 use crate::rust::rules::per_item::shape::chain;
 use crate::rust::rules::support::{View, arguments, callee, receiver};

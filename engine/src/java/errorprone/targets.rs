@@ -15,7 +15,7 @@ fn boolean() -> Option<Type> {
     Some(Type::Primitive("boolean"))
 }
 
-fn is_boolean(kind: &Option<Type>) -> bool {
+fn is_boolean(kind: Option<&Type>) -> bool {
     matches!(kind, Some(Type::Primitive("boolean")))
 }
 
@@ -73,7 +73,7 @@ pub fn target_type(context: &Context, expression: Node) -> Option<Type> {
                 "&&" | "||" => boolean(),
                 "+" if string(&own) || string(&other) => Some(Type::class("java.lang.String")),
                 "==" | "!=" => {
-                    if is_boolean(&own) || is_boolean(&other) {
+                    if is_boolean(own.as_ref()) || is_boolean(other.as_ref()) {
                         boolean()
                     } else {
                         own
@@ -88,6 +88,7 @@ pub fn target_type(context: &Context, expression: Node) -> Option<Type> {
 
 /// `Boolean.TRUE` where `true` says the same.
 pub fn boolean_literal(context: &Context, node: Node) {
+    const TEXT: &str = "This expression can be written more clearly with a boolean literal.";
     let (name, at) = match node.tag() {
         "field_access" => {
             let Some(object) = node.child_by_field_name("object") else {
@@ -129,7 +130,6 @@ pub fn boolean_literal(context: &Context, node: Node) {
         _ => return,
     };
     let value = name.to_lowercase();
-    const TEXT: &str = "This expression can be written more clearly with a boolean literal.";
     let Some(holder) = parent(node) else { return };
     if holder.kind() == "method_reference" {
         return;

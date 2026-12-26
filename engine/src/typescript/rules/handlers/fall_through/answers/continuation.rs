@@ -1,6 +1,5 @@
 //! Answers through a continuation: `next()`, `done(error)` and callbacks that are the last parameter.
 use super::super::conditions::{bare, is_nullish};
-use super::super::run::is_loop;
 use super::super::{File, enclosing_statement};
 use super::{Weight, parameter_place};
 use crate::typescript::rules::handlers::walk::{enclosing_function, named_member};
@@ -203,3 +202,15 @@ pub fn weight<'s>(file: &File<'_, '_, 's>, call: Node<'s>, callee: Node<'s>) -> 
     let decides = is_step || first.is_none_or(is_literal);
     decides.then_some(Weight::Plain)
 }
+
+pub fn is_loop(node: Node) -> bool {
+    LOOPS.contains(&node.kind())
+}
+
+pub const LOOPS: [&str; 5] = [
+    "WhileStatement",
+    "DoWhileStatement",
+    "ForStatement",
+    "ForInStatement",
+    "ForOfStatement",
+];

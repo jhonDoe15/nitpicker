@@ -4,6 +4,8 @@ pub mod recorded;
 #[cfg(test)]
 mod tests;
 
+use crate::rust::rules::crates::resolved;
+use crate::rust::rules::per_item::queries::library;
 use crate::rust::rules::support::{PER_ELEMENT, View, arguments, bound, callee, declaration, receiver};
 use deferred::spawned_here;
 
@@ -45,18 +47,76 @@ const ADAPTERS: &[&str] = &[
     "into_values",
     "trim",
 ];
+const DRAWN: &[&str] = &["iter", "iter_mut", "into_iter", "drain", "keys", "values"];
 const BATCHES: &[&str] = &["chunks", "chunks_exact", "chunks_mut", "windows"];
 const BATCHED: &[&str] = &["chunk", "batch", "page"];
 const ATTEMPTS: &[&str] = &["attempt", "retry", "retries", "tries"];
 const CONCURRENT: &[&str] = &["for_each_concurrent", "try_for_each_concurrent", "then", "and_then"];
 const OWN_SCOPE: &[&str] = &["sleep", "tick", "delay_for", "begin"];
 
+pub fn stream_iter(view: &View, call: u32) -> bool {
+    let function = view.field(call, "function").map_or("", |function| view.text(function));
+    let named = |path: &str| path.ends_with("stream::iter") || path == "tokio_stream::iter";
+    named(function) || function == "iter" && resolved(view, call).is_some_and(|path| named(&path))
+}
+
+pub fn pattern(view: &View, around: u32) -> Option<u32> {
+    let condition = view
+        .field(around, "condition")
+        .filter(|_| view.kind(around) == "while_expression");
+    view.field(condition.unwrap_or(around), "pattern")
+        .or_else(|| view.field(around, "parameters"))
+}
+
+fn pulled(view: &View, around: u32) -> Option<u32> {
+    let condition = view
+        .field(around, "condition")
+        .filter(|at| view.kind(*at) == "let_condition")?;
+    let mut at = view.field(condition, "value")?;
+    while matches!(view.kind(at), "await_expression" | "try_expression") {
+        at = *view.children(at).first()?;
+    }
+    let pulls = view.kind(at) == "call_expression" && matches!(callee(view, at), Some("next" | "try_next"));
+    let on = receiver(view, at).filter(|on| pulls && view.kind(*on) == "identifier")?;
+    let held = declaration(view, on, view.text(on)).filter(|held| view.kind(*held) == "let_declaration")?;
+    let value = view.field(held, "value")?;
+    let drawn = |link: u32| {
+        view.kind(link) == "call_expression"
+            && (callee(view, link).is_some_and(|name| DRAWN.contains(&name))
+                || stream_iter(view, link)
+                || rows_as_they_come(view, link))
+    };
+    chain(view, value).into_iter().any(drawn).then_some(value)
+}
+
+fn rows_as_they_come(view: &View, link: u32) -> bool {
+    let streams = matches!(
+        callee(view, link),
+        Some("fetch" | "query_raw" | "load_stream" | "stream")
+    );
+    streams && library(view, link).is_some()
+}
+
+pub fn walked(view: &View, around: u32) -> Option<u32> {
+    match view.kind(around) {
+        "for_expression" => view.field(around, "value"),
+        "while_expression" => pulled(view, around),
+        _ => view
+            .parent(around)
+            .and_then(|list| view.parent(list))
+            .and_then(|call| receiver(view, call)),
+    }
+}
+
 pub fn chain(view: &View, node: u32) -> Vec<u32> {
     let mut found = vec![node];
     let mut at = node;
     loop {
         let next = match view.kind(at) {
-            "call_expression" => receiver(view, at),
+            "call_expression" => match receiver(view, at) {
+                None if stream_iter(view, at) => arguments(view, at).first().copied(),
+                on => on,
+            },
             "field_expression" => view.field(at, "value"),
             "await_expression" | "try_expression" | "reference_expression" | "parenthesized_expression" => {
                 view.children(at).last().copied()
@@ -148,8 +208,7 @@ fn streamed(view: &View, on: u32) -> bool {
             continue;
         }
         let name = callee(view, link).unwrap_or_default();
-        let function = view.field(link, "function").map_or("", |function| view.text(function));
-        if SOURCES.contains(&name) || function.ends_with("stream::iter") {
+        if SOURCES.contains(&name) || stream_iter(view, link) || rows_as_they_come(view, link) {
             return true;
         }
         if !ADAPTERS.contains(&name) {
@@ -181,6 +240,10 @@ pub fn per_item(view: &View, node: u32) -> Option<u32> {
         }
         match view.kind(outer) {
             "function_item" => return None,
+            "while_expression" if view.nodes[at as usize].field == Some("body") => {
+                let drawn = walked(view, outer).filter(|drawn| !fixed(view, *drawn) && !few(view, *drawn));
+                return drawn.filter(|_| !calls_any(view, at, OWN_SCOPE)).map(|_| outer);
+            }
             "while_expression" | "loop_expression" => return None,
             "for_expression" if view.nodes[at as usize].field == Some("body") => {
                 let iterable = view.field(outer, "value")?;
@@ -227,6 +290,10 @@ pub fn repeated(view: &View, node: u32) -> Option<Repeat> {
 }
 
 pub fn loop_bound(view: &View, around: u32, name: &str) -> bool {
-    view.field(around, "pattern")
-        .is_some_and(|pattern| bound(view, pattern).iter().any(|found| found == name))
+    pattern(view, around).is_some_and(|pattern| bound(view, pattern).iter().any(|found| found == name))
+}
+
+pub fn within(view: &View, outer: u32, inner: u32) -> bool {
+    let (outer, inner) = (&view.nodes[outer as usize], &view.nodes[inner as usize]);
+    outer.start <= inner.start && inner.end <= outer.end
 }

@@ -6,6 +6,7 @@ use crate::engine::source::SourceFile;
 use crate::rust::bindings::Bindings;
 use crate::rust::rules::per_item::shape::deferred::skipped_file;
 use crate::rust::rules::support::{View, arguments, callee, in_test, receiver, report};
+use std::fmt::Write as _;
 
 const ID: &str = "no-unbounded-input-allocation";
 
@@ -78,10 +79,11 @@ impl FileRule for UnboundedInputAllocation {
                 found.source
             );
             if let Some(less) = found.subtracted {
-                message.push_str(&format!(
+                let _ = write!(
+                    message,
                     " `{}` also underflows when the number is too small.",
                     view.text(less)
-                ));
+                );
             }
             report(&view, node, ID, message, out);
         }

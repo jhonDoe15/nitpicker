@@ -139,9 +139,7 @@ pub fn instanceof(context: &Context, fact: &Fact, target: &Type) -> Option<Verdi
         return None;
     }
     // `instanceof Object` of a value typed `Object` says nothing; of any other type SpotBugs calls it vacuous.
-    if matches!(fact.origin, Origin::Element | Origin::Hidden)
-        || (class_of(target) == Some(OBJECT) && class_of(&fact.kind) == Some(OBJECT))
-    {
+    if fact.origin.is_ignored() || (class_of(target) == Some(OBJECT) && class_of(&fact.kind) == Some(OBJECT)) {
         return None;
     }
     if subtype(context, &fact.kind, target) {
@@ -171,10 +169,7 @@ pub fn cast(context: &Context, fact: &Fact, target: &Type, at: &Where, checks: &
     if hidden(context, &fact.kind) || hidden(context, target) {
         return None;
     }
-    if matches!(fact.origin, Origin::Element | Origin::Hidden)
-        || fact.kind == Type::Null
-        || subtype(context, &fact.kind, target)
-    {
+    if fact.origin.is_ignored() || fact.kind == Type::Null || subtype(context, &fact.kind, target) {
         return None;
     }
     if fact.to_array && matches!(target, Type::Array(_)) {

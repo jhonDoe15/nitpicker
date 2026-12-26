@@ -102,13 +102,13 @@ pub fn excludes(first: &[Term], second: &[Term]) -> bool {
 }
 
 impl<'b> Inputs<'_, 'b> {
-    fn shown(&self, expression: &Expression<'b>) -> String {
+    fn shown(self, expression: &Expression<'b>) -> String {
         let text = self.nodes.text(expression.get_inner_expression().span());
         text.replace("?.", ".").replace('!', "")
     }
 
     /// The input of a path, where the length of a value stands for the value.
-    fn input(&self, expression: &Expression<'b>, positive: bool) -> Option<Term> {
+    fn input(self, expression: &Expression<'b>, positive: bool) -> Option<Term> {
         let mut path = self.path(expression)?;
         let mut shown = self.shown(expression);
         if path.len() > 1 && path.last().is_some_and(|last| named(last, "length")) {
@@ -122,7 +122,7 @@ impl<'b> Inputs<'_, 'b> {
         Some(Term { kind, shown })
     }
 
-    fn other(&self, expression: &Expression<'b>, positive: bool, compared: Option<Comparison>) -> Term {
+    fn other(self, expression: &Expression<'b>, positive: bool, compared: Option<Comparison>) -> Term {
         let text = self.nodes.text(expression.span()).to_string();
         let reads = self.named_in(expression.span());
         Term {
@@ -136,7 +136,7 @@ impl<'b> Inputs<'_, 'b> {
         }
     }
 
-    pub fn terms(&self, condition: &Expression<'b>, positive: bool, into: &mut Vec<Term>) {
+    pub fn terms(self, condition: &Expression<'b>, positive: bool, into: &mut Vec<Term>) {
         let inner = condition.get_inner_expression();
         match inner {
             Expression::LogicalExpression(both)
@@ -173,7 +173,7 @@ impl<'b> Inputs<'_, 'b> {
         }
     }
 
-    fn compared(&self, comparison: &BinaryExpression<'b>, positive: bool) -> Option<Term> {
+    fn compared(self, comparison: &BinaryExpression<'b>, positive: bool) -> Option<Term> {
         use BinaryOperator as Op;
         let (left, right) = (&comparison.left, comparison.right.get_inner_expression());
         let operator = comparison.operator;
@@ -200,7 +200,7 @@ impl<'b> Inputs<'_, 'b> {
         (counted && some).then(|| self.input(left, positive))?
     }
 
-    fn comparison(&self, comparison: &BinaryExpression<'b>) -> Option<Comparison> {
+    fn comparison(self, comparison: &BinaryExpression<'b>) -> Option<Comparison> {
         use BinaryOperator as Op;
         let value = comparison.right.get_inner_expression();
         let constant = matches!(

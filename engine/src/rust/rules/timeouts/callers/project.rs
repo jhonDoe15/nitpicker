@@ -85,16 +85,15 @@ impl<'p> Project<'p> {
             .filter(|at| closest(call, file, &self.known[*at]))
             .collect();
         let any = key(Form::Method(None));
-        let group = match self.shared.get(&any).filter(|_| method && near.is_empty()) {
-            Some(group) => *group,
-            None => {
-                self.next += 1;
-                self.shared
-                    .extend((method && near.is_empty()).then_some((any, self.next - 1)));
-                self.along
-                    .insert(self.next - 1, if near.is_empty() { all } else { near });
-                self.next - 1
-            }
+        let group = if let Some(group) = self.shared.get(&any).filter(|_| method && near.is_empty()) {
+            *group
+        } else {
+            self.next += 1;
+            self.shared
+                .extend((method && near.is_empty()).then_some((any, self.next - 1)));
+            self.along
+                .insert(self.next - 1, if near.is_empty() { all } else { near });
+            self.next - 1
         };
         self.shared.insert(key(call.form.clone()), group);
         Some(group)

@@ -536,7 +536,7 @@ fn name_value(context: &Context, node: Node, depth: usize) -> Option<Eval> {
                     field_value(context, &info.name, name, &field.kind, depth)
                         .or_else(|| indexed_field(context, &info.name, field))
                 }
-                _ => None,
+                Receiver::Value(_) => None,
             }
         }
         _ => None,

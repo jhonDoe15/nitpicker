@@ -178,7 +178,10 @@ fn volatile(context: &Context, expression: Node) -> bool {
     let expression = crate::java::types::expr::unwrap(expression);
     match expression.kind() {
         "identifier" => {
-            matches!(context.resolver.binding(expression, context.text(expression)), Some(Binding::Field(_, _, field)) if field.flags & flag::VOLATILE != 0)
+            matches!(
+                context.resolver.binding(expression, context.text(expression)),
+                Some(Binding::Field(_, _, field)) if field.flags & flag::VOLATILE != 0
+            )
         }
         "field_access" => {
             let (Some(object), Some(field)) = (

@@ -56,7 +56,11 @@ fn has_host(expression: &Expression) -> bool {
     object.properties.iter().any(|property| match property {
         ObjectPropertyKind::SpreadProperty(_) => true,
         ObjectPropertyKind::ObjectProperty(property) => {
-            property.computed || matches!(&property.key, PropertyKey::StaticIdentifier(key) if matches!(key.name.as_str(), "host" | "hostname" | "path"))
+            property.computed
+                || matches!(
+                    &property.key,
+                    PropertyKey::StaticIdentifier(key) if matches!(key.name.as_str(), "host" | "hostname" | "path")
+                )
         }
     })
 }

@@ -4,6 +4,7 @@ use super::fixes::Fix;
 use crate::engine::source::{parent, walk};
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::Type;
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 fn literal_of(pattern: &str) -> Option<String> {
@@ -46,7 +47,9 @@ fn escaped(text: &str) -> String {
             92 => out.push_str("\\\\"),
             39 => out.push_str("\\'"),
             32..=126 => out.push(char::from(unit as u8)),
-            _ => out.push_str(&format!("\\u{unit:04x}")),
+            _ => {
+                let _ = write!(out, "\\u{unit:04x}");
+            }
         }
     }
     out
@@ -164,7 +167,10 @@ fn variable_fix(context: &Context, call: Node, argument: Node, declarator: Node)
         if part.kind() == "identifier"
             && context.text(part) == name
             && part.id() != declarator.child_by_field_name("name").map_or(0, |written| written.id())
-            && matches!(super::vars::named(context, part), Some(super::vars::Named::Variable(found)) if found.id() == declarator.id())
+            && matches!(
+                super::vars::named(context, part),
+                Some(super::vars::Named::Variable(found)) if found.id() == declarator.id()
+            )
         {
             use_fix(part, &mut uses);
         }

@@ -49,7 +49,7 @@ fn selected(context: &Context, access: Node) -> Option<VarSym> {
     } else {
         match context.resolver.receiver(object)? {
             Receiver::Static(owner) | Receiver::Value(Type::Class(owner, _)) => owner,
-            _ => return None,
+            Receiver::Value(_) => return None,
         }
     };
     let (info, field) = context.resolver.index.field(&class, name)?;

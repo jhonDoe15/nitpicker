@@ -54,7 +54,10 @@ fn variable_used(context: &Context, catch: Node, block: Node) -> bool {
     let mut found = false;
     walk(block, |node| {
         if !found && node.kind() == "identifier" && context.text(node) == text {
-            found = matches!(declaration(context.resolver, scopes, node, text), Some(Found::Local(declared)) if declared.end_byte() == name.end_byte());
+            found = matches!(
+                declaration(context.resolver, scopes, node, text),
+                Some(Found::Local(declared)) if declared.end_byte() == name.end_byte()
+            );
         }
     });
     found
@@ -193,7 +196,7 @@ fn delete_fix(context: &Context, tree: Node, blocks: &[Node], catches: usize, ha
         }
         let list = names.join(", ");
         if let Some(last) = throws.and_then(|list| named_children(list).into_iter().last()) {
-            fix = fix.insert(last.end_byte(), format!(", {list}"))
+            fix = fix.insert(last.end_byte(), format!(", {list}"));
         } else {
             let body = method.child_by_field_name("body")?;
             fix = fix.insert(body.start_byte(), format!("throws {list}"));

@@ -10,7 +10,7 @@ pub fn is_undefined(env: Env<'_, '_, '_>, node: Option<Node>) -> bool {
     })
 }
 
-fn is_argument_list<'v>(env: Env<'_, '_, 'v>, node: Option<Node<'v>>) -> bool {
+pub fn is_argument_list<'v>(env: Env<'_, '_, 'v>, node: Option<Node<'v>>) -> bool {
     let value = resolved_through(env, node);
     value.is_some_and(|value| value.is("ArrayExpression"))
         || is_undefined(env, value)

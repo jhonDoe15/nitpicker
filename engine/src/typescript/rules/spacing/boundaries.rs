@@ -76,7 +76,7 @@ impl Kinds<'_> {
         self.lines.line(node.start()) != self.lines.line(node.end())
     }
 
-    fn is_declaration(&self, statement: Node) -> bool {
+    fn is_declaration(statement: Node) -> bool {
         DECLARATIONS.contains(&inner(statement).kind())
     }
 
@@ -89,7 +89,7 @@ impl Kinds<'_> {
     }
 
     fn declaration_boundary(&self, previous: Node, next: Node, commented: bool) -> Option<Boundary> {
-        let declared = self.is_declaration(previous) || self.is_declaration(next);
+        let declared = Self::is_declaration(previous) || Self::is_declaration(next);
         let compact = self.is_compact(previous) && self.is_compact(next) && !commented;
         (declared && !compact && !is_overload_pair(previous, next)).then_some(Boundary::Declaration)
     }

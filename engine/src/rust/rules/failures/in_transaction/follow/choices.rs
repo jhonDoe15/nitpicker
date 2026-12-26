@@ -58,10 +58,10 @@ pub fn of_let(file: &File, choice: u32, condition: u32, value: Value, in_chain: 
 pub fn of_match(file: &File, matched: u32, value: Value) -> Choice {
     let mut found = Choice::default();
     for arm in arms(file, matched, value) {
-        if matches!(arm.side, Side::Failed | Side::Either) {
+        if arm.side.can_fail() {
             found.failed.push(arm.value);
         }
-        if matches!(arm.side, Side::Worked | Side::Either) {
+        if arm.side.can_work() {
             found.worked.push(arm.value);
         }
     }

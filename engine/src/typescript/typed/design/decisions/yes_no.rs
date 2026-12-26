@@ -1,5 +1,5 @@
 //! Whether a `switch` picks among its cases or only asks a yes or no question about the value.
-use super::super::syntax::*;
+use super::super::syntax::{T, expression, own_text, unwrap};
 use crate::typescript::types::tables::kind as K;
 
 const NEVER_HERE: [&str; 3] = ["never", "unreachable", "exhaustive"];

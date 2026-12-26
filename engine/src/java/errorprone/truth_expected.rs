@@ -46,7 +46,7 @@ fn expected_value(context: &Context, call: Node) -> bool {
             _ => None,
         });
     let throwable = kind.is_some_and(|name| {
-        name == "java.lang.Throwable" || context.resolver.index.is_subtype(&name, "java.lang.Throwable")
+        name == *"java.lang.Throwable" || context.resolver.index.is_subtype(&name, "java.lang.Throwable")
     });
     name.contains("expected") && !name.contains("actual") && !throwable
 }
@@ -98,7 +98,10 @@ fn static_field(context: &Context, node: Node) -> bool {
     };
     let text = context.text(name);
     if node.kind() == "identifier" {
-        return matches!(context.resolver.binding(node, text), Some(Binding::Field(_, _, field)) if field.flags & crate::java::types::model::flag::STATIC != 0);
+        return matches!(
+            context.resolver.binding(node, text),
+            Some(Binding::Field(_, _, field)) if field.flags & crate::java::types::model::flag::STATIC != 0
+        );
     }
     let Some(object) = node.child_by_field_name("object") else {
         return false;

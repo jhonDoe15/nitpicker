@@ -231,7 +231,7 @@ impl Walk<'_> {
             let limited = builder.limits.contains(&column);
             let (entity, table) = (Some(entity.to_string()), entity.to_string());
             let (keys, value, library) = (builder.equal.clone(), value.clone(), Library::MyBatis);
-            self.judge_query(Query {
+            self.judge_query(&Query {
                 library,
                 entity,
                 table,

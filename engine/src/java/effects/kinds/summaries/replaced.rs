@@ -2,13 +2,14 @@
 //! the view makes is, for a caller, like an abstract one, so the kinds that every concrete subclass reaches count too
 //! (#4324). A class counts as made when the view has a `new` of it, a reference to its constructor or its class
 //! literal, or when it carries an annotation a framework may make it by. A `super.` call runs the body it names.
-use super::{Call, Sum, Summaries};
+use super::{Sum, Summaries};
 use crate::java::bytecode::class::ACC_STATIC;
 use crate::java::bytecode::code::opcodes::INVOKESPECIAL;
 use crate::java::effects::classes::annotations::Annotated;
 use crate::java::effects::classes::index::{ACC_FINAL, ACC_INTERFACE, ACC_PRIVATE, ClassIndex};
 use crate::java::effects::flow::program::{self, Program};
 use crate::java::effects::kinds::imports::Which;
+use crate::java::effects::kinds::targets::Call;
 use rustc_hash::FxHashMap;
 use std::cell::RefCell;
 use std::rc::Rc;

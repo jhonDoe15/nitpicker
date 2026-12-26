@@ -9,12 +9,12 @@ fn specifiers(answer: &Value) -> Vec<String> {
         .collect()
 }
 
-fn scripts(dir: &Path, scripts: Value) -> Value {
+fn scripts(dir: &Path, scripts: &Value) -> Value {
     workspace_scripts(dir, &json!({ "name": "app", "scripts": scripts }), false)
 }
 
 fn app(script: &str) -> Value {
-    scripts(Path::new("/work/app"), json!({ "a": script }))
+    scripts(Path::new("/work/app"), &json!({ "a": script }))
 }
 
 fn assert_pending(refused: &[&str]) {
@@ -85,7 +85,7 @@ fn reads_regular_expression_tests_like_knip() {
 #[test]
 fn reads_yarn_in_another_folder_of_the_same_workspace_like_knip() {
     let script = "yarn --cwd packages/a build x && yarn --cwd=b run vitest && yarn --cwd c exec tsx d.ts";
-    let answer = scripts(Path::new("/work/app"), json!({ "a": script, "build": "tsc" }));
+    let answer = scripts(Path::new("/work/app"), &json!({ "a": script, "build": "tsc" }));
     assert_eq!(answer["pending"], json!([]));
     let binaries = ["binary:\"tsc\"", "binary:\"vitest\"", "binary:\"tsx\""];
     let expected = [&binaries[..], &["deferResolveEntry:\"d.ts\"", "binary:\"tsc\""]].concat();
@@ -117,7 +117,7 @@ fn reads_bun_files_resolved_on_disk_like_knip() {
     std::fs::create_dir_all(dir.join("src")).expect("dir");
     std::fs::write(dir.join("src/index.ts"), "x").expect("write");
     let script = "bun run src/index.ts && bun src/index && bun run missing.ts && bun scripts/gen.ts && bun build";
-    let answer = scripts(&dir, json!({ "a": script }));
+    let answer = scripts(&dir, &json!({ "a": script }));
     std::fs::remove_dir_all(&dir).expect("clean");
     assert_eq!(answer["pending"], json!([]));
     let entry = format!("entry:{}", json!(dir.join("src/index.ts").to_string_lossy()));

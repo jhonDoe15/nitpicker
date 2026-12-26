@@ -119,7 +119,7 @@ impl<'m, 'b> Live<'m, 'b> {
         if settled && is_private {
             return;
         }
-        let place = self.module.place(read.span);
+        let place = self.module.parsed.place(read.span);
         self.add(
             self.module.parsed.path.to_string(),
             place,

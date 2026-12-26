@@ -54,9 +54,9 @@ pub fn files(project: &Path, names: &[String]) -> Vec<String> {
         .collect();
     let mut importers: HashMap<&Path, Vec<usize>> = HashMap::new();
     for (at, found) in imports.iter().enumerate() {
-        found
-            .iter()
-            .for_each(|target| importers.entry(target.as_path()).or_default().push(at));
+        for target in found {
+            importers.entry(target.as_path()).or_default().push(at);
+        }
     }
     let mut queue: Vec<usize> = (0..files.len()).filter(|at| files[*at].1).collect();
     let mut reached: HashSet<usize> = queue.iter().copied().collect();

@@ -1,4 +1,4 @@
-import type { SpawnFunction, SpawnResult } from '../../execution/typed/process-types.mts';
+import type { SideLane, SpawnFunction, SpawnResult } from '../../execution/typed/process-types.mts';
 import type { Launcher } from '../environment/launcher-types.mts';
 
 export type ToolSettings = {
@@ -38,6 +38,7 @@ export type ToolContext = {
   readonly probes: Map<string, SpawnResult>;
   readonly spawn?: SpawnFunction | undefined;
   readonly launcher: Launcher;
+  readonly lane?: SideLane | undefined;
   readonly exclude: readonly string[];
   readonly duplicateSkippedFolders: unknown;
   readonly pytestAddopts: unknown;
@@ -73,8 +74,6 @@ export type ToolOutcome = {
   testsRan?: unknown;
   testFailures?: unknown;
 };
-
-export type ToolStep = (context: ToolContext, outcome: ToolOutcome) => void;
 
 export type ProjectSettingsOptions = {
   readonly projectRoot: string;

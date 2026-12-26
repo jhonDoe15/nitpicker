@@ -9,9 +9,9 @@ impl Walk<'_, '_> {
         };
         let (before, depth) = (self.copied(), self.state.depth());
         if let Some(pattern) = self.view.field(node, "pattern") {
-            given(self.view, pattern, OTHER)
-                .into_iter()
-                .for_each(|(name, value)| self.state.bind(name, value));
+            for (name, value) in given(self.view, pattern, OTHER) {
+                self.state.bind(name, value);
+            }
         }
         self.loops.push(None);
         self.eval(body);

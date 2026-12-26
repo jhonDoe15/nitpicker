@@ -50,9 +50,10 @@ pub fn field_of<'a>(
                 expression.child_by_field_name("object")?,
                 expression.child_by_field_name("field")?,
             );
-            let owner = match context.resolver.receiver(object)? {
-                Receiver::Value(Type::Class(owner, _)) | Receiver::Static(owner) => owner,
-                _ => return None,
+            let (Receiver::Value(Type::Class(owner, _)) | Receiver::Static(owner)) =
+                context.resolver.receiver(object)?
+            else {
+                return None;
             };
             context.resolver.index.field(&owner, context.text(name))
         }

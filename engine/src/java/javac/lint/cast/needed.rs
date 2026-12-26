@@ -98,7 +98,9 @@ fn branches<'t>(value: Node<'t>, into: &mut Vec<Node<'t>>) {
     if parts.is_empty() {
         into.push(value);
     }
-    parts.into_iter().for_each(|part| branches(unwrap(part), into));
+    for part in parts {
+        branches(unwrap(part), into);
+    }
 }
 
 /// Whether a value has its type whatever its place wants.

@@ -215,12 +215,7 @@ fn settled_receiver(unchecked: &Unchecked, call: Node, resolved: &Call) -> bool 
                 .lint
                 .index
                 .declared_arguments_as(&receiver, &resolved.declaring);
-            given.is_some_and(|given| {
-                !given.is_empty()
-                    && !given
-                        .iter()
-                        .any(|part| matches!(part, Type::Wildcard | Type::Bounded(..)))
-            })
+            given.is_some_and(|given| !given.is_empty() && !given.iter().any(Type::is_wildcard))
         }
     }
 }
@@ -327,7 +322,10 @@ fn varargs_constructors(unchecked: &Unchecked, written: Node) -> Option<&'static
     };
     let unsafe_varargs = |method: &Method| {
         method.varargs
-            && matches!(method.generic_parameters.last(), Some(Type::Array(element)) if !reifiable(element) || element.mentions_variable())
+            && matches!(
+                method.generic_parameters.last(),
+                Some(Type::Array(element)) if !reifiable(element) || element.mentions_variable()
+            )
     };
     info.methods
         .iter()

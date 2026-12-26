@@ -2,7 +2,10 @@
 mod yes_no;
 
 use super::calls::Scope;
-use super::syntax::*;
+use super::syntax::{
+    T, accessed_name, declared_type_of, expression, is_string_literal_like, line_of, name_of, operator_token, own_text,
+    unary_operator, unwrap,
+};
 use super::targets::symbol_of;
 use super::uses::entry_of_node_or_type;
 use super::{At, Cx, Found};
@@ -284,7 +287,7 @@ fn is_conditional(kind: u32) -> bool {
     matches!(kind, K::IF_STATEMENT | K::CONDITIONAL_EXPRESSION)
 }
 
-fn decision(subject: String, groups: Vec<Vec<String>>, line: u32, otherwise: bool) -> Value {
+fn decision(subject: &str, groups: &[Vec<String>], line: u32, otherwise: bool) -> Value {
     let mut fact = json!({ "subject": subject, "groups": groups, "line": line });
     if otherwise {
         fact["otherwise"] = json!(true);
@@ -328,10 +331,10 @@ fn conditional_decision(cx: &mut Cx, scope: &Scope, node: u32, consumed: &mut Ha
     let Some(first) = arms.first() else { return Ok(None) };
     let constants: Vec<String> = arms.iter().flat_map(|arm| arm.constants.iter().cloned()).collect();
     let subject = subject_of(cx, scope, first.subject, &constants)?;
-    Ok(subject.map(|subject| {
+    Ok(subject.as_ref().map(|subject| {
         decision(
             subject,
-            arms.into_iter().map(|arm| arm.constants).collect(),
+            &arms.into_iter().map(|arm| arm.constants).collect::<Vec<_>>(),
             line_of(t, node),
             otherwise,
         )
@@ -383,8 +386,8 @@ fn switch_decision(cx: &mut Cx, scope: &Scope, node: u32) -> Found<Option<Value>
     let constants: Vec<String> = groups.iter().flatten().cloned().collect();
     let otherwise = clauses.iter().any(|clause| t.kind(*clause) == K::DEFAULT_CLAUSE);
     let selects = clauses.iter().any(|clause| yes_no::selects(t, *clause));
-    Ok(subject_of(cx, scope, subject, &constants)?.map(|subject| {
-        let mut fact = decision(subject, groups, line_of(t, node), otherwise);
+    Ok(subject_of(cx, scope, subject, &constants)?.as_ref().map(|subject| {
+        let mut fact = decision(subject, &groups, line_of(t, node), otherwise);
         if selects {
             fact["selects"] = json!(true);
         }

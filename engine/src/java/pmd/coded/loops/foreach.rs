@@ -1,6 +1,6 @@
 //! Index and iterator loops that a for-each loop states more plainly.
-use crate::java::pmd::coded::bestpractices::calls::literal_int;
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
+use crate::java::pmd::coded::design::arrays::literal_int;
 use crate::java::pmd::coded::design::style::same_variable;
 use crate::java::pmd::coded::hit;
 use crate::java::types::model::Type;
@@ -98,13 +98,11 @@ fn iterable_from_condition(ctx: &Ctx, condition: u32, index: u32) -> Option<u32>
         }
         _ => return None,
     };
-    let iterable = if ctx.is(size, "FieldAccess") && ctx.text(size, "Name") == "length" {
-        ctx.qualifier(size)
-    } else if call_matching(ctx, Some(size), "java.util.Collection#size()") {
-        ctx.qualifier(size)
-    } else {
-        None
-    }?;
+    let reads_length = ctx.is(size, "FieldAccess") && ctx.text(size, "Name") == "length";
+    if !reads_length && !call_matching(ctx, Some(size), "java.util.Collection#size()") {
+        return None;
+    }
+    let iterable = ctx.qualifier(size)?;
     let named = matches!(ctx.name(iterable), "VariableAccess" | "FieldAccess");
     (named && ctx.resolves(iterable)).then_some(iterable)
 }

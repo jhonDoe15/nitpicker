@@ -263,7 +263,10 @@ pub fn configured(file: &str) -> Options {
         Json::List(items) => items.iter().any(|item| item.text().is_none()),
         other => *other == Json::Null,
     };
-    let throws = matches!(get(&bag, "paths"), Some(Json::Object(entries)) if entries.iter().any(|(_, targets)| unusable(targets)));
+    let throws = matches!(
+        get(&bag, "paths"),
+        Some(Json::Object(entries)) if entries.iter().any(|(_, targets)| unusable(targets))
+    );
     Options {
         unsure: unsure.or_else(|| throws.then(|| file.to_string())),
         ..options_of(&bag)

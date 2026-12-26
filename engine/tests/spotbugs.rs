@@ -22,8 +22,7 @@ fn compiled_classes(case: &Path, name: &str) -> Vec<std::ffi::OsString> {
         .map(|fixtures| fixtures.join("spotbugs-classes").join(name));
     classes
         .filter(|classes| classes.is_dir())
-        .map(|classes| vec!["--classes".into(), classes.into_os_string()])
-        .unwrap_or_default()
+        .map_or_default(|classes| vec!["--classes".into(), classes.into_os_string()])
 }
 
 fn found_listed(case: &Path, name: &str, key: &str) -> Vec<Row> {
@@ -353,8 +352,7 @@ fn descriptor_parameters(descriptor: &str) -> Vec<String> {
                 names
                     .iter()
                     .find(|(known, _)| *known == code)
-                    .map(|(_, name)| name.to_string())
-                    .unwrap_or_default()
+                    .map_or_default(|(_, name)| name.to_string())
             }
             None => break,
         };
@@ -420,7 +418,7 @@ fn sink_files_nitpicker_hands_findsecbugs_are_in_the_sink_table() {
                 "position beyond the parameters: {line}"
             );
             let mut indexes: Vec<usize> = counted.iter().map(|position| parameters.len() - 1 - position).collect();
-            indexes.sort();
+            indexes.sort_unstable();
             let listed = indexes.iter().map(usize::to_string).collect::<Vec<_>>().join(",");
             let row = (
                 pattern.to_string(),

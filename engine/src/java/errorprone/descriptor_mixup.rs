@@ -14,7 +14,7 @@ fn field_owner(context: &Context, argument: Node) -> Option<String> {
     let (owner, name) = match argument.kind() {
         "identifier" => match context.resolver.binding(argument, context.text(argument))? {
             Binding::Field(_, info, field) => {
-                return Some(info.name.clone()).filter(|_| field.name == context.text(argument));
+                return (field.name == context.text(argument)).then_some(info.name.clone());
             }
             Binding::Local(_) => return None,
         },
@@ -84,21 +84,24 @@ pub fn mixed_descriptors(context: &Context, call: Node) {
         return;
     }
     let qualifier = receiver.child_by_field_name("object");
-    let on_message = match qualifier {
-        Some(object) => matches!(context.resolver.receiver(object), Some(Receiver::Static(owner)) if context.resolver.index.is_subtype(&owner, MESSAGE_TYPE))
-            || context.resolver.type_of(object).is_some_and(
+    let on_message =
+        match qualifier {
+            Some(object) => matches!(
+                context.resolver.receiver(object),
+                Some(Receiver::Static(owner)) if context.resolver.index.is_subtype(&owner, MESSAGE_TYPE)
+            ) || context.resolver.type_of(object).is_some_and(
                 |kind| matches!(kind, Type::Class(name, _) if context.resolver.index.is_subtype(&name, MESSAGE_TYPE)),
             ),
-        None => static_on_class(
-            context,
-            receiver,
-            &context
-                .resolver
-                .resolve_call(receiver)
-                .map_or_default(|inner| inner.declaring),
-            &["getDescriptor"],
-        ),
-    };
+            None => static_on_class(
+                context,
+                receiver,
+                &context
+                    .resolver
+                    .resolve_call(receiver)
+                    .map_or_default(|inner| inner.declaring),
+                &["getDescriptor"],
+            ),
+        };
     if !on_message {
         return;
     }

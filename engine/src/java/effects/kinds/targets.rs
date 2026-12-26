@@ -4,9 +4,10 @@
 mod settled;
 
 use super::imports::Exported;
-use super::summaries::Call;
 use crate::java::bytecode::descriptor;
+use crate::java::bytecode::pool::Member;
 use crate::java::effects::classes::store::Loaded;
+use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::{self, Program};
 use rustc_hash::FxHashMap;
 use std::cell::RefCell;
@@ -109,4 +110,11 @@ fn functions(program: &Program, interface: &str, name: &str, desc: &str) -> Vec<
         });
     }
     found
+}
+
+/// `kinds/Call.java`: a call site, or the node that makes a method reference, and the method it names.
+pub struct Call {
+    pub flow: Rc<MethodFlow>,
+    pub index: usize,
+    pub target: Arc<Member>,
 }

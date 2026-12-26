@@ -289,10 +289,7 @@ fn declared_with_wildcard<'t>(context: &Context<'t>, object: Node<'t>) -> Option
                 .child_by_field_name("object")
                 .is_some_and(|this| this.kind() == "this") =>
         {
-            let Some(field) = object.child_by_field_name("field") else {
-                return None;
-            };
-            field
+            object.child_by_field_name("field")?
         }
         _ => return None,
     };
@@ -440,8 +437,7 @@ fn pretty(context: &Context, node: Node) -> String {
         "wildcard" => {
             let bound = named_children(node)
                 .into_iter()
-                .filter(|part| !part.kind().ends_with("comment") && !part.kind().ends_with("annotation"))
-                .next_back();
+                .rfind(|part| !part.kind().ends_with("comment") && !part.kind().ends_with("annotation"));
             match bound {
                 Some(bound) => {
                     let word = if children(node).iter().any(|part| part.kind() == "super") {

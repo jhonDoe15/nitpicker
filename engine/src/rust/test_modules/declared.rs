@@ -3,7 +3,7 @@
 use super::module_of;
 use super::written::{self, Declaration};
 use crate::engine::source::{SourceFile, named_children, walk};
-use crate::rust::context::Listed;
+use crate::rust::crates::listed::Listed;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use tree_sitter::Node;

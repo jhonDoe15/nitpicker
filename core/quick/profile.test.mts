@@ -6,7 +6,7 @@ import { fieldOf } from '../../shared/values/readers.mts';
 import { applyRunProfile } from './profile.mts';
 import { loadLanguages, DEFAULT_PRESET } from '../languages/language-table.mts';
 
-await loadLanguages([DEFAULT_PRESET, 'java', 'python', 'go']);
+await loadLanguages([DEFAULT_PRESET, 'java', 'python', 'go', 'rust']);
 
 function isProfiled(value: Analyzer | ProfiledAnalyzer): value is ProfiledAnalyzer {
   return typeof value['createInvocation'] === 'function';
@@ -73,6 +73,17 @@ describe('quick profile analyzer selection per preset', () => {
       'crap',
       'test-runtime',
     ]);
+  });
+
+  it('drops the Rust analyzers that run the tests', () => {
+    const { analyzers, quick } = quickRun('rust');
+
+    expect(analyzers.map(({ name }) => name)).toEqual([
+      'rust',
+      'rust-dependencies',
+      'repository-hygiene',
+    ]);
+    expect(fieldOf(quick, 'skipped')).toEqual(['rust-tests', 'mutation']);
   });
 
   it.each([

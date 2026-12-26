@@ -60,9 +60,9 @@ pub fn check(run: &mut Run) {
 }
 
 /// `reportWhenFixedIsCompatible`: reports when the fixed text is one class element with the same set.
-fn compatible(run: &mut Run, report: Id, target: Id, message: &str, fixed: String) -> bool {
+fn compatible(run: &mut Run, report: Id, target: Id, message: &str, fixed: &str) -> bool {
     let set = run.analysis.set(target);
-    let Some(parsed) = ast::parse(&fixed, false, true) else {
+    let Some(parsed) = ast::parse(fixed, false, true) else {
         return false;
     };
     let [alternative] = parsed.children(0) else {
@@ -98,7 +98,7 @@ fn conjunction(run: &mut Run, class: Id) -> bool {
     let fixed: Vec<String> = elements.iter().map(|element| not(run, *element)).collect();
     let caret = if run.pattern.node(class).negate { "" } else { "^" };
     let message = "This character class can be converted to the negation of a conjunction using De Morgan's laws.";
-    compatible(run, class, class, message, format!("[{caret}{}]", fixed.join("&&")))
+    compatible(run, class, class, message, &format!("[{caret}{}]", fixed.join("&&")))
 }
 
 /// `toNegationOfDisjunction`: `[[^a]&&[^b]]` is `[^ab]`.
@@ -121,7 +121,7 @@ fn disjunction(run: &mut Run, class: Id) -> bool {
             class,
             class,
             &message("character class"),
-            format!("[{caret}{fixed}]"),
+            &format!("[{caret}{fixed}]"),
         );
     }
     if negated.len() < 2 {
@@ -138,7 +138,7 @@ fn disjunction(run: &mut Run, class: Id) -> bool {
         report,
         class,
         &message("expression"),
-        format!("[{caret}{}]", tests.join("&&")),
+        &format!("[{caret}{}]", tests.join("&&")),
     )
 }
 
@@ -168,7 +168,7 @@ fn subtraction(run: &mut Run, class: Id) -> bool {
         expression,
         class,
         "This expression can be converted to the subtraction.",
-        format!("[{caret}{left}--{right}]"),
+        &format!("[{caret}{left}--{right}]"),
     )
 }
 
@@ -211,6 +211,6 @@ fn intersection(run: &mut Run, expression: Id, outer_right: Option<Id>, class: I
         expression,
         class,
         "This expression can be converted to the intersection.",
-        format!("{before}{fixed}{after}"),
+        &format!("{before}{fixed}{after}"),
     )
 }

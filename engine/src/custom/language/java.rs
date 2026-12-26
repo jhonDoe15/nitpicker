@@ -34,6 +34,10 @@ pub fn prepared(snippet: &str) -> String {
 /// The snippet inside the first place it fits as an expression, statements, a class member, an annotation or a
 /// compilation unit without closing what surrounds it: the whole text, and where the snippet starts and ends in it.
 pub fn placed(snippet: &str) -> Result<(String, usize, usize), String> {
+    static MEMBER: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"^(?:@[\w.]+(?:\([^)]*\))?\s+)*(?:public|protected|private|static|abstract|native|transient|volatile|default)\b").expect("regex")
+    });
+
     let mut parser = tree_sitter::Parser::new();
     parser
         .set_language(&tree_sitter_java::LANGUAGE.into())
@@ -52,9 +56,6 @@ pub fn placed(snippet: &str) -> Result<(String, usize, usize), String> {
                 .descendant_for_byte_range(start, end)
                 .is_some_and(|holder| whole(holder, start, end))
     };
-    static MEMBER: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-        regex::Regex::new(r"^(?:@[\w.]+(?:\([^)]*\))?\s+)*(?:public|protected|private|static|abstract|native|transient|volatile|default)\b").expect("regex")
-    });
     for trimmed in [snippet.trim().to_string(), prepared(snippet)] {
         let member = MEMBER.is_match(&trimmed);
         let unit = trimmed.starts_with("import ") || trimmed.starts_with("package ");

@@ -2,7 +2,6 @@ import path from 'node:path';
 import { TESTS_FAILED_RULE, testsFailHeadline } from '../../../../shared/rules/finding-parts.mts';
 import { failingTestEntries } from '../../../../shared/rules/failing-tests/failing-tests.mts';
 import { slowTestFindings } from '../../../../shared/rules/slow-tests/slow-test-finding.mts';
-import { escapeRegExp } from '../../../../shared/paths/glob.mts';
 import { projectRelative } from '../execution/project-paths.mts';
 import type { TestRun } from './cargo-tests.mts';
 import type { TestResult } from './test-results.mts';
@@ -22,7 +21,7 @@ const LISTED_TESTS = 20;
 const OUTPUT_LINES = 8;
 const PANIC = /panicked at (?<file>[^\s:]+\.rs):(?<line>\d+):\d+:?\n?(?<message>.*)/u;
 const INTEGRATION_FOLDER = 'tests';
-const IDENTIFIER = /^\w+$/u;
+const DECLARATION = /^\s*(?:pub\s+)?(?:async\s+)?fn\s+(?<name>\w+)\s*\(/u;
 
 function meaningful(output: string): string[] {
   return output
@@ -82,21 +81,29 @@ function pathScore(file: string, hints: readonly string[]): number {
   return hints.filter((hint) => parts.has(hint)).length;
 }
 
-function testFunction(sources: readonly RustSource[], { name, binary }: TestResult) {
-  const own = name.replace(/^.*::/u, '');
-  if (!IDENTIFIER.test(own)) {
-    return undefined;
-  }
-  const hints = [...name.split('::').slice(0, -1), ...(binary ?? '').split(/::|\//u).slice(1)];
-  const declaration = new RegExp(
-    String.raw`^\s*(?:pub\s+)?(?:async\s+)?fn\s+${escapeRegExp(own)}\s*\(`,
-    'u',
-  );
-  const candidates = sources.flatMap((source) => {
-    const index = source.text.split(/\r?\n/u).findIndex((line) => declaration.test(line));
-    return index === -1 ? [] : [{ path: source.path, line: index + 1 }];
+type Place = { readonly name: string; readonly path: string; readonly line: number };
+
+function firstDeclarations({ path: file, text }: RustSource): Place[] {
+  const declared = text.split(/\r?\n/u).flatMap((line, index) => {
+    const name = DECLARATION.exec(line)?.groups?.['name'];
+    return name === undefined ? [] : [{ name, path: file, line: index + 1 }];
   });
-  return candidates.reduce<(typeof candidates)[number] | undefined>(
+  return [...Map.groupBy(declared, ({ name }) => name).values()].flatMap((same) =>
+    same.slice(0, 1),
+  );
+}
+
+function declaredFunctions(sources: readonly RustSource[]): ReadonlyMap<string, readonly Place[]> {
+  return Map.groupBy(sources.flatMap(firstDeclarations), ({ name }) => name);
+}
+
+function testFunction(
+  declared: ReadonlyMap<string, readonly Place[]>,
+  { name, binary }: TestResult,
+): Place | undefined {
+  const hints = [...name.split('::').slice(0, -1), ...(binary ?? '').split(/::|\//u).slice(1)];
+  const candidates = declared.get(name.replace(/^.*::/u, '')) ?? [];
+  return candidates.reduce<Place | undefined>(
     (best, candidate) =>
       best === undefined || pathScore(candidate.path, hints) > pathScore(best.path, hints)
         ? candidate
@@ -109,10 +116,11 @@ function slowFindings(run: Run, tests: readonly TestResult[], sources: readonly 
   if (run.snapshot === 'base') {
     return [];
   }
+  const declared = declaredFunctions(sources);
   return tests.flatMap((test) => {
     const { name, outcome, seconds } = test;
     const located =
-      outcome === 'passed' && seconds !== undefined ? testFunction(sources, test) : undefined;
+      outcome === 'passed' && seconds !== undefined ? testFunction(declared, test) : undefined;
     return located === undefined || seconds === undefined
       ? []
       : slowTestFindings({

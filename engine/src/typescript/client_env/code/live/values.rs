@@ -23,7 +23,7 @@ impl<'b> Live<'_, 'b> {
                     return self.value(&property.value, &rest);
                 }
                 ObjectPropertyKind::SpreadProperty(spread) => spreads.push(&spread.argument),
-                _ => {}
+                ObjectPropertyKind::ObjectProperty(_) => {}
             }
         }
         for spread in spreads {

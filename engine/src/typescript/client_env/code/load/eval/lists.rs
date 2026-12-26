@@ -107,7 +107,7 @@ impl<'b> Eval<'_, 'b> {
         Cause {
             name: name.to_string(),
             file,
-            place: self.module.place(at.span()),
+            place: self.module.parsed.place(at.span()),
             source,
         }
     }

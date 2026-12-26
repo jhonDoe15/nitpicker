@@ -90,7 +90,7 @@ impl Sizes<'_> {
         }
         let mut over = None;
         for found in &around {
-            if !self.runs_through(flow, found) {
+            if !Self::runs_through(flow, found) {
                 return None;
             }
             match self.looped(frame, found, depth) {

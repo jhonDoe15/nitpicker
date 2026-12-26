@@ -53,7 +53,10 @@ pub fn auto_value_builder_defaults_in_constructor(context: &Context, constructor
     let mut fix = Fix::new().delete(constructor.start_byte(), constructor.end_byte());
     walk(context.file.tree.root_node(), |node| {
         if node.kind() == "object_creation_expression"
-            && matches!(context.resolver.type_of(node), Some(Type::Class(name, _)) if context.resolver.index.is_subtype(&name, class_name))
+            && matches!(
+                context.resolver.type_of(node),
+                Some(Type::Class(name, _)) if context.resolver.index.is_subtype(&name, class_name)
+            )
         {
             fix = std::mem::take(&mut fix).insert(node.end_byte(), setters.clone());
         }

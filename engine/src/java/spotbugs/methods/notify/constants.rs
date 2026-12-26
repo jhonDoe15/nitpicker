@@ -42,8 +42,10 @@ impl Code<'_, '_> {
     /// A `final` local of a primitive or `String` type declared before `name` in a block around it.
     pub(super) fn constant_local(&self, name: Node) -> bool {
         let text = self.context.text(name);
-        if !matches!(self.context.resolver.binding(name, text), Some(Binding::Local(Some(kind))) if matches!(kind, Type::Primitive(_)) || kind.name() == "java.lang.String")
-        {
+        if !matches!(
+            self.context.resolver.binding(name, text),
+            Some(Binding::Local(Some(kind))) if matches!(kind, Type::Primitive(_)) || kind.name() == "java.lang.String"
+        ) {
             return false;
         }
         let mut inner = name;

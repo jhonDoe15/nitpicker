@@ -28,8 +28,7 @@ pub struct Names {
 fn is_test_beside(file: &str, owner: &str) -> bool {
     let folders: Vec<&str> = owner
         .rsplit_once('/')
-        .map(|(folder, _)| folder.split('/').collect())
-        .unwrap_or_default();
+        .map_or_default(|(folder, _)| folder.split('/').collect());
     let shared = file
         .split('/')
         .zip(folders)
@@ -68,7 +67,7 @@ fn imported_names(statement: &At, names: &Names) -> Vec<String> {
     let bindings = clause
         .child("namedBindings")
         .filter(|bindings| bindings.is(k::NAMED_IMPORTS));
-    let elements = bindings.map(|bindings| bindings.listed("elements")).unwrap_or_default();
+    let elements = bindings.map_or_default(|bindings| bindings.listed("elements"));
     let renamed = elements
         .iter()
         .filter(|element| element.child("propertyName").and_then(|name| name.text()).as_ref() == Some(&names.own));

@@ -73,7 +73,8 @@ impl Budget {
         dropped
     }
 
-    /// Corrects the scale of its kind from a unit that ran alone: what it added to the resident memory against its raw estimate.
+    /// Corrects the scale of its kind from a unit that ran alone: what it added to the resident memory against its raw
+    /// estimate.
     pub fn learn(&mut self, unit: &Running) {
         let (Some(start), Some(peak)) = (unit.start_rss, unit.peak_rss) else {
             return;
@@ -175,7 +176,9 @@ mod tests {
             ..running(BASE)
         };
         let mut units: Vec<Running> = (0..parallel).map(|_| left()).collect();
-        units.iter().for_each(|unit| assert!(unit.wanted.ask()));
+        for unit in &units {
+            assert!(unit.wanted.ask());
+        }
         units.push(running(BASE));
         assert!(parallel < 2 || roomy.admit(0, &Estimate::default(), &units).is_some());
     }

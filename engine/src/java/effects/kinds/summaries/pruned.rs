@@ -2,12 +2,12 @@
 //! without the branch the test skips, in the pruning view only. The pruning rests on the body being the one that
 //! runs, so it applies only to a method no class can override (`Program::sealed`); a parameter set again before the
 //! test is no longer the literal (`literals::decide`). A handler stays reachable from its `try` (`flow::reach`).
-use super::{Call, LONGEST, Seen, Sum, Summaries, Trace};
+use super::{LONGEST, Seen, Sum, Summaries, Trace};
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::{self, Program};
 use crate::java::effects::flow::reach::reach;
 use crate::java::effects::kinds::literals::{self, Fixed, Literal};
-use crate::java::effects::kinds::targets::Target;
+use crate::java::effects::kinds::targets::{Call, Target};
 use std::rc::Rc;
 
 /// How many calls deep a literal is followed.
@@ -63,17 +63,16 @@ impl Summaries {
         let fixed: Fixed = passed.iter().map(slot).collect();
         let memo = (body.key.clone(), fixed, depth);
         let known = self.pruned.borrow().get(&memo).cloned();
-        let (sum, seen) = match known {
-            Some(known) => known,
-            None => {
-                let outer = self.trace.borrow_mut().as_mut().map(std::mem::take);
-                let found = self.cut_sites(program, &callee, &body.key, &memo.1, depth);
-                let own = std::mem::replace(&mut *self.trace.borrow_mut(), outer);
-                let sum = found?;
-                let seen: Rc<[Seen]> = own.map_or_default(Trace::flat);
-                self.pruned.borrow_mut().insert(memo, (sum.clone(), seen.clone()));
-                (sum, seen)
-            }
+        let (sum, seen) = if let Some(known) = known {
+            known
+        } else {
+            let outer = self.trace.borrow_mut().as_mut().map(std::mem::take);
+            let found = self.cut_sites(program, &callee, &body.key, &memo.1, depth);
+            let own = std::mem::replace(&mut *self.trace.borrow_mut(), outer);
+            let sum = found?;
+            let seen: Rc<[Seen]> = own.map_or_default(Trace::flat);
+            self.pruned.borrow_mut().insert(memo, (sum.clone(), seen.clone()));
+            (sum, seen)
         };
         if let Some(trace) = self.trace.borrow_mut().as_mut() {
             trace.take_in(&seen);

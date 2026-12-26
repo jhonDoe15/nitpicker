@@ -48,7 +48,10 @@ fn widens(from: &str, to: &str) -> bool {
     if from == "char" {
         return ORDER[2..].contains(&to);
     }
-    matches!((ORDER.iter().position(|name| *name == from), ORDER.iter().position(|name| *name == to)), (Some(low), Some(high)) if low <= high)
+    matches!(
+        (ORDER.iter().position(|name| *name == from), ORDER.iter().position(|name| *name == to)),
+        (Some(low), Some(high)) if low <= high
+    )
 }
 
 fn reference_castable(context: &Context, from: &Type, to: &Type) -> bool {
@@ -58,7 +61,8 @@ fn reference_castable(context: &Context, from: &Type, to: &Type) -> bool {
     if a == b || context.resolver.index.is_subtype(a, b) || context.resolver.index.is_subtype(b, a) {
         return true;
     }
-    // A class missing from the index was known to javac; guessing it is a final class would report where Error Prone does not.
+    // A class missing from the index was known to javac; guessing it is a final class would report where Error Prone
+    // does not.
     if context.resolver.index.get(a).is_none() || context.resolver.index.get(b).is_none() {
         return true;
     }

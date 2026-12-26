@@ -1,10 +1,11 @@
 //! `require-jvm-heap-goal`: JVMs started in a loop or pool with a heap ceiling and no heap goal. Ported from
 //! `require-jvm-heap-goal.mts`.
-use super::child_calls::{Patterns, child_call, child_start_calls, is_command, static_arguments, static_text};
+use super::child_calls::{Patterns, child_call, child_start_calls, is_command, static_arguments};
 use super::env::{EnvKeys, env_keys};
 use super::repeated_starts::starts_repeatedly;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;
+use crate::typescript::rules::runtime::processes::calls::option_lookup::static_text;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::strings::is_space;
 use regex::Regex;

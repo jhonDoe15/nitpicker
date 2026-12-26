@@ -42,7 +42,10 @@ fn is_use(context: &Context, node: Node, owner: &str, name: &str) -> bool {
             };
             !skipped
                 && context.text(node) == name
-                && matches!(context.resolver.binding(node, name), Some(Binding::Field(_, declaring, field)) if declaring.name == owner && field.name == name)
+                && matches!(
+                    context.resolver.binding(node, name),
+                    Some(Binding::Field(_, declaring, field)) if declaring.name == owner && field.name == name
+                )
         }
         "field_access" => {
             node.child_by_field_name("field")

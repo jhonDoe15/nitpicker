@@ -166,7 +166,7 @@ fn unsettled(text: &str, other: usize) {
 
 #[test]
 fn a_last_character_can_be_tested_by_a_helper() {
-    let source = r#"
+    let source = r"
 pub fn has_separator(path: &str) -> bool {
     path.ends_with('/') || path.ends_with('\\')
 }
@@ -180,7 +180,7 @@ fn without(path: &str, other: &str) {
     if has_separator(path) || other.is_empty() { drop(&path[..path.len() - 1 /* or */]); }
     if elsewhere(path) { drop(&path[..path.len() - 1 /* unknown */]); }
 }
-"#;
+";
     assert_eq!(
         reported(source),
         [
@@ -194,7 +194,7 @@ fn without(path: &str, other: &str) {
 
 #[test]
 fn a_column_leads_back_to_the_start_of_the_line() {
-    let source = r#"
+    let source = r"
 fn column(node: Node, other: Node, text: &str) -> usize {
     let point = node.start_position();
     let byte = node.start_byte();
@@ -203,7 +203,7 @@ fn column(node: Node, other: Node, text: &str) -> usize {
     drop(&text[end - point.column..end]);
     text[byte - point.column..byte].len()
 }
-"#;
+";
     assert_eq!(
         reported(source),
         [

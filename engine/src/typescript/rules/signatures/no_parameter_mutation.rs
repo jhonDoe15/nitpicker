@@ -33,9 +33,9 @@ fn helper_message(name: &str, callee: &str) -> String {
     )
 }
 
-fn mutation_hit<'v>(scope: &Scope<'_, '_, 'v>, mutation: Mutation<'v>, node: Node<'v>) -> Option<(Def<'v>, String)> {
+fn mutation_hit<'v>(scope: &Scope<'_, '_, 'v>, mutation: &Mutation<'v>, node: Node<'v>) -> Option<(Def<'v>, String)> {
     let definition =
-        changed_parameter(scope, mutation.object, node, false).or_else(|| nested_copy_write(scope, &mutation, node))?;
+        changed_parameter(scope, mutation.object, node, false).or_else(|| nested_copy_write(scope, mutation, node))?;
     if is_default_fill(node, definition.name, definition.node) {
         return None;
     }
@@ -53,7 +53,7 @@ fn find_hit<'v>(
     helpers: &mut HashMap<u32, HashSet<usize>>,
 ) -> Option<(Def<'v>, String)> {
     if let Some(mutation) = mutation_at(scope, node) {
-        return mutation_hit(scope, mutation, node);
+        return mutation_hit(scope, &mutation, node);
     }
     let helper = node
         .is("CallExpression")

@@ -110,7 +110,8 @@ fn is_static(declaration: Node) -> bool {
         )
 }
 
-/// The type variables of the declaration and of every declaration around it that its code can still use, outermost first.
+/// The type variables of the declaration and of every declaration around it that its code can still use, outermost
+/// first.
 fn enclosing_variables(context: &Context, owner: Node) -> Vec<String> {
     let mut found = Vec::new();
     if is_interface(owner) {

@@ -207,9 +207,7 @@ fn narrow(
 ) -> bool {
     let fact = value(context, unit, state, left);
     let never = fact.as_ref().zip(target.as_ref()).is_some_and(|(fact, target)| {
-        fact.kind == Type::Null
-            || (!matches!(fact.origin, Origin::Element | Origin::Hidden)
-                && super::judge::impossible(context, fact, target))
+        fact.kind == Type::Null || (!fact.origin.is_ignored() && super::judge::impossible(context, fact, target))
     });
     if never && local(context, left).is_some() {
         return false;
@@ -234,11 +232,11 @@ fn narrow(
     true
 }
 
-fn store(context: &Context, unit: &Unit, state: &mut State, name: Node, declared: Option<Type>, given: Option<Node>) {
+fn store(context: &Context, unit: &Unit, state: &mut State, name: Node, declared: Option<&Type>, given: Option<Node>) {
     let name = context.text(name).to_string();
     let fact = given
         .and_then(|given| value(context, unit, state, given))
-        .or_else(|| given.and_then(|given| boxed(context, given, declared.as_ref())));
+        .or_else(|| given.and_then(|given| boxed(context, given, declared)));
     let fact = fact.map(|fact| {
         let holder = if matches!(fact.origin, Origin::Parameter | Origin::Caught) && fact.holder.is_some() {
             fact.holder.clone()
@@ -301,7 +299,14 @@ fn apply<'t>(
             };
             let declared = crate::engine::source::parent(step)
                 .and_then(|holder| context.resolver.declared_type(holder, Some(step)));
-            store(context, unit, state, name, declared, step.child_by_field_name("value"));
+            store(
+                context,
+                unit,
+                state,
+                name,
+                declared.as_ref(),
+                step.child_by_field_name("value"),
+            );
         }
         "assignment_expression" => {
             let (Some(left), Some(operator)) = (step.child_by_field_name("left"), step.child_by_field_name("operator"))
@@ -319,7 +324,7 @@ fn apply<'t>(
                 unit,
                 state,
                 unwrap(left),
-                declared,
+                declared.as_ref(),
                 step.child_by_field_name("right"),
             );
         }
@@ -358,7 +363,14 @@ fn apply<'t>(
                 let declared = step
                     .child_by_field_name("type")
                     .and_then(|written| context.resolver.type_node(written));
-                store(context, unit, state, name, declared, step.child_by_field_name("value"));
+                store(
+                    context,
+                    unit,
+                    state,
+                    name,
+                    declared.as_ref(),
+                    step.child_by_field_name("value"),
+                );
             }
         }
         "cast_expression" => seen.push((
@@ -412,11 +424,10 @@ pub fn value(context: &Context, unit: &Unit, state: &State, node: Node) -> Optio
             Some("this") => None,
             _ => field(context, node),
         },
-        "this" => Some(Fact {
+        "this" => unit.instance.then_some(Fact {
             holder: Some("this".to_string()),
             ..Fact::new(Type::class(&unit.own), Origin::Parameter)
-        })
-        .filter(|_| unit.instance),
+        }),
         "method_invocation" => call(context, unit, state, node),
         "object_creation_expression" => {
             let anonymous = children(node).iter().any(|part| part.kind() == "class_body");

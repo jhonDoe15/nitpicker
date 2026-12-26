@@ -1,7 +1,7 @@
 //! `listing-calls.mts` of `no-listing-order-in-assertions`: the directory listing and glob calls of `fs`, `glob`,
 //! `fast-glob` and `globby` a file imports or requires, and the mocks that replace them.
 use crate::typescript::rules::support::nodes::{literal_text, name_of};
-use crate::typescript::rules::support::scope::{ScopeKind, Scopes};
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_quality::test_calls::chain_of;
 use std::borrow::Cow;
@@ -186,7 +186,7 @@ fn is_top_level(scopes: &Scopes, node: Node) -> bool {
     };
     symbol
         .and_then(|symbol| scopes.scope_of(symbol))
-        .is_some_and(|(kind, _)| matches!(kind, ScopeKind::Module | ScopeKind::Global))
+        .is_some_and(|(kind, _)| kind.is_top_level())
 }
 
 /// `isListingCall`.

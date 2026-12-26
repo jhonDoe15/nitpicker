@@ -256,7 +256,7 @@ fn check_month(context: &Context, argument: Node, errors: &mut Vec<String>) {
     }
 }
 
-fn date_report(context: &Context, node: Node, errors: Vec<String>) {
+fn date_report(context: &Context, node: Node, errors: &[String]) {
     if !errors.is_empty() {
         let message = format!(
             "This Date usage looks suspect for the following reason(s): {}",
@@ -319,5 +319,5 @@ pub fn date_checker(context: &Context, node: Node) {
         }
         _ => return,
     }
-    date_report(context, node, errors);
+    date_report(context, node, &errors);
 }

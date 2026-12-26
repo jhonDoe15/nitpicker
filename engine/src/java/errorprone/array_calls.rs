@@ -204,7 +204,11 @@ pub fn collection_to_array_safe_parameter(context: &Context, call: Node) {
         .child_by_field_name("object")
         .and_then(|object| parameter_bound(context, call, object));
     let receiver = bounded.unwrap_or_else(|| resolved.receiver.clone());
-    let single = matches!(method.generic_parameters.as_slice(), [Type::Array(element)] if matches!(&**element, Type::Variable(name) if method.type_parameters.len() == 1 && *name == method.type_parameters[0]));
+    let single = matches!(
+        method.generic_parameters.as_slice(),
+        [Type::Array(element)]
+            if matches!(&**element, Type::Variable(name) if method.type_parameters == std::slice::from_ref(name))
+    );
     if method.is_static
         || !single
         || !context

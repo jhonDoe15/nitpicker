@@ -4,7 +4,7 @@ mod literals;
 pub mod sites;
 pub mod summaries;
 pub mod table;
-mod targets;
+pub mod targets;
 
 use crate::java::bytecode::class::Method;
 use crate::java::bytecode::descriptor;

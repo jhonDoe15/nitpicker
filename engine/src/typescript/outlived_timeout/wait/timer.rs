@@ -76,16 +76,17 @@ impl<'w> Settlers<'w> {
     /// `setTimeout(() => work().then(resolve, reject), ms)`: a delay before the work, after which nobody gives up.
     fn starts_work(&self, run: At<'w>) -> bool {
         let Some(resolve) = self.resolve else { return false };
-        let is_awaited = |given: At<'w>| {
-            match given.kind() {
+        let is_awaited = |given: At<'w>| match given.kind() {
             AstKind::AwaitExpression(_) => true,
             _ => given.name().is_some_and(|name| {
                 let declared = name.declaration();
                 run.holds(declared)
                     && matches!(declared.kind(), AstKind::VariableDeclarator(it)
-                        if matches!(&it.init, Some(init) if matches!(declared.to(init).bare().kind(), AstKind::AwaitExpression(_))))
+                    if matches!(
+                        &it.init,
+                        Some(init) if matches!(declared.to(init).bare().kind(), AstKind::AwaitExpression(_))
+                    ))
             }),
-        }
         };
         resolve
             .uses()
@@ -145,11 +146,10 @@ impl<'w> World<'w> {
             return None;
         };
         let throws = function.own().any(|at| matches!(at.kind(), AstKind::ThrowStatement(_)))
-            || self
-                .returned(function)
+            || Self::returned(function)
                 .iter()
                 .any(|value| value.text().starts_with("Promise.reject"));
-        let given = self.returned(function).into_iter().next();
+        let given = Self::returned(function).into_iter().next();
         Some(Timer {
             state: if throws { State::Throws } else { State::Gives(given) },
             regions: vec![function],
@@ -200,7 +200,7 @@ impl<'w> World<'w> {
         if function.span().size() > 1_500 {
             return None;
         }
-        let returned = self.returned(function);
+        let returned = Self::returned(function);
         if let Some(timer) = returned.iter().find_map(|value| self.timer(*value)) {
             return Some(timer);
         }

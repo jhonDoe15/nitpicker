@@ -47,7 +47,7 @@ pub struct Layout<'a> {
     pub hidden: HashMap<usize, Vec<u16>>,
 }
 
-pub fn wide(ty: &Option<Type>) -> bool {
+pub fn wide(ty: Option<&Type>) -> bool {
     matches!(ty, Some(Type::Primitive("long" | "double")))
 }
 
@@ -59,8 +59,9 @@ pub(super) struct Walker<'c, 'a> {
     pub(super) times: u32,
 }
 
-/// Lays out bodies run one after the other. `hidden` is the number of slots javac puts before the written parameters (the enclosing
-/// instance of an inner class, an enum constant's name and position); `locked` adds the lock of Lombok's `@Synchronized`.
+/// Lays out bodies run one after the other. `hidden` is the number of slots javac puts before the written parameters
+/// (the enclosing instance of an inner class, an enum constant's name and position); `locked` adds the lock of Lombok's
+/// `@Synchronized`.
 pub fn layout<'a>(
     context: &Context<'a>,
     bodies: &[Node<'a>],
@@ -106,7 +107,9 @@ pub fn layout<'a>(
         let lock = walker.hide(1);
         walker.count(lock[0], false);
     }
-    bodies.iter().for_each(|body| walker.statement(*body));
+    for body in bodies {
+        walker.statement(*body);
+    }
     walker.layout
 }
 
@@ -129,10 +132,7 @@ fn bindings<'a>(node: Node<'a>, out: &mut Vec<(Node<'a>, Node<'a>, Option<Node<'
             }
         }
         "type_pattern" | "record_pattern_component" => {
-            let name = children(node)
-                .into_iter()
-                .filter(|part| part.kind() == "identifier")
-                .next_back();
+            let name = children(node).into_iter().rfind(|part| part.kind() == "identifier");
             if let Some(name) = name {
                 out.push((
                     node,
@@ -152,7 +152,7 @@ impl<'a> Walker<'_, 'a> {
     pub(super) fn declare(&mut self, decl: Node<'a>, name: Node<'a>, ty: Option<Type>, kind: Kind) -> usize {
         let index = self.layout.vars.len();
         let slot = self.next;
-        self.next += if wide(&ty) { 2 } else { 1 };
+        self.next += if wide(ty.as_ref()) { 2 } else { 1 };
         let name = self.context.text(name).to_string();
         self.layout.vars.push(Var {
             decl,
@@ -203,7 +203,9 @@ impl<'a> Walker<'_, 'a> {
         match node.kind() {
             "block" | "constructor_body" => {
                 let (next, depth) = (self.next, self.scope.len());
-                named_children(node).into_iter().for_each(|child| self.statement(child));
+                for child in named_children(node) {
+                    self.statement(child);
+                }
                 self.next = next;
                 self.scope.truncate(depth);
             }
@@ -262,22 +264,28 @@ impl<'a> Walker<'_, 'a> {
                         self.expression(start);
                     }
                 }
-                field("condition")
-                    .into_iter()
-                    .for_each(|condition| self.expression(condition));
-                field("body").into_iter().for_each(|body| self.scoped(body));
+                if let Some(condition) = field("condition") {
+                    self.expression(condition);
+                }
+                if let Some(body) = field("body") {
+                    self.scoped(body);
+                }
                 let mut cursor = node.walk();
                 let updates: Vec<Node> = node.children_by_field_name("update", &mut cursor).collect();
-                updates.into_iter().for_each(|update| self.expression(update));
+                for update in updates {
+                    self.expression(update);
+                }
                 self.next = next;
                 self.scope.truncate(depth);
             }
             "enhanced_for_statement" => self.each(node),
             "do_statement" => {
-                field("body").into_iter().for_each(|body| self.scoped(body));
-                field("condition")
-                    .into_iter()
-                    .for_each(|condition| self.expression(condition));
+                if let Some(body) = field("body") {
+                    self.scoped(body);
+                }
+                if let Some(condition) = field("condition") {
+                    self.expression(condition);
+                }
             }
             "labeled_statement" => named_children(node)
                 .into_iter()
@@ -299,7 +307,9 @@ impl<'a> Walker<'_, 'a> {
                 {
                     self.layout.hidden.insert(held.id(), lock);
                 }
-                field("body").into_iter().for_each(|body| self.statement(body));
+                if let Some(body) = field("body") {
+                    self.statement(body);
+                }
                 self.next = next;
                 self.scope.truncate(depth);
             }
@@ -309,7 +319,9 @@ impl<'a> Walker<'_, 'a> {
             _ => {
                 let (next, depth) = (self.next, self.scope.len());
                 self.hoist(node);
-                named_children(node).into_iter().for_each(|part| self.expression(part));
+                for part in named_children(node) {
+                    self.expression(part);
+                }
                 self.next = next;
                 self.scope.truncate(depth);
             }
@@ -347,8 +359,7 @@ pub(in crate::java::spotbugs) fn completes(node: Node) -> bool {
         "synchronized_statement" => node.child_by_field_name("body").is_none_or(completes),
         "block" => named_children(node)
             .into_iter()
-            .filter(|part| !part.kind().ends_with("comment"))
-            .next_back()
+            .rfind(|part| !part.kind().ends_with("comment"))
             .is_none_or(completes),
         "if_statement" => match (
             node.child_by_field_name("consequence"),

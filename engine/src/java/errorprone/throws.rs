@@ -149,7 +149,9 @@ impl Thrown<'_, '_> {
             self.scan(last);
         }
         let inner = self.frames.pop().expect("a frame");
-        inner.into_iter().for_each(|name| self.add(name));
+        for name in inner {
+            self.add(name);
+        }
     }
     fn throw(&mut self, node: Node) {
         let Some(thrown) = node.named_child(0) else { return };
@@ -162,7 +164,9 @@ impl Thrown<'_, '_> {
                     if held.is_empty() {
                         self.catch_types(at).into_iter().for_each(|kind| self.add_type(kind));
                     } else {
-                        held.into_iter().for_each(|name| self.add(name));
+                        for name in held {
+                            self.add(name);
+                        }
                     }
                     return;
                 }
@@ -225,7 +229,9 @@ impl Thrown<'_, '_> {
             self.add("java.lang.RuntimeException".to_string());
         }
         let inner = self.frames.pop().expect("a frame");
-        inner.into_iter().for_each(|name| self.add(name));
+        for name in inner {
+            self.add(name);
+        }
         true
     }
     /// The `finally` a `@Cleanup` declaration gets calls the named method without arguments on the variable.
@@ -468,8 +474,8 @@ pub fn checked_exception_not_thrown(context: &Context, node: Node) {
     let mut names: Vec<&str> = unthrown.iter().map(|listed| context.text(*listed)).collect();
     names.sort_unstable();
     let text = format!(
-        "This method does not throw checked exceptions ({}) despite claiming to. This may cause consumers of the API to incorrectly \
-         attempt to handle, or propagate, this exception.",
+        "This method does not throw checked exceptions ({}) despite claiming to. This may cause consumers of the API \
+         to incorrectly attempt to handle, or propagate, this exception.",
         names.join(", ")
     );
     let kept: Vec<Node> = named_children(clause)

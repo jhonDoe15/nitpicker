@@ -1631,6 +1631,11 @@ an unknown without limits is only tried within 32 bits. If that reading gives no
 every such comparison free to hold or not (`ruled_out` in `solver/bits/mod.rs`). That allows more than the question does,
 so only "cannot hold" is taken from it.
 
+A text has no bits of its own, only a value that differs from every other text. The bits first give each text a fixed
+number (`with_numbered_texts` in `solver/bits/numbers.rs`), so no search has to tell 25 texts apart. Numbers found that
+way are checked like any others, but "cannot hold" says nothing then: the question goes on to `ruled_out`, and last to
+the reading in which the texts are free numbers too, for a text that some comparison holds to a small number.
+
 These definitions hold for every operand, so their facts hold globally. When the search finds numbers whose
 products are wrong, each added unknown is worked out again from the values it comes from (`vectors/derived.rs`)
 before any further rules are added. A product of two bounded factors also gets the planes through the corners

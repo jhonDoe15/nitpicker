@@ -2,7 +2,7 @@ mod call;
 mod field;
 mod function;
 
-pub use call::callee;
+use crate::typescript::unrounded_cents::known::client::callee;
 
 use super::known::Known;
 use super::known::schema::key_name;
@@ -127,7 +127,7 @@ impl<'n, 'b> Flow<'n, 'b> {
         let AstKind::CallExpression(found) = above else {
             return None;
         };
-        if call::callee(&found.callee) != Some((Some("Math"), "round")) {
+        if callee(&found.callee) != Some((Some("Math"), "round")) {
             return None;
         }
         let (_, AstKind::AssignmentExpression(assignment)) = self.nodes.above(call) else {
@@ -188,7 +188,7 @@ impl<'n, 'b> Flow<'n, 'b> {
                     BinaryOperator::BitwiseOR | BinaryOperator::ShiftRight if is_left && is_zero(other) => {
                         self.cut(walk, above_id, Way::Down, above.span(), here);
                     }
-                    operator if operator.is_equality() && self.is_paid(other) => walk.add(Way::Compared, here),
+                    operator if operator.is_equality() && Self::is_paid(other) => walk.add(Way::Compared, here),
                     _ => {}
                 }
             }
@@ -251,7 +251,7 @@ impl<'n, 'b> Flow<'n, 'b> {
 
     fn is_ceiled(&self, id: NodeId) -> bool {
         matches!(self.nodes.above(id).1, AstKind::CallExpression(call)
-            if call::callee(&call.callee) == Some((Some("Math"), "ceil")))
+            if callee(&call.callee) == Some((Some("Math"), "ceil")))
     }
 
     fn is_back(&self, divisor: &Expression) -> bool {

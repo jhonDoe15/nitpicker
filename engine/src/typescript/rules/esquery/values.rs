@@ -17,6 +17,12 @@ pub enum Got<'v> {
     List(&'v View, &'v [Value]),
 }
 
+impl Got<'_> {
+    pub fn is_nothing(&self) -> bool {
+        matches!(self, Got::Null | Got::Undefined)
+    }
+}
+
 pub fn nodes_at<'v>(node: Node<'v>, key: &str) -> Vec<Node<'v>> {
     match step(&Got::Node(node), key) {
         Got::Node(found) if !found.kind().is_empty() => vec![found],
@@ -179,7 +185,7 @@ fn index_of(key: &str, len: usize) -> Option<usize> {
 pub fn get_path<'v>(node: Node<'v>, path: &[&str]) -> Got<'v> {
     let mut current = Got::Node(node);
     for key in path {
-        if matches!(current, Got::Null | Got::Undefined) {
+        if current.is_nothing() {
             return current;
         }
         current = step(&current, key);

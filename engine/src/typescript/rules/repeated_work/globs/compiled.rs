@@ -24,7 +24,8 @@ pub fn check(context: &mut Context) {
             && compiled_each_pass(scopes, call, compiled.pattern, repeat)
         {
             let message = format!(
-                "`{}` compiles the pattern `{}` again on every pass of this loop or callback, although the pattern does not change \
+                "`{}` compiles the pattern `{}` again on every pass of this loop or callback, although the pattern \
+                 does not change \
                  inside it. Compile it once before the loop and reuse the matcher (`picomatch(pattern)`, `new Minimatch(pattern)`, \
                  `micromatch.matcher(pattern)`), or test a cheap condition first (a prefix or suffix check) so the matcher runs on few \
                  elements.",

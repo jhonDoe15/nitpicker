@@ -133,8 +133,7 @@ fn switch_matcher(context: &Context, expression: Node) -> bool {
     rules.iter().all(|rule| {
         let body = named_children(*rule)
             .into_iter()
-            .filter(|part| !matches!(part.kind(), "switch_label") && !part.kind().ends_with("comment"))
-            .next_back();
+            .rfind(|part| !matches!(part.kind(), "switch_label") && !part.kind().ends_with("comment"));
         match body {
             Some(part) if part.kind() == "throw_statement" => true,
             Some(part) if part.kind() == "expression_statement" => {
@@ -362,7 +361,10 @@ fn annotated_field(context: &Context, expression: Node) -> bool {
     let wanted = flag::COMPILE_TIME_CONSTANT | flag::FINAL;
     match expression.kind() {
         "identifier" => {
-            matches!(context.resolver.binding(expression, context.text(expression)), Some(Binding::Field(_, _, field)) if field.flags & wanted == wanted)
+            matches!(
+                context.resolver.binding(expression, context.text(expression)),
+                Some(Binding::Field(_, _, field)) if field.flags & wanted == wanted
+            )
         }
         "field_access" => {
             let (Some(object), Some(name)) = (

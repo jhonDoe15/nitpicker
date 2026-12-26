@@ -2,6 +2,7 @@ pub mod clients;
 pub mod dynamic;
 pub mod usage;
 
+use super::super::apps::config::literal;
 use super::super::apps::names::Source;
 use super::super::apps::{App, Bundler};
 use super::guards::fallbacks::has_browser_choice;
@@ -61,9 +62,7 @@ pub fn member_read(module: &Module, app: &App, id: NodeId) -> Option<Read> {
         AstKind::StaticMemberExpression(member) => {
             (&member.object, Some(member.property.name.to_string()), member.span)
         }
-        AstKind::ComputedMemberExpression(member) => {
-            (&member.object, super::module::literal(&member.expression), member.span)
-        }
+        AstKind::ComputedMemberExpression(member) => (&member.object, literal(&member.expression), member.span),
         _ => return None,
     };
     let name = name?;

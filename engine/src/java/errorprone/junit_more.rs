@@ -151,7 +151,10 @@ pub fn junit_ambiguous_test_class(context: &Context, class: Node) {
     let Some(body) = children(class).into_iter().find(|part| part.kind() == "class_body") else {
         return;
     };
-    let derived = matches!(context.resolver.type_node(class.child_by_field_name("type").unwrap_or(class)), Some(Type::Class(name, _)) if context.resolver.index.is_subtype(&name, "junit.framework.TestCase"));
+    let derived = matches!(
+        context.resolver.type_node(class.child_by_field_name("type").unwrap_or(class)),
+        Some(Type::Class(name, _)) if context.resolver.index.is_subtype(&name, "junit.framework.TestCase")
+    );
     if derived
         && named_children(body)
             .into_iter()

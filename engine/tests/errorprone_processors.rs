@@ -26,6 +26,7 @@ fn java_files(root: &Path, out: &mut Vec<PathBuf>) {
 
 /// The engine's rows over the written sources of `fixture` with `context` read as context, each counted.
 fn rows_of(fixture: &str, context: Option<&str>, classes: &str) -> BTreeMap<Row, usize> {
+    static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let source = fixtures().join(fixture);
     let mut files = Vec::new();
     java_files(&source, &mut files);
@@ -33,7 +34,6 @@ fn rows_of(fixture: &str, context: Option<&str>, classes: &str) -> BTreeMap<Row,
         java_files(&fixtures().join(context), &mut files);
     }
     files.sort();
-    static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let stem = std::env::temp_dir().join(format!("nitpicker-engine-{fixture}-{}-{run}", std::process::id()));
     let (list, out) = (stem.with_extension("txt"), stem.with_extension("json"));

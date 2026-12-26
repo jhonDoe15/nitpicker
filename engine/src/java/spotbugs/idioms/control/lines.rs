@@ -11,8 +11,9 @@ use tree_sitter::Node;
 
 /// The line table of the method as (place in code order, line): each statement's first instruction, each call
 /// at its `(`, loop tests, catch clauses, and the code javac writes after a body: a `for` update, the jump back of
-/// an enhanced `for` (at its header over an array, else at the closing brace of its body), the exit of a `synchronized` block or of a `try` (at its last line), the inlined `finally`,
-/// the rethrow of a `finally` (at its closing brace) and the `return` at the closing brace of a body.
+/// an enhanced `for` (at its header over an array, else at the closing brace of its body), the exit of a `synchronized`
+/// block or of a `try` (at its last line), the inlined `finally`, the rethrow of a `finally` (at its closing brace) and
+/// the `return` at the closing brace of a body.
 pub fn table(context: &Context, method: &Compiled) -> Vec<(usize, usize)> {
     let mut lines = Vec::new();
     let end_line = |node: Node| context.line_at(node.end_byte().saturating_sub(1));
@@ -155,7 +156,7 @@ fn accessed(context: &Context, node: Node) -> bool {
                 crate::java::types::expr::Receiver::Value(crate::java::types::model::Type::Class(owner, _)) => {
                     resolver.index.field(&owner, context.text(name))
                 }
-                _ => None,
+                crate::java::types::expr::Receiver::Value(_) => None,
             }),
             _ => None,
         };

@@ -358,7 +358,8 @@ fn owner_name(context: &Context, owner: Node) -> String {
         .map_or_default(|name| context.text(name).to_string())
 }
 
-/// The type variables of the owners around a declaration that its code can still use, innermost owner first, with the owner's name.
+/// The type variables of the owners around a declaration that its code can still use, innermost owner first, with the
+/// owner's name.
 fn enclosing_variables(context: &Context, declaration: Node) -> Vec<(String, String)> {
     let mut found = Vec::new();
     if is_static(declaration) {

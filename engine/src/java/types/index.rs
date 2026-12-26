@@ -370,8 +370,8 @@ fn anonymous(name: &str) -> bool {
 
 fn listings(entries: &[PathBuf], jdk: bool) -> Vec<Arc<Archived>> {
     let listed = |entry: &PathBuf| match () {
-        _ if entry.is_dir() => entries::listed(entry, Kind::Folder, jdk, || Archived::of(folder_classes(entry))),
-        _ if jdk && entry.file_name().is_some_and(|name| name == "modules") => {
+        () if entry.is_dir() => entries::listed(entry, Kind::Folder, jdk, || Archived::of(folder_classes(entry))),
+        () if jdk && entry.file_name().is_some_and(|name| name == "modules") => {
             entries::listed(entry, Kind::Image, jdk, || image_classes(entry))
         }
         () => entries::listed(entry, Kind::Archive, jdk, || archive_classes(entry)),
@@ -465,7 +465,7 @@ impl TypeIndex {
     pub(super) fn hide(&mut self, name: &str) {
         let class = self.classes.own.remove(name).expect("a class put before");
         let stored = Stored::new(Origin::File(PathBuf::new()));
-        stored.parsed.set(Some(class)).ok().expect("not parsed yet");
+        stored.parsed.set(Some(class)).expect("not parsed yet");
         let entry = Archived::of(vec![(name.into(), stored)]);
         self.classes.entries().hidden.push(Arc::new(entry));
     }
@@ -658,7 +658,8 @@ impl TypeIndex {
         name == of || of == "java.lang.Object" || self.lineage_seen(name).iter().any(|ancestor| ancestor == of)
     }
 
-    /// The type a declaration stands for: a generic class with a wildcard for each parameter, so it does not read as raw.
+    /// The type a declaration stands for: a generic class with a wildcard for each parameter, so it does not read as
+    /// raw.
     pub fn declared(&self, name: &str) -> Type {
         Type::Class(
             name.to_string(),
@@ -706,7 +707,8 @@ impl TypeIndex {
         self.get(class)?.record_components.clone()
     }
 
-    /// A field the class declares or inherits. A field without a visibility modifier is only inherited inside its package.
+    /// A field the class declares or inherits. A field without a visibility modifier is only inherited inside its
+    /// package.
     pub fn field(&self, class: &str, name: &str) -> Option<(&ClassInfo, &Field)> {
         let package = self.get(class).map(|own| own.package.as_str());
         let inherited = |info: &ClassInfo, field: &Field| {
@@ -756,7 +758,7 @@ impl TypeIndex {
             })
     }
 
-    fn bindings(&self, info: &ClassInfo, arguments: &[Type]) -> Bindings {
+    fn bindings(info: &ClassInfo, arguments: &[Type]) -> Bindings {
         if info.type_parameters.is_empty() {
             return Bindings::default();
         }
@@ -817,7 +819,7 @@ impl TypeIndex {
                 .find_map(|part| self.arguments_at(part, &[], target, bounded, depth + 1, seen));
         }
         let info = self.get(name);
-        let map = info.map_or_default(|info| self.bindings(info, arguments));
+        let map = info.map_or_default(|info| Self::bindings(info, arguments));
         if name == target {
             return Some(match info {
                 Some(info) => info
@@ -875,15 +877,15 @@ impl TypeIndex {
         let Some(info) = self.get(declaring) else {
             return Bindings::default();
         };
-        self.reached(info, || self.declared_arguments_as(receiver, declaring))
+        Self::reached(info, || self.declared_arguments_as(receiver, declaring))
     }
 
     /// `bindings` of the arguments a receiver gives the class; not asked for when the class takes none.
-    fn reached(&self, info: &ClassInfo, arguments: impl FnOnce() -> Option<Vec<Type>>) -> Bindings {
+    fn reached(info: &ClassInfo, arguments: impl FnOnce() -> Option<Vec<Type>>) -> Bindings {
         if info.type_parameters.is_empty() {
             return Bindings::default();
         }
-        self.bindings(info, &arguments().unwrap_or_default())
+        Self::bindings(info, &arguments().unwrap_or_default())
     }
 
     /// What the type parameters of `declaring` stand for when a member is used through `receiver`.
@@ -893,7 +895,7 @@ impl TypeIndex {
         let Some(info) = self.get(declaring) else {
             return Bindings::default();
         };
-        self.reached(info, || self.arguments_as(receiver, declaring))
+        Self::reached(info, || self.arguments_as(receiver, declaring))
     }
 
     /// The type parameters of the classes around a class with their bounds, the nearest of a name; `None` without any.
@@ -921,7 +923,7 @@ impl TypeIndex {
         let Some(info) = self.get(declaring) else {
             return Bindings::default();
         };
-        let mut map = self.reached(info, || self.arguments_as(receiver, declaring));
+        let mut map = Self::reached(info, || self.arguments_as(receiver, declaring));
         // An inner class also sees the type parameters of the classes around it; those stand for their bounds here.
         let mut around = Bindings::default();
         for outer in [
@@ -1125,8 +1127,8 @@ impl TypeIndex {
     }
 
     /// Whether Error Prone's `UnsafeWildcard` can report in any file of the run: a source site or a class file's can
-    /// break a bound, or the class path names more entries the index does not read. The class files' part comes from the
-    /// class scan, which reads it only when the sources, the manifests and the selected checks leave it open.
+    /// break a bound, or the class path names more entries the index does not read. The class files' part comes from
+    /// the class scan, which reads it only when the sources, the manifests and the selected checks leave it open.
     pub fn super_wildcards_may_report(&self) -> bool {
         self.manifest_paths
             || self.source_super_wildcards

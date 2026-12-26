@@ -139,7 +139,7 @@ impl<'w> World<'w> {
                     .as_ref()
                     .map(|init| declaration.to(init))
                     .filter(|_| !name.is_mutated());
-                let value = self.value(first.or_else(|| self.only_assigned(name))?);
+                let value = self.value(first.or_else(|| Self::only_assigned(name))?);
                 path.iter().try_fold(value, |value, step| self.step_into(value, step))
             }
             AstKind::FormalParameter(it) => {
@@ -170,7 +170,7 @@ impl<'w> World<'w> {
     }
 
     /// The value of `let name;` that is set in one place only.
-    pub fn only_assigned(&self, name: Name<'w>) -> Option<At<'w>> {
+    pub fn only_assigned(name: Name<'w>) -> Option<At<'w>> {
         let AstKind::VariableDeclarator(it) = name.declaration().kind() else {
             return None;
         };

@@ -7,6 +7,7 @@ use super::switch_fixes::{is_variable_use, rendered_declaration, written_type};
 use super::switch_scope::{declares, uses_original};
 use crate::engine::source::{children, parent, walk};
 use crate::java::types::model::Type;
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 /// A variable a case declares: its declaration statement and its declarator.
@@ -182,7 +183,7 @@ pub(super) fn rendered(context: &Context, switch: Node, hoisted: &[Declared]) ->
             declared.declarator,
             &kind,
         ));
-        text.push_str(&format!(" {};\n", name(context, declared)));
+        let _ = writeln!(text, " {};", name(context, declared));
     }
     Some(text)
 }

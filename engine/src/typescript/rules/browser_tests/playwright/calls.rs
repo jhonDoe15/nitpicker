@@ -207,10 +207,10 @@ impl<'s, 'a, 'v> Calls<'s, 'a, 'v> {
                 .is_some_and(|found| self.is_test_extend(found, 0))
         {
             name = "test".to_string();
-            links[0] = name.clone();
+            links[0].clone_from(&name);
         }
         if name == "test" && links.len() > 1 && group_of(&links[1]) != "unknown" {
-            name = links[1].clone();
+            name.clone_from(&links[1]);
         }
         if name != "expect" && !is_valid_chain(&links.join(".")) {
             return Parsed::Nothing;

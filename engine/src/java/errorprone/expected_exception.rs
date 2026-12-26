@@ -11,6 +11,7 @@ use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::walk;
 use crate::java::errorprone::parts::name_text;
 use crate::java::types::model::Type;
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 const EXPECTED_EXCEPTION: &str = "org.junit.rules.ExpectedException";
@@ -171,9 +172,9 @@ fn build_fix(context: &Context, method: Node, expectations: &[Node], failure: Op
     };
     let mut prefix = String::new();
     if !plan.asserts.is_empty() {
-        prefix.push_str(&format!("{name} thrown = "));
+        let _ = write!(prefix, "{name} thrown = ");
     }
-    prefix.push_str(&format!("assertThrows({name}.class, () -> "));
+    let _ = write!(prefix, "assertThrows({name}.class, () -> ");
     let single = suffix.len() == 1 && expression_of(suffix[0]).is_some();
     if !single {
         prefix.push('{');

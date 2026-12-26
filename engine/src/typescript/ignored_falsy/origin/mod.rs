@@ -204,7 +204,7 @@ impl<'n, 'b> Origins<'n, 'b> {
         Some((self.nodes.function(found.0)?, found.1))
     }
 
-    fn annotated(&self, fields: &Lazy, parameter: &FormalParameter) -> Option<Shape> {
+    fn annotated(fields: &Lazy, parameter: &FormalParameter) -> Option<Shape> {
         match &parameter.type_annotation.as_ref()?.type_annotation {
             TSType::TSTypeLiteral(literal) => Some(fields.shapes.members(&literal.members)),
             other => fields.shape(built::referred(other)?),
@@ -212,7 +212,7 @@ impl<'n, 'b> Origins<'n, 'b> {
     }
 
     fn of_parameter(&self, fields: &Lazy, function: NodeId, parameter: &'b FormalParameter<'b>) -> Option<Origin> {
-        let shape = self.annotated(fields, parameter);
+        let shape = Self::annotated(fields, parameter);
         let decorators: Vec<&str> = parameter
             .decorators
             .iter()

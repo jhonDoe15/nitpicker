@@ -172,10 +172,7 @@ pub fn for_override_invocation(context: &Context, call: Node) {
 }
 
 fn public_or_private(method: &Method, declaring: &ClassInfo) -> bool {
-    method.flags & flag::PUBLIC != 0
-        || method.is_private
-        || method.detail.access & 3 != 0
-        || (declaring.is_interface && !method.is_private)
+    method.flags & flag::PUBLIC != 0 || method.is_private || method.detail.access & 3 != 0 || declaring.is_interface
 }
 
 pub fn for_override_method(context: &Context, node: Node) {

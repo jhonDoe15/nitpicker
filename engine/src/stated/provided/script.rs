@@ -79,7 +79,7 @@ impl<'a> Reader<'_, 'a> {
         }
     }
 
-    fn read(&mut self, name: &str, start: u32, callable: &Callable, parameters: &FormalParameters, body: String) {
+    fn read(&mut self, name: &str, start: u32, callable: &Callable, parameters: &FormalParameters, body: &str) {
         if body.len() > LONGEST {
             return;
         }
@@ -87,7 +87,7 @@ impl<'a> Reader<'_, 'a> {
             .script
             .iter()
             .enumerate()
-            .filter(|(_, entry)| entry.hinted(&body))
+            .filter(|(_, entry)| entry.hinted(body))
             .peekable();
         if hinted.peek().is_none() {
             return;
@@ -125,7 +125,7 @@ impl<'a> Reader<'_, 'a> {
         }
         if let Some(body) = &function.body {
             let body = self.text(body.span).to_string();
-            self.read(name, start, callable, &function.params, body);
+            self.read(name, start, callable, &function.params, &body);
         }
     }
 
@@ -137,7 +137,7 @@ impl<'a> Reader<'_, 'a> {
                     ArrowFunctionBody::FunctionBody(body) => self.text(body.span).to_string(),
                     other => format!("({})", self.text(other.to_expression().span())),
                 };
-                self.read(name, start, &callable, &arrow.params, body);
+                self.read(name, start, &callable, &arrow.params, &body);
             }
             Expression::FunctionExpression(function) => self.function(name, start, &callable, function),
             _ => {}

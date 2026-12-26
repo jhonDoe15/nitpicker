@@ -1,6 +1,7 @@
 //! `changed-columns.mts`: whether an update changes a column that the filter of a query reads.
 use super::named;
 use crate::typescript::rules::database::modules::ModuleScope;
+use crate::typescript::rules::naming::forms::WORD;
 use crate::typescript::rules::queries::chains::Step;
 use crate::typescript::rules::queries::in_memory::rows::returned_expression;
 use crate::typescript::rules::security_values::{
@@ -8,9 +9,7 @@ use crate::typescript::rules::security_values::{
 };
 use crate::typescript::rules::support::nodes::is_identifier;
 use crate::typescript::rules::support::view::Node;
-use regex::Regex;
 use std::collections::HashSet;
-use std::sync::LazyLock;
 
 const CONDITION_GROUPS: [&str; 6] = ["and", "or", "not", "And", "Or", "Not"];
 const CONDITION_KEYS: [&str; 6] = ["AND", "OR", "NOT", "$and", "$or", "$nor"];
@@ -37,8 +36,6 @@ const COMPARISONS: [&str; 19] = [
 ];
 const COMPARISON_SIZE: usize = 3;
 const DATA_KEYS: [&str; 4] = ["data", "$set", "$unset", "$inc"];
-
-static WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new("[A-Za-z_][0-9A-Za-z_]*").expect("pattern"));
 
 /// The steps of a query, and the names of all steps it gets, also those a branch adds.
 pub struct Filtered<'s> {

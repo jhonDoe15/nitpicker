@@ -1,10 +1,11 @@
 //! `no-unencoded-url-part`: a query value, path segment or credential put into a URL template without encoding, a
 //! query appended to a URL that may have one, and a path starting the target of `new URL(path, base)`.
 use super::values::{
-    CONSTANT_NAME, SPACE, is_encoded_text, is_plain_value, is_url_constructor, last_name_of, leaf_names_of, quasi_text,
-    source, string_value,
+    SPACE, is_encoded_text, is_plain_value, is_url_constructor, last_name_of, leaf_names_of, quasi_text, source,
+    string_value,
 };
 use crate::typescript::rules::Context;
+use crate::typescript::rules::naming::forms::CONSTANT_NAME;
 use crate::typescript::rules::security_values::resolve_constant;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
@@ -84,7 +85,7 @@ impl<'s> Check<'_, '_, 's> {
         last_name_of(template.nodes("expressions").first().copied().unwrap_or(template)).unwrap_or_default()
     }
 
-    fn looks_like_url(&self, template: Node) -> bool {
+    fn looks_like_url(template: Node) -> bool {
         let p = &*PATTERNS;
         let texts = Self::texts(template);
         let first = texts.first().cloned().unwrap_or_default();
@@ -178,7 +179,7 @@ impl<'s> Check<'_, '_, 's> {
         let mut found = Vec::new();
         self.credential_reports(template, &mut found);
         self.appended_query(template, &mut found);
-        if self.looks_like_url(template) {
+        if Self::looks_like_url(template) {
             self.query_reports(template, &mut found);
             self.segment_reports(template, &mut found);
         }

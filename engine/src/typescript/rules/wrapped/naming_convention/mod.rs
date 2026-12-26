@@ -335,8 +335,8 @@ fn skip_trivia(text: &str, mut at: usize) -> usize {
             at += trimmed
                 .find(['\n', '\r', '\u{2028}', '\u{2029}'])
                 .unwrap_or(trimmed.len());
-        } else if trimmed.starts_with("/*") {
-            at += trimmed[2..].find("*/").map_or(trimmed.len(), |end| end + 4);
+        } else if let Some(body) = trimmed.strip_prefix("/*") {
+            at += body.find("*/").map_or(trimmed.len(), |end| end + 4);
         } else {
             return at.min(bytes.len());
         }

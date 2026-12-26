@@ -37,7 +37,7 @@ fn rows(sources: &[&str], published: bool) -> Vec<Value> {
     compile(&root, "library", &LIBRARY, &[]);
     compile(&root, "core", &files, &["library"]);
     let request = json!({ "id": "core", "published": published, "sets": [set(&root, "main", "core")] });
-    let built = build(&root, "inbox", &[request], json!([{ "id": "core" }]));
+    let built = build(&root, "inbox", &[request], &json!([{ "id": "core" }]));
     let _ = std::fs::remove_dir_all(&root);
     let found = built.report["findings"].as_array().expect("rows").iter();
     found
@@ -188,8 +188,8 @@ fn a_parameter_another_interface_needs_is_left_alone() {
 fn a_parameter_that_only_the_source_reads_is_left_alone() {
     let sea = |members: &str, body: &str, channel: &str| {
         format!(
-            "class SeaRate implements Rate {{ {members} public int quote(int weight, String country, {channel} channel) \
-             {{ {body} return country.length(); }} }}"
+            "class SeaRate implements Rate {{ {members} public int quote(int weight, String country, {channel} \
+             channel) {{ {body} return country.length(); }} }}"
         )
     };
     let removed = sea(

@@ -2,7 +2,7 @@
 //! The Node analyzer numbers unnamed functions breadth first over the compiler's tree, so this does too.
 use super::shape::{Shape, inner};
 use oxc_ast::AstKind;
-use oxc_ast::ast::*;
+use oxc_ast::ast::{Expression, FunctionType, MethodDefinitionKind};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -35,12 +35,12 @@ impl Drop for Path {
     }
 }
 
-fn joined(path: &Option<Rc<Path>>) -> String {
+fn joined(path: Option<&Rc<Path>>) -> String {
     let mut names = Vec::new();
-    let mut at = path.as_deref();
+    let mut at = path;
     while let Some(link) = at {
         names.push(link.name.as_str());
-        at = link.outer.as_deref();
+        at = link.outer.as_ref();
     }
     names.reverse();
     names.join(".")
@@ -164,7 +164,7 @@ pub fn function_names(shape: &Shape) -> HashMap<u32, String> {
             Part::Maybe(None) | Part::Folded => outer.clone(),
             Part::Function(name) if name != ANONYMOUS => with(name.clone()),
             Part::Function(_) => {
-                let seen = anonymous.entry(joined(&outer)).or_insert(0);
+                let seen = anonymous.entry(joined(outer.as_ref())).or_insert(0);
                 *seen += 1;
                 with(if *seen == 1 {
                     ANONYMOUS.to_string()
@@ -174,7 +174,7 @@ pub fn function_names(shape: &Shape) -> HashMap<u32, String> {
             }
         };
         if matches!(entry.part, Part::Function(_)) {
-            names.insert(entry.node, joined(&own));
+            names.insert(entry.node, joined(own.as_ref()));
         }
         resolved[at] = own;
     }

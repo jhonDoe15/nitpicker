@@ -44,7 +44,7 @@ impl<'r> Shapes<'r> {
         self.unit.file.text_of(node)
     }
 
-    pub fn field<'t>(&self, node: Node<'t>, name: &str) -> Option<Node<'t>> {
+    pub fn field<'t>(node: Node<'t>, name: &str) -> Option<Node<'t>> {
         node.child_by_field_name(name)
     }
 
@@ -64,7 +64,7 @@ impl<'r> Shapes<'r> {
         self.run.usable(&name).then_some(name)
     }
 
-    fn getter(&self, name: &str) -> bool {
+    fn getter(name: &str) -> bool {
         ["get", "is"].iter().any(|prefix| {
             name.strip_prefix(prefix)
                 .is_some_and(|rest| rest.starts_with(|c: char| c.is_uppercase()))
@@ -75,15 +75,15 @@ impl<'r> Shapes<'r> {
         match node.kind() {
             "identifier" => Some((node, String::new())),
             "method_invocation" => {
-                let arguments = self.field(node, "arguments")?;
-                let (root, path) = self.read(self.field(node, "object")?)?;
-                let name = self.text(self.field(node, "name")?);
-                let plain = arguments.named_child_count() == 0 && self.getter(name);
+                let arguments = Self::field(node, "arguments")?;
+                let (root, path) = self.read(Self::field(node, "object")?)?;
+                let name = self.text(Self::field(node, "name")?);
+                let plain = arguments.named_child_count() == 0 && Self::getter(name);
                 plain.then(|| (root, format!("{path}.{name}()")))
             }
             "field_access" => {
-                let (root, path) = self.read(self.field(node, "object")?)?;
-                Some((root, format!("{path}.{}", self.text(self.field(node, "field")?))))
+                let (root, path) = self.read(Self::field(node, "object")?)?;
+                Some((root, format!("{path}.{}", self.text(Self::field(node, "field")?))))
             }
             _ => None,
         }
@@ -98,7 +98,7 @@ impl<'r> Shapes<'r> {
         if node.kind() == "field_access"
             && let Some(owner) = self.class(node)
         {
-            let name = self.text(self.field(node, "field")?);
+            let name = self.text(Self::field(node, "field")?);
             if self.run.constants.contains(&format!("{owner}.{name}")) {
                 return Some(Value::Fixed(format!("{owner}.{name}")));
             }
@@ -118,19 +118,19 @@ impl<'r> Shapes<'r> {
     }
 
     fn argument<'t>(&self, call: Node<'t>) -> Option<Node<'t>> {
-        let arguments = children(self.field(call, "arguments")?);
+        let arguments = children(Self::field(call, "arguments")?);
         (arguments.len() == 1).then(|| arguments[0])
     }
 
     fn chain(&self, node: Node, writes: &mut Writes, roots: &mut BTreeMap<String, String>) -> Option<String> {
-        let object = self.field(node, "object")?;
+        let object = Self::field(node, "object")?;
         if object.kind() != "method_invocation" {
             return None;
         }
-        let name = self.text(self.field(object, "name")?);
+        let name = self.text(Self::field(object, "name")?);
         if matches!(name, "builder" | "newBuilder") {
-            let bare = self.field(object, "arguments")?.named_child_count() == 0;
-            return bare.then(|| self.named_class(self.field(object, "object")?)).flatten();
+            let bare = Self::field(object, "arguments")?.named_child_count() == 0;
+            return bare.then(|| self.named_class(Self::field(object, "object")?)).flatten();
         }
         let owner = self.chain(object, writes, roots)?;
         self.put(writes, roots, name.to_string(), self.argument(object)?)?;
@@ -139,7 +139,7 @@ impl<'r> Shapes<'r> {
 
     fn setters(&self, created: Node, writes: &mut Writes, roots: &mut BTreeMap<String, String>) -> Option<()> {
         let declarator = parent(created).filter(|held| held.kind() == "variable_declarator")?;
-        let variable = self.text(self.field(declarator, "name")?);
+        let variable = self.text(Self::field(declarator, "name")?);
         let declaration = parent(declarator)?;
         let block = parent(declaration).filter(|held| held.kind() == "block")?;
         let statements = children(block);
@@ -149,14 +149,12 @@ impl<'r> Shapes<'r> {
                 .first()
                 .copied()
                 .filter(|held| held.kind() == "method_invocation");
-            let on_it = call.filter(|held| {
-                self.field(*held, "object")
-                    .is_some_and(|object| self.text(object) == variable)
-            });
+            let on_it =
+                call.filter(|held| Self::field(*held, "object").is_some_and(|object| self.text(object) == variable));
             let Some(call) = on_it.filter(|_| statement.kind() == "expression_statement") else {
                 break;
             };
-            let name = self.text(self.field(call, "name")?);
+            let name = self.text(Self::field(call, "name")?);
             if !name.starts_with("set") {
                 break;
             }
@@ -171,7 +169,7 @@ impl<'r> Shapes<'r> {
             "object_creation_expression" => {
                 let anonymous = children(node).iter().any(|child| child.kind() == "class_body");
                 (!anonymous).then_some(())?;
-                let arguments = children(self.field(node, "arguments")?);
+                let arguments = children(Self::field(node, "arguments")?);
                 if arguments.is_empty() {
                     self.setters(node, &mut writes, &mut roots)?;
                     ("setters", self.class(node)?)
@@ -187,7 +185,7 @@ impl<'r> Shapes<'r> {
                     ("constructor", self.class(node)?)
                 }
             }
-            "method_invocation" if self.text(self.field(node, "name")?) == "build" => {
+            "method_invocation" if self.text(Self::field(node, "name")?) == "build" => {
                 let owner = self.chain(node, &mut writes, &mut roots)?;
                 let built = self.class(node);
                 built.is_none_or(|built| built == owner).then_some(())?;

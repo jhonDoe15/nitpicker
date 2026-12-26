@@ -9,6 +9,7 @@ use crate::java::helpers::modifiers;
 use crate::java::javac::locals::Scopes;
 use crate::java::types::scope::enclosing_type;
 use std::collections::{BTreeSet, HashMap};
+use std::fmt::Write as _;
 use tree_sitter::Node;
 
 #[derive(Debug, Clone)]
@@ -112,10 +113,10 @@ impl Data {
     pub fn annotation(&self) -> String {
         let mut text = format!("@InlineMe(replacement = \"{}\"", quoted(&self.replacement));
         if !self.imports.is_empty() {
-            text.push_str(&format!(", imports = {}", listed(&self.imports)));
+            let _ = write!(text, ", imports = {}", listed(&self.imports));
         }
         if !self.static_imports.is_empty() {
-            text.push_str(&format!(", staticImports = {}", listed(&self.static_imports)));
+            let _ = write!(text, ", staticImports = {}", listed(&self.static_imports));
         }
         text.push_str(")\n");
         text

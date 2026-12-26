@@ -1,6 +1,9 @@
 //! JVM opcodes as ASM names them. After decoding only these occur: the short forms (`iload_0`, `ldc_w`,
 //! `goto_w`, `wide`) are folded into the instructions below, as ASM does.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "the table lists every opcode, and the engine does not read them all yet"
+)]
 
 pub const NOP: u8 = 0;
 pub const ACONST_NULL: u8 = 1;

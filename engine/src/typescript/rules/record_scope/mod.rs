@@ -24,8 +24,10 @@ fn message(site: &Site, id: &str, missing: &[(String, u32)]) -> String {
         .join("`, `");
     let share = missing.iter().map(|(_, share)| *share).min().unwrap_or_default();
     format!(
-        "This query on `{}` takes `{id}` from the request but its filter has no `{fields}`, which {share}% of the project's queries on it carry, \
-         so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or \
+        "This query on `{}` takes `{id}` from the request but its filter has no `{fields}`, which {share}% of the \
+         project's queries on it carry, \
+         so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated \
+         caller to the filter, or \
          check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across \
          owners on purpose.",
         site.label

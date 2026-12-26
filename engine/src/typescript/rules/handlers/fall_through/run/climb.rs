@@ -3,20 +3,9 @@
 use super::super::answers::tries_to_answer;
 use super::state::{Stage, State, settled};
 use super::{Exit, Flow, Run};
+use crate::typescript::rules::handlers::fall_through::answers::continuation::LOOPS;
 use crate::typescript::rules::handlers::walk::is_function;
 use crate::typescript::rules::support::view::Node;
-
-const LOOPS: [&str; 5] = [
-    "WhileStatement",
-    "DoWhileStatement",
-    "ForStatement",
-    "ForInStatement",
-    "ForOfStatement",
-];
-
-pub fn is_loop(node: Node) -> bool {
-    LOOPS.contains(&node.kind())
-}
 
 impl<'s> Run<'_, '_, 's> {
     /// The ways into a `catch`: what the `try` was to set is missing.
@@ -148,14 +137,14 @@ impl<'s> Run<'_, '_, 's> {
                 for case in after("cases") {
                     self.go_on(&case.nodes("consequent"), flow);
                 }
-                let caught = self.caught(holder, flow, false);
+                let caught = Self::caught(holder, flow, false);
                 flow.next.extend(caught);
             }
             "TryStatement" if holder.node("finalizer") != Some(link) => {
                 let done = self.finish(holder, std::mem::take(flow));
                 *flow = done;
             }
-            "LabeledStatement" => *flow = self.after_label(holder, std::mem::take(flow)),
+            "LabeledStatement" => *flow = Self::after_label(holder, std::mem::take(flow)),
             kind if LOOPS.contains(&kind) => {
                 let ended = std::mem::take(&mut flow.next);
                 flow.next = self.after_loop(holder, flow, ended);

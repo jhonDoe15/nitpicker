@@ -17,7 +17,8 @@ impl Fix {
     pub fn replace(start: usize, end: usize, text: impl Into<String>) -> Fix {
         Fix::new().and(start, end, text)
     }
-    /// Adds a replacement. A second insertion at the same place goes after the first; the same insertion twice counts once.
+    /// Adds a replacement. A second insertion at the same place goes after the first; the same insertion twice counts
+    /// once.
     pub fn and(mut self, start: usize, end: usize, text: impl Into<String>) -> Fix {
         let text = text.into();
         if let Some(existing) = self.edits.iter_mut().find(|edit| edit.0 == start && edit.1 == end) {

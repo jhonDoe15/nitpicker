@@ -10,8 +10,9 @@ use crate::java::effects::classes::index::{ACC_PUBLIC, ACC_SYNTHETIC};
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::{self, Program};
 use crate::java::effects::flow::walk::{Ctx, Visitor, Walker};
-use crate::java::effects::kinds::summaries::{Call, Summaries};
+use crate::java::effects::kinds::summaries::Summaries;
 use crate::java::effects::kinds::table::{DATABASE, REMOTE};
+use crate::java::effects::kinds::targets::Call;
 use crate::java::effects::report::Report;
 use isolation::Isolation;
 use std::rc::Rc;
@@ -110,7 +111,7 @@ impl JobLoops<'_> {
         if self.isolation.isolated(at, index) || swallowed {
             return false;
         }
-        let path = kinds.get(kind).map(|path| (**path).clone()).unwrap_or_default();
+        let path = kinds.get(kind).map_or_default(|path| (**path).clone());
         let detail = format!("{}|{}", entry.name(), path.join(">"));
         let extra = vec![("job", job.into()), ("kind", kind.into()), ("path", path.into())];
         report.add(RULE, at, index, detail, extra);

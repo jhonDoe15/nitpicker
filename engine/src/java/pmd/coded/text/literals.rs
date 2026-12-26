@@ -3,6 +3,7 @@ use crate::java::helpers::grouped;
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
 use crate::java::pmd::coded::logging::log_message;
 use std::collections::{HashMap, HashSet};
+use std::fmt::Write as _;
 
 /// PMD's `StringUtil.escapeJava` inside double quotes.
 pub fn printable(value: &str) -> String {
@@ -18,7 +19,9 @@ pub fn printable(value: &str) -> String {
             34 => out.push_str("\\\""),
             39 => out.push_str("\\'"),
             92 => out.push_str("\\\\"),
-            unit if !(0x20..=0x7e).contains(&unit) => out.push_str(&format!("\\u{unit:04x}")),
+            unit if !(0x20..=0x7e).contains(&unit) => {
+                let _ = write!(out, "\\u{unit:04x}");
+            }
             unit => out.push(char::from(unit as u8)),
         }
     }

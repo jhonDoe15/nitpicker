@@ -8,13 +8,14 @@ mod value;
 use crate::engine::FileRule;
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
-use crate::rust::rules::per_item::graph::{called, called_in_file, declared_twice};
+use crate::rust::rules::methods;
+use crate::rust::rules::per_item::graph::{called_in_file, declared_twice};
 use crate::rust::rules::per_item::shape::deferred::{skipped_file, test_tooling};
 use crate::rust::rules::support::{View, in_test};
 use helper::{Does, Takes};
 use ops::Op;
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use value::{Context, File, Key, Kind};
 
 pub const ID: &str = "no-unbuffered-file-io";
@@ -41,6 +42,7 @@ struct Candidate {
 
 #[derive(Default)]
 struct PerFile {
+    facts: Arc<methods::Facts>,
     helpers: Vec<((String, usize), Takes)>,
     candidates: Vec<Candidate>,
 }
@@ -48,9 +50,8 @@ struct PerFile {
 #[derive(Default)]
 pub struct UnbufferedFileIo(Mutex<BTreeMap<String, PerFile>>);
 
-fn the_file(name: &Option<String>) -> String {
-    name.as_ref()
-        .map_or_else(|| "this file".to_string(), |name| format!("the file `{name}`"))
+fn the_file(name: Option<&str>) -> String {
+    name.map_or_else(|| "this file".to_string(), |name| format!("the file `{name}`"))
 }
 
 fn wrap(kind: Kind, writes: bool) -> String {
@@ -66,7 +67,7 @@ fn wrap(kind: Kind, writes: bool) -> String {
 }
 
 fn message(op: &Op, file: &File) -> String {
-    let named = the_file(&file.subject.name);
+    let named = the_file(file.subject.name.as_deref());
     let cost = match file.kind {
         Kind::Std => "is at least one system call",
         Kind::Tokio => "hands a few bytes to the blocking pool",
@@ -97,7 +98,7 @@ fn handed_message(handed: &Handed, takes: Takes) -> String {
     let does = if takes.writes { "writes to" } else { "reads" };
     format!(
         "`{helper}` {does} {} in small pieces without a buffer, so each is a system call. {}",
-        the_file(&handed.name),
+        the_file(handed.name.as_deref()),
         wrap(handed.kind, takes.writes)
     )
 }
@@ -132,7 +133,7 @@ fn handed(context: &Context, call: u32) -> Vec<(Key, Found)> {
     if files.is_empty() {
         return Vec::new();
     }
-    let Some(target) = called_in_file(view, call).or_else(|| called(view, call)) else {
+    let Some(target) = called_in_file(view, call).or_else(|| methods::called(view, call)) else {
         return Vec::new();
     };
     let found = files.into_iter().map(|(at, file)| {
@@ -150,6 +151,24 @@ fn handed(context: &Context, call: u32) -> Vec<(Key, Found)> {
     found.collect()
 }
 
+impl UnbufferedFileIo {
+    fn keep(&self, file: &SourceFile, found: PerFile) {
+        if let Ok(mut files) = self.0.lock() {
+            files.insert(file.path.clone(), found);
+        }
+    }
+}
+
+fn follow_methods(files: &mut BTreeMap<String, PerFile>) {
+    let known: Vec<_> = files.values().map(|file| file.facts.clone()).collect();
+    let index = methods::Index::of(known.iter());
+    for candidate in files.values_mut().flat_map(|file| &mut file.candidates) {
+        if let Found::There(handed) = &mut candidate.found {
+            handed.to.0 = index.resolve(&handed.to.0).unwrap_or_default();
+        }
+    }
+}
+
 impl FileRule for UnbufferedFileIo {
     fn id(&self) -> &'static str {
         ID
@@ -157,12 +176,24 @@ impl FileRule for UnbufferedFileIo {
 
     fn check(&self, file: &SourceFile, _out: &mut Vec<Finding>) {
         let mentions = ["File", "OpenOptions", "tempfile", "Write", "Read"];
-        if skipped_file(file) || test_tooling(file) || !mentions.iter().any(|word| file.text.contains(word)) {
+        if skipped_file(file) || test_tooling(file) {
+            return;
+        }
+        let facts = methods::Facts::of(file);
+        if !mentions.iter().any(|word| file.text.contains(word)) {
+            self.keep(
+                file,
+                PerFile {
+                    facts,
+                    ..PerFile::default()
+                },
+            );
             return;
         }
         let view = View::of(file);
         let context = Context::new(&view);
         let mut found = PerFile {
+            facts,
             helpers: helper::of(&context),
             candidates: Vec::new(),
         };
@@ -183,13 +214,12 @@ impl FileRule for UnbufferedFileIo {
                 found,
             }));
         }
-        if let Ok(mut files) = self.0.lock() {
-            files.insert(file.path.clone(), found);
-        }
+        self.keep(file, found);
     }
 
     fn finish(&self, _project: &crate::engine::Project, out: &mut Vec<Finding>) {
-        let files = self.0.lock().map_or_default(|mut files| std::mem::take(&mut *files));
+        let mut files = self.0.lock().map_or_default(|mut files| std::mem::take(&mut *files));
+        follow_methods(&mut files);
         let twice = declared_twice(
             files
                 .values()

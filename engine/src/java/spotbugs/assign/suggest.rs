@@ -96,7 +96,7 @@ pub fn distance(one: &str, two: &str) -> usize {
     row[two.len()]
 }
 
-fn width(kind: &Option<Type>) -> usize {
+fn width(kind: Option<&Type>) -> usize {
     if matches!(kind, Some(Type::Primitive("long" | "double"))) {
         2
     } else {
@@ -163,7 +163,7 @@ fn parameters(context: &Context, class: Node, method: &Compiled, fixed: bool) ->
         .into_iter()
         .map(|(name, kind, read)| {
             let parameter = Parameter { name, kind, slot, read };
-            slot += width(&parameter.kind);
+            slot += width(parameter.kind.as_ref());
             parameter
         })
         .collect()

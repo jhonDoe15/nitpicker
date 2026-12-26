@@ -144,7 +144,7 @@ impl Methods {
     }
 
     pub fn of(&self, method: &Node) -> &[Call] {
-        self.places.get(method).map(Vec::as_slice).unwrap_or_default()
+        self.places.get(method).map_or_default(Vec::as_slice)
     }
 
     /// Notes the places where the method is called, and gives the methods that give its element back in turn.
@@ -167,10 +167,7 @@ impl Methods {
         };
         let mut places: Vec<Call> = Vec::new();
         let mut given = Vec::new();
-        let found = name
-            .and_then(|name| accesses.get(&name))
-            .map(Vec::as_slice)
-            .unwrap_or_default();
+        let found = name.and_then(|name| accesses.get(&name)).map_or_default(Vec::as_slice);
         for in_file in found.chunk_by(|one, other| one.0 == other.0) {
             let path = &in_file[0].0;
             let table = analysis.table(path)?;

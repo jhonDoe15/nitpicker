@@ -8,8 +8,9 @@ use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::Program;
 use crate::java::effects::flow::walk::{Ctx, Visitor, Walker};
-use crate::java::effects::kinds::summaries::{Call, Summaries};
+use crate::java::effects::kinds::summaries::Summaries;
 use crate::java::effects::kinds::table::{DATABASE, REMOTE};
+use crate::java::effects::kinds::targets::Call;
 use crate::java::effects::report::Report;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -160,7 +161,7 @@ fn check(
         let Some(kind) = kind.filter(|kind| !(limited && *kind == REMOTE)) else {
             continue;
         };
-        let path: Vec<String> = kinds.get(kind).map(|path| path.to_vec()).unwrap_or_default();
+        let path: Vec<String> = kinds.get(kind).map_or_default(|path| path.to_vec());
         let detail = format!("{}|{}", flow.name(), path.join(">"));
         let extra = vec![
             ("kind", kind.into()),

@@ -1,6 +1,7 @@
-use crate::rust::rules::per_item::batch::{sql, table, within};
-use crate::rust::rules::per_item::queries::{Library, behind_locals, library};
-use crate::rust::rules::support::{View, arguments, calls, declaration, receiver};
+use crate::rust::rules::per_item::batch::{self, sql};
+use crate::rust::rules::per_item::queries::library;
+use crate::rust::rules::per_item::shape::within;
+use crate::rust::rules::support::{View, calls, declaration};
 
 const LOCKS: &[&str] = &[
     " for update",
@@ -11,12 +12,7 @@ const LOCKS: &[&str] = &[
 ];
 
 pub fn plain(view: &View, call: u32) -> Option<String> {
-    let written = match library(view, call)? {
-        Library::Sqlx => sql::text(view, &behind_locals(view, receiver(view, call)?)),
-        Library::Postgres => sql::written(view, *arguments(view, call).first()?),
-        Library::Diesel => table::plain(view, call),
-    };
-    written.map(|written| sql::plain(&written))
+    batch::plain(view, call, library(view, call)?)
 }
 
 fn statements(view: &View, around: u32) -> Vec<String> {

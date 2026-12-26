@@ -117,8 +117,7 @@ fn record_bindings(context: &Context, pattern: Node, out: &mut Vec<Var>) {
                     record_bindings(context, nested, out);
                 } else if let Some(name) = named_children(part)
                     .into_iter()
-                    .filter(|inner| inner.kind() == "identifier")
-                    .next_back()
+                    .rfind(|inner| inner.kind() == "identifier")
                 {
                     out.push(Var::local(context, name, part));
                 }

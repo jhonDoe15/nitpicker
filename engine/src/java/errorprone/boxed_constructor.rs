@@ -121,7 +121,7 @@ fn method_named(context: &Context, at: Javac, names: &[&str], parameters: usize)
                     .last()
                     .is_some_and(|name| names.contains(&context.text(*name)));
         }
-        _ => return false,
+        Javac::Node(_) => return false,
     };
     if !call
         .child_by_field_name("name")

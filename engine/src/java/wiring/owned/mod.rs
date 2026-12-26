@@ -291,8 +291,8 @@ impl FileRule for SelfBuiltClient {
                 .map_or_default(|name| file.text_of(name));
             for value in kept(file, body) {
                 let found = match built(file, &resolver, value) {
-                    Some(client) => Some((simple(client).to_string(), client))
-                        .filter(|_| !accepted(file, body, client) && !provides(file, body, client)),
+                    Some(client) => (!accepted(file, body, client) && !provides(file, body, client))
+                        .then_some((simple(client).to_string(), client)),
                     None => wrapper::of(project, &resolver, value)
                         .filter(|wrapper| !consumer::replaceable(project, file, &resolver, body, value, wrapper))
                         .filter(|_| !super::beans::reports(file, project, &resolver, value))

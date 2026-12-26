@@ -103,7 +103,8 @@ pub fn check(context: &mut Context) {
         };
         if ends_with_entry(path, &entry) {
             let message = format!(
-                "`{}` asks the file system about every entry of this directory listing, one system call per entry, only to learn its \
+                "`{}` asks the file system about every entry of this directory listing, one system call per entry, \
+                 only to learn its \
                  kind. List with `{{ withFileTypes: true }}` and ask the entry itself (`entry.isDirectory()`, `entry.isFile()`); keep a \
                  stat only for a symbolic link you follow on purpose.",
                 text_of(text, callee)

@@ -37,7 +37,9 @@ pub fn uncalled_circles(callers: &[Option<Vec<usize>>]) -> Vec<Vec<usize>> {
         })
     };
     circles.retain(is_closed);
-    circles.iter_mut().for_each(|circle| circle.sort_unstable());
+    for circle in &mut circles {
+        circle.sort_unstable();
+    }
     circles
 }
 

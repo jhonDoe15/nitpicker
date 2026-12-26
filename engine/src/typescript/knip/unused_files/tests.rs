@@ -22,15 +22,15 @@ fn unused_files(dir: &Path, config: &Value) -> Value {
     )
 }
 
-fn answer(name: &str, files: &[(&str, &str)], config: Value) -> Value {
+fn answer(name: &str, files: &[(&str, &str)], config: &Value) -> Value {
     let dir = workspace(name, files);
-    let answer = unused_files(&dir, &config);
+    let answer = unused_files(&dir, config);
     std::fs::remove_dir_all(&dir).expect("clean");
     answer
 }
 
 fn files_of(name: &str, files: &[(&str, &str)], config: Value) -> Value {
-    answer(name, files, config)["files"].clone()
+    answer(name, files, &config)["files"].clone()
 }
 
 const MANIFEST: &str = r#"{"name":"fixture"}"#;
@@ -46,7 +46,7 @@ fn an_unimported_project_file_is_unused() {
         ("src/b.ts", "export const b = 1;\n"),
         ("src/c.ts", "export const c = 2;\n"),
     ];
-    let found = answer("chain", &files, json!({}));
+    let found = answer("chain", &files, &json!({}));
     assert_eq!(found, json!({ "files": ["src/c.ts"] }));
 }
 
@@ -150,7 +150,7 @@ fn an_undecided_plugin_is_handed_back() {
         ("package.json", r#"{"scripts":{"test":"bun test"}}"#),
         ("src/index.ts", ""),
     ];
-    let found = answer("undecided", &files, json!({}));
+    let found = answer("undecided", &files, &json!({}));
     assert_eq!(found["handBack"], json!(["undecided plugins"]));
     assert!(found.get("files").is_none());
 }
@@ -164,7 +164,7 @@ fn a_plugin_config_file_is_handed_back() {
         ("vitest.config.ts", ""),
         ("src/index.ts", ""),
     ];
-    let found = answer("vitest-config", &files, json!({}));
+    let found = answer("vitest-config", &files, &json!({}));
     let reasons = found["handBack"].as_array().expect("reasons");
     assert!(reasons.contains(&json!("vitest: config file vitest.config.ts")));
 }
@@ -172,7 +172,7 @@ fn a_plugin_config_file_is_handed_back() {
 #[test]
 fn workspaces_are_handed_back() {
     let files = [("package.json", MANIFEST), ("src/index.ts", "")];
-    let found = answer("workspaces", &files, json!({ "workspaces": { "packages/*": {} } }));
+    let found = answer("workspaces", &files, &json!({ "workspaces": { "packages/*": {} } }));
     assert_eq!(found["handBack"], json!(["workspaces"]));
 }
 
@@ -185,7 +185,7 @@ fn declaration_files_are_handed_back() {
         ("src/types.d.ts", "export {};\n"),
     ];
     assert_eq!(
-        answer("declarations", &files, json!({}))["handBack"],
+        answer("declarations", &files, &json!({}))["handBack"],
         json!(["declaration files"])
     );
 }
@@ -217,7 +217,7 @@ fn only_a_file_that_imports_module_registers_hooks() {
             "export const module = { register(env) { env.register(1); } };\n",
         ),
     ];
-    assert_eq!(answer("register-plain", &plain, json!({})), json!({ "files": [] }));
+    assert_eq!(answer("register-plain", &plain, &json!({})), json!({ "files": [] }));
     let hooks = [
         ("package.json", MANIFEST),
         (
@@ -225,7 +225,7 @@ fn only_a_file_that_imports_module_registers_hooks() {
             "import { register } from 'node:module';\nregister('./hooks.mjs', import.meta.url);\n",
         ),
     ];
-    let reason = answer("register-hooks", &hooks, json!({}))["handBack"][0].clone();
+    let reason = answer("register-hooks", &hooks, &json!({}))["handBack"][0].clone();
     assert!(
         reason.as_str().is_some_and(|text| text.starts_with("module register")),
         "{reason}"
@@ -261,7 +261,7 @@ fn files_the_port_reads_in_part_go_back() {
             (file, text),
             ("src/b.ts", ""),
         ];
-        let found = answer(name, &files, json!({}));
+        let found = answer(name, &files, &json!({}));
         assert!(
             found["handBack"][0]
                 .as_str()
@@ -283,7 +283,7 @@ import './a';\nfork(join(__dirname, '../lib/job.ts'));\n";
         ("src/a.ts", "import '../lib/job';\n"),
         ("lib/job.ts", ""),
     ];
-    let found = answer("call-outside", &files, json!({ "project": ["src/**"] }));
+    let found = answer("call-outside", &files, &json!({ "project": ["src/**"] }));
     assert!(
         found["handBack"][0]
             .as_str()

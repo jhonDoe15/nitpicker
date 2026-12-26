@@ -294,7 +294,9 @@ impl<'a> Raised<'a> {
                     manager.clone()
                 };
                 let mut inner = self.leaving(body, &bound, &inside).to_vec();
-                found.into_iter().for_each(|exc| add(&mut inner, exc));
+                for exc in found {
+                    add(&mut inner, exc);
+                }
                 if *proxied && targets::annotated(body, targets::REPOSITORY) {
                     inner.iter_mut().for_each(translate);
                 }

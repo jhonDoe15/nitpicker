@@ -247,8 +247,8 @@ const IMPURE_CONSTRUCTORS: [&str; 23] = [
     "XMLHttpRequest",
 ];
 
-const MESSAGE: &str = "Do not call '{name}' during render. Components and hooks must be pure. Move this call into an event handler, effect, or \
-                       state initializer.";
+const MESSAGE: &str = "Do not call '{name}' during render. Components and hooks must be pure. Move this call into an \
+                       event handler, effect, or state initializer.";
 
 struct Builtin {
     object: String,
@@ -287,7 +287,7 @@ fn builtin_member(scopes: &Scopes, node: Node, seen: &mut Vec<String>) -> Option
             if !is_catalog(name) {
                 break;
             }
-            object = name.clone();
+            object.clone_from(name);
         }
     }
     Some(Builtin {

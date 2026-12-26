@@ -2,7 +2,7 @@
 use crate::typescript::rules::runtime::globals::{arguments_owner, is_built_in};
 use crate::typescript::rules::runtime::lifecycles::scopes::{is_function, source_of};
 use crate::typescript::rules::support::nodes::unwrap_expression;
-use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
+use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
 const CACHING_OPERATORS: [&str; 3] = ["=", "??=", "||="];
@@ -34,7 +34,7 @@ fn outlives_call(scopes: &Scopes, identifier: Node, assignment: Node) -> bool {
     let Some((kind, block)) = scopes.scope_of(variable) else {
         return false;
     };
-    let long = matches!(kind, ScopeKind::Function | ScopeKind::Module | ScopeKind::Global);
+    let long = kind.is_lasting();
     declared && long && Some(block) != function
 }
 

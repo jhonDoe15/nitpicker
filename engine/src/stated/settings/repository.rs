@@ -141,9 +141,9 @@ impl Repository {
         let mut named = [HashSet::new(), HashSet::new()];
         let packages: Vec<Package> = files.iter().filter_map(|file| package(file, &mut named)).collect();
         for package in &packages {
-            named.iter_mut().for_each(|names| {
+            for names in &mut named {
                 names.remove(&package.name);
-            });
+            }
         }
         let [libraries, tools] = named;
         Repository {

@@ -83,7 +83,7 @@ impl Sizes<'_> {
         })
     }
 
-    pub(super) fn sent_in_request(&self, flow: &MethodFlow, value: Option<Sources<'_>>) -> bool {
+    pub(super) fn sent_in_request(flow: &MethodFlow, value: Option<Sources<'_>>) -> bool {
         let identity = Origins::new(flow).identity(value);
         identity.terminals.is_empty()
             && (0..descriptor::argument_count(&flow.def().desc)).any(|position| {

@@ -14,6 +14,8 @@
 //! not read (none of nitpicker's signatures bans an annotation type); a multi-release jar is read at its base
 //! version and the `Class-Path` of a jar manifest is not followed; a line number of 0 in a `LineNumberTable` is
 //! not a line (the tool reports `File.java:0`), which javac never writes.
+use std::fmt::Write as _;
+
 mod lookup;
 mod report;
 mod scan;
@@ -128,9 +130,10 @@ pub fn run(args: &[String]) {
         }
     }
     let prefix = if errors > 0 { "ERROR: " } else { "" };
-    text.push_str(&format!(
-        "{prefix}Scanned {} class file(s) for forbidden API invocations, {errors} error(s).\n",
+    let _ = writeln!(
+        text,
+        "{prefix}Scanned {} class file(s) for forbidden API invocations, {errors} error(s).",
         checked.len()
-    ));
+    );
     crate::cli::args::write(&out, &text);
 }

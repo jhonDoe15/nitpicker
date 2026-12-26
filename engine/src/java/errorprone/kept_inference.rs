@@ -54,13 +54,9 @@ fn open_capture(kind: &Type) -> bool {
     }
 }
 
-fn captured(kind: &Type) -> bool {
-    matches!(kind, Type::Wildcard | Type::Bounded(..))
-}
-
 /// Holds a captured variable: the same type from two arguments is two different types then.
 fn wild(kind: &Type) -> bool {
-    captured(kind) || has_wildcard(kind)
+    kind.is_wildcard() || has_wildcard(kind)
 }
 
 impl System {
@@ -128,8 +124,8 @@ impl System {
                 }
             }
             (Type::Bounded(true, given), Type::Bounded(true, bound)) => self.below(walk, bound, given, from),
-            (plain, Type::Bounded(false, bound)) if !captured(plain) => self.below(walk, plain, bound, from),
-            (plain, Type::Bounded(true, bound)) if !captured(plain) => self.below(walk, bound, plain, from),
+            (plain, Type::Bounded(false, bound)) if !plain.is_wildcard() => self.below(walk, plain, bound, from),
+            (plain, Type::Bounded(true, bound)) if !plain.is_wildcard() => self.below(walk, bound, plain, from),
             (_, Type::Bounded(..)) => {
                 if mentions_var(formal) {
                     self.fail();
@@ -214,7 +210,7 @@ fn least_upper(walk: &Walk, bounds: &[(Type, usize)]) -> Option<Type> {
             .any(|(kind, from)| *kind == bound.0 && (*from == bound.1 || !wild(kind)));
         let twice = distinct
             .iter()
-            .any(|(kind, from)| *from == bound.1 && captured(kind) && captured(&bound.0) && *kind != bound.0);
+            .any(|(kind, from)| *from == bound.1 && kind.is_wildcard() && bound.0.is_wildcard() && *kind != bound.0);
         if twice {
             return None;
         }

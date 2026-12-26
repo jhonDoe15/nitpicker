@@ -436,9 +436,9 @@ pub fn test_rules(args: &[String]) {
     if args.is_empty() {
         crate::cli::fail("test-rules: needs a rule file or folder");
     }
-    args.iter().for_each(|arg| {
+    for arg in args {
         arguments.positional(arg.clone());
-    });
+    }
     let started = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since| since.as_nanos());
@@ -448,7 +448,9 @@ pub fn test_rules(args: &[String]) {
     let _ = std::fs::remove_dir_all(&scratch);
     match outcome {
         Err(problems) => {
-            problems.iter().for_each(|problem| println!("{problem}"));
+            for problem in &problems {
+                println!("{problem}");
+            }
             std::process::exit(crate::cli::args::USAGE);
         }
         Ok(Outcome {
@@ -456,8 +458,12 @@ pub fn test_rules(args: &[String]) {
             count,
             warnings,
         }) => {
-            warnings.iter().for_each(|warning| eprintln!("warning: {warning}"));
-            failures.iter().for_each(|failure| println!("{failure}"));
+            for warning in &warnings {
+                eprintln!("warning: {warning}");
+            }
+            for failure in &failures {
+                println!("{failure}");
+            }
             eprintln!("{count} examples, {} failed", failures.len());
             if !failures.is_empty() {
                 std::process::exit(crate::cli::args::CHECK_FAILED);

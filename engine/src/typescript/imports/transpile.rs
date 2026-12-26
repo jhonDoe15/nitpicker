@@ -260,7 +260,12 @@ impl<'a> Visit<'a> for FirstTemplate {
 /// `try` block the compiler writes as an assignment.
 fn esm_assignment_in_using(parsed: &ParsedFile) -> bool {
     let body = &parsed.program.body;
-    let using = |statement: &Statement| matches!(statement, Statement::VariableDeclaration(declaration) if declaration.kind.is_using());
+    let using = |statement: &Statement| {
+        matches!(
+            statement,
+            Statement::VariableDeclaration(declaration) if declaration.kind.is_using()
+        )
+    };
     body.iter()
         .any(|statement| matches!(statement, Statement::TSExportAssignment(_)))
         && body.iter().any(using)

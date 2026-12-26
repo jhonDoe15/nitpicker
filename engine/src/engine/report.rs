@@ -5,6 +5,7 @@
 //! `fact_hand_back` (`spec/engine-facts/`).
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
+use std::fmt::Write as _;
 
 pub const SCHEMA_VERSION: u64 = 1;
 
@@ -197,7 +198,9 @@ fn uri(path: &str) -> String {
             | b'+'
             | b'='
             | b',' => encoded.push(byte as char),
-            other => encoded.push_str(&format!("%{other:02X}")),
+            other => {
+                let _ = write!(encoded, "%{other:02X}");
+            }
         }
     }
     match absolute {
