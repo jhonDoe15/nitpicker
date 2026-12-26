@@ -12,6 +12,13 @@ const FINDS: [&str; 5] = ["findAll", "findOne", "findByPk", "findAndCountAll", "
 const PACKAGES: [&str; 3] = ["sequelize", "sequelize-typescript", "@sequelize/core"];
 const INCLUDE: &str = "include";
 
+/// An include of the find itself, and the association it names.
+pub struct TopInclude<'s> {
+    pub entry: Node<'s>,
+    pub name: String,
+    pub many: bool,
+}
+
 struct WorkItem<'s> {
     owner: Option<Type>,
     include: Option<Node<'s>>,
@@ -126,6 +133,21 @@ impl<'s> Joins<'_, '_, 's> {
             index += 1;
         }
         groups
+    }
+
+    /// `topLevelIncludes`.
+    pub fn top_level_includes(&self, owner: &Type, options: Node<'s>) -> Vec<TopInclude<'s>> {
+        self.entries_of(property_named(self.scopes, Some(options), INCLUDE))
+            .into_iter()
+            .filter_map(|entry| {
+                let (name, relation) = self.included_relation(Some(owner), entry)?;
+                Some(TopInclude {
+                    entry,
+                    name,
+                    many: relation.many,
+                })
+            })
+            .collect()
     }
 
     /// `includeJoins`: one join site per query a Sequelize find with `include` runs.

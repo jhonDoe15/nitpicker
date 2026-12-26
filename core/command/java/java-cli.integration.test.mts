@@ -17,7 +17,13 @@ import {
   useGradleFixtures,
   useMavenFixtures,
 } from './test-support/java-cli-harness.mts';
-import { withHeadRunNotes, junitRunNotes, sarifRunNotes } from './test-support/run-notes.mts';
+import {
+  type RunNotes,
+  consoleRunNotes,
+  withHeadRunNotes,
+  junitRunNotes,
+  sarifRunNotes,
+} from './test-support/run-notes.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
 import { labelsOf, pickFields, toolNames, whereField } from '../test-support/report-readers.mts';
 import { linkSentence } from '../../../shared/messages/test-support/link-sentence.mts';
@@ -51,12 +57,13 @@ const EFFECTS_NOT_RUN =
 
 const UNUSED_FIELD_HELP_URI = docsUrl('docs/rules/java-pmd.md', 'pmd-unusedprivatefield');
 
-const addedFieldOutput: unknown = expect.stringMatching(exactText`Base: comparison-base (argument)
+const addedFieldOutput = (runNotes: RunNotes): unknown =>
+  expect.stringMatching(exactText`Base: comparison-base (argument)
 
 Quality gate summary
 ✖ 1 new enforceable violation
 ${unusedFieldConsoleEntry('added', 4)}
-Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/report.txt
+${consoleRunNotes(runNotes)}Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/report.txt
 `);
 
 describe.each([
@@ -94,9 +101,9 @@ describe.each([
 
     expect({ exitCode: result.exitCode, output: result.text }).toEqual({
       exitCode: 1,
-      output: addedFieldOutput,
+      output: addedFieldOutput(runNotes),
     });
-    expect(result.output.out).toEqual(addedFieldOutput);
+    expect(result.output.out).toEqual(addedFieldOutput(runNotes));
     expect(
       pickFields(
         parseJson(readFileSync(path.join(result.reports, 'new-findings.json'), 'utf8')),
@@ -231,7 +238,7 @@ Quality gate summary
 ✖ 1 new enforceable violation
   src/main/java/demo/First.java
     line 3: ${CLONE_MESSAGE} [duplicates/duplicate-clone]
-Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/report.txt
+${consoleRunNotes(runNotes)}Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/report.txt
 `);
     expect({ exitCode: result.exitCode, output: result.text }).toEqual({
       exitCode: 1,
@@ -469,7 +476,7 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
         ...(effectsNotes.length === 0
           ? []
           : ['Design note for review (not failing): 1 in the snapshot', ...effectsNotes]),
-        'By analyzer:',
+        `${consoleRunNotes(runNotes)}By analyzer:`,
         `  java: 1 enforceable, ${String(3 + effectsNotes.length)} descriptive`,
         '  1 analyzer ran clean',
         'Full diagnostics: <path>',

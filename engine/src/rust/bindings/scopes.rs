@@ -81,13 +81,13 @@ pub fn collect(view: &View, typer: &Typer) -> Scopes {
 pub(in crate::rust) fn pattern_of(view: &View, node: u32) -> Option<(u32, u32, Range<usize>)> {
     let span = |id: u32| view.nodes[id as usize].start..view.nodes[id as usize].end;
     let after = |from: u32, to: u32| view.nodes[from as usize].end..view.nodes[to as usize].end;
-    let pattern = view.field(node, "pattern");
+    let pattern = || view.field(node, "pattern");
     let field_of = |id: u32| view.nodes[id as usize].field;
     match view.kind(node) {
-        LET => Some((node, pattern?, after(node, view.parent(node)?))),
+        LET => Some((node, pattern()?, after(node, view.parent(node)?))),
         "parameter" => {
             let holder = view.parent(view.parent(node)?)?;
-            Some((node, pattern?, span(view.field(holder, "body")?)))
+            Some((node, pattern()?, span(view.field(holder, "body")?)))
         }
         "let_condition" => {
             let outer = view.parent(node)?;
@@ -101,11 +101,11 @@ pub(in crate::rust) fn pattern_of(view: &View, node: u32) -> Option<(u32, u32, R
                 .field(outer, "consequence")
                 .or_else(|| view.field(outer, "body"))
                 .or_else(guarded)?;
-            Some((node, pattern?, after(node, reached)))
+            Some((node, pattern()?, after(node, reached)))
         }
-        "for_expression" => Some((node, pattern?, span(view.field(node, "body")?))),
+        "for_expression" => Some((node, pattern()?, span(view.field(node, "body")?))),
         "match_arm" => {
-            let mut guarded = view.children(pattern?).iter().copied();
+            let mut guarded = view.children(pattern()?).iter().copied();
             let pattern = guarded.find(|inner| field_of(*inner) != Some("condition"))?;
             Some((node, pattern, after(pattern, node)))
         }

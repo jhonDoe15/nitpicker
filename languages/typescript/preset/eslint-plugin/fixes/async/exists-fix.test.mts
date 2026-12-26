@@ -11,7 +11,7 @@ function exists(code: string, output: string) {
   return fixes(code, output, 'awaitAccess');
 }
 
-typescriptRuleTester().run('existsSync fixes', rule, {
+typescriptRuleTester().run('no-sync-node-api-in-async: existsSync fixes', rule, {
   valid: [],
   invalid: [
     exists(
@@ -85,7 +85,7 @@ typescriptRuleTester().run('existsSync fixes', rule, {
   ],
 });
 
-typescriptRuleTester().run('existsSync declines', rule, {
+typescriptRuleTester().run('no-sync-node-api-in-async: existsSync declines', rule, {
   valid: [],
   invalid: [
     declines(
@@ -121,7 +121,7 @@ typescriptRuleTester().run('existsSync declines', rule, {
 
 configuredRuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'commonjs', parser: tseslint.parser },
-}).run('existsSync in CommonJS', rule, {
+}).run('no-sync-node-api-in-async: existsSync in CommonJS', rule, {
   valid: [],
   invalid: [
     declines(`const { existsSync } = require('node:fs');\nexports.h = async (p) => existsSync(p);`),

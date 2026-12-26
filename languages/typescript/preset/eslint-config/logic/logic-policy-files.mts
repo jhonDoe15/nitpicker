@@ -1,11 +1,10 @@
 /** The logic, literal, secret and flag rules and their modules: a change to one invalidates the lint cache. */
 export const LOGIC_POLICY_FILES = [
   'languages/typescript/preset/eslint-config/logic/logic-policy-files.mjs',
-  'shared/logic/decide.mjs',
   'shared/logic/propositional.mjs',
   'shared/logic/sync/decide-sync.mjs',
-  'shared/logic/sync/decide-worker.mjs',
-  'shared/logic/sync/decide-serve.mjs',
+  'shared/logic/sync/ahead-answers.mjs',
+  'shared/logic/sync/engine-answers.mjs',
   'shared/logic/sync/solve-facts.mjs',
   'languages/typescript/preset/eslint-plugin/rules/decided/facts.mjs',
   'languages/typescript/preset/eslint-plugin/rules/decided/no-decided-condition.mjs',

@@ -1,4 +1,5 @@
 //! What the batch suggestions read from the project's files: the names it depends on, and version comparisons.
+use crate::typescript::rules::dependencies::manifest::nearest_manifest;
 use regex::Regex;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
@@ -23,51 +24,17 @@ pub fn is_modern_typeorm(version: Option<&str>) -> bool {
     is_at_least(version, 0, TYPEORM_MINOR)
 }
 
-const DEPENDENCY_SECTIONS: [&str; 4] = [
-    "dependencies",
-    "devDependencies",
-    "peerDependencies",
-    "optionalDependencies",
-];
-
-enum Manifest {
-    Unreadable,
-    Found(PathBuf, Vec<String>),
-}
-
-fn manifest_at(directory: &Path) -> Option<Manifest> {
-    let file = directory.join("package.json");
-    let text = crate::engine::encoding::read_typescript(&file).ok()?;
-    let Ok(serde_json::Value::Object(value)) = serde_json::from_str::<serde_json::Value>(&text) else {
-        return Some(Manifest::Unreadable);
-    };
-    if !DEPENDENCY_SECTIONS.iter().any(|section| value.contains_key(*section)) {
-        return None;
-    }
-    let names = DEPENDENCY_SECTIONS
-        .iter()
-        .filter_map(|section| value.get(*section).and_then(|entries| entries.as_object()))
-        .flat_map(|entries| entries.keys().cloned())
-        .collect();
-    Some(Manifest::Found(file, names))
-}
-
-fn nearest_manifest(directory: &Path) -> Option<Manifest> {
-    directory.ancestors().find_map(manifest_at)
-}
-
 /// `projectDependencies`: the names every `package.json` from the file's folder up lists as dependencies.
 pub fn project_dependencies(file: &str) -> std::collections::HashSet<String> {
     let mut names = std::collections::HashSet::new();
     let absolute = std::path::absolute(file).unwrap_or_else(|_| PathBuf::from(file));
     let mut pending = absolute.parent().map(Path::to_path_buf);
     while let Some(directory) = pending.take() {
-        let Some(Manifest::Found(manifest, found)) = nearest_manifest(&directory) else {
+        let Some(manifest) = nearest_manifest(&directory) else {
             break;
         };
-        names.extend(found);
-        let folder = manifest.parent().map_or_default(Path::to_path_buf);
-        pending = folder.parent().map(Path::to_path_buf);
+        names.extend(manifest.dependencies().map(|(name, _)| name.clone()));
+        pending = manifest.folder.parent().map(Path::to_path_buf);
     }
     names
 }

@@ -32,7 +32,7 @@ function answers(declaration: string, answer: string) {
   return typed(`${PROBE} ${declaration} probe(xs);`, [{ messageId: 'answer', data: { answer } }]);
 }
 
-tester.run('hasNeverFalsyItems', rule, {
+tester.runWithoutEngine('hasNeverFalsyItems', rule, {
   valid: [],
   invalid: [
     answers('declare const xs: { id: string }[];', 'yes'),
@@ -67,7 +67,7 @@ tester.run('hasNeverFalsyItems', rule, {
   ].map((entry) => ({ ...entry, code: entry.code })),
 });
 
-typescriptRuleTester().run('hasNeverFalsyItems without types', rule, {
+typescriptRuleTester().runWithoutEngine('hasNeverFalsyItems without types', rule, {
   valid: [],
   invalid: [
     {
@@ -91,7 +91,7 @@ const singleItem: TSESLint.RuleModule<'answer'> = {
   },
 };
 
-tester.run('hasSingleItemType', singleItem, {
+tester.runWithoutEngine('hasSingleItemType', singleItem, {
   valid: [],
   invalid: [
     answers('declare const xs: string[];', 'true'),

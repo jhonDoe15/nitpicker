@@ -21,10 +21,7 @@ export type Term = {
 
 export type Model = {
   readonly integer?: true;
-  readonly number?: true;
-  readonly nonNegative?: true;
-  readonly min?: number;
-  readonly below?: number;
+  readonly bounded?: true;
   readonly stable: boolean;
   readonly reason: string;
 };

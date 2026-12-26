@@ -298,7 +298,7 @@ impl Types {
 
     fn related_types(&mut self, kind: &Type) -> Vec<Type> {
         let mut found = Vec::new();
-        for member in self.batch_members(kind) {
+        for member in self.union_parts(kind) {
             let reference =
                 member.flags & type_flags::OBJECT != 0 && member.object_flags & object_flags::REFERENCE != 0;
             let arguments = if reference {

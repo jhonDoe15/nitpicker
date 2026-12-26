@@ -8,6 +8,7 @@ pub mod deferred;
 pub mod effects;
 pub mod handles;
 pub mod immutability;
+pub mod items;
 pub mod lookups;
 pub mod numbers;
 pub mod offsets;

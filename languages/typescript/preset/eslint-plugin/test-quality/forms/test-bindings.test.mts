@@ -9,7 +9,7 @@ const tester = typescriptRuleTester();
 const LATE = "('x', () => { setTimeout(() => expect(a).toBe(1)); });";
 const timer = [{ messageId: 'timer' }];
 
-tester.run('a test function and where its binding comes from', noUnownedAsync, {
+tester.run('no-unowned-async-assertion: where the binding comes from', noUnownedAsync, {
   valid: [
     `const it = require('other'); it${LATE}`,
     `const it = require(name); it${LATE}`,

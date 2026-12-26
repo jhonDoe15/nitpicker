@@ -28,6 +28,7 @@ import {
   TROUBLESHOOTING_ANCHORS,
   withTroubleshooting,
 } from '../../../shared/messages/troubleshooting.mts';
+import { reportWithEngineNotices } from '../../../shared/engine/notices/notice-scope.mts';
 import { withInternalFrames } from '../../../shared/messages/crashes/internal-error.mts';
 
 type GoOptions = {
@@ -146,13 +147,15 @@ function runGo(
 ): { findings: readonly FindingRow[] } {
   const { projectRoot, settings, policy, part } = parseGoArguments(runnerArguments);
   const { conventions, layout, testConsole, protocols } = readHeadPolicyFile(environment);
-  return analyzeGoSnapshot({
-    projectRoot: realpathSync(projectRoot),
-    settings,
-    policy: { ...policy, conventions, layout, testConsole, protocols },
-    environment,
-    part,
-  });
+  return reportWithEngineNotices(part, () =>
+    analyzeGoSnapshot({
+      projectRoot: realpathSync(projectRoot),
+      settings,
+      policy: { ...policy, conventions, layout, testConsole, protocols },
+      environment,
+      part,
+    }),
+  );
 }
 
 export function runGoCli({

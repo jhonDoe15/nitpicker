@@ -1,5 +1,5 @@
 //! `no-wasted-collection-step`: collection and promise steps that copy for nothing or walk the data twice. Ported from
-//! `no-wasted-collection-step.mts`, with the fixes and suggestions the rule offers without type information.
+//! `no-wasted-collection-step.mts`.
 mod array_steps;
 mod length_check;
 mod promises;
@@ -26,16 +26,13 @@ pub(super) fn method_call<'v>(node: Node<'v>, name: &str) -> Option<(Node<'v>, N
 
 pub fn no_wasted_collection_step(context: &mut Context) {
     let Some((view, _)) = context.estree else { return };
-    let text = context.file.text;
     let mut found: Vec<(Node, String, Fixes)> = Vec::new();
     for node in view.nodes() {
         match node.kind() {
             "MemberExpression" => found.extend(array_steps::filter_first(node).map(plain)),
             "CallExpression" => {
                 found.extend(
-                    array_steps::find_as_boolean(node)
-                        .or_else(|| array_steps::map_flat(node))
-                        .map(plain),
+                    array_steps::find_as_boolean(context, node).or_else(|| array_steps::map_flat(context, node)),
                 );
                 found.extend(promises::steps(context, node));
             }
@@ -45,7 +42,7 @@ pub fn no_wasted_collection_step(context: &mut Context) {
                     found.extend(spreads::fallback_spread(context, node));
                 }
             }
-            "LogicalExpression" => found.extend(length_check::length_check(node, text).map(plain)),
+            "LogicalExpression" => found.extend(length_check::length_check(context, node)),
             _ => {}
         }
     }

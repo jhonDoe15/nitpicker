@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decide } from '../decide.mts';
+import { decideSync } from '../sync/decide-sync.mts';
 import { binary, integer, name, number } from '../test-support/build.mts';
 import { variable } from '../test-support/typed.mts';
 import { modelReason } from './models.mts';
@@ -18,15 +18,15 @@ describe('deciding with value models', () => {
     ['a random number is not negative', below(modelled('r', 'random'), 0), 'false'],
     ['an absolute value is never negative', below(modelled('a', 'absolute'), 0), 'false'],
     ['a stable call has no bounds', atLeast(modelled('s', 'stable'), 0), 'open'],
-  ])('knows that %s', async (_case, query, expected) => {
-    await expect(decide([], query)).resolves.toBe(expected);
+  ])('knows that %s', (_case, query, expected) => {
+    expect(decideSync([], query)).toBe(expected);
   });
 
-  it('bounds a size held in a fixed-width integer', async () => {
+  it('bounds a size held in a fixed-width integer', () => {
     const size: Term = { ...variable('n'), model: 'size' };
 
-    await expect(decide([], atLeast(size, 0))).resolves.toBe('true');
-    await expect(decide([], atLeast(integer(size), 1))).resolves.toBe('open');
+    expect(decideSync([], atLeast(size, 0))).toBe('true');
+    expect(decideSync([], atLeast(integer(size), 1))).toBe('open');
   });
 
   it('names the reason of the first bounded model', () => {

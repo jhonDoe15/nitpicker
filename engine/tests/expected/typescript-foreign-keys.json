@@ -6,7 +6,20 @@
   25,
   "The many-to-one relation author has no index on its foreign-key column. Add index: true to @ManyToOne, @Index() or @Unique() on the property, or a class @Index or @Unique whose first property is it. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
   2,
-  48
+  48,
+  null,
+  null,
+  [
+   [
+    "addIndex",
+    [
+     136,
+     136,
+     ", { index: true }"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "p5/src/order-0038.ts",
@@ -15,7 +28,20 @@
   26,
   "The many-to-one relation customer has no index on its join column. Add @Index() to the relation, or a class @Index whose first column is it. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
   2,
-  51
+  51,
+  null,
+  null,
+  [
+   [
+    "addIndex",
+    [
+     141,
+     141,
+     "@Index() "
+    ],
+    null
+   ]
+  ]
  ],
  [
   "p5/src/order-0039.ts",
@@ -24,7 +50,20 @@
   60,
   "The many-to-one relation customer has no index on its join column. Add @Index() to the relation, or a class @Index whose first column is it. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
   2,
-  85
+  85,
+  null,
+  null,
+  [
+   [
+    "addIndex",
+    [
+     175,
+     175,
+     "@Index() "
+    ],
+    null
+   ]
+  ]
  ],
  [
   "p5/src/order-0040.ts",
@@ -33,7 +72,20 @@
   26,
   "The many-to-one relation customer has no index on its join column. Add @Index() to the relation, or a class @Index whose first column is it. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
   2,
-  51
+  51,
+  null,
+  null,
+  [
+   [
+    "addIndex",
+    [
+     141,
+     141,
+     "@Index() "
+    ],
+    null
+   ]
+  ]
  ],
  [
   "p5/src/order-0041.ts",
@@ -42,7 +94,20 @@
   96,
   "The many-to-one relation customer has no index on its join column. Add @Index() to the relation, or a class @Index whose first column is it. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
   2,
-  121
+  121,
+  null,
+  null,
+  [
+   [
+    "addIndex",
+    [
+     211,
+     211,
+     "@Index() "
+    ],
+    null
+   ]
+  ]
  ],
  [
   "p5/src/order-0042.ts",
@@ -51,7 +116,20 @@
   80,
   "The many-to-one relation customer has no index on its join column. Add @Index() to the relation, or a class @Index whose first column is it. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
   2,
-  105
+  105,
+  null,
+  null,
+  [
+   [
+    "addIndex",
+    [
+     195,
+     195,
+     "@Index() "
+    ],
+    null
+   ]
+  ]
  ],
  [
   "p5/src/order-0043.ts",
@@ -60,7 +138,20 @@
   41,
   "The many-to-one relation customer has no index on its join column. Add @Index() to the relation, or a class @Index whose first column is it. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
   2,
-  66
+  66,
+  null,
+  null,
+  [
+   [
+    "addIndex",
+    [
+     156,
+     156,
+     "@Index() "
+    ],
+    null
+   ]
+  ]
  ],
  [
   "p5/src/order-0044.ts",
@@ -69,7 +160,20 @@
   25,
   "The many-to-one relation author has no index on its foreign-key column. Add index: true to @ManyToOne, @Index() or @Unique() on the property, or a class @Index or @Unique whose first property is it. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
   2,
-  48
+  48,
+  null,
+  null,
+  [
+   [
+    "addIndex",
+    [
+     136,
+     136,
+     ", { index: true }"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "p5/src/order-0046.ts",
@@ -78,7 +182,20 @@
   85,
   "The many-to-one relation shelf has no index on its foreign-key column. Add index: true to @ManyToOne, @Index() or @Unique() on the property, or a class @Index or @Unique whose first property is it. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
   2,
-  126
+  126,
+  null,
+  null,
+  [
+   [
+    "addIndex",
+    [
+     212,
+     212,
+     ", index: true"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "p5/src/order-0047.ts",
@@ -87,7 +204,20 @@
   69,
   "The many-to-one relation author has no index on its foreign-key column. Add index: true to @ManyToOne, @Index() or @Unique() on the property, or a class @Index or @Unique whose first property is it. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
   2,
-  92
+  92,
+  null,
+  null,
+  [
+   [
+    "addIndex",
+    [
+     180,
+     180,
+     ", { index: true }"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "p5/src/order-0048.ts",

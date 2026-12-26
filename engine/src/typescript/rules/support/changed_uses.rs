@@ -22,7 +22,8 @@ fn is_passed_on(node: Node) -> bool {
         && named("property").is_some_and(|name| COPYING.contains(&name.as_str())))
 }
 
-fn is_written(member: Node) -> bool {
+/// `isWrittenMember`.
+pub fn is_written(member: Node) -> bool {
     member.parent().is_some_and(|user| {
         let assigned = user.is("AssignmentExpression") && user.node("left") == Some(member);
         assigned

@@ -415,7 +415,7 @@ ruleTester.run('no-partial-output-assertion', noPartialOutputAssertion, {
     },
   ],
 });
-ruleTester.run('fake clocks require explicit advancement', noWaitFor, {
+ruleTester.run('no-wait-for-with-fake-timers: fake clocks', noWaitFor, {
   valid: [
     "it('real clock', async () => { await vi.waitFor(check); });",
     "it.each([1])('fake %s', () => { vi.useFakeTimers(); }); it('real sibling', async () => { await vi.waitFor(check); });",
@@ -447,7 +447,7 @@ ruleTester.run('fake clocks require explicit advancement', noWaitFor, {
     },
   ],
 });
-ruleTester.run('do not replace internal collaborators', noInternalMocks, {
+ruleTester.run('no-internal-module-mocks: do not replace internal collaborators', noInternalMocks, {
   valid: [
     { filename, code: "vi.mock('undici');" },
     { filename, code: 'const serverFactory = () => fakeServer; start({ serverFactory });' },

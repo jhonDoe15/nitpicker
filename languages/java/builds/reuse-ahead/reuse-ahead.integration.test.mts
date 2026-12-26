@@ -51,8 +51,11 @@ public class Copy {
 `;
 const RULES_FILE = `${JAVA_ROOT}/shop/Rules.java`;
 
-function reuseProject(): string {
-  return project({ [RULES_FILE]: RULES, [`${JAVA_ROOT}/shop/copy/Copy.java`]: COPY });
+function reuseProject(limit = 20): string {
+  return project({
+    [RULES_FILE]: RULES.replace('count > 20', `count > ${String(limit)}`),
+    [`${JAVA_ROOT}/shop/copy/Copy.java`]: COPY,
+  });
 }
 
 function failingLaunch(folder: string): ChildProcess {
@@ -150,11 +153,11 @@ describe('the engine notices of reuse facts computed ahead', () => {
   });
 
   it.each([
-    ['is off', 'off', { notes: 2, failures: 0 }],
-    ['fails', process.execPath, { notes: 0, failures: 2 }],
-  ])('reach the run as in-process when the engine %s', (_case, engine, counts) => {
+    ['is off', 'off', 30, { notes: 3, failures: 0 }],
+    ['fails', process.execPath, 40, { notes: 0, failures: 3 }],
+  ])('reach the run as in-process when the engine %s', (_case, engine, limit, counts) => {
     vi.stubEnv('NITPICKER_ENGINE', engine);
-    const request = requestFor(reuseProject());
+    const request = requestFor(reuseProject(limit));
     const inProcess = withEngineNoticesSync(() => computeReusePart(request));
 
     const ahead = withEngineNoticesSync(() => {
@@ -169,7 +172,7 @@ describe('the engine notices of reuse facts computed ahead', () => {
   it('follow the engine setting of the run, not of the process', () => {
     vi.stubEnv('NITPICKER_ENGINE', process.execPath);
     const policy = { engineSetting: 'off' };
-    const request = reuseRequest(reuseProject(), {
+    const request = reuseRequest(reuseProject(50), {
       projects: SINGLE_PROJECT,
       kotlin: false,
       policy,
@@ -182,7 +185,7 @@ describe('the engine notices of reuse facts computed ahead', () => {
     });
 
     expect(ahead).toEqual(inProcess);
-    expect(ahead.runNotes.map(({ tool }) => tool)).toEqual(['structure', 'structure']);
+    expect(ahead.runNotes.map(({ tool }) => tool)).toEqual(['structure', 'structure', 'structure']);
     expect(ahead.failures).toEqual([]);
   });
 });

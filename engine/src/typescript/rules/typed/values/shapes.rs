@@ -36,7 +36,7 @@ fn package_of<'n>(declaration: &str, wanted: &[&'n str]) -> Option<&'n str> {
 
 impl Types {
     fn is_error(&mut self, kind: &Type) -> bool {
-        let parts = self.union_members(kind);
+        let parts = self.union_parts(kind);
         parts
             .iter()
             .filter(|part| part.flags & (NOTHING | type_flags::ANY_OR_UNKNOWN) == 0)
@@ -57,7 +57,7 @@ impl Types {
     /// Whether a function, or a name of one, stands where a callback is wanted that takes an error first.
     pub fn is_passed_an_error(&mut self, callback: Node) -> bool {
         let wanted = self.contextual_type(function_kind(callback), callback.start(), callback.end());
-        let parts = wanted.map(|wanted| self.union_members(&wanted)).unwrap_or_default();
+        let parts = wanted.map(|wanted| self.union_parts(&wanted)).unwrap_or_default();
         let signatures: Vec<_> = parts.iter().flat_map(|part| self.call_signatures(part)).collect();
         signatures.iter().any(|signature| {
             let first = self.signature_parameters(signature).into_iter().next();
@@ -67,7 +67,7 @@ impl Types {
     }
 
     pub fn is_abort_signal(&mut self, kind: &Type) -> bool {
-        self.union_members(kind).iter().any(|part| {
+        self.union_parts(kind).iter().any(|part| {
             let named = self.symbol(part).map(|symbol| symbol.name.clone());
             named.or_else(|| self.alias_name(part)).as_deref() == Some("AbortSignal")
         })
@@ -86,7 +86,7 @@ impl Types {
         if kind.flags & type_flags::ANY != 0 {
             return None;
         }
-        let mut pending = self.union_members(&kind);
+        let mut pending = self.union_parts(&kind);
         let mut seen: HashSet<u64> = pending.iter().map(|part| part.id).collect();
         let mut index = 0;
         while index < pending.len() {
@@ -119,7 +119,7 @@ impl Types {
         if kind.flags & type_flags::ANY_OR_UNKNOWN != 0 {
             return None;
         }
-        let members = self.union_members(&kind);
+        let members = self.union_parts(&kind);
         let numeric = members.iter().any(|member| member.flags & type_flags::NUMBER_LIKE != 0);
         Some(numeric && !members.iter().any(|member| self.is_scheduler(member)))
     }

@@ -13,7 +13,7 @@ const rule = useRule(({ sourceCode, call }) => {
     : { imports: edit.present ? undefined : edit.plan, text: `${edit.local}()` };
 });
 
-typescriptRuleTester().run('default import helper', rule, {
+typescriptRuleTester().runWithoutEngine('default import helper', rule, {
   valid: [],
   invalid: [
     fixes('export const a = use();', "import pMap from 'p-map';\nexport const a = pMap();"),

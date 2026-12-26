@@ -9,7 +9,7 @@ const PRE = 'export {}; declare const users: { id: number }[];';
 const found = [{ messageId: 'findAsBoolean' }];
 const program = (expression: string) => `${PRE} export const r = ${expression};`;
 
-tester.run('find as boolean fix on a wrapped callee', rule, {
+tester.run('no-wasted-collection-step: find as boolean fix on a wrapped callee', rule, {
   valid: [],
   invalid: [
     {

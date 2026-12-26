@@ -4,7 +4,7 @@ import { typeormCases } from '../../../../test-support/queries/batch-cases.mts';
 
 const { project, declines } = typeormCases(ormProject('typeorm-group-declines'));
 
-project.tester.run('typeorm lists that stay as they are', ioInLoop, {
+project.tester.run('no-io-in-loop: typeorm lists that stay as they are', ioInLoop, {
   valid: [],
   invalid: [
     declines(`export async function run() {

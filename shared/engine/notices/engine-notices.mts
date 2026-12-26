@@ -14,8 +14,9 @@ export type EngineNotice = {
 };
 
 const ENGINE_UNAVAILABLE_RULE = 'engine-unavailable';
-export const NO_ENGINE_REASON =
-  'the engine is off (NITPICKER_ENGINE=off) or has no binary for this platform';
+export const ENGINE_ABSENT = 'is off (NITPICKER_ENGINE=off) or has no binary for this platform';
+export const NO_ENGINE_REASON = `the engine ${ENGINE_ABSENT}`;
+const DID_NOT_RUN = ' did not run: ';
 const PREFIX = 'engine-notice-';
 const SUFFIX = '.json';
 
@@ -114,7 +115,13 @@ export function engineNoticeMessage(notice: EngineNotice): string {
     return `${unchecked} ran in ${label} instead: ${why}.`;
   }
   const instead = `nitpicker does not start ${label} in their place`;
-  return `${unchecked} did not run: ${why}. ${instead}; install or fix the engine to check them.`;
+  return `${unchecked}${DID_NOT_RUN}${why}. ${instead}; install or fix the engine to check them.`;
+}
+
+/** What a message says did not run because no engine could be started; nothing for any other message. */
+export function uncheckedWithoutEngine(message: string): string | undefined {
+  const [unchecked, why] = message.split(DID_NOT_RUN);
+  return why?.includes(ENGINE_ABSENT) === true ? unchecked : undefined;
 }
 
 export function engineRunNotes(notices: readonly EngineNotice[]): RunNote[] {

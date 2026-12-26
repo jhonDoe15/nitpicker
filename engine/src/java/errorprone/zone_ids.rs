@@ -1,6 +1,6 @@
 //! Which strings `ZoneId.of` accepts and which time zone ids `TimeZone.getTimeZone` knows, from the documented formats
 //! and the identifiers of the JDK that Error Prone ran on.
-use super::tz_data::{TIME_ZONE_IDS, ZONE_IDS};
+use crate::time_zones::{TIME_ZONE_IDS, ZONE_IDS};
 
 fn units(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()

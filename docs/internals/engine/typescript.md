@@ -653,6 +653,24 @@ the broken file has a `!parse` row of its own. When a rule has to resolve an imp
 `tsconfig.json` does not parse, the file gets a `!parse` row that names the config, because no import can be resolved
 without it.
 
+## Fixes and suggestions of our own rules
+
+A rule writes the change it offers beside its finding, as edits of byte ranges (`support/fixes/`). The code that builds
+them is in a `fixes/` folder next to the rule. `--fix` and `suggest` apply what the engine wrote and do not run the
+JavaScript version of the rule.
+
+- A change that needs types asks for them last, after every check that syntax can decide. In a blind file, or where the
+  compiler has no answer, the finding stays and nothing is offered.
+- A finding is never held back because its change cannot be written.
+- `--fix` runs the engine with the project's compiler. Without one (no native compiler for the platform, or
+  `NITPICKER_TYPED_LINT_ENGINE=off`) the rules still report, but the changes that need types are left out.
+- `reusable-object-per-call` moves a formatter to the module only when its constructor cannot throw. The engine knows
+  that from tables (`value_caches/reuse/hoist/`), not by running the constructor, so it offers nothing for a few rare
+  forms the constructor takes: `-x-` and `-t-` parts of a locale, options of another type than documented
+  (`minimumFractionDigits: '2'`), a `roundingIncrement` other than 1, and an option written twice.
+- `no-mutating-method-in-domain` offers no change: the only call it could rewrite was one through a quoted name on a
+  new array, such as `[...xs]['sort']()` (#3495).
+
 ## Tables built again for every item (`engine/src/typescript/rules/value_collections/costly_forms/tables/`)
 
 `no-costly-collection-form` reports a `Map`, a `Set` or a grouped object that is made again for every item from a list

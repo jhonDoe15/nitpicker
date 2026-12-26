@@ -1,6 +1,6 @@
 //! `no-accumulating-spread`: spreading a reduce accumulator or a loop accumulator into its own next value.
-//! Ported from `no-accumulating-spread.mts`, with the `pushOntoArray` suggestion the rule offers without type
-//! information; its reduce fixes need types and are never offered there.
+//! Ported from `no-accumulating-spread.mts`.
+mod fixes;
 mod loops;
 mod messages;
 mod shapes;
@@ -10,13 +10,12 @@ use super::growing_copies::kept::{adds_entry, keeps_snapshots};
 use super::growing_copies::repeated_region;
 use super::growing_copies::spreads::{grown_property, helped_copy, named_reduce_call};
 use crate::typescript::rules::Context;
-use crate::typescript::rules::collections::fixes::loop_plan::{Rewrite, Write, loop_plan, spread_write};
-use crate::typescript::rules::collections::fixes::reduce::expression_text;
 use crate::typescript::rules::support::declared::Module;
-use crate::typescript::rules::support::fixes::{Edit, Fixes, Suggestion};
-use crate::typescript::rules::support::scope::{DefKind, Scopes};
+use crate::typescript::rules::support::fixes::Fixes;
+use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::value_checks::bounds::guard::in_discriminant;
+use fixes::fixes_of;
 use loops::{inner, loop_sites, parenthesized};
 use messages::{Kind, in_domain, property_text, text_of};
 use oxc_semantic::SymbolId;
@@ -92,7 +91,7 @@ fn reduce_report<'v>(
     function: Node<'v>,
     name: Node<'v>,
     spread: Node<'v>,
-) -> Option<Kind> {
+) -> Option<Site<'v>> {
     let parameters: Vec<Node> = function
         .nodes("params")
         .into_iter()
@@ -116,7 +115,10 @@ fn reduce_report<'v>(
         return None;
     }
     let call = inline.or_else(|| named_reduce_call(module, function))?;
-    (function.is("FunctionDeclaration") || !iterates_fixed_list(module, function)).then(|| reduce_kind(call))
+    (function.is("FunctionDeclaration") || !iterates_fixed_list(module, function)).then(|| Site {
+        kind: reduce_kind(call),
+        rewrite: inline.map(|_| Rewritten::Reduce(function)),
+    })
 }
 
 fn parameter_report<'v>(
@@ -125,7 +127,7 @@ fn parameter_report<'v>(
     function: Node<'v>,
     name: Node<'v>,
     spread: Node<'v>,
-) -> Option<Kind> {
+) -> Option<Site<'v>> {
     reduce_report(module, context.file.text, function, name, spread).or_else(|| {
         let container = spread.parent()?;
         let kind = if container.is("ArrayExpression") {
@@ -134,17 +136,23 @@ fn parameter_report<'v>(
             Kind::LoopObject
         };
         (FUNCTIONS.contains(&function.kind()) && helped_copy(module, context.file.text, spread, function, name))
-            .then_some(kind)
+            .then_some(Site { kind, rewrite: None })
     })
 }
 
-/// What a spread reports: its kind, and for the first loop site of an array the accumulator it rebuilds.
-struct Site {
+/// What a spread reports: its kind, and what its fix or suggestion rewrites.
+struct Site<'v> {
     kind: Kind,
-    primary: Option<SymbolId>,
+    rewrite: Option<Rewritten<'v>>,
 }
 
-fn spread_kind<'v>(context: &Context, module: &Module<'_, '_, 'v>, spread: Node<'v>) -> Option<Site> {
+/// The callback of a `reduce`, or the accumulator that a loop's first site rebuilds.
+enum Rewritten<'v> {
+    Reduce(Node<'v>),
+    Loop(SymbolId),
+}
+
+fn spread_kind<'v>(context: &Context, module: &Module<'_, '_, 'v>, spread: Node<'v>) -> Option<Site<'v>> {
     let argument = spread.node("argument").filter(|argument| argument.is("Identifier"))?;
     if parenthesized(context, argument) || in_discriminant(argument) {
         return None;
@@ -154,8 +162,7 @@ fn spread_kind<'v>(context: &Context, module: &Module<'_, '_, 'v>, spread: Node<
     definitions.sort_by_key(|definition| (definition.kind != DefKind::Parameter, definition.name.start()));
     let definition = definitions.first()?;
     match definition.kind {
-        DefKind::Parameter => parameter_report(context, module, definition.node, definition.name, spread)
-            .map(|kind| Site { kind, primary: None }),
+        DefKind::Parameter => parameter_report(context, module, definition.node, definition.name, spread),
         DefKind::Variable => {
             let declaration = definition
                 .node
@@ -175,36 +182,11 @@ fn spread_kind<'v>(context: &Context, module: &Module<'_, '_, 'v>, spread: Node<
             let primary = sites.first().is_some_and(|(first, _)| *first == spread);
             Some(Site {
                 kind,
-                primary: primary.then_some(symbol),
+                rewrite: primary.then_some(Rewritten::Loop(symbol)),
             })
         }
         _ => None,
     }
-}
-
-/// `spreadStatement` without types: a write that appends plain values pushes them.
-fn push_statement(context: &Context, write: &Write, name: &str) -> Option<String> {
-    if write.tail.iter().any(|element| element.is("SpreadElement")) {
-        return None;
-    }
-    let texts: Vec<String> = write
-        .tail
-        .iter()
-        .map(|element| expression_text(context, *element))
-        .collect();
-    Some(format!("{name}.push({});", texts.join(", ")))
-}
-
-/// `loopPushFix` without types: the array's declaration must have no type annotation.
-fn push_fix(context: &Context, scopes: &Scopes, symbol: SymbolId) -> Option<Vec<Edit>> {
-    let pushable = |id: Node| id.node("typeAnnotation").is_none();
-    let rewrite = Rewrite {
-        parse: &spread_write,
-        pushable: &pushable,
-    };
-    loop_plan((context, scopes), symbol, &rewrite, |write, name| {
-        push_statement(context, write, name)
-    })
 }
 
 pub fn no_accumulating_spread(context: &mut Context) {
@@ -218,45 +200,15 @@ pub fn no_accumulating_spread(context: &mut Context) {
     let mut found = Vec::new();
     for spread in view.nodes().filter(|node| node.is("SpreadElement")) {
         if let Some(name) = grown_property(&module, context.file.text, spread).filter(|_| !is_fixed_shape(spread)) {
-            found.push((
-                spread.start(),
-                spread.end(),
-                property_text(&name),
-                Fixes {
-                    fix: Vec::new(),
-                    suggest: Vec::new(),
-                },
-            ));
+            found.push((spread.start(), spread.end(), property_text(&name), Fixes::default()));
             continue;
         }
         let Some(site) = spread_kind(context, &module, spread) else {
             continue;
         };
         if !is_fixed_shape(spread) {
-            let symbol = site
-                .primary
-                .filter(|_| site.kind == Kind::LoopArray && !in_domain(&path));
-            let edits = symbol
-                .and_then(|symbol| push_fix(context, scopes, symbol))
-                .unwrap_or_default();
-            let suggest = if edits.is_empty() {
-                Vec::new()
-            } else {
-                vec![Suggestion {
-                    message_id: "pushOntoArray".into(),
-                    data: None,
-                    edits,
-                }]
-            };
-            found.push((
-                spread.start(),
-                spread.end(),
-                text_of(site.kind, &path),
-                Fixes {
-                    fix: Vec::new(),
-                    suggest,
-                },
-            ));
+            let fixes = fixes_of(context, scopes, &site, in_domain(&path));
+            found.push((spread.start(), spread.end(), text_of(site.kind, &path), fixes));
         }
     }
     for (start, end, message, fixes) in found {

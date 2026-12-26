@@ -510,7 +510,22 @@
   46,
   "Build `Intl.NumberFormat` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
   1,
-  116
+  116,
+  null,
+  null,
+  [
+   [
+    "hoistFormatter",
+    [
+     0,
+     115,
+     "const NUMBER_FORMAT = new Intl.NumberFormat(\"en-US\", { style: \"currency\", currency: \"USD\" });\n\nexport function show(value: number) { return NUMBER_FORMAT"
+    ],
+    {
+     "name": "NUMBER_FORMAT"
+    }
+   ]
+  ]
  ],
  [
   "reusable-object-per-call/34.ts",
@@ -528,7 +543,22 @@
   63,
   "Build `Intl.Collator` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
   1,
-  86
+  86,
+  null,
+  null,
+  [
+   [
+    "hoistFormatter",
+    [
+     0,
+     85,
+     "const COLLATOR = new Intl.Collator(\"de\");\n\nexport function sort(names: string[]) { return names.toSorted(COLLATOR"
+    ],
+    {
+     "name": "COLLATOR"
+    }
+   ]
+  ]
  ],
  [
   "reusable-object-per-call/36.ts",
@@ -555,7 +585,22 @@
   65,
   "Build `Intl.NumberFormat` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
   1,
-  92
+  92,
+  null,
+  null,
+  [
+   [
+    "hoistFormatter",
+    [
+     0,
+     91,
+     "const NUMBER_FORMAT = new Intl.NumberFormat(\"en\");\n\nexport const show = (values: number[]) => values.map((value) => NUMBER_FORMAT"
+    ],
+    {
+     "name": "NUMBER_FORMAT"
+    }
+   ]
+  ]
  ],
  [
   "reusable-object-per-call/39.ts",
@@ -564,7 +609,22 @@
   129,
   "Build `Intl.NumberFormat` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
   1,
-  159
+  159,
+  null,
+  null,
+  [
+   [
+    "hoistFormatter",
+    [
+     33,
+     158,
+     "\n\nconst NUMBER_FORMAT = new Intl.NumberFormat(\"en-US\"); export function Price({ value }: { value: number }) { const [shown] = useState(value); return NUMBER_FORMAT"
+    ],
+    {
+     "name": "NUMBER_FORMAT"
+    }
+   ]
+  ]
  ],
  [
   "reusable-object-per-call/40.ts",
@@ -573,7 +633,22 @@
   54,
   "Build `Intl.NumberFormat` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
   1,
-  84
+  84,
+  null,
+  null,
+  [
+   [
+    "hoistFormatter",
+    [
+     0,
+     83,
+     "const NUMBER_FORMAT = new Intl.NumberFormat(\"en-US\");\n\nexport function show(value: number) { return { text: NUMBER_FORMAT"
+    ],
+    {
+     "name": "NUMBER_FORMAT"
+    }
+   ]
+  ]
  ],
  [
   "reusable-object-per-call/41.ts",
@@ -582,7 +657,22 @@
   53,
   "Build `Intl.NumberFormat` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
   1,
-  83
+  83,
+  null,
+  null,
+  [
+   [
+    "hoistFormatter",
+    [
+     0,
+     96,
+     "const NUMBER_FORMAT = new Intl.NumberFormat(\"en-US\");\n\nexport function show(value: number) {  return NUMBER_FORMAT"
+    ],
+    {
+     "name": "NUMBER_FORMAT"
+    }
+   ]
+  ]
  ],
  [
   "reusable-object-per-call/42.ts",
@@ -591,7 +681,22 @@
   56,
   "Build `Intl.NumberFormat` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
   1,
-  86
+  86,
+  null,
+  null,
+  [
+   [
+    "hoistFormatter",
+    [
+     0,
+     121,
+     "const NUMBER_FORMAT = new Intl.NumberFormat(\"en-US\");\n\nexport function show(values: number[]) {  return values.map((value) => NUMBER_FORMAT"
+    ],
+    {
+     "name": "NUMBER_FORMAT"
+    }
+   ]
+  ]
  ],
  [
   "reusable-object-per-call/43.ts",

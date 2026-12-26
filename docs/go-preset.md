@@ -116,7 +116,7 @@ per source hash and toolchain into the nitpicker cache.
 | Feature layout         | metrics program            | `facts/shared-used-by-one-feature`, `feature-internal-import`, `shared-imports-feature`, `feature-cycle` |
 | Domain boundaries      | metrics program            | `coupling/domain-imports-adapter`, `domain-imports-io`, `-client`, `-logger`, `-random`                  |
 | Test-only code         | metrics program            | `facts/test-only-export`                                                                                 |
-| Conditions and copies  | tree-sitter Go trees, Z3   | `facts/decided-condition`, `facts/duplicate-branch`, `facts/near-duplicate`                              |
+| Conditions and copies  | tree-sitter Go trees       | `facts/decided-condition`, `facts/duplicate-branch`, `facts/near-duplicate`                              |
 | Tests without product  | metrics program            | `test-runtime/no-production-runtime`                                                                     |
 | Unset optional inputs  | lint program (go-rules)    | `structure/unused-option`                                                                                |
 | Entry-point bypass     | metrics program            | `entry-points/public-alternative-bypass`                                                                 |

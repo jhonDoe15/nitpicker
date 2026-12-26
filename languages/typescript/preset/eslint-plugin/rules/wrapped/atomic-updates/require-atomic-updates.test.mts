@@ -19,7 +19,7 @@ function reports(messageId: string, statements: readonly string[]) {
   }));
 }
 
-typescriptRuleTester().run('nitpicker/require-atomic-updates', rule, {
+typescriptRuleTester().run('require-atomic-updates', rule, {
   valid: bodies([
     'total = (await x) + total;',
     'cfg.a = cfg.b + await x;',

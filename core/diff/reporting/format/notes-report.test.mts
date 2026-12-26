@@ -7,6 +7,11 @@ import { renderJunitReport } from '../junit.mts';
 import { writeDiffReports } from '../reporters.mts';
 import { renderSarifReport } from '../sarif.mts';
 import { fieldAt, listOf } from '../../../../scripts/json/fields.mts';
+import {
+  NO_ENGINE_REASON,
+  engineRunNotes,
+  noticeFor,
+} from '../../../../shared/engine/notices/engine-notices.mts';
 import type { ReportData, ReportEntry } from '../../../../shared/values/findings.mts';
 import { parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { finding } from '../test-support/report-builders.mts';
@@ -264,6 +269,33 @@ describe('a note that code was not checked', () => {
 
     expect(rendered.split('\n').filter((line) => line.startsWith('Not checked'))).toEqual([
       'Not checked: the top build.',
+    ]);
+  });
+});
+
+describe('the notes of a run without the engine', () => {
+  function notesFor(unchecked: string, reason: string): ReportEntry[] {
+    const step = { step: unchecked, tool: 'java', label: 'another tool', unchecked };
+    return engineRunNotes([noticeFor(step, reason)]).map((note) => ({
+      ...note,
+      snapshot: 'head',
+      rule: 'run-note',
+      path: '.',
+    }));
+  }
+
+  it('become one line of the console summary that names every check that did not run', () => {
+    const copies = notesFor('The copy-paste search', NO_ENGINE_REASON);
+    const notes = [
+      ...copies,
+      ...copies,
+      ...notesFor("nitpicker's PMD rules", NO_ENGINE_REASON),
+      ...notesFor('The Checkstyle checks', 'the engine cannot read the classes of the JDK'),
+    ];
+
+    expect(noteSummaryLines(notes)).toEqual([
+      "Not checked: the copy-paste search; nitpicker's PMD rules, because the engine is off " +
+        '(NITPICKER_ENGINE=off) or has no binary for this platform.',
     ]);
   });
 });

@@ -264,7 +264,7 @@ for (const [name, projectRoot] of [
   ['a project on MikroORM 7, which balances by default', version7],
   ['a project whose MikroORM version cannot be read', noVersion],
 ] satisfies [string, string][]) {
-  typedTester(projectRoot).run(name, rule, {
+  typedTester(projectRoot).run(`no-multiple-collection-joins: ${name}`, rule, {
     valid: [
       caseIn(projectRoot, {
         header: MIKRO,
@@ -281,7 +281,7 @@ for (const [name, projectRoot] of [
   });
 }
 
-typedTester(joinedConfig).run('a MikroORM 7 project whose config joins by default', rule, {
+typedTester(joinedConfig).run('no-multiple-collection-joins: MikroORM 7 joining by default', rule, {
   valid: [
     caseIn(joinedConfig, {
       header: MIKRO,
@@ -302,7 +302,7 @@ typedTester(joinedConfig).run('a MikroORM 7 project whose config joins by defaul
   ],
 });
 
-typedTester(mongo).run('a MikroORM 6 project on MongoDB, which never joins', rule, {
+typedTester(mongo).run('no-multiple-collection-joins: MikroORM 6 on MongoDB', rule, {
   valid: [
     "return em.find(Author, {}, { populate: ['books', 'prizes'] });",
     "return em.find(Author, {}, { populate: ['books', 'prizes'], strategy: 'joined' });",

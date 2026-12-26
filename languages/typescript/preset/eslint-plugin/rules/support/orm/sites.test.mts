@@ -57,7 +57,7 @@ const BUILDER_TABLES = {
   },
 };
 
-typescriptRuleTester().run('ormSite for the table a builder names', rule, {
+typescriptRuleTester().runWithoutEngine('ormSite for the table a builder names', rule, {
   valid: [],
   invalid: [
     ...Object.entries(BUILDER_TABLES.writes).map(([code, site]) => writes(code, site)),
@@ -65,7 +65,7 @@ typescriptRuleTester().run('ormSite for the table a builder names', rule, {
   ],
 });
 
-typescriptRuleTester().run('ormSite for query builders', rule, {
+typescriptRuleTester().runWithoutEngine('ormSite for query builders', rule, {
   valid: [],
   invalid: [
     writes('db.insert(users).values(row)', 'drizzle:user'),
@@ -100,7 +100,7 @@ typescriptRuleTester().run('ormSite for query builders', rule, {
   ],
 });
 
-typescriptRuleTester().run('ormSite for model calls', rule, {
+typescriptRuleTester().runWithoutEngine('ormSite for model calls', rule, {
   valid: [],
   invalid: [
     writes('manager.save(new User())', 'typeorm:user'),

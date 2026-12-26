@@ -1,6 +1,7 @@
 //! `no-multiple-collection-joins`: two or more to-many relations joined into one query (TypeORM find `relations`
 //! and query builder joins, Sequelize `include`, MikroORM joined `populate`), so the rows multiply.
 mod find_options;
+mod fixes;
 mod query_builders;
 mod relation_types;
 mod sequelize_includes;
@@ -9,6 +10,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
+use fixes::join_strategy_fix;
 use relation_types::{Joined, crossed_collections};
 use std::cell::RefCell;
 
@@ -102,14 +104,15 @@ pub fn check(context: &mut Context) {
     for node in view.nodes().filter(|node| node.is("CallExpression")) {
         for site in joins.sites(node) {
             if let Some((first, second)) = crossed_collections(&site.joined) {
-                found.push((site.node, message(site.orm, &first, &second)));
+                let fixes = join_strategy_fix(context, &joins, &site, node);
+                found.push((site.node, message(site.orm, &first, &second), fixes));
             }
         }
         if types.borrow().refused.is_some() {
             return;
         }
     }
-    for (node, text) in found {
-        context.report_range(RULE, node.start(), Some(node.end()), text);
+    for (node, text, fixes) in found {
+        context.report_fixing(RULE, (node.start(), Some(node.end())), text, &fixes);
     }
 }

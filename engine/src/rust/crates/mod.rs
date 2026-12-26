@@ -14,7 +14,8 @@
 //!
 //! A name the model cannot place resolves to `None`, and a rule treats that as "do not report", never as a guess.
 //! Every `Cargo.toml` and `Cargo.lock` is read once per run, every package is built once, and module files are
-//! parsed only when a lookup walks into them.
+//! read only when a lookup walks into them, from the parse the run holds when they are files of the run.
+pub mod listed;
 mod lock;
 pub(in crate::rust) mod manifest;
 mod modules;
