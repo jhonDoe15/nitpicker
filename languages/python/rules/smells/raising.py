@@ -1,6 +1,9 @@
 """Calls that never come back: `sys.exit()` and project functions whose every path raises."""
 
 import ast
+from collections.abc import Iterator
+from contextlib import contextmanager
+from itertools import islice
 
 from checks.common import dotted_name, last_name, own_nodes, parameter_names
 from kinds.receivers import located_callee
@@ -110,6 +113,27 @@ def known_callee(call, context):
     return located_callee(call.func, context)
 
 
+class Answers:
+    def __init__(self) -> None:
+        self.known: dict[object, bool] = {}
+
+    @contextmanager
+    def deciding(self, key: object) -> Iterator[None]:
+        before = len(self.known)
+        self.known[key] = False
+        stands = False
+        try:
+            yield
+            stands = not self.known[key]
+        finally:
+            self.forget_each_no(0 if stands else len(self.known) - before)
+
+    def forget_each_no(self, latest: int) -> None:
+        for key in list(islice(reversed(self.known), latest)):
+            if not self.known[key]:
+                del self.known[key]
+
+
 def never_returns(call, context, ends):
     """Whether a call never comes back; `ends` tells whether every path through a block leaves it."""
     awaited = isinstance(call, ast.Await)
@@ -122,9 +146,9 @@ def never_returns(call, context, ends):
     if found is None or awaited != isinstance(found[0], ast.AsyncFunctionDef):
         return False
     function, owner = found
-    known = context.project.memo("never-returning", lambda _: {})
+    answers = context.project.memo("never-returning", lambda _: Answers())
     key = (owner.path, function.lineno, function.col_offset)
-    if key not in known:
-        known[key] = False
-        known[key] = annotated_never(function, owner) or always_raises(function, owner, ends)
-    return known[key] and (annotated_never(function, owner) or not is_replaced(function, call, owner))
+    if key not in answers.known:
+        with answers.deciding(key):
+            answers.known[key] = annotated_never(function, owner) or always_raises(function, owner, ends)
+    return answers.known[key] and (annotated_never(function, owner) or not is_replaced(function, call, owner))

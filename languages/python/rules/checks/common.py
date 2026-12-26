@@ -1,6 +1,8 @@
 import ast
 import re
 
+from walking.kept import kept_list
+
 BOUNDARY_DIRECTORY = "adapters"
 DOMAIN_DIRECTORY = "domain"
 LOG_METHODS = {
@@ -240,6 +242,7 @@ def root_name(node, through_calls=False):
             return node.id if isinstance(node, ast.Name) else None
 
 
+@kept_list
 def own_nodes(root):
     return walk_statements(ast.iter_child_nodes(root))
 

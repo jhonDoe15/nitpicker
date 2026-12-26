@@ -90,19 +90,23 @@ pub fn find(world: &World) -> Vec<Root> {
     let (program, tables) = (world.program, &world.tables);
     let calls = Calls::of(program, &world.owners);
     let mut found = Vec::new();
-    for flow in program.entries() {
+    for flow in program.entries().iter() {
         let own = carried(&program.index, flow.def().annotations());
-        let made = flow.def().name.starts_with('<') || flow.external || program.imported(&flow);
+        let made = flow.def().name.starts_with('<') || flow.external || program.imported(flow);
         if made || !is_entry(&own) && calls.called.contains(&flow.id) || !flow.analyzed() {
             continue;
         }
-        if tables.library(flow.owner_name()).is_some() || runs_once(program, &flow, &own) {
+        if tables.library(flow.owner_name()).is_some() || runs_once(program, flow, &own) {
             continue;
         }
         let of_the_class = carried(&program.index, flow.owner.class.annotations());
-        let kind = kind(program, &flow, &own, &of_the_class);
+        let kind = kind(program, flow, &own, &of_the_class);
         let reached = calls.reached(flow.id);
-        found.push(Root { flow, kind, reached });
+        found.push(Root {
+            flow: flow.clone(),
+            kind,
+            reached,
+        });
     }
     found
 }

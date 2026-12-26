@@ -1,7 +1,7 @@
 import type TypeScript from 'typescript';
 import { holdsForAll } from '../../../../../analysis/ancestry/holds-for-all.mts';
 import { placesOf } from './creation-sites.mts';
-import { holdersOf } from './value-paths.mts';
+import { holdersOf } from './paths/value-paths.mts';
 
 function makersOf(
   program: TypeScript.Program,

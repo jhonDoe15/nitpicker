@@ -34,12 +34,30 @@ function runsOnRejection(container: TSESTree.Node, names: readonly string[]): bo
   );
 }
 
+function heldName(node: TSESTree.Node): string | undefined {
+  return nameOf(node.type === AST_NODE_TYPES.MemberExpression ? node.property : node);
+}
+
+function storesToo(removal: TSESTree.Node): boolean {
+  const nodes = ancestorsOf(removal)
+    .filter(isFunctionNode)
+    .slice(0, 1)
+    .flatMap((fn) => [...depthFirst<TSESTree.Node>(fn, astChildren)]);
+  return nodes.some(
+    (node) =>
+      node.type === AST_NODE_TYPES.MemberExpression &&
+      nameOf(node.property) === 'set' &&
+      heldName(node.object) === heldName(removal),
+  );
+}
+
 export function removesOnlyAtTheEnd(removal: TSESTree.Node, container: TSESTree.Node): boolean {
   const names = ancestorsOf(removal)
     .filter(isFunctionNode)
     .map(functionName)
     .filter((name) => name !== undefined);
   return (
+    !storesToo(removal) &&
     names.some((name) => isCloseName(name) || TEST_RESET.test(name)) &&
     !runsOnRejection(container, names)
   );

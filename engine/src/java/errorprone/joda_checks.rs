@@ -59,7 +59,12 @@ fn period_constructor(context: &Context, creation: Node) -> Option<Vec<Type>> {
     if class_of(context, creation).as_deref() != Some("org.joda.time.Period") {
         return None;
     }
-    let formals = context.resolver.resolve_constructor(creation)?.method.parameters;
+    let formals = context
+        .resolver
+        .resolve_constructor(creation)?
+        .method
+        .parameters
+        .clone();
     let names: Vec<String> = formals.iter().map(|formal| formal.erased().name()).collect();
     let matches = |first: &str| names == [first, first];
     (matches("long") || matches(READABLE_PARTIAL) || matches(READABLE_INSTANT)).then_some(formals)

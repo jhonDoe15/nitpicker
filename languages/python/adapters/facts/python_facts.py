@@ -5,6 +5,7 @@ import tokenize
 from near_duplicate_units import near_duplicate_units
 from python_docs import doc_comments, is_script
 from python_references import attribute_uses, fetched_names, references_of
+from walking.kept import kept_per_node
 
 SKIPPED_TOKENS = {
     tokenize.COMMENT,
@@ -159,8 +160,11 @@ def free_bindings(node, name, module_names, bindings):
     return free
 
 
+kept_loaded_names = kept_per_node(loaded_names)
+
+
 def used_locally(tree, statement, name):
-    return any(name in loaded_names(other) for other in tree.body if other is not statement)
+    return any(name in kept_loaded_names(other) for other in tree.body if other is not statement)
 
 
 def is_overload(statement):

@@ -22,7 +22,7 @@ impl Probe<'_> {
     fn answer(&mut self, flow: &MethodFlow, at: usize, site: &'static str, size: Size) {
         if let Size::Data { from, .. } = &size {
             self.report
-                .add(RULE, flow, at, format!("{}|{site}|{from}", flow.name), Vec::new());
+                .add(RULE, flow, at, format!("{}|{site}|{from}", flow.name()), Vec::new());
         }
         self.rows.insert(row(flow, at, site, size));
     }
@@ -48,11 +48,11 @@ pub fn probe(program: &Program, roots: Vec<String>, report: &mut Report) -> Stri
         rows: BTreeSet::new(),
         report,
     };
-    for flow in program.all() {
-        if flow.external || program.imported(&flow) || !flow.analyzed() {
+    for flow in program.all().iter() {
+        if flow.external || program.imported(flow) || !flow.analyzed() {
             continue;
         }
-        sites(&sizes, &walker, &flow, &mut probe);
+        sites(&sizes, &walker, flow, &mut probe);
     }
     let lines = probe.rows.iter().map(|(class, method, line, site, verdict, from)| {
         format!("{class}\t{method}\t{line}\t{site}\t{verdict}\t{from}\n")

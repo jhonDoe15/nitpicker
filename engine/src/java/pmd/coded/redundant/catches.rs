@@ -69,8 +69,13 @@ fn token_equals(ctx: &Ctx, first: u32, other: u32, from: &str, to: &str) -> bool
 
 fn same_target(ctx: &Ctx, one: u32, two: u32) -> bool {
     let target = |call: u32| {
-        ctx.resolved(call)
-            .map(|(resolved, _)| (resolved.declaring, resolved.method.name, resolved.method.parameters))
+        ctx.resolved(call).map(|(resolved, _)| {
+            (
+                resolved.declaring,
+                resolved.method.name.clone(),
+                resolved.method.parameters.clone(),
+            )
+        })
     };
     target(one) == target(two)
 }

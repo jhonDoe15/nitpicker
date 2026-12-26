@@ -108,7 +108,7 @@ impl Rule<'_> {
             };
             let label = |call: &Call| summaries::label(&call.target.owner, &call.target.name, &call.target.desc);
             let path: Vec<String> = std::iter::once(label(site)).chain(lookup).collect();
-            let detail = format!("{}|{scope}|{}", flow.name, path.join(">"));
+            let detail = format!("{}|{scope}|{}", flow.name(), path.join(">"));
             let extra = vec![
                 ("scope", scope.into()),
                 ("entity", entity.clone().into()),
