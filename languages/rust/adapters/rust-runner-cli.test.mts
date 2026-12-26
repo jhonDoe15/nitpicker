@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { temporaryRootMaker, writeFiles } from '../../../core/test-support/temporary-roots.mts';
 import { runRustCli } from './rust-runner.mts';
+import { ENGINE_UNAVAILABLE_RULE } from '../../../shared/engine/notices/engine-notices.mts';
 import { findEngine } from '../../../shared/engine/engine-binary.mts';
 import { fieldOf, listOf, parseJson } from '../../../shared/values/readers.mts';
 
@@ -88,9 +89,10 @@ describe('runRustCli', () => {
         },
       });
 
-      expect(listOf(fieldOf(parseJson(output.join('')), 'findings'))).toContainEqual(
-        expect.objectContaining({ tool: 'structure', rule: 'engine-unavailable' }),
+      const failed = listOf(fieldOf(parseJson(output.join('')), 'findings')).filter(
+        (found) => fieldOf(found, 'rule') === ENGINE_UNAVAILABLE_RULE,
       );
+      expect(failed.map((found) => fieldOf(found, 'tool'))).toEqual(['structure']);
     },
   );
 
