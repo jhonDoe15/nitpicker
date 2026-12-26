@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { EngineCase } from './engine-case.mts';
 
-const REPOSITORY = path.resolve(import.meta.dirname, '../../../../../../..');
+export const REPOSITORY = path.resolve(import.meta.dirname, '../../../../../../..');
 const PACKAGE_FILES = ['node_modules', 'package.json'];
 const DEFAULT_CONFIG = 'tsconfig.json';
 

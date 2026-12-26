@@ -17,7 +17,9 @@ import {
   nativeCompilerPath,
 } from '../../../../../adapters/typed-engine/compiler-binary.mts';
 import { conditionsHold, engineSettings } from '../../../engine/engine-requests.mts';
-import { placed, projectOf, withWritten, type PlacedCase } from './case-files.mts';
+import { ENGINE_PLUGIN_RULES } from '../../../engine/engine-rules.mts';
+import { TEST_SOURCES } from '../../../engine/facts/test-sources-fact.mts';
+import { REPOSITORY, placed, projectOf, withWritten, type PlacedCase } from './case-files.mts';
 import type { EngineCase } from './engine-case.mts';
 
 export type Answer = {
@@ -46,25 +48,42 @@ function environmentWith(policy: Fields, scratch: string): Environment {
   return { ...process.env, [HEAD_POLICY_ENV]: file };
 }
 
+function asksOnlyTestSources(name: string): boolean {
+  return ENGINE_PLUGIN_RULES.get(name)?.facts === TEST_SOURCES.facts;
+}
+
+function folderListing(root: string, scratch: string): string {
+  const file = path.join(scratch, 'test-sources.tsv');
+  writeFileSync(file, `${root.replaceAll('\\', '/')}\n`);
+  return file;
+}
+
 function settingsOf(
   { names, policy, options = {}, cwd = process.cwd() }: AskedRules,
   { tested, linted, root }: PlacedCase,
   scratch: string,
 ): string[] {
-  const rules = names.map((name): [string, unknown[]] => [
-    `nitpicker/${name}`,
-    ['error', ...(options[name] ?? tested.options)],
-  ]);
-  return engineSettings({
-    rules: Object.fromEntries(rules),
-    filename: linted,
-    chosen: new Set(rules.map(([id]) => id)),
-    project: {
-      root: cwd === process.cwd() ? root : cwd,
-      environment: environmentWith({ ...policy, ...tested.policy }, scratch),
-      globals: tested.globals,
-    },
-  });
+  const caseRoot = cwd === process.cwd() ? root : cwd;
+  const known = caseRoot === REPOSITORY ? names.filter(asksOnlyTestSources) : [];
+  const rules = names
+    .filter((name) => !known.includes(name))
+    .map((name): [string, unknown[]] => [
+      `nitpicker/${name}`,
+      ['error', ...(options[name] ?? tested.options)],
+    ]);
+  return [
+    ...known.map((name) => `${name}.test-sources=${folderListing(caseRoot, scratch)}`),
+    ...engineSettings({
+      rules: Object.fromEntries(rules),
+      filename: linted,
+      chosen: new Set(rules.map(([id]) => id)),
+      project: {
+        root: caseRoot,
+        environment: environmentWith({ ...policy, ...tested.policy }, scratch),
+        globals: tested.globals,
+      },
+    }),
+  ];
 }
 
 function typeArguments(project: string | undefined): string[] {
