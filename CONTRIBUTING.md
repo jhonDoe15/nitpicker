@@ -343,6 +343,7 @@ list; `scripts/ci/engine-key/engine-key.test.mts` fails when one is missing. The
 shipped binaries are built with the `dist` profile of `engine/Cargo.toml` (thin LTO), which `engine-binaries.yml` uses
 because fat LTO takes about three times as long. That workflow compiles each binary twice, the second time with a
 recording of the busy code (see [the engine's speed rules](engine/README.md#speed-rules-for-engine-code)).
+[Where the time of a run goes](docs/run-time.md) shows which parts of a run are worth speeding up.
 
 `npm run check` first checks the engine for compiler warnings (`cargo check` with the workflow's `-D warnings`),
 then runs the full test suite with coverage, recording its results in
