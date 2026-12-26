@@ -4,7 +4,7 @@
 //! cases use, recorded with `--debug xpath-vouched-out`; one fact per line: `fn name/arity`, `node Name`,
 //! `attr Node@Attribute`, `image Node` (a node type whose image a `{0}` message printed).
 use super::eval::Seen;
-use super::parse::{Axis, Expr, Key, Test};
+use super::parse::{Axis, Expr, Test};
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
@@ -68,78 +68,19 @@ pub fn set() -> &'static Facts {
 /// The functions and element names a query uses, read off its syntax tree.
 pub fn used(expr: &Expr, facts: &mut Facts) {
     match expr {
-        Expr::Step(axis, test, predicates) => {
-            if let (false, Test::Named(name)) = (*axis == Axis::Attribute, test) {
-                facts.nodes.insert(name.to_string());
-            }
-            predicates.iter().for_each(|predicate| used(predicate, facts));
+        Expr::Step(axis, Test::Named(name), _) if *axis != Axis::Attribute => {
+            facts.nodes.insert(name.to_string());
         }
         Expr::Call(name, arguments) => {
             facts.functions.insert(format!("{name}/{}", arguments.len()));
-            for argument in arguments {
-                used(argument, facts);
-            }
         }
         Expr::Reference(name, arity) => {
             facts.functions.insert(format!("{name}/{arity}"));
         }
-        Expr::Dynamic(base, arguments) => {
-            used(base, facts);
-            for argument in arguments {
-                used(argument, facts);
-            }
-        }
-        Expr::Inline(lambda) => used(&lambda.body, facts),
-        Expr::Map(entries) => entries.iter().for_each(|(key, value)| {
-            used(key, facts);
-            used(value, facts);
-        }),
-        Expr::Lookup(base, key) => {
-            used(base, facts);
-            used_key(key, facts);
-        }
-        Expr::OwnLookup(key) => used_key(key, facts),
-        Expr::Path(left, right)
-        | Expr::Filter(left, right)
-        | Expr::For(_, left, right)
-        | Expr::Or(left, right)
-        | Expr::And(left, right)
-        | Expr::General(_, left, right)
-        | Expr::Single(_, left, right)
-        | Expr::Nodes(_, left, right)
-        | Expr::Concat(left, right)
-        | Expr::Range(left, right)
-        | Expr::Math(_, left, right)
-        | Expr::Sets(_, left, right)
-        | Expr::Each(left, right)
-        | Expr::Quantified(_, _, left, right) => {
-            used(left, facts);
-            used(right, facts);
-        }
-        Expr::Let(_, value, body, _) => {
-            used(value, facts);
-            used(body, facts);
-        }
-        Expr::If(test, then, otherwise) => {
-            used(test, facts);
-            used(then, facts);
-            used(otherwise, facts);
-        }
-        Expr::Negate(inner) => used(inner, facts),
-        Expr::Sequence(parts) | Expr::Array(parts) => parts.iter().for_each(|part| used(part, facts)),
-        Expr::Whole(_)
-        | Expr::Real(_)
-        | Expr::Text(_)
-        | Expr::Fixed(_)
-        | Expr::Variable(_)
-        | Expr::Context
-        | Expr::Root => {}
+        _ => {}
     }
-}
-
-fn used_key(key: &Key, facts: &mut Facts) {
-    if let Key::Computed(inner) = key {
-        used(inner, facts);
+    for part in expr.parts() {
+        used(part, facts);
     }
 }
 
