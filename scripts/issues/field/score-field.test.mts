@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { run, type Api } from '../score-labels.mts';
+import { run, type Api } from '../score-sweep.mts';
 import {
   FAILURES_TO_STOP,
   fieldChanges,
@@ -80,7 +80,7 @@ describe('run with exact scores', () => {
   const issue = (number: number, values: unknown[] = []) => ({
     number,
     state: 'open',
-    labels: ['impact: high', 'confidence: measured', 'size: XS', 'score: 0.4+'].map((name) => ({
+    labels: ['impact: high', 'confidence: measured', 'size: XS'].map((name) => ({
       name,
     })),
     issue_field_values: values,
@@ -90,8 +90,6 @@ describe('run with exact scores', () => {
     const lines: string[] = [];
     const api: Api = {
       get: () => [issue(1, [entry(1)]), issue(2)],
-      addLabels: () => undefined,
-      removeLabel: () => undefined,
       writeScore: ({ number }) => written.push(number),
     };
     run(api, { repository: 'owner/repo', apply }, (line) => lines.push(line));
@@ -99,7 +97,13 @@ describe('run with exact scores', () => {
   };
 
   it('writes the exact score only with apply', () => {
-    expect(sweep(false)).toEqual({ written: [], last: '1 exact scores out of date, 0 written' });
-    expect(sweep(true)).toEqual({ written: [2], last: '1 exact scores out of date, 1 written' });
+    expect(sweep(false)).toEqual({
+      written: [],
+      last: '2 issues checked, 1 scores out of date, 0 written',
+    });
+    expect(sweep(true)).toEqual({
+      written: [2],
+      last: '2 issues checked, 1 scores out of date, 1 written',
+    });
   });
 });

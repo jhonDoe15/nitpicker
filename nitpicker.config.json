@@ -20,7 +20,7 @@
       "scripts/test-shards/repository-timeouts.mts",
       "scripts/test-coverage/coverage-provider.mts",
       "scripts/test-engine/global-setup.mts",
-      "scripts/issues/score-labels-cli.mts",
+      "scripts/issues/score-cli.mts",
       "scripts/platforms/native-tools.mts",
       "scripts/process-log/summarize-cli.mts",
       "scripts/release/engine-recording/cli.mts",

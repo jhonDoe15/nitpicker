@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseArguments, plan, run, toIssue, type Api } from './score-labels.mts';
+import { parseArguments, plan, run, toIssue, type Api } from './score-sweep.mts';
+import { SCORE_FIELD_ID } from './field/score-field.mts';
 import { BLOCKER_SHARE, rank } from './share.mts';
 
 const high = ['impact: high', 'confidence: measured', 'size: XS'];
@@ -67,8 +68,6 @@ function fakeApi(responses: ReadonlyMap<string, unknown>) {
       }
       return responses.get(path);
     },
-    addLabels: (issue, labels) => calls.push(`add #${String(issue)} ${labels.join('|')}`),
-    removeLabel: (issue, label) => calls.push(`remove #${String(issue)} ${label}`),
     writeScore: ({ number, value }) => calls.push(`score #${String(number)} ${String(value)}`),
   };
   return { api, calls };
@@ -76,6 +75,10 @@ function fakeApi(responses: ReadonlyMap<string, unknown>) {
 
 const repository = 'owner/repo';
 const list = `repos/${repository}/issues?state=open&per_page=100&page=1`;
+const holding = (issue: object, value: number) => ({
+  ...issue,
+  issue_field_values: [{ issue_field_id: SCORE_FIELD_ID, value }],
+});
 
 describe('run', () => {
   it('sweeps open issues, skips pull requests, and only writes with apply', () => {
@@ -84,8 +87,8 @@ describe('run', () => {
         [
           list,
           [
-            labelled(1, [...high, 'score: 0.1+']),
-            labelled(2, [...high, 'score: 0.4+']),
+            holding(labelled(1, high), 0.1),
+            holding(labelled(2, high), 1),
             { ...labelled(3, high), pull_request: {} },
           ],
         ],
@@ -94,24 +97,15 @@ describe('run', () => {
     const lines: string[] = [];
     run(api, { repository, apply: false }, (line) => lines.push(line));
     expect(calls).toEqual([]);
-    expect(lines).toEqual([
-      '#1  1.0000  add score: 0.4+  remove score: 0.1+',
-      '2 issues checked, 1 to relabel',
-      expect.stringContaining('exact scores out of date'),
-    ]);
+    expect(lines).toEqual(['#1  1.000000', '2 issues checked, 1 scores out of date, 0 written']);
     run(api, { repository, apply: true }, () => undefined);
-    expect(calls).toEqual([
-      'add #1 score: 0.4+',
-      'remove #1 score: 0.1+',
-      'score #1 1',
-      'score #2 1',
-    ]);
+    expect(calls).toEqual(['score #1 1']);
   });
 
   it('reads blocked-by links and ignores closed and foreign blockers', () => {
     const { api } = fakeApi(
       new Map<string, unknown>([
-        [list, [labelled(1, [...high, 'score: 0.4+'], 1), labelled(2, small)]],
+        [list, [holding(labelled(1, high, 1), 0.5), labelled(2, small)]],
         [
           `repos/${repository}/issues/1/dependencies/blocked_by?per_page=100&page=1`,
           [
@@ -125,16 +119,13 @@ describe('run', () => {
     const lines: string[] = [];
     run(api, { repository, apply: false }, (line) => lines.push(line));
     expect(lines).toEqual([
-      '#2  0.6000  (0.5000 from blocked issues)  add score: 0.4+',
-      '2 issues checked, 1 to relabel',
-      expect.stringContaining('exact scores out of date'),
+      '#2  0.600000  (0.5000 from blocked issues)',
+      '2 issues checked, 1 scores out of date, 0 written',
     ]);
   });
 
   it('pages through more than 100 issues and names missing labels', () => {
-    const first = Array.from({ length: 100 }, (_, index) =>
-      labelled(index + 10, [...high, 'score: 0.4+']),
-    );
+    const first = Array.from({ length: 100 }, (_, index) => holding(labelled(index + 10, high), 1));
     const { api } = fakeApi(
       new Map<string, unknown>([
         [list, first],
@@ -148,51 +139,41 @@ describe('run', () => {
     expect(run(api, { repository, apply: false }, (line) => lines.push(line))).toHaveLength(101);
     expect(lines).toEqual([
       '#200  unscored  missing confidence',
-      '101 issues checked, 0 to relabel',
-      expect.stringContaining('exact scores out of date'),
+      '101 issues checked, 0 scores out of date, 0 written',
     ]);
   });
 });
 
 describe('run on odd input', () => {
-  it('skips bad pages and items, drops a score it cannot compute, and names repeated labels', () => {
+  it('skips bad pages and items, clears a score it cannot compute, and names repeated labels', () => {
     const { api, calls } = fakeApi(
       new Map<string, unknown>([
         [
           list,
-          [
-            null,
-            labelled(4, ['impact: high', 'score: 0.2+']),
-            labelled(5, [...high, 'size: M', 'score: 0.4+']),
-          ],
+          [null, holding(labelled(4, ['impact: high']), 0.2), labelled(5, [...high, 'size: M'])],
         ],
-        [`repos/${repository}/issues/6/dependencies/blocked_by?per_page=100&page=1`, {}],
       ]),
     );
     const lines: string[] = [];
     run(api, { repository, apply: true }, (line) => lines.push(line));
     expect(lines).toEqual([
-      '#4  unscored  remove score: 0.2+  missing confidence, size',
-      '#5  1.0000  several size labels',
-      '2 issues checked, 1 relabelled',
-      expect.stringContaining('exact scores out of date'),
+      '#4  unscored  missing confidence, size',
+      '#5  1.000000  several size labels',
+      '2 issues checked, 2 scores out of date, 2 written',
     ]);
-    expect(calls).toEqual(['remove #4 score: 0.2+', 'score #5 1']);
+    expect(calls).toEqual(['score #5 1', 'score #4 undefined']);
   });
 
   it('reads a blocked-by page that is not a list as no blockers', () => {
     const { api } = fakeApi(
       new Map<string, unknown>([
-        [list, [labelled(6, [...high, 'score: 0.4+'], 1)]],
+        [list, [holding(labelled(6, high, 1), 1)]],
         [`repos/${repository}/issues/6/dependencies/blocked_by?per_page=100&page=1`, {}],
       ]),
     );
     const lines: string[] = [];
     run(api, { repository, apply: false }, (line) => lines.push(line));
-    expect(lines).toEqual([
-      '1 issues checked, 0 to relabel',
-      expect.stringContaining('exact scores out of date'),
-    ]);
+    expect(lines).toEqual(['1 issues checked, 0 scores out of date, 0 written']);
   });
 });
 

@@ -13,14 +13,13 @@ permissions:
 
 jobs:
   score:
-    # Label events run only for the labels the score reads, and for score labels set by hand.
+    # Label events run only for the labels the score reads.
     if: >-
       github.event_name != 'issues' ||
       !contains(fromJSON('["labeled", "unlabeled"]'), github.event.action) ||
       startsWith(github.event.label.name, 'impact: ') ||
       startsWith(github.event.label.name, 'size: ') ||
-      startsWith(github.event.label.name, 'confidence: ') ||
-      startsWith(github.event.label.name, 'score: ')
+      startsWith(github.event.label.name, 'confidence: ')
     concurrency:
       group: ${{ github.workflow }}
       cancel-in-progress: true
@@ -40,4 +39,4 @@ jobs:
       - name: Rescore issues
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/issues/score-labels-cli.mts --apply
+        run: node scripts/issues/score-cli.mts --apply

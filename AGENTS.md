@@ -30,11 +30,11 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
   - `impact: negligible`: an edge case no real build hits, or a saving too small to notice.
 - Every issue also carries one `size:` and one `confidence:` label, and work that needs another
   issue done first is linked to it as blocked-by, not only named in a comment. These set the issue's
-  `score:` label: impact x confidence / size, with size growing for each open blocker, plus a share
+  `Score` field: impact x confidence / size, with size growing for each open blocker, plus a share
   of the score of every open issue it blocks (see
-  [Score labels](CONTRIBUTING.md#batching-issues-into-pull-requests)). The `issue-score` workflow
-  keeps every score label current; nobody sets one by hand.
-- Pick the next issue by its `score:` label, highest first. An `impact: small` issue starts only when
+  [Scores](CONTRIBUTING.md#batching-issues-into-pull-requests)). The `issue-score` workflow
+  keeps every score current; nobody sets one by hand.
+- Pick the next issue by its `Score`, highest first. An `impact: small` issue starts only when
   no `impact: high` or `impact: medium` issue is available to start. An `impact: negligible` issue
   starts when its score puts it first, like any other: one that blocks open work, or one so small and
   clear (`size: XS`, `scope: clear`, about one line) that its score is high enough. Most negligible
