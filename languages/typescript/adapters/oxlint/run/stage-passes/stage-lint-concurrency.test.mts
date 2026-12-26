@@ -170,6 +170,15 @@ describe('the argument chunks of a plain pass', () => {
     ]);
   });
 
+  it('count the bytes of a name, not its characters', async () => {
+    const wide = (letter: string) => `${letter.repeat(200_000)}.ts`;
+
+    expect(await commandsFor([wide('\u3042'), wide('\u3044')])).toEqual([
+      [wide('\u3042')],
+      [wide('\u3044')],
+    ]);
+  });
+
   it('keep a file longer than the limit in a command of its own', async () => {
     const huge = `${'h'.repeat(1_100_000)}.ts`;
 

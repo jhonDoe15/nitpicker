@@ -7,6 +7,7 @@ import {
   unitLabel,
   unitOfName,
 } from '../../../../../../../shared/naming/time-units/unit-names.mts';
+import { headOf } from '../../../../../../../shared/messages/cut/head-of.mts';
 import { unitMessage } from '../../../../../../../shared/naming/time-units/unit-messages.mts';
 import type { CallInfo, UnitArgument, UnitBase, UnitToken, UnitValue } from './unit-shapes.mts';
 
@@ -18,7 +19,7 @@ const ELLIPSIS = '...';
 const KEEP = 'Keep epoch times in a `Long` or an `Instant`.';
 
 function shortened(text: string): string {
-  return text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT - ELLIPSIS.length)}${ELLIPSIS}` : text;
+  return text.length > MAX_TEXT ? `${headOf(text, MAX_TEXT - ELLIPSIS.length)}${ELLIPSIS}` : text;
 }
 
 function textOf(file: UnitBase, value: UnitValue): string {
