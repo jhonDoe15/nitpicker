@@ -110,87 +110,23 @@ fn defaulted(context: &Context, body: Node, key: &Key) -> bool {
 impl Fields {
     /// Notes the `String` fields the file declares and every value it stores in one.
     pub fn note(&self, context: &Context) {
-        let mut open = Vec::new();
-        for (own, class) in &context.classes {
-            let body = class
-                .child_by_field_name("body")
-                .or_else(|| children(*class).into_iter().find(|part| part.kind() == "class_body"));
-            let Some(body) = body.filter(|_| class.kind() != "interface_declaration") else {
-                continue;
-            };
-            for member in super::super::place::members(body)
-                .into_iter()
-                .filter(|member| member.kind() == "field_declaration")
-            {
-                if !member
-                    .child_by_field_name("type")
-                    .is_some_and(|kind| TYPES.contains(&context.text(kind)))
-                {
-                    continue;
-                }
-                let lombok = lombok_sets(context, *class, member);
-                for declarator in declarators(member) {
-                    let Some(name) = declarator.child_by_field_name("name") else {
-                        continue;
-                    };
-                    let key = (own.clone(), context.text(name).to_string());
-                    let set = has_modifier(member, "static")
-                        || declarator.child_by_field_name("value").is_some()
-                        || !defaulted(context, body, &key);
-                    open.push((key, lombok || !set));
-                }
-            }
-        }
+        let open = open_fields(context);
         let mut stored = Vec::new();
-        for (key, values) in field_stores(context).iter() {
-            let typed = context
-                .resolver
-                .index
-                .field(&key.0, &key.1)
-                .is_some_and(|(_, field)| TYPES.contains(&field.kind.name().as_str()));
-            if !typed {
-                continue;
-            }
-            for value in values {
-                let compound = parent(*value)
-                    .filter(|holder| holder.kind() == "assignment_expression")
-                    .and_then(|holder| holder.child_by_field_name("operator"))
-                    .is_some_and(|operator| context.text(operator) != "=");
-                let text = match held(context, *value) {
-                    Held::Text(text) if !compound => Some(text),
-                    _ => None,
-                };
-                stored.push((key.clone(), text));
-            }
-        }
         let mut constants = Vec::new();
         for (key, values) in field_stores(context).iter() {
-            let fixed = context.resolver.index.field(&key.0, &key.1).is_some_and(|(_, field)| {
-                field.flags & flag::STATIC != 0 && TYPES.contains(&field.kind.name().as_str())
-            });
-            if !fixed {
+            let Some((_, field)) = context.resolver.index.field(&key.0, &key.1) else {
+                continue;
+            };
+            if !TYPES.contains(&field.kind.name().as_str()) {
                 continue;
             }
             for value in values {
-                let store = if parent(*value).is_some_and(|holder| holder.kind() == "variable_declarator") {
-                    Store::Initializer
-                } else if ancestor(
-                    *value,
-                    &[
-                        "static_initializer",
-                        "method_declaration",
-                        "constructor_declaration",
-                        "lambda_expression",
-                        "class_body",
-                    ],
-                )
-                .is_some_and(|code| code.kind() == "static_initializer")
+                stored.push((key.clone(), stored_text(context, *value)));
+                if field.flags & flag::STATIC != 0
+                    && let Some(store) = static_store(*value)
                 {
-                    Store::Block
-                } else {
-                    continue;
-                };
-                constants.push((key.clone(), store, loaded(context, *value)));
+                    constants.push((key.clone(), store, loaded(context, *value)));
+                }
             }
         }
         {
@@ -294,4 +230,71 @@ impl Waiting {
         }
         made
     }
+}
+
+/// The fields of the file, each with whether it can hold a value the code does not show.
+fn open_fields(context: &Context) -> Vec<(Key, bool)> {
+    let mut open = Vec::new();
+    for (own, class) in &context.classes {
+        let body = class
+            .child_by_field_name("body")
+            .or_else(|| children(*class).into_iter().find(|part| part.kind() == "class_body"));
+        let Some(body) = body.filter(|_| class.kind() != "interface_declaration") else {
+            continue;
+        };
+        for member in super::super::place::members(body)
+            .into_iter()
+            .filter(|member| member.kind() == "field_declaration")
+        {
+            if !member
+                .child_by_field_name("type")
+                .is_some_and(|kind| TYPES.contains(&context.text(kind)))
+            {
+                continue;
+            }
+            let lombok = lombok_sets(context, *class, member);
+            for declarator in declarators(member) {
+                let Some(name) = declarator.child_by_field_name("name") else {
+                    continue;
+                };
+                let key = (own.clone(), context.text(name).to_string());
+                let set = has_modifier(member, "static")
+                    || declarator.child_by_field_name("value").is_some()
+                    || !defaulted(context, body, &key);
+                open.push((key, lombok || !set));
+            }
+        }
+    }
+    open
+}
+
+/// The text a stored value is, when it is one and a plain `=` or a declaration stores it.
+fn stored_text(context: &Context, value: Node) -> Option<String> {
+    let compound = parent(value)
+        .filter(|holder| holder.kind() == "assignment_expression")
+        .and_then(|holder| holder.child_by_field_name("operator"))
+        .is_some_and(|operator| context.text(operator) != "=");
+    match held(context, value) {
+        Held::Text(text) if !compound => Some(text),
+        _ => None,
+    }
+}
+
+/// How the code that runs when a class is loaded stores a value.
+fn static_store(value: Node) -> Option<Store> {
+    if parent(value).is_some_and(|holder| holder.kind() == "variable_declarator") {
+        return Some(Store::Initializer);
+    }
+    ancestor(
+        value,
+        &[
+            "static_initializer",
+            "method_declaration",
+            "constructor_declaration",
+            "lambda_expression",
+            "class_body",
+        ],
+    )
+    .filter(|code| code.kind() == "static_initializer")
+    .map(|_| Store::Block)
 }

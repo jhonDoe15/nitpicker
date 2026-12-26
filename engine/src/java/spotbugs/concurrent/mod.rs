@@ -40,31 +40,12 @@ pub fn concurrent<'a>(context: &Context<'a>, class: Node<'a>) {
     if !(sequence || sleep || two || mismatched || sync_null) {
         return;
     }
-    // The methods javac makes of the class's code: each member, and each lambda in one.
-    let mut units: Vec<(Node<'a>, Vec<Node<'a>>, String)> = Vec::new();
-    for member in members
-        .iter()
-        .filter(|member| !TYPE_DECLARATIONS.contains(&member.kind()))
-    {
-        let mut nodes = Vec::new();
-        let mut lambdas = Vec::new();
-        own_nodes(*member, &mut nodes, &mut lambdas);
-        if let Some(label) = member_label(context, &own, class, *member) {
-            units.push((*member, nodes, label));
-        }
-        while let Some(lambda) = lambdas.pop() {
-            let mut nodes = Vec::new();
-            own_nodes(lambda, &mut nodes, &mut lambdas);
-            if let Some(label) = super::names::lambda(context, lambda) {
-                units.push((lambda, nodes, label));
-            }
-        }
-    }
+    let units = units(context, &own, class, &members);
     let armed = two
         && units
             .iter()
-            .any(|(method, nodes, _)| two_locks::armed(context, &own, *method, nodes));
-    for (method, nodes, label) in &units {
+            .any(|unit| two_locks::armed(context, &own, unit.method, &unit.nodes));
+    for Unit { method, nodes, label } in &units {
         if sequence {
             sequences::check(context, &own, nodes, label);
         }
@@ -81,4 +62,34 @@ pub fn concurrent<'a>(context: &Context<'a>, class: Node<'a>) {
             sync_null::check(context, nodes, label);
         }
     }
+}
+
+/// A method javac makes of the code of a class.
+struct Unit<'a> {
+    method: Node<'a>,
+    nodes: Vec<Node<'a>>,
+    label: String,
+}
+
+/// The methods javac makes of these members: one of each member, and one of each lambda in it.
+fn units<'a>(context: &Context<'a>, own: &str, class: Node<'a>, members: &[Node<'a>]) -> Vec<Unit<'a>> {
+    let mut units = Vec::new();
+    let mut add = |method: Node<'a>, label: Option<String>, nodes| {
+        units.extend(label.map(|label| Unit { method, nodes, label }));
+    };
+    for member in members
+        .iter()
+        .filter(|member| !TYPE_DECLARATIONS.contains(&member.kind()))
+    {
+        let mut nodes = Vec::new();
+        let mut lambdas = Vec::new();
+        own_nodes(*member, &mut nodes, &mut lambdas);
+        add(*member, member_label(context, own, class, *member), nodes);
+        while let Some(lambda) = lambdas.pop() {
+            let mut nodes = Vec::new();
+            own_nodes(lambda, &mut nodes, &mut lambdas);
+            add(lambda, super::names::lambda(context, lambda), nodes);
+        }
+    }
+    units
 }

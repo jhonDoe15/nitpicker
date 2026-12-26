@@ -191,72 +191,77 @@ fn calls(context: &Context, own: &str, methods: &[Compiled], threaded: bool) {
             .copied()
             .filter(|node| node.kind() == "method_invocation")
         {
-            let Some(object) = call.child_by_field_name("object") else {
+            let Some((field, declaring, kind)) = call
+                .child_by_field_name("object")
+                .and_then(|object| static_field(context, object, 0))
+                .filter(|(_, declaring, _)| !(initializer && declaring == own))
+            else {
                 continue;
             };
-            let Some((field, declaring, kind)) = static_field(context, object, 0) else {
+            let Some((owner, name, descriptor)) = unsafe_call(context, method, call) else {
                 continue;
             };
-            if initializer && declaring == own {
+            let changing = name.starts_with("set") || CHANGING.contains(&name.as_str());
+            if !seen.insert((field.clone(), owner, name, descriptor)) {
                 continue;
             }
-            let name = call
-                .child_by_field_name("name")
-                .map_or_default(|name| context.text(name));
-            if name.starts_with("get") || name == "equals" || locked(context, method, call) {
-                continue;
-            }
-            let resolved = context.resolver.resolve_call(call);
-            if resolved
-                .as_ref()
-                .is_some_and(|found| found.declaring == "java.lang.Object")
-            {
-                continue;
-            }
-            let arity = call.child_by_field_name("arguments").map_or(0, |arguments| {
-                named_children(arguments)
-                    .into_iter()
-                    .filter(|part| !part.kind().ends_with("comment"))
-                    .count()
-            });
-            let descriptor = resolved
-                .as_ref()
-                .map_or_else(|| arity.to_string(), |found| format!("{:?}", found.method.parameters));
-            let receiver = context.resolver.type_of(object);
-            if receiver.as_ref().and_then(|kind| unsafe_type(context, kind)).is_none() {
-                continue;
-            }
-            let receiver = receiver.map_or_default(|kind| kind.erased().name());
-            let owner = if context.project.sources.contains_key(&receiver) {
-                receiver
-            } else {
-                resolved.as_ref().map_or_default(|found| found.declaring.clone())
-            };
-            if !seen.insert((field.clone(), owner, name.to_string(), descriptor)) {
-                continue;
-            }
-            let changing = name.starts_with("set") || CHANGING.contains(&name);
             let priority = (if changing { 2 } else { 3 }) - u8::from(threaded);
             if priority > 2 {
                 continue;
             }
-            let pattern = if kind == FORMAT { CALL_FORMAT } else { CALL_CALENDAR };
-            let message = format!("Call to method of static {kind} in {}", method.label);
             let place = format!(
                 "member:{binary}.{field}@{}",
                 names::field(context, own, &declaring, &field)
             );
             context.report_listed(
-                pattern,
+                if kind == FORMAT { CALL_FORMAT } else { CALL_CALENDAR },
                 call,
                 lines::line(context, call),
-                message,
+                format!("Call to method of static {kind} in {}", method.label),
                 place,
                 priority,
                 vec![method.label.clone()],
             );
         }
     }
+}
+
+/// The class, name and parameters of a call that two threads must not make at once, when no lock is held.
+fn unsafe_call(context: &Context, method: &Compiled, call: Node) -> Option<(String, String, String)> {
+    let name = call
+        .child_by_field_name("name")
+        .map_or_default(|name| context.text(name));
+    if name.starts_with("get") || name == "equals" || locked(context, method, call) {
+        return None;
+    }
+    let resolved = context.resolver.resolve_call(call);
+    if resolved
+        .as_ref()
+        .is_some_and(|found| found.declaring == "java.lang.Object")
+    {
+        return None;
+    }
+    let receiver = context.resolver.type_of(call.child_by_field_name("object")?)?;
+    unsafe_type(context, &receiver)?;
+    let descriptor = match &resolved {
+        Some(found) => format!("{:?}", found.method.parameters),
+        None => call
+            .child_by_field_name("arguments")
+            .map_or(0, |arguments| {
+                named_children(arguments)
+                    .into_iter()
+                    .filter(|part| !part.kind().ends_with("comment"))
+                    .count()
+            })
+            .to_string(),
+    };
+    let receiver = receiver.erased().name();
+    let owner = if context.project.sources.contains_key(&receiver) {
+        receiver
+    } else {
+        resolved.map_or_default(|found| found.declaring)
+    };
+    Some((owner, name.to_string(), descriptor))
 }
 
 pub fn calendars<'a>(context: &Context<'a>, class: Node<'a>) {

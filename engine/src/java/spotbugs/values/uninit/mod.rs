@@ -230,48 +230,57 @@ pub fn uninitialized<'a>(context: &Context<'a>, class: Node<'a>) {
             continue;
         }
         let label = if anonymous {
-            names::anonymous(context, own, class)
+            Some(names::anonymous(context, own, class))
         } else {
-            let Some(label) = statements::member_label(context, own, class, constructor.unwrap_or(class)) else {
-                continue;
-            };
-            label
+            statements::member_label(context, own, class, constructor.unwrap_or(class))
         };
-        let mut walk = walk::Walk::new(context, own);
-        let statements: Vec<Node> = constructor
-            .and_then(|constructor| constructor.child_by_field_name("body"))
-            .map_or_default(children);
-        let (first, rest) = match statements
-            .iter()
-            .position(|part| part.kind() == "explicit_constructor_invocation")
-        {
-            Some(at) => (statements[..=at].to_vec(), statements[at + 1..].to_vec()),
-            None => (Vec::new(), statements),
-        };
-        for part in first.into_iter().chain(initializers.iter().copied()).chain(rest) {
-            walk.visit(part);
-        }
-        for read in walk.found {
-            let Some((_, field)) = context.resolver.index.field(own, &read.field) else {
-                continue;
-            };
-            let message = format!("Uninitialized read of {} in {label}", read.field);
-            let arguments = vec![read.field.clone(), label.clone()];
-            let is_read = reads::field_is_read(context, own, &read.field, read.node);
-            let (symbol, priority) = match meant(&parameters, &read.field, &field.kind) {
-                Some(parameter) => (place::variable(&label, &parameter.name), if is_read { 1 } else { 2 }),
-                None if read.tested || !is_read => continue,
-                None => (place::member(context, own, &read.field), 2),
-            };
-            context.report_listed(
-                PATTERN,
-                read.node,
-                context.line(read.node),
-                message,
-                symbol,
-                priority,
-                arguments,
-            );
+        if let Some(label) = label {
+            for read in early_reads(context, own, constructor, &initializers) {
+                report(context, own, (&label, &parameters), &read);
+            }
         }
     }
+}
+
+/// The reads of fields not set yet, when a constructor runs with the initializers of its class.
+fn early_reads<'a>(
+    context: &Context<'a>,
+    own: &str,
+    constructor: Option<Node<'a>>,
+    initializers: &[Node<'a>],
+) -> Vec<walk::Read<'a>> {
+    let mut statements: Vec<Node> = constructor
+        .and_then(|constructor| constructor.child_by_field_name("body"))
+        .map_or_default(children);
+    let first = statements
+        .iter()
+        .position(|part| part.kind() == "explicit_constructor_invocation")
+        .map_or(0, |at| at + 1);
+    let rest = statements.split_off(first);
+    let mut walk = walk::Walk::new(context, own);
+    for part in statements.into_iter().chain(initializers.iter().copied()).chain(rest) {
+        walk.visit(part);
+    }
+    walk.found
+}
+
+fn report(context: &Context, own: &str, (label, parameters): (&str, &[Parameter]), read: &walk::Read) {
+    let Some((_, field)) = context.resolver.index.field(own, &read.field) else {
+        return;
+    };
+    let is_read = reads::field_is_read(context, own, &read.field, read.node);
+    let (symbol, priority) = match meant(parameters, &read.field, &field.kind) {
+        Some(parameter) => (place::variable(label, &parameter.name), if is_read { 1 } else { 2 }),
+        None if read.tested || !is_read => return,
+        None => (place::member(context, own, &read.field), 2),
+    };
+    context.report_listed(
+        PATTERN,
+        read.node,
+        context.line(read.node),
+        format!("Uninitialized read of {} in {label}", read.field),
+        symbol,
+        priority,
+        vec![read.field.clone(), label.to_string()],
+    );
 }

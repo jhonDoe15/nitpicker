@@ -317,109 +317,118 @@ fn thread_passed(context: &Context, node: Node) -> Option<(String, String)> {
     Some((label, shown))
 }
 
-fn report(
-    context: &Context,
-    pattern: &'static str,
-    node: Node,
-    line: usize,
-    method: &Compiled,
-    priority: u8,
-    message: String,
-) {
-    context.report_listed(
-        pattern,
-        node,
-        line,
-        message,
-        place::function(&method.label),
-        priority,
-        vec![method.label.clone()],
-    );
-}
-
 pub fn check(context: &Context, own: &str, methods: &[Compiled]) {
     if !context.wants(PATTERNS) {
         return;
     }
     for method in methods {
-        let name = method_name(&method.label);
-        let mut seen: HashSet<String> = HashSet::new();
         let label = &method.label;
+        let mut seen: HashSet<String> = HashSet::new();
         for node in method.nodes.iter().copied() {
             if let Some((called, shown)) =
                 thread_passed(context, node).filter(|(called, _)| seen.insert(called.clone()))
             {
-                let line = if node.kind() == "method_invocation" {
-                    call_line(context, node)
-                } else {
-                    invoke_line(context, node)
-                };
-                let message = format!("Thread passed where Runnable expected in {label}");
-                let owner = enclosing_types(context.resolver.scope, node)
-                    .into_iter()
-                    .next()
-                    .map_or_default(|own| names::binary(context, &own));
-                let place = format!("function:{called}|{}@{shown}", names::package_of(&owner));
-                context.report_listed(THREAD_PASSED, node, line, message, place, 2, vec![label.clone()]);
+                report_passed(context, node, (&called, &shown), label);
             }
             if node.kind() != "method_invocation" {
                 continue;
             }
-            let skip_gc =
-                name.starts_with("gc") || name.ends_with("gc") || name.starts_with("test") || launcher(context, method);
-            if !skip_gc && collects(context, own, node) && seen.insert(GC.to_string()) {
-                let message =
-                    format!("{label} forces garbage collection; extremely dubious except in benchmarking code");
-                report(context, GC, node, call_line(context, node), method, 1, message);
-            }
-            let skip_exit = name.contains("exit") || name.contains("Exit") || name.contains("main");
-            if !skip_exit && static_on(context, node, "java.lang.System", "exit") && seen.insert(EXIT.to_string()) {
-                let priority = if is_static(context, method) { 3 } else { 2 };
-                let message = format!("{label} invokes System.exit(...), which shuts down the entire virtual machine");
-                if priority == 2 {
-                    report(context, EXIT, node, call_line(context, node), method, 2, message);
+            for (pattern, priority, message) in problems(context, own, method, node) {
+                if seen.insert(pattern.to_string()) {
+                    context.report_listed(
+                        pattern,
+                        node,
+                        call_line(context, node),
+                        message,
+                        place::function(label),
+                        priority,
+                        vec![label.clone()],
+                    );
                 }
-            }
-            if finalizes(context, node) && seen.insert(FINALIZERS.to_string()) {
-                report(
-                    context,
-                    FINALIZERS,
-                    node,
-                    call_line(context, node),
-                    method,
-                    1,
-                    format!("{label} invokes dangerous method runFinalizersOnExit"),
-                );
-            }
-            let plain = node.child_by_field_name("object").map(unwrap).is_none_or(|object| {
-                object.kind() != "super"
-                    && !(object.kind() == "object_creation_expression"
-                        && crate::engine::source::children(object)
-                            .iter()
-                            .any(|part| part.kind() == "class_body"))
-            });
-            let futile = plain
-                && node
-                    .child_by_field_name("name")
-                    .is_some_and(|written| context.text(written) == "setMaximumPoolSize")
-                && written_owner(context, own, node).as_deref()
-                    == Some("java.util.concurrent.ScheduledThreadPoolExecutor");
-            if futile && seen.insert(FUTILE.to_string()) {
-                let message =
-                    format!("Futile attempt to change max pool size of ScheduledThreadPoolExecutor in {label}");
-                report(context, FUTILE, node, call_line(context, node), method, 1, message);
-            }
-            if waits_on_condition(context, node) && seen.insert(CONDITION_WAIT.to_string()) {
-                report(
-                    context,
-                    CONDITION_WAIT,
-                    node,
-                    call_line(context, node),
-                    method,
-                    1,
-                    format!("Monitor wait() called on a Condition in {label}"),
-                );
             }
         }
     }
+}
+
+fn report_passed(context: &Context, node: Node, (called, shown): (&str, &str), label: &str) {
+    let line = if node.kind() == "method_invocation" {
+        call_line(context, node)
+    } else {
+        invoke_line(context, node)
+    };
+    let owner = enclosing_types(context.resolver.scope, node)
+        .into_iter()
+        .next()
+        .map_or_default(|own| names::binary(context, &own));
+    context.report_listed(
+        THREAD_PASSED,
+        node,
+        line,
+        format!("Thread passed where Runnable expected in {label}"),
+        format!("function:{called}|{}@{shown}", names::package_of(&owner)),
+        2,
+        vec![label.to_string()],
+    );
+}
+
+/// What is wrong with a call, each with its priority and message.
+fn problems(context: &Context, own: &str, method: &Compiled, node: Node) -> Vec<(&'static str, u8, String)> {
+    let label = &method.label;
+    let name = method_name(label);
+    let mut found = Vec::new();
+    let skip_gc =
+        name.starts_with("gc") || name.ends_with("gc") || name.starts_with("test") || launcher(context, method);
+    if !skip_gc && collects(context, own, node) {
+        found.push((
+            GC,
+            1,
+            format!("{label} forces garbage collection; extremely dubious except in benchmarking code"),
+        ));
+    }
+    let skip_exit = name.contains("exit") || name.contains("Exit") || name.contains("main");
+    if !skip_exit && static_on(context, node, "java.lang.System", "exit") && !is_static(context, method) {
+        found.push((
+            EXIT,
+            2,
+            format!("{label} invokes System.exit(...), which shuts down the entire virtual machine"),
+        ));
+    }
+    if finalizes(context, node) {
+        found.push((
+            FINALIZERS,
+            1,
+            format!("{label} invokes dangerous method runFinalizersOnExit"),
+        ));
+    }
+    if resizes_scheduled(context, own, node) {
+        found.push((
+            FUTILE,
+            1,
+            format!("Futile attempt to change max pool size of ScheduledThreadPoolExecutor in {label}"),
+        ));
+    }
+    if waits_on_condition(context, node) {
+        found.push((
+            CONDITION_WAIT,
+            1,
+            format!("Monitor wait() called on a Condition in {label}"),
+        ));
+    }
+    found
+}
+
+/// `setMaximumPoolSize` on a `ScheduledThreadPoolExecutor`, not through `super` or a new anonymous class.
+fn resizes_scheduled(context: &Context, own: &str, node: Node) -> bool {
+    let plain = node.child_by_field_name("object").map(unwrap).is_none_or(|object| {
+        object.kind() != "super"
+            && !(object.kind() == "object_creation_expression"
+                && crate::engine::source::children(object)
+                    .iter()
+                    .any(|part| part.kind() == "class_body"))
+    });
+    plain
+        && node
+            .child_by_field_name("name")
+            .is_some_and(|written| context.text(written) == "setMaximumPoolSize")
+        && written_owner(context, own, node).as_deref() == Some("java.util.concurrent.ScheduledThreadPoolExecutor")
 }

@@ -76,70 +76,50 @@ fn part(context: &Context, node: Node, depth: usize) -> Option<String> {
 
 fn held_at(context: &Context, node: Node, depth: usize) -> Held {
     let node = unwrap(node);
-    if let Some(text) = context.resolver.constant_string(node) {
-        return Held::Text(text);
-    }
-    if let Some(value) = context
-        .resolver
-        .constant_number(node)
-        .filter(|value| !matches!(value, Constant::Char(_)))
-    {
-        return number_text(value).map_or(Held::Unknown, Held::Text);
-    }
-    if let Some(value) = context.resolver.constant_boolean(node) {
-        return Held::Text(value.to_string());
+    if let Some(held) = folded(context, node) {
+        return held;
     }
     if depth > DEPTH {
         return Held::Unknown;
     }
     let field = |name: &str| node.child_by_field_name(name);
+    let inside = |name: &str| field(name).map_or(Held::Unknown, |value| held_at(context, value, depth + 1));
     match node.kind() {
-        "cast_expression" if field("type").is_some_and(|kind| matches!(context.text(kind), "int" | "long")) => {
-            let value = field("value").map_or(Held::Unknown, |value| held_at(context, value, depth + 1));
-            let number = known(value).and_then(|text| text.parse::<i64>().ok());
-            let narrow = field("type").is_some_and(|kind| context.text(kind) == "int");
-            number.map_or(Held::Unknown, |number| {
-                Held::Text(if narrow { i64::from(number as i32) } else { number }.to_string())
-            })
-        }
-        "cast_expression"
-            if field("type").is_some_and(|kind| matches!(context.text(kind), "String" | "java.lang.String")) =>
-        {
-            field("value").map_or(Held::Unknown, |value| held_at(context, value, depth + 1))
-        }
-        "ternary_expression"
-            if field("condition")
-                .and_then(|test| truth(context, test, depth + 1))
-                .is_some() =>
-        {
-            let chosen = if field("condition").and_then(|test| truth(context, test, depth + 1)) == Some(true) {
-                "consequence"
-            } else {
-                "alternative"
-            };
-            field(chosen).map_or(Held::Unknown, |side| held_at(context, side, depth + 1))
-        }
-        "switch_expression" => arms(context, node, depth),
-        "ternary_expression" => {
-            let sides: Vec<Held> = ["consequence", "alternative"]
-                .iter()
-                .map(|side| field(side).map_or(Held::Unknown, |side| held_at(context, side, depth + 1)))
-                .collect();
-            match &sides[..] {
-                [Held::Text(one), Held::Text(other)] if one == other => sides[0].clone(),
-                _ => Held::Unknown,
+        "cast_expression" => match field("type").map_or_default(|kind| context.text(kind)) {
+            kind @ ("int" | "long") => {
+                known(inside("value"))
+                    .and_then(|text| text.parse::<i64>().ok())
+                    .map_or(Held::Unknown, |number| {
+                        let number = if kind == "int" {
+                            i64::from(number as i32)
+                        } else {
+                            number
+                        };
+                        Held::Text(number.to_string())
+                    })
             }
-        }
-        "binary_expression" if width(context, node).is_some() => {
+            "String" | "java.lang.String" => inside("value"),
+            _ => Held::Unknown,
+        },
+        "ternary_expression" => match field("condition").and_then(|test| truth(context, test, depth + 1)) {
+            Some(true) => inside("consequence"),
+            Some(false) => inside("alternative"),
+            None => match (inside("consequence"), inside("alternative")) {
+                (Held::Text(one), Held::Text(other)) if one == other => Held::Text(one),
+                _ => Held::Unknown,
+            },
+        },
+        "switch_expression" => arms(context, node, depth),
+        "binary_expression" => {
             let operator = field("operator").map_or_default(|operator| context.text(operator));
-            let left = field("left").map_or(Held::Unknown, |left| held_at(context, left, depth + 1));
-            let right = field("right").map_or(Held::Unknown, |right| held_at(context, right, depth + 1));
-            computed(context, node, operator, left, right)
-        }
-        "binary_expression" if field("operator").is_some_and(|operator| context.text(operator) == "+") => {
-            let left = field("left").and_then(|left| part(context, left, depth + 1));
-            let right = field("right").and_then(|right| part(context, right, depth + 1));
-            match (left, right) {
+            if width(context, node).is_some() {
+                return computed(context, node, operator, inside("left"), inside("right"));
+            }
+            if operator != "+" {
+                return Held::Unknown;
+            }
+            let side = |name: &str| field(name).and_then(|side| part(context, side, depth + 1));
+            match (side("left"), side("right")) {
                 (Some(left), Some(right)) if context.resolver.constant_number(node).is_none() => {
                     Held::Text(left + &right)
                 }
@@ -147,31 +127,12 @@ fn held_at(context: &Context, node: Node, depth: usize) -> Held {
             }
         }
         "assignment_expression" if field("operator").is_some_and(|operator| context.text(operator) == "=") => {
-            field("right").map_or(Held::Unknown, |right| held_at(context, right, depth + 1))
+            inside("right")
         }
         "method_invocation" if boxes_int(context, node) => field("arguments")
             .and_then(|arguments| arguments.named_child(0))
             .map_or(Held::Unknown, |value| held_at(context, value, depth + 1)),
-        "method_invocation" => {
-            let name = field("name").map_or_default(|name| context.text(name));
-            let plain = field("arguments").is_some_and(|arguments| arguments.named_child_count() == 0);
-            let Some(object) =
-                field("object").filter(|_| plain && matches!(name, "toString" | "intern" | "trim" | "length"))
-            else {
-                return Held::Unknown;
-            };
-            let Some(text) =
-                known(builder_text(context, object, depth).unwrap_or_else(|| held_at(context, object, depth + 1)))
-            else {
-                return Held::Unknown;
-            };
-            // `String.trim` drops the characters up to U+0020 at both ends; `length` gives a number SpotBugs turns into text.
-            match name {
-                "trim" => Held::Text(text.trim_matches(|c: char| c <= ' ').to_string()),
-                "length" => Held::Text(text.encode_utf16().count().to_string()),
-                _ => Held::Text(text),
-            }
-        }
+        "method_invocation" => called(context, node, depth).map_or(Held::Unknown, Held::Text),
         "identifier"
             if matches!(
                 context.resolver.binding(node, context.text(node)),
@@ -183,6 +144,41 @@ fn held_at(context: &Context, node: Node, depth: usize) -> Held {
         "identifier" | "field_access" => field_key(context, node).map_or(Held::Unknown, Held::Field),
         _ => Held::Unknown,
     }
+}
+
+/// What a constant expression holds; javac folds it.
+fn folded(context: &Context, node: Node) -> Option<Held> {
+    if let Some(text) = context.resolver.constant_string(node) {
+        return Some(Held::Text(text));
+    }
+    if let Some(value) = context
+        .resolver
+        .constant_number(node)
+        .filter(|value| !matches!(value, Constant::Char(_)))
+    {
+        return Some(number_text(value).map_or(Held::Unknown, Held::Text));
+    }
+    context
+        .resolver
+        .constant_boolean(node)
+        .map(|value| Held::Text(value.to_string()))
+}
+
+/// The text a call without arguments on a known text gives. `String.trim` drops the characters up to U+0020 at both
+/// ends; `length` gives a number SpotBugs turns into text.
+fn called(context: &Context, node: Node, depth: usize) -> Option<String> {
+    let name = context.text(node.child_by_field_name("name")?);
+    let plain = node.child_by_field_name("arguments")?.named_child_count() == 0;
+    if !plain || !matches!(name, "toString" | "intern" | "trim" | "length") {
+        return None;
+    }
+    let object = node.child_by_field_name("object")?;
+    let text = known(builder_text(context, object, depth).unwrap_or_else(|| held_at(context, object, depth + 1)))?;
+    Some(match name {
+        "trim" => text.trim_matches(|c: char| c <= ' ').to_string(),
+        "length" => text.encode_utf16().count().to_string(),
+        _ => text,
+    })
 }
 
 /// `new StringBuilder("X")` or `new StringBuffer("X")` of a known string, whose `toString()` SpotBugs follows.

@@ -89,92 +89,100 @@ pub fn check(context: &Context, shape: &Shape) {
     if kind == "interface_declaration" || kind == "annotation_type_declaration" || !context.wants(PATTERNS) {
         return;
     }
-    let index = context.resolver.index;
-    let binary = names::binary(context, &shape.own);
-    let cloneable = index.is_subtype_seen(&shape.own, "java.lang.Cloneable");
-    let anonymous = kind == "object_creation_expression";
-    let open = !has_modifier(shape.class, "abstract");
     let clone = public_clone(context, shape);
-    let classy = matches!(kind, "class_declaration" | "record_declaration") || anonymous;
-    if let Some(clone) = clone.filter(|clone| {
-        classy && open && (clone.child_by_field_name("body").is_some() || has_modifier(*clone, "native"))
-    }) {
-        let label = names::method(context, &shape.own, clone, None);
-        let line = if has_modifier(clone, "native") {
-            Some(0)
-        } else {
-            lines::method_start(context, clone)
-        };
-        let supered = holds(clone, &|node| calls_clone(context, node, true));
-        if let Some(line) = line {
-            if !cloneable && !super::singletons::throws_unsupported(context, clone) {
-                let covariant = covariant(context, clone);
-                let in_clone = anonymous
-                    && crate::engine::source::ancestor(shape.class, &["method_declaration"])
-                        .is_some_and(|around| super::singletons::is_clone(context, around));
-                let message = format!("{binary} defines clone() but doesn't implement Cloneable");
-                let priority = if supered || covariant || in_clone { 1 } else { 2 };
-                context.report_listed(
-                    "CN_IMPLEMENTS_CLONE_BUT_NOT_CLONEABLE",
-                    clone,
-                    line,
-                    message,
-                    place::function(&label),
-                    priority,
-                    vec![binary.clone()],
-                );
-            } else if !supered
-                && kind == "class_declaration"
-                && visible(shape.class)
-                && !never_returns(context, clone)
-                && !has_modifier(shape.class, "final")
-            {
-                let message = format!("{label} does not call super.clone()");
-                let priority = if context.project.extended.contains(&shape.own) {
-                    1
-                } else {
-                    2
-                };
-                context.report_listed(
-                    "CN_IDIOM_NO_SUPER_CALL",
-                    clone,
-                    line,
-                    message,
-                    place::function(&label),
-                    priority,
-                    vec![label.clone()],
-                );
-            }
-        }
+    let classy = matches!(
+        kind,
+        "class_declaration" | "record_declaration" | "object_creation_expression"
+    );
+    if has_modifier(shape.class, "abstract") {
+        return;
     }
+    if let Some(clone) =
+        clone.filter(|clone| classy && (clone.child_by_field_name("body").is_some() || has_modifier(*clone, "native")))
+    {
+        check_clone(context, shape, clone);
+    }
+    if clone.is_none() && kind != "enum_declaration" {
+        check_unused(context, shape);
+    }
+}
+
+/// Checks a `clone()` with code.
+fn check_clone(context: &Context, shape: &Shape, clone: Node) {
+    let line = if has_modifier(clone, "native") {
+        Some(0)
+    } else {
+        lines::method_start(context, clone)
+    };
+    let Some(line) = line else { return };
+    let supered = holds(clone, &|node| calls_clone(context, node, true));
+    let cloneable = context
+        .resolver
+        .index
+        .is_subtype_seen(&shape.own, "java.lang.Cloneable");
+    let label = names::method(context, &shape.own, clone, None);
+    let binary = names::binary(context, &shape.own);
+    let (pattern, message, priority, argument) = if !cloneable && !super::singletons::throws_unsupported(context, clone)
+    {
+        let in_clone = shape.class.kind() == "object_creation_expression"
+            && crate::engine::source::ancestor(shape.class, &["method_declaration"])
+                .is_some_and(|around| super::singletons::is_clone(context, around));
+        let certain = supered || covariant(context, clone) || in_clone;
+        (
+            "CN_IMPLEMENTS_CLONE_BUT_NOT_CLONEABLE",
+            format!("{binary} defines clone() but doesn't implement Cloneable"),
+            if certain { 1 } else { 2 },
+            binary,
+        )
+    } else if !supered
+        && shape.class.kind() == "class_declaration"
+        && visible(shape.class)
+        && !never_returns(context, clone)
+        && !has_modifier(shape.class, "final")
+    {
+        let extended = context.project.extended.contains(&shape.own);
+        (
+            "CN_IDIOM_NO_SUPER_CALL",
+            format!("{label} does not call super.clone()"),
+            if extended { 1 } else { 2 },
+            label.clone(),
+        )
+    } else {
+        return;
+    };
+    let place = place::function(&label);
+    context.report_listed(pattern, clone, line, message, place, priority, vec![argument]);
+}
+
+/// Checks a class that may be cloneable for nothing: it has no `clone()`.
+fn check_unused(context: &Context, shape: &Shape) {
+    let index = context.resolver.index;
     let info = index.get_seen(&shape.own);
     let direct = info.is_some_and(|info| info.interfaces.iter().any(|name| name == "java.lang.Cloneable"));
     let inherited = info
         .and_then(|info| info.superclass.as_ref())
         .is_some_and(|superclass| index.is_subtype_seen(superclass, "java.lang.Cloneable"));
-    if direct
-        && !inherited
-        && kind != "enum_declaration"
-        && open
-        && clone.is_none()
-        && !shape
+    if !direct
+        || inherited
+        || shape
             .members
             .iter()
             .any(|member| super::singletons::is_clone(context, *member) && covariant(context, *member))
     {
-        let mut used = false;
-        walk(shape.class, |node| used |= calls_clone(context, node, false));
-        if let Some(first) = shape.first_line.filter(|_| !used) {
-            let message = format!("Class {binary} implements Cloneable but does not define or use clone method");
-            context.report_listed(
-                "CN_IDIOM",
-                shape.class,
-                first,
-                message,
-                place::class(context, &shape.own),
-                2,
-                vec![binary.clone()],
-            );
-        }
+        return;
+    }
+    let mut used = false;
+    walk(shape.class, |node| used |= calls_clone(context, node, false));
+    if let Some(first) = shape.first_line.filter(|_| !used) {
+        let binary = names::binary(context, &shape.own);
+        context.report_listed(
+            "CN_IDIOM",
+            shape.class,
+            first,
+            format!("Class {binary} implements Cloneable but does not define or use clone method"),
+            place::class(context, &shape.own),
+            2,
+            vec![binary],
+        );
     }
 }

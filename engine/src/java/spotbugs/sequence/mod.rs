@@ -185,61 +185,69 @@ fn random_once(context: &Context, methods: &[Compiled]) {
         if !method.nodes.iter().any(|node| creates_generator(context, *node)) {
             continue;
         }
-        let mut parts: Vec<usize> = Vec::new();
-        let mut events: Vec<((usize, (usize, usize)), Node)> = Vec::new();
-        for node in &method.nodes {
-            let root = member_of(*node).map_or(0, |root| root.id());
-            let part = parts.iter().position(|seen| *seen == root).unwrap_or_else(|| {
-                parts.push(root);
-                parts.len() - 1
-            });
-            let first = node.kind() == "explicit_constructor_invocation"
-                || ancestor(*node, &["explicit_constructor_invocation"]).is_some();
-            let part = if first { 0 } else { part + 1 };
-            if matches!(
-                node.kind(),
-                "object_creation_expression" | "method_invocation" | "explicit_constructor_invocation"
-            ) {
-                events.push(((part, runs_at(*node)), *node));
-            }
-        }
-        events.sort_by_key(|(at, _)| *at);
-        let events: Vec<&Node> = events.iter().map(|(_, node)| node).collect();
         let mut created = false;
         let mut seen = HashSet::new();
-        for node in events {
-            if creates_generator(context, *node) {
+        for node in calls_in_order(method) {
+            if creates_generator(context, node) {
                 created = true;
                 continue;
             }
             let special = node
                 .child_by_field_name("object")
                 .is_some_and(|object| object.kind() == "super");
-            if matches!(
-                node.kind(),
-                "object_creation_expression" | "explicit_constructor_invocation"
-            ) || special
-            {
+            if special || node.kind() != "method_invocation" {
                 created = false;
                 continue;
             }
-            let Some(target) = generator_call(context, *node).filter(|_| created) else {
-                continue;
-            };
-            if !seen.insert(target.clone()) {
-                continue;
+            if let Some(target) = generator_call(context, node).filter(|_| created)
+                && seen.insert(target.clone())
+            {
+                report_once(context, node, &target, &method.label);
             }
-            let line = node
-                .child_by_field_name("arguments")
-                .map_or_else(|| context.line(*node), |arguments| context.line(arguments));
-            let class = enclosing_types(context.resolver.scope, *node).into_iter().next();
-            let shown = class.as_deref().map_or_default(|class| names::binary(context, class));
-            let package = names::package_of(&shown).to_string();
-            let message = format!("Random object created and used only once in {}", method.label);
-            let place = format!("function:{target}|{package}@{shown}");
-            context.report_listed(RANDOM_ONCE, *node, line, message, place, 1, vec![method.label.clone()]);
         }
     }
+}
+
+/// The calls and creations of a method in the order they run: a `super(...)` or `this(...)` call first, then
+/// member after member.
+fn calls_in_order<'a>(method: &Compiled<'a>) -> Vec<Node<'a>> {
+    let mut parts: Vec<usize> = Vec::new();
+    let mut events: Vec<((usize, (usize, usize)), Node)> = Vec::new();
+    for node in &method.nodes {
+        let root = member_of(*node).map_or(0, |root| root.id());
+        let part = parts.iter().position(|seen| *seen == root).unwrap_or_else(|| {
+            parts.push(root);
+            parts.len() - 1
+        });
+        let first = node.kind() == "explicit_constructor_invocation"
+            || ancestor(*node, &["explicit_constructor_invocation"]).is_some();
+        if matches!(
+            node.kind(),
+            "object_creation_expression" | "method_invocation" | "explicit_constructor_invocation"
+        ) {
+            events.push(((if first { 0 } else { part + 1 }, runs_at(*node)), *node));
+        }
+    }
+    events.sort_by_key(|(at, _)| *at);
+    events.into_iter().map(|(_, node)| node).collect()
+}
+
+fn report_once(context: &Context, node: Node, target: &str, label: &str) {
+    let line = node
+        .child_by_field_name("arguments")
+        .map_or_else(|| context.line(node), |arguments| context.line(arguments));
+    let class = enclosing_types(context.resolver.scope, node).into_iter().next();
+    let shown = class.as_deref().map_or_default(|class| names::binary(context, class));
+    let package = names::package_of(&shown);
+    context.report_listed(
+        RANDOM_ONCE,
+        node,
+        line,
+        format!("Random object created and used only once in {label}"),
+        format!("function:{target}|{package}@{shown}"),
+        1,
+        vec![label.to_string()],
+    );
 }
 
 pub fn sequence<'a>(context: &Context<'a>, class: Node<'a>) {
