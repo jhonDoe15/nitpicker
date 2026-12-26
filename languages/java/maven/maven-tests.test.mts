@@ -1,7 +1,7 @@
 import { mavenModule } from './test-support/maven-module.mts';
 import { existsSync, readFileSync, utimesSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   archunitMatcher,
   collectTestResults,
@@ -357,6 +357,38 @@ describe('runJacocoReport', () => {
 });
 
 describe('runPit', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("keeps the engine's log from the tests of the project", () => {
+    vi.stubEnv('NITPICKER_ENGINE_CRASHES', '/log');
+    const root = tree({ 'classes/demo/A.class': '', 'test-classes/demo/ATest.class': '' });
+    const environments: (Readonly<Record<string, string | undefined>> | undefined)[] = [];
+    runPit({
+      module: mavenModule({
+        basedir: root,
+        outputDirectory: path.join(root, 'classes'),
+        testOutputDirectory: path.join(root, 'test-classes'),
+        sourceRoots: [],
+        testJvmArgs: [],
+      }),
+      reportDir: root,
+      tools: { pit: [] },
+      configs: {},
+      classpaths: { testRuntime: [] },
+      isArchunit: () => false,
+      spawn: (_command, _args, options) => {
+        environments.push(options?.env);
+        return { status: 0, stdout: '', stderr: '' };
+      },
+    });
+    const [passed] = environments;
+
+    expect(passed?.['PATH']).toBe(process.env['PATH']);
+    expect(passed).not.toHaveProperty('NITPICKER_ENGINE_CRASHES');
+  });
+
   it('passes the mutators listed in the Gradle init script', () => {
     const root = tree({ 'classes/demo/A.class': '', 'test-classes/demo/ATest.class': '' });
     const module = {
