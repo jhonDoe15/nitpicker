@@ -13,7 +13,7 @@ export type EngineNotice = {
   readonly ranInstead?: true;
 };
 
-const ENGINE_UNAVAILABLE_RULE = 'engine-unavailable';
+export const ENGINE_UNAVAILABLE_RULE = 'engine-unavailable';
 export const NO_ENGINE_REASON =
   'the engine is off (NITPICKER_ENGINE=off) or has no binary for this platform';
 const PREFIX = 'engine-notice-';

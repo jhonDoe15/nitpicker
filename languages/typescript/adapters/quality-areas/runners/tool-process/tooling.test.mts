@@ -57,3 +57,18 @@ describe('the tools of a quality area', () => {
     expect(graphImports({}, project)).toEqual([]);
   });
 });
+
+describe("the engine's log", () => {
+  it('is not passed to a Node tool, which runs the code of the project', () => {
+    const options = testOptions({ projectRoot: tree({}) });
+    const script = 'process.stdout.write(process.env.NITPICKER_ENGINE_CRASHES ?? "none")';
+
+    const result = spawnNodeTool({
+      options,
+      arguments_: ['--eval', script],
+      environment: { NITPICKER_ENGINE_CRASHES: '/log' },
+    });
+
+    expect(result.stdout).toBe('none');
+  });
+});

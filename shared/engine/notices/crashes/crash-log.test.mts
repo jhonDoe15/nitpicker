@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { troubleshootingSentence } from '../../../messages/troubleshooting.mts';
 import { findEngine } from '../../engine-binary.mts';
 import { runEngineSync } from '../../engine-run.mts';
-import { engineCrashedOn, openCrashLog } from './crash-log.mts';
+import { engineCrashedOn, openCrashLog, withoutEngineLog } from './crash-log.mts';
 import { noteEngineFailure, noteMissingEngine } from '../notice-scope.mts';
 
 const HELP = String(troubleshootingSentence('a-rule-crashes'));
@@ -109,12 +109,42 @@ describe('an engine step noted outside a notice scope in an analyzer process', (
     log.remove();
 
     expect(findings.map(({ tool, rule, identity }) => [tool, rule, identity])).toEqual([
-      ['rust', 'engine-unavailable', 'engine-unavailable:size'],
+      ['structure', 'engine-unavailable', 'engine-unavailable:size'],
     ]);
     expect(runNotes.map(({ tool, message }) => [tool, message.split(' did not run')[0]])).toEqual([
-      ['rust', 'The copy checks'],
+      ['structure', 'The copy checks'],
     ]);
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
+  });
+});
+
+describe("an engine's log that cannot be written", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('leaves the warning, and says why', () => {
+    const warn = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+    vi.stubEnv('NITPICKER_ENGINE_CRASHES', '/no-such-folder/log');
+
+    noteEngineFailure(
+      { step: 'unwritable', tool: 'structure', label: 'the engine', unchecked: 'The checks' },
+      'the engine failed: x',
+    );
+
+    expect(warn.mock.calls.map(([warning]) => String(warning).split(':')[0])).toEqual([
+      'nitpicker could not write its engine log',
+      'The checks did not run',
+    ]);
+    warn.mockRestore();
+  });
+});
+
+describe('the environment of a process that runs the code of the project', () => {
+  it('has no engine log and keeps the rest', () => {
+    expect(withoutEngineLog({ NITPICKER_ENGINE_CRASHES: '/log', PATH: '/bin' })).toEqual({
+      PATH: '/bin',
+    });
   });
 });

@@ -15,6 +15,7 @@ import type {
   SpawnResult,
 } from '../typed/process-types.mts';
 import { processEnvironment } from '../process-environment.config.mts';
+import { withoutEngineLog } from '../../../../../shared/engine/notices/crashes/crash-log.mts';
 
 function isSpawn(value: unknown): value is SpawnFunction {
   return typeof value === 'function';
@@ -47,7 +48,13 @@ export function execute(
   const spawn = isSpawn(context.spawn) ? context.spawn : spawnWithOutputFile;
   return spawn(launch.command, launch.args, {
     cwd: cwd ?? context.projectRoot,
-    env: { ...defaultEnv, ...processEnvironment(), ...launch.env, ...context.env, ...env },
+    env: withoutEngineLog({
+      ...defaultEnv,
+      ...processEnvironment(),
+      ...launch.env,
+      ...context.env,
+      ...env,
+    }),
     encoding: 'utf8',
     maxBuffer: MAX_OUTPUT_BYTES,
     timeout,

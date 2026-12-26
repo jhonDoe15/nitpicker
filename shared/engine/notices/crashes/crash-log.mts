@@ -8,7 +8,7 @@ import {
 } from '../../../messages/troubleshooting.mts';
 import { runTemporaryFolder } from '../../../processes/run-folder/run-folder.mts';
 import type { Finding, RunNote } from '../../../values/findings.mts';
-import { fieldOf, parseJson, textOf } from '../../../values/readers.mts';
+import { fieldOf, messageOf, parseJson, textOf } from '../../../values/readers.mts';
 import {
   type EngineNotice,
   engineFailureFindings,
@@ -61,8 +61,20 @@ export function logNotice(notice: EngineNotice): boolean {
   if (file === undefined) {
     return false;
   }
-  appendFileSync(file, `${JSON.stringify({ notice })}\n`);
-  return true;
+  try {
+    appendFileSync(file, `${JSON.stringify({ notice })}\n`);
+    return true;
+  } catch (error) {
+    process.emitWarning(`nitpicker could not write its engine log: ${messageOf(error)}`);
+    return false;
+  }
+}
+
+export function withoutEngineLog(
+  environment: Readonly<Record<string, string | undefined>>,
+): Record<string, string | undefined> {
+  const { [CRASH_LOG_VARIABLE]: _log, ...rest } = environment;
+  return rest;
 }
 
 function crashOf(value: unknown): Crash {
@@ -108,12 +120,12 @@ function crashedFileFindings(entries: readonly unknown[], tool: string, root: st
   }));
 }
 
-function stepNotices(entries: readonly unknown[], tool: string): EngineNotice[] {
+function stepNotices(entries: readonly unknown[]): EngineNotice[] {
   const byStep = new Map<string, EngineNotice>();
   for (const entry of entries) {
     const notice = storedNoticeOf(fieldOf(entry, 'notice'));
     if (notice !== undefined && byStep.get(notice.step)?.failed !== true) {
-      byStep.set(notice.step, { ...notice, tool });
+      byStep.set(notice.step, notice);
     }
   }
   return [...byStep.values()].toSorted((left, right) => left.step.localeCompare(right.step));
@@ -121,7 +133,7 @@ function stepNotices(entries: readonly unknown[], tool: string): EngineNotice[] 
 
 function uncheckedIn(text: string, tool: string, root: string): Unchecked {
   const lines = loggedLines(text);
-  const notices = stepNotices(lines, tool);
+  const notices = stepNotices(lines);
   const crashes = lines.filter((line) => fieldOf(line, 'notice') === undefined);
   return {
     findings: [...crashedFileFindings(crashes, tool, root), ...engineFailureFindings(notices)],

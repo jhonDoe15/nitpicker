@@ -301,3 +301,12 @@ describe('the request the Gradle supervisor reads', () => {
     );
   });
 });
+
+describe("the engine's log", () => {
+  it('is not passed to Gradle, which runs the code of the project', () => {
+    vi.stubEnv('NITPICKER_ENGINE_CRASHES', '/log');
+    const script = 'process.stdout.write(process.env.NITPICKER_ENGINE_CRASHES ?? "none")';
+
+    expect(runGradle(process.execPath, ['-e', script], OPTIONS).stdout).toBe('none');
+  });
+});

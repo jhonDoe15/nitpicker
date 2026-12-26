@@ -15,6 +15,7 @@ import { describeProcessEnd } from '../../../../../../shared/processes/process-f
 import { checkoutModulePath } from '../../../../../../shared/paths/checkout-module.mts';
 import { existingRoots } from '../../../../preset/layout.mts';
 import { spawnSyncWithOutputFile } from '../../../../../../core/tooling/output-file/output-file.mts';
+import { withoutEngineLog } from '../../../../../../shared/engine/notices/crashes/crash-log.mts';
 
 type NodeToolSpawn = {
   readonly options: QualityAreaOptions;
@@ -99,7 +100,7 @@ export function spawnNodeTool({
     [...nodeArguments, ...toolPaths, ...argumentList],
     {
       cwd,
-      env: withNodeOptions({ ...process.env, ...environment }, nodeOptions),
+      env: withNodeOptions(withoutEngineLog({ ...process.env, ...environment }), nodeOptions),
       encoding: 'utf8',
       maxBuffer: MAX_OUTPUT_BYTES,
       timeout: TOOL_RUN_CEILING_MS,

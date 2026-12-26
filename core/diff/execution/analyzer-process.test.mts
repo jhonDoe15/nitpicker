@@ -407,3 +407,42 @@ describe('what an analyzer could not check', () => {
     });
   });
 });
+
+describe('an engine step that fails outside a notice scope in an analyzer', () => {
+  const scope = new URL('../../../shared/engine/notices/notice-scope.mts', import.meta.url).href;
+  const step = { step: 'demo-step', tool: 'structure', label: 'demo', unchecked: 'The checks' };
+  const source = [
+    `const { noteEngineFailure } = await import(${JSON.stringify(scope)});`,
+    'export async function hostedRun(args, output) {',
+    `  noteEngineFailure(${JSON.stringify(step)}, 'the engine failed: x');`,
+    '  output.stdout.write(JSON.stringify({ findings: [] }));',
+    '  return 0;',
+    '}',
+    "if (process.argv[2] === 'own') await hostedRun([], process);",
+    '',
+  ].join('\n');
+
+  it.each(['own', 'hosted'] as const)('is a tool error of its %s process', async (launch) => {
+    const root = mkdtempSync(path.join(tmpdir(), 'analyzer-notice-'));
+    const runner = path.join(root, 'runner.mjs');
+    writeFileSync(runner, source);
+    onTestFinished(() => {
+      rmSync(root, { recursive: true, force: true });
+    });
+
+    const report = await executeAnalyzerTask({
+      ...task('probe'),
+      timeoutMs: 30_000,
+      invocation: {
+        command: process.execPath,
+        args: launch === 'own' ? [runner, 'own'] : [runner],
+        cwd: root,
+        ...(launch === 'hosted' ? { launch } : {}),
+      },
+    });
+
+    expect(
+      report.findings.map((found) => [fieldOf(found, 'tool'), fieldOf(found, 'rule')]),
+    ).toEqual([['structure', 'engine-unavailable']]);
+  });
+});
