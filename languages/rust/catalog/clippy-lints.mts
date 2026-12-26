@@ -29,6 +29,17 @@ export const PEDANTIC_OFF: Readonly<Record<string, string>> = {
   cast_possible_wrap: 'as `cast_possible_truncation`: no length or index gets near the limit',
   cast_precision_loss:
     'a count becomes a float for a ratio or a time, where the lost digits do not matter',
+  case_sensitive_file_extension_comparisons:
+    'compilers match extensions such as `.rs` exactly, and the text is often no path at all',
+  default_trait_access:
+    '`Default::default()` is used where the field or parameter already names the type; writing it again only adds an import',
+  verbose_bit_mask:
+    '`flags & 0x0007 == 0` says it tests a mask; `trailing_zeros() >= 3` hides that',
+  float_cmp:
+    'nearly every comparison is exact on purpose: with a constant, or with a value that was assigned and not computed',
+  format_collect: 'its rewrite is a `fold` with `write!`, three lines in place of one',
+  struct_excessive_bools:
+    'a record of independent facts needs one flag for each; the lint cannot tell flags that exclude each other from these',
 };
 
 export const TOO_NEW_TO_NAME: readonly string[] = ['assert_is_empty'];

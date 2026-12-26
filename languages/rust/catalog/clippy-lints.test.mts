@@ -50,6 +50,12 @@ describe('the clippy lint set', () => {
     'cast_sign_loss',
     'cast_possible_wrap',
     'cast_precision_loss',
+    'case_sensitive_file_extension_comparisons',
+    'default_trait_access',
+    'verbose_bit_mask',
+    'float_cmp',
+    'format_collect',
+    'struct_excessive_bools',
   ])('turns %s off after the group that holds it', (lint) => {
     const flags = clippyLintFlags();
     const at = flags.indexOf(`clippy::${lint}`);
