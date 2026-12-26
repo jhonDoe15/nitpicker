@@ -72,12 +72,12 @@ impl Calls {
         let mut calls = Calls::default();
         let mut known: FxHashMap<(Arc<str>, Arc<str>, Arc<str>), Vec<usize>> = FxHashMap::default();
         let mut callers: FxHashMap<usize, Vec<usize>> = FxHashMap::default();
-        for flow in program.all() {
-            let uses = program.lambdas(&flow);
+        for flow in program.all().iter() {
+            let uses = program.lambdas(flow);
             let references = uses.iter().filter_map(|made| made.reference.clone());
             let own = (0..flow.len()).filter_map(|index| flow.call(index).cloned());
             let mut reached = Reached {
-                sum: (0..flow.len()).any(|index| adds(&flow, index)),
+                sum: (0..flow.len()).any(|index| adds(flow, index)),
                 data: false,
             };
             for call in own.chain(references) {
@@ -91,7 +91,7 @@ impl Calls {
                 }
             }
             let inner = uses.iter().flat_map(|made| made.bodies.iter().map(|body| body.id));
-            for body in inner.chain(bodies_of_new_objects(program, &flow)) {
+            for body in inner.chain(bodies_of_new_objects(program, flow)) {
                 callers.entry(body).or_default().push(flow.id);
             }
             calls.reached.insert(flow.id, reached);

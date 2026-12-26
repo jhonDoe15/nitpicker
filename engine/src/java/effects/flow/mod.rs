@@ -7,5 +7,6 @@ pub mod method;
 pub mod origins;
 pub mod program;
 pub mod reach;
+mod shown;
 pub mod spared;
 pub mod walk;

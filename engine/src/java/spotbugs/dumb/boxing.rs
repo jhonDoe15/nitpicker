@@ -93,7 +93,7 @@ fn static_call(context: &Context, node: Node, name: &str) -> Option<(String, Vec
     let call = context.resolver.resolve_call(node)?;
     call.method
         .is_static
-        .then_some((call.declaring, call.method.parameters))
+        .then_some((call.declaring, call.method.parameters.clone()))
 }
 
 /// How a value of the box type was made from a primitive, if it was.

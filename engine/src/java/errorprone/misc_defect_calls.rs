@@ -26,7 +26,7 @@ fn regex_usage(context: &Context, call: Node) -> Option<bool> {
         context
             .resolver
             .resolve_call(call)
-            .map(|resolved| resolved.method.parameters)
+            .map(|resolved| resolved.method.parameters.clone())
     };
     if matches!(name, "matches" | "split" | "replaceFirst" | "replaceAll")
         && instance_on_exact_class(context, call, STRING, &[name])

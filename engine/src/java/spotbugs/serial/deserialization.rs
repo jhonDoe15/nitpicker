@@ -36,7 +36,7 @@ fn called(context: &Context, node: Node) -> Option<(String, String, bool, usize)
     let call = context.resolver.resolve_call(node)?;
     Some((
         call.declaring,
-        call.method.name,
+        call.method.name.clone(),
         call.method.is_static,
         call.method.parameters.len(),
     ))

@@ -45,8 +45,8 @@ impl Sizes<'_> {
     pub(super) fn places(&self) -> &Places {
         self.places.get_or_init(|| {
             let mut places = Places::default();
-            for flow in self.program.all() {
-                for lambda in self.program.lambdas(&flow).iter() {
+            for flow in self.program.all().iter() {
+                for lambda in self.program.lambdas(flow).iter() {
                     for body in &lambda.bodies {
                         places
                             .lambdas

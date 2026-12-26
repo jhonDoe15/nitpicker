@@ -6,6 +6,7 @@ use super::Context;
 use super::compat::qualified;
 use super::junit_more::bounded;
 use crate::java::types::expr::{Call, Receiver};
+use crate::java::types::model::Bindings;
 use crate::java::types::model::{OBJECT, Type};
 use crate::java::types::scope::enclosing_type;
 use tree_sitter::Node;
@@ -140,7 +141,7 @@ impl Captures<'_, '_> {
         if depth > 24 {
             return None;
         }
-        let map: std::collections::HashMap<String, Type> = info?
+        let map: Bindings = info?
             .type_parameters
             .iter()
             .map(|(parameter, _)| parameter.clone())

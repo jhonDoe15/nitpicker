@@ -3,9 +3,9 @@
 //! type variables stand for the type arguments `new` writes (a raw `new` erases them).
 use super::unsafe_wildcard_targets::{Target, Targets};
 use crate::engine::source::{children, named_children, walk};
+use crate::java::types::model::Bindings;
 use crate::java::types::model::Type;
 use crate::java::types::scope::TYPE_DECLARATIONS;
-use std::collections::HashMap;
 use tree_sitter::Node;
 
 fn declaration_of<'t>(targets: &Targets<'t>, class: &str) -> Option<Node<'t>> {
@@ -128,7 +128,7 @@ pub fn parameter<'t>(
         if arguments.is_empty() && !names.is_empty() {
             kind = kind.erased();
         } else if arguments.len() == names.len() {
-            let map: HashMap<String, Type> = names.into_iter().zip(arguments).collect();
+            let map: Bindings = names.into_iter().zip(arguments).collect();
             kind = kind.substitute(&map);
         } else {
             return Target::Unknown;
@@ -186,7 +186,7 @@ pub fn without_lower_bound(targets: &Targets, call: Node, position: usize) -> bo
         return false;
     };
     let method = &resolved.method.type_parameters;
-    let map: HashMap<String, Type> = info
+    let map: Bindings = info
         .type_parameters
         .iter()
         .map(|(name, _)| name.clone())

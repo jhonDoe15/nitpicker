@@ -117,7 +117,8 @@ impl Bean {
 /// Whether some method turns off the mark that a failure leaves on a transaction it only joined.
 fn lenient(program: &Program) -> bool {
     let mut setting = Vec::new();
-    for class in program.index.project_classes() {
+    let classes = program.index.project_classes().iter();
+    for class in classes.filter(|class| class.named().calls_any(&[MARKS_JOINED])) {
         for (at, method) in class.class.methods.iter().enumerate() {
             let nodes = method
                 .code
