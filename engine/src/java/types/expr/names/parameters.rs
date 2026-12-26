@@ -1,6 +1,7 @@
 //! The parameters of methods, constructors, records and lambdas.
 use crate::engine::source::{children, named_children};
 use crate::java::fields::Fields;
+use crate::java::helpers::parameter_name;
 use crate::java::types::expr::Binding;
 use crate::java::types::model::Type;
 use crate::java::types::scope::Resolver;
@@ -40,16 +41,5 @@ impl<'a> Resolver<'a> {
             }
             _ => self.lambda_parameter(declaration, position),
         }
-    }
-}
-
-fn parameter_name(parameter: Node<'_>) -> Option<Node<'_>> {
-    match parameter.kind() {
-        "formal_parameter" => parameter.field("name"),
-        "spread_parameter" => children(parameter)
-            .into_iter()
-            .find(|part| part.kind() == "variable_declarator")?
-            .field("name"),
-        _ => None,
     }
 }

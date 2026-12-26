@@ -43,7 +43,7 @@ fn outer_this(text: &str) -> Option<String> {
 }
 
 impl Resolver<'_> {
-    pub(in crate::java::types::expr) fn compute_type(&self, expression: Node) -> Option<Type> {
+    pub(super) fn compute_type(&self, expression: Node) -> Option<Type> {
         let text = self.file.text_of(expression);
         match expression.kind() {
             "class_literal" => {
@@ -118,14 +118,14 @@ impl Resolver<'_> {
 
     fn binary(&self, expression: Node) -> Option<Type> {
         let operator = self.file.text_of(expression.field("operator")?);
-        let string = Type::class(STRING);
         if operator == "+" && self.string_spine(expression)? {
-            return Some(string);
+            return Some(Type::class(STRING));
         }
         if matches!(operator, "==" | "!=" | "<" | ">" | "<=" | ">=" | "&&" | "||") {
             return Some(Type::Primitive("boolean"));
         }
         let sides = [self.operand(expression, "left"), self.operand(expression, "right")];
+        let string = Type::class(STRING);
         if operator == "+" && sides.iter().flatten().any(|side| *side == string) {
             return Some(string);
         }

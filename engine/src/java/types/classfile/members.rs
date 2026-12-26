@@ -10,15 +10,15 @@ mod marks;
 mod methods;
 
 /// A field or a method as the class file holds it.
-pub(super) struct Member<'a> {
-    pub(super) access: u16,
-    pub(super) name: &'a [u8],
-    pub(super) descriptor: &'a [u8],
+struct RawMember<'a> {
+    access: u16,
+    name: &'a [u8],
+    descriptor: &'a [u8],
 }
 
-impl<'a> Member<'a> {
-    fn read(input: &mut Input<'a>) -> Option<Member<'a>> {
-        Some(Member {
+impl<'a> RawMember<'a> {
+    fn read(input: &mut Input<'a>) -> Option<RawMember<'a>> {
+        Some(RawMember {
             access: input.reader.u2()?,
             name: input.pool.utf8(input.reader.u2()?)?,
             descriptor: input.pool.utf8(input.reader.u2()?)?,
@@ -59,7 +59,7 @@ pub(super) struct FieldMarks<'a> {
 pub(super) struct MethodMarks<'a> {
     at: usize,
     marks: Vec<Mark>,
-    member: Member<'a>,
+    member: RawMember<'a>,
     signature: Option<&'a [u8]>,
     /// The signature when it has as many parameters as the descriptor, else the descriptor.
     written: &'a [u8],
@@ -70,7 +70,7 @@ impl<'a> ClassReader<'a> {
     pub(super) fn read_fields(&mut self, input: &mut Input<'a>) -> Option<u32> {
         let mut enum_constants = 0;
         for _ in 0..input.reader.u2()? {
-            let member = Member::read(input)?;
+            let member = RawMember::read(input)?;
             enum_constants += u32::from(member.access & ACC_ENUM != 0);
             let found = self.member_attributes(input)?;
             if member.is_synthetic() {
@@ -96,7 +96,7 @@ impl<'a> ClassReader<'a> {
         Some(found)
     }
 
-    fn add_field(&mut self, input: &Input<'a>, member: &Member<'a>, mut found: Attributes<'a>) -> Option<()> {
+    fn add_field(&mut self, input: &Input<'a>, member: &RawMember<'a>, mut found: Attributes<'a>) -> Option<()> {
         let kind = Signature::new(member.descriptor).kind()?;
         let generic = found.signature.and_then(|text| Signature::new(text).kind());
         self.class.bounded_members.extend(bounded_field(member, &found));
@@ -134,7 +134,7 @@ impl<'a> ClassReader<'a> {
 }
 
 /// The type of a field with the kind of its wildcard bounds, when it has any.
-fn bounded_field(member: &Member, found: &Attributes) -> Option<BoundedMember> {
+fn bounded_field(member: &RawMember, found: &Attributes) -> Option<BoundedMember> {
     let kind = Signature::with_bounds(found.signature?)?.kind().filter(has_bounded)?;
     Some(BoundedMember {
         name: text(member.name),

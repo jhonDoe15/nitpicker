@@ -2,7 +2,7 @@
 use super::parts::{access, constructor, plain, valueless, when};
 use crate::engine::source::{Up, children};
 use crate::java::fields::Fields;
-use crate::java::helpers::component_name;
+use crate::java::helpers::parameter_name;
 use crate::java::types::deprecation;
 use crate::java::types::model::{BoundedMember, ClassInfo, Detail, Field, Method, MethodParts, Type, flag};
 use crate::java::types::scope::Resolver;
@@ -48,7 +48,7 @@ impl Resolver<'_> {
 
     /// The field and the accessor of a record component.
     pub(super) fn add_component(&self, component: Node, info: &mut ClassInfo) {
-        let Some(named) = component_name(component) else { return };
+        let Some(named) = parameter_name(component) else { return };
         let Some(kind) = self.component_type(component, false) else {
             return;
         };

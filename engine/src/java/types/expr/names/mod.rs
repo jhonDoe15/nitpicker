@@ -2,7 +2,7 @@
 use super::{Binding, unwrap};
 use crate::engine::source::{children, parent};
 use crate::java::fields::Fields;
-use crate::java::helpers::declarators;
+use crate::java::helpers::{declarators, declares_anonymous_class};
 use crate::java::types::model::Type;
 use crate::java::types::scope::{Resolver, class_at};
 use tree_sitter::Node;
@@ -124,10 +124,11 @@ impl<'a> Resolver<'a> {
         })
     }
 
-    /// The name of the anonymous class an expression creates, or the `var` it reads was given.
+    /// The anonymous class a receiver has as its own type: `new X() { ... }` itself, or a `var` local that its
+    /// declaration initializes with one. javac gives such a receiver the anonymous type, not `X`.
     pub fn anonymous_type_of(&self, object: Node) -> Option<String> {
         let object = unwrap(object);
-        if creates_anonymous(object) {
+        if declares_anonymous_class(object) {
             return self.scope.names.get(&object.id()).cloned();
         }
         if object.kind() != "identifier" {
@@ -144,17 +145,10 @@ impl<'a> Resolver<'a> {
             .flat_map(children)
             .filter(|part| part.kind() == "local_variable_declaration" && part.end_byte() <= object.start_byte())
             .flat_map(|statement| declarators(statement).into_iter().map(move |part| (statement, part)))
-            .find(|(_, part)| {
-                part.field("name")
-                    .is_some_and(|written| self.file.text_of(written) == name)
-            })?;
+            .find(|(_, part)| self.is_named(*part, name))?;
         let is_var = self.file.text_of(statement.field("type")?) == "var";
         let value = declarator.field("value").map(unwrap)?;
-        let named = is_var && creates_anonymous(value);
+        let named = is_var && declares_anonymous_class(value);
         self.scope.names.get(&value.id()).filter(|_| named).cloned()
     }
-}
-
-fn creates_anonymous(node: Node) -> bool {
-    node.kind() == "object_creation_expression" && children(node).iter().any(|part| part.kind() == "class_body")
 }

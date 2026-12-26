@@ -23,7 +23,7 @@ impl<'a> Input<'a> {
     }
 
     /// The constant an element holds, when its value has that tag.
-    pub(super) fn tagged(&mut self, tag: u8) -> Option<Option<u16>> {
+    pub(super) fn constant_tagged(&mut self, tag: u8) -> Option<Option<u16>> {
         if self.reader.data.get(self.reader.at) != Some(&tag) {
             return Some(None);
         }
@@ -153,7 +153,8 @@ impl<'a> Input<'a> {
         Some(kind)
     }
 
-    /// Reads one annotation: the index of its type descriptor and, when its first element is a string, that string's index.
+    /// Reads one annotation: the index of its type descriptor and, when its first element is a string, that string's
+    /// index.
     pub(super) fn read_annotation(&mut self) -> Option<(u16, Option<u16>)> {
         let kind = self.reader.u2()?;
         let mut text = None;

@@ -1,17 +1,12 @@
 //! The type of a conditional expression, `condition ? first : second`.
-use crate::engine::source::{ancestor, parent};
+use crate::engine::source::ancestor;
 use crate::java::fields::Fields;
+use crate::java::helpers::used_by;
 use crate::java::types::expr::select::unboxed;
 use crate::java::types::expr::{fits, widens};
 use crate::java::types::model::{OBJECT, Type};
 use crate::java::types::scope::Resolver;
 use tree_sitter::Node;
-
-/// The node that holds an expression, past parentheses.
-fn holder(expression: Node<'_>) -> Option<Node<'_>> {
-    std::iter::successors(parent(expression), |node| parent(*node))
-        .find(|node| node.kind() != "parenthesized_expression")
-}
 
 /// Whether the value of an expression is the result of a lambda.
 fn is_lambda_result(holder: Node) -> bool {
@@ -37,27 +32,28 @@ impl Resolver<'_> {
         }
         let branches = [first.clone(), second.clone()];
         let joined = self.joined_type(first, second);
-        let holder = holder(expression);
-        if !holder.is_some_and(is_lambda_result) && self.claim(expression) {
-            let is_cast = holder.is_some_and(|node| node.kind() == "cast_expression");
-            let is_free = !is_cast && !self.fills_type_variable(expression);
-            let wanted = is_free.then(|| self.target(expression, true)).flatten();
-            self.busy.borrow_mut().remove(&expression.id());
-            let is_array = |kind: &Type| matches!(kind, Type::Array(_));
-            let fits = |wanted: &Type| {
-                self.usable(expression, wanted)
-                    && !matches!(wanted, Type::Primitive(_))
-                    && branches
-                        .iter()
-                        .flatten()
-                        .all(|branch| self.assignable(branch, wanted, false))
-                    && (!joined.as_ref().is_some_and(is_array) || is_array(wanted))
-            };
-            if let Some(wanted) = wanted.filter(fits) {
-                return Some(wanted);
-            }
+        self.wanted_by_context(expression, &branches, joined.as_ref())
+            .or(joined)
+    }
+
+    /// The type the context asks for, when both branches fit it.
+    fn wanted_by_context(&self, expression: Node, branches: &[Option<Type>], joined: Option<&Type>) -> Option<Type> {
+        let holder = used_by(expression).map(|(above, _)| above);
+        if holder.is_some_and(is_lambda_result) || !self.claim(expression) {
+            return None;
         }
-        joined
+        let is_cast = holder.is_some_and(|node| node.kind() == "cast_expression");
+        let is_free = !is_cast && !self.fills_type_variable(expression);
+        let wanted = is_free.then(|| self.target(expression, true)).flatten();
+        self.busy.borrow_mut().remove(&expression.id());
+        let is_array = |kind: &Type| matches!(kind, Type::Array(_));
+        wanted.filter(|wanted| {
+            let mut present = branches.iter().flatten();
+            self.usable(expression, wanted)
+                && !matches!(wanted, Type::Primitive(_))
+                && present.all(|branch| self.assignable(branch, wanted, false))
+                && (!joined.is_some_and(is_array) || is_array(wanted))
+        })
     }
 
     /// The type of two branches with the same primitive type, boxed or not.

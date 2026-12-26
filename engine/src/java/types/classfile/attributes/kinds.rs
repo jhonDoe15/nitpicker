@@ -33,7 +33,7 @@ impl<'a> Attributes<'a> {
         }
         self.deprecated |= kind == b"Ljava/lang/Deprecated;";
         self.marks |= annotation_name(kind).map_or(0, |name| flag::of_annotation(&name));
-        self.starts |= kind.ends_with(b"/Initializer;") || starter(kind);
+        self.starts |= kind.ends_with(b"/Initializer;") || names_one_of(kind, STARTERS);
         self.nullable |= is_nullable(kind);
         self.check_for_null |= matches!(
             kind,
@@ -59,10 +59,10 @@ impl<'a> Attributes<'a> {
                 input.elements(begin, |input, name| modifiers(input, name, &mut self.required))
             }
             b"Ljava/lang/Deprecated;" => input.elements(begin, |input, name| {
-                flag_of(input, name, b"forRemoval", &mut self.removal)
+                boolean_constant(input, name, b"forRemoval", &mut self.removal)
             }),
             b"Lcom/google/inject/Inject;" => input.elements(begin, |input, name| {
-                flag_of(input, name, b"optional", &mut self.optional)
+                boolean_constant(input, name, b"optional", &mut self.optional)
             }),
             b"Ljavax/annotation/Nonnull;" => self.nonnull(input, begin),
             b"Ljavax/annotation/meta/TypeQualifierDefault;" => {
@@ -76,7 +76,7 @@ impl<'a> Attributes<'a> {
                 })
             }
             _ if kind.ends_with(b"/Contract;") => input.elements(begin, |input, name| {
-                flag_of_tag(input, name, (b"value", b's'), &mut self.contract)
+                constant(input, name, (b"value", b's'), &mut self.contract)
             }),
             _ if annotation_name(kind).is_some_and(|name| GUARDED_BY.contains(&name.as_str())) => {
                 input.elements(begin, |input, name| strings(input, name, b"value", &mut self.guards))
@@ -88,7 +88,7 @@ impl<'a> Attributes<'a> {
     fn nonnull(&mut self, input: &mut Input<'a>, begin: usize) -> Option<()> {
         let mut maybe = false;
         input.elements(begin, |input, name| {
-            if name != Some(b"when") || input.tagged(b'e')?.is_none() {
+            if name != Some(b"when") || input.constant_tagged(b'e')?.is_none() {
                 return Some(false);
             }
             maybe = !matches!(input.pool.utf8(input.reader.u2()?), Some(b"ALWAYS"));
@@ -102,14 +102,14 @@ impl<'a> Attributes<'a> {
 
     fn qualifier_default(&mut self, input: &mut Input<'a>, name: Option<&[u8]>) -> Option<bool> {
         let Some(count) = (if name == Some(b"value") {
-            input.tagged(b'[')?
+            input.constant_tagged(b'[')?
         } else {
             None
         }) else {
             return Some(false);
         };
         for _ in 0..count {
-            input.tagged(b'e')??;
+            input.constant_tagged(b'e')??;
             match input.pool.utf8(input.reader.u2()?) {
                 Some(b"PARAMETER") => self.annotations.push(DEFAULT_PARAMETERS_DESCRIPTOR),
                 Some(b"METHOD") => self.annotations.push(DEFAULT_RESULTS_DESCRIPTOR),
@@ -160,19 +160,23 @@ fn strings(input: &mut Input, name: Option<&[u8]>, wanted: &[u8], into: &mut Vec
 }
 
 /// Reads the constant of the element with the wanted name and tag.
-fn flag_of_tag(
+fn constant(
     input: &mut Input,
     name: Option<&[u8]>,
     (wanted, tag): (&[u8], u8),
     into: &mut Option<u16>,
 ) -> Option<bool> {
-    let found = if name == Some(wanted) { input.tagged(tag)? } else { None };
+    let found = if name == Some(wanted) {
+        input.constant_tagged(tag)?
+    } else {
+        None
+    };
     *into = found.or(*into);
     Some(found.is_some())
 }
 
-fn flag_of(input: &mut Input, name: Option<&[u8]>, wanted: &[u8], into: &mut Option<u16>) -> Option<bool> {
-    flag_of_tag(input, name, (wanted, b'Z'), into)
+fn boolean_constant(input: &mut Input, name: Option<&[u8]>, wanted: &[u8], into: &mut Option<u16>) -> Option<bool> {
+    constant(input, name, (wanted, b'Z'), into)
 }
 
 /// Reads the names of `value` and `modifier`.
@@ -190,15 +194,13 @@ fn is_nullable(kind: &[u8]) -> bool {
     kind.ends_with(b"/Nullable;") || kind.ends_with(b"/CheckForNull;") || kind.ends_with(b"/ParametricNullness;")
 }
 
-fn starter(descriptor: &[u8]) -> bool {
+/// Whether an annotation descriptor names one of the classes, which are written with dots.
+fn names_one_of(descriptor: &[u8], known: &[&str]) -> bool {
     let named = descriptor.strip_prefix(b"L").and_then(|rest| rest.strip_suffix(b";"));
     named.is_some_and(|named| {
-        STARTERS.iter().any(|known| {
-            known.len() == named.len()
-                && known
-                    .bytes()
-                    .zip(named)
-                    .all(|(a, b)| a == *b || a == b'.' && *b == b'/')
+        known.iter().any(|known| {
+            let mut pairs = known.bytes().zip(named);
+            known.len() == named.len() && pairs.all(|(a, b)| a == *b || a == b'.' && *b == b'/')
         })
     })
 }
@@ -206,20 +208,6 @@ fn starter(descriptor: &[u8]) -> bool {
 /// Whether an annotation descriptor names one of `annotation_values::KEPT`.
 fn kept_kind(descriptor: &[u8]) -> bool {
     let named = descriptor.strip_prefix(b"L").and_then(|rest| rest.strip_suffix(b";"));
-    let simple = |named: &[u8]| {
-        named
-            .rsplit(|byte| *byte == b'/' || *byte == b'$')
-            .next()
-            .is_some_and(|last| KEPT_SIMPLE.iter().any(|known| known.as_bytes() == last))
-    };
-    named.is_some_and(|named| {
-        simple(named)
-            || KEPT.iter().any(|known| {
-                known.len() == named.len()
-                    && known
-                        .bytes()
-                        .zip(named)
-                        .all(|(a, b)| a == *b || a == b'.' && *b == b'/')
-            })
-    })
+    let last = named.and_then(|named| named.rsplit(|byte| matches!(byte, b'/' | b'$')).next());
+    last.is_some_and(|last| KEPT_SIMPLE.iter().any(|known| known.as_bytes() == last)) || names_one_of(descriptor, KEPT)
 }

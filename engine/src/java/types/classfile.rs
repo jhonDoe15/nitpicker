@@ -1,4 +1,4 @@
-//! A minimal class-file reader: name, supertypes, fields and method descriptors. Nothing else is read.
+//! Reads a class file into the type model.
 use super::model::{ClassInfo, Type, flag};
 use super::typemarks::{self, Inner};
 use attributes::Attributes;
@@ -76,6 +76,7 @@ impl<'a> Input<'a> {
 struct ClassReader<'a> {
     class: ClassInfo,
     internal: &'a str,
+    synthetic_names: bool,
     field_marks: Vec<FieldMarks<'a>>,
     method_marks: Vec<MethodMarks<'a>>,
 }
@@ -101,6 +102,7 @@ impl<'a> ClassReader<'a> {
         Some(ClassReader {
             class,
             internal,
+            synthetic_names: crate::engine::settings::on("--synthetic-parameter-names"),
             field_marks: Vec::new(),
             method_marks: Vec::new(),
         })

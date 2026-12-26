@@ -65,7 +65,8 @@ impl<'a> Resolver<'a> {
         Some(Binding::Local(self.local_type(statement, Some(declarator))))
     }
 
-    /// The value of a final local variable.
+    /// The value of a `final` local with a primitive type and a constant initializer (JLS 4.12.4), converted to
+    /// the declared type so `final byte k = 5` stays a `byte`-typed constant.
     pub(in crate::java::types::expr) fn local_constant(&self, usage: Node) -> Option<Constant> {
         let name = self.file.text_of(usage);
         let (statement, declarator) = std::iter::successors(parent(usage), |node| parent(*node))

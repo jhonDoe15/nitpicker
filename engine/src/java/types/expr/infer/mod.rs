@@ -59,8 +59,8 @@ impl<'c> Inference<'c, '_> {
             .extend(variables.filter(|name| mentions(kind, name)).cloned());
     }
 
-    /// Whether the variables are not all decided, or one only by an argument whose own type waits for its context: the
-    /// context then knows better.
+    /// Whether a variable is undecided or only `Object`, which an argument whose own type waits for its context can
+    /// leave: the context then knows better.
     fn is_loose(&self) -> bool {
         self.inferred.len() < self.method().type_parameters.len() || self.inferred.values().any(is_object)
     }
@@ -78,13 +78,7 @@ impl<'c> Inference<'c, '_> {
 }
 
 impl Resolver<'_> {
-    pub(in crate::java::types::expr) fn fill_map(
-        &self,
-        resolved: &Call,
-        call: Node,
-        functions: bool,
-        nested: bool,
-    ) -> Bindings {
+    pub(super) fn fill_map(&self, resolved: &Call, call: Node, functions: bool, nested: bool) -> Bindings {
         let method = &resolved.method;
         let mut outer = self.member_map(&resolved.receiver, &resolved.declaring);
         let around = self.outer_map(call, &resolved.declaring).into_iter();
@@ -208,7 +202,9 @@ impl Resolver<'_> {
         seen.unwrap_or(made)
     }
 
-    /// The type variables of the classes around the declaring class of a member used at `at`.
+    /// What the type parameters of the classes around an inner class stand for at a place in the file: a class
+    /// there that extends the outer class sees the inner class with the type arguments it gives to the outer one,
+    /// `Base<String>.Inner` for `Inner` written in a class that extends `Base<String>`.
     fn outer_map(&self, at: Node, declaring: &str) -> Bindings {
         let mut map = Bindings::default();
         let mut hidden: Vec<String> = Vec::new();

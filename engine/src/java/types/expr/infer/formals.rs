@@ -23,6 +23,8 @@ impl Resolver<'_> {
         }
     }
 
+    /// The method or constructor behind a call, with the formal parameter types as they stand at this call:
+    /// type variables replaced by what the receiver and the arguments make of them, then erased.
     pub fn call_formals(&self, call: Node) -> Option<(Call, Vec<Type>)> {
         if self.depth.get() == 0 {
             self.work.set(0);

@@ -1611,7 +1611,6 @@ impl<'a> Resolver<'a> {
         (held, strict)
     }
 
-    /// The classes a sealed declaration permits: the ones it lists, else the ones in its file that extend it directly.
     /// The element types the `@Target` of an annotation type lists.
     fn targets(&self, declaration: Node) -> Option<u16> {
         if declaration.kind() != "annotation_type_declaration" {
@@ -1634,6 +1633,7 @@ impl<'a> Resolver<'a> {
         Some(bits)
     }
 
+    /// The classes a sealed declaration permits: the ones it lists, else the ones in its file that extend it directly.
     fn permitted(&self, declaration: Node, name: &str, listed: &[Type]) -> Option<Vec<String>> {
         let modifiers = children(declaration)
             .into_iter()

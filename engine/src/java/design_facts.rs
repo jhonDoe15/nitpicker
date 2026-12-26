@@ -10,7 +10,7 @@
 //! which `behaves` skips too. Exit status 3 (reason on stderr) means "leave this to the JVM program": a file the
 //! grammar rejects.
 mod launch;
-use super::helpers::{component_name, has_modifier, modifiers};
+use super::helpers::{has_modifier, modifiers, parameter_name};
 use super::structure::compact;
 use crate::cli::args::{ProjectFiles, ProjectFlags};
 use crate::engine::source::{SourceFile, children, named_children, unparenthesized};
@@ -190,7 +190,7 @@ fn component_fields<'t>(file: &SourceFile, record: Node<'t>) -> Vec<Field<'t>> {
     let components = record.child_by_field_name("parameters").map_or_default(parts);
     let field = |decl| {
         Some(Field {
-            name: file.text_of(component_name(decl)?).to_string(),
+            name: file.text_of(parameter_name(decl)?).to_string(),
             decl,
             value: None,
             is_static: false,
@@ -1041,7 +1041,7 @@ fn declares_field(file: &SourceFile, class: Node, name: &str) -> bool {
     };
     if class.kind() == "record_declaration" {
         let components = class.child_by_field_name("parameters").map_or_default(parts);
-        if components.into_iter().any(|component| named(component_name(component))) {
+        if components.into_iter().any(|component| named(parameter_name(component))) {
             return true;
         }
     }

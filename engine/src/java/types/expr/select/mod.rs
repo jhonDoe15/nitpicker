@@ -22,7 +22,7 @@ fn parameter(method: &Method, place: usize, spread: bool) -> Option<Type> {
     }
 }
 
-pub(in crate::java::types::expr) fn unboxed(kind: &Type) -> Option<&'static str> {
+pub(super) fn unboxed(kind: &Type) -> Option<&'static str> {
     match kind {
         Type::Primitive(name) => Some(*name),
         Type::Class(name, _) => boxed(name),
@@ -44,7 +44,10 @@ fn same_boxing(argument: &Type, first: &Type, second: &Type) -> Option<bool> {
 }
 
 impl Resolver<'_> {
-    pub(super) fn more_specific(&self, first: &Method, second: &Method, phase: Phase) -> bool {
+    /// PMD's test of whether `first` is more specific than `second` for the arguments: the first argument whose formal
+    /// types are subtypes decides; with boxing, a formal that is the boxed or unboxed type of a typed argument wins;
+    /// otherwise each formal of `first` has to convert to the one of `second`.
+    fn more_specific(&self, first: &Method, second: &Method, phase: Phase) -> bool {
         let spread = phase.number == 2;
         let pair = |place: usize| Some((parameter(first, place, spread)?, parameter(second, place, spread)?));
         for (place, shape) in phase.shapes.iter().enumerate() {
@@ -79,12 +82,7 @@ impl Resolver<'_> {
         (!self.assignable(first, second, phase == 0)).then_some(false)
     }
 
-    pub(in crate::java::types::expr) fn select_among(
-        &self,
-        owner: Type,
-        candidates: &[Candidate],
-        shapes: &[Shape],
-    ) -> Option<Call> {
+    pub(super) fn select_among(&self, owner: Type, candidates: &[Candidate], shapes: &[Shape]) -> Option<Call> {
         let candidates: Vec<(Candidate, Vec<Type>)> = candidates
             .iter()
             .filter(|(class, method)| self.visible(class, method))
@@ -150,6 +148,12 @@ impl Resolver<'_> {
         if phase.number != 2 || !all.all(|(_, method)| method.varargs && !method.parameters.is_empty()) {
             return None;
         }
+        self.unbeaten(applicable, phase)
+    }
+
+    /// The candidates are added in order: one that a kept candidate beats is dropped, one that beats kept candidates
+    /// drops them, and the first one left is taken.
+    pub(super) fn unbeaten<'c>(&self, applicable: &[Candidate<'c>], phase: Phase) -> Option<Candidate<'c>> {
         let beats = |first: &Method, second: &Method| {
             self.more_specific(first, second, phase) && !self.more_specific(second, first, phase)
         };

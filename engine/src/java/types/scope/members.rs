@@ -5,7 +5,7 @@ mod parts;
 use super::Resolver;
 use crate::engine::source::children;
 use crate::java::fields::Fields;
-use crate::java::helpers::{declarators, has_modifier, marked_nullable};
+use crate::java::helpers::{body_children, class_body, declarators, has_modifier, marked_nullable};
 use crate::java::types::deprecation;
 use crate::java::types::model::{BoundedMember, ClassInfo, Field, Method, MethodParts, Type, flag, setter_name};
 use added::{add_default_constructor, add_enum_methods};
@@ -14,19 +14,10 @@ use tree_sitter::Node;
 
 impl Resolver<'_> {
     pub fn members(&self, declaration: Node, info: &mut ClassInfo) {
-        let own_body = || {
-            children(declaration)
-                .into_iter()
-                .find(|part| part.kind() == "class_body")
-        };
-        let Some(body) = declaration.field("body").or_else(own_body) else {
+        if class_body(declaration).is_none() {
             return;
-        };
-        let mut members = children(body);
-        let below = members.iter().filter(|child| child.kind() == "enum_body_declarations");
-        let below: Vec<Node> = below.flat_map(|child| children(*child)).collect();
-        members.extend(below);
-        for member in members {
+        }
+        for member in body_children(declaration) {
             match member.kind() {
                 "field_declaration" | "constant_declaration" => self.add_fields(member, info),
                 "enum_constant" => info.fields.extend(self.enum_constant(member, &info.name)),

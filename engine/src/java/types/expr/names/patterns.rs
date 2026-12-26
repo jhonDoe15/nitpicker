@@ -11,6 +11,7 @@ use tree_sitter::Node;
 type Pattern = (usize, String, Option<Type>);
 
 impl Resolver<'_> {
+    /// The nearest method, constructor or class body around a node, with its pattern variables.
     pub(in crate::java::types::expr) fn patterns_around<'n>(
         &self,
         usage: Node<'n>,
@@ -36,8 +37,8 @@ impl Resolver<'_> {
             Some((site.start_byte(), name, kind))
         };
         if site.kind() == "instanceof_expression" {
-            let kind = site.field("right").and_then(|kind| self.type_node(kind));
-            return listed(site.field("name")?, kind);
+            let named = site.field("name")?;
+            return listed(named, site.field("right").and_then(|kind| self.type_node(kind)));
         }
         let mut parts = named_children(site);
         parts.retain(|part| !part.kind().ends_with("comment"));

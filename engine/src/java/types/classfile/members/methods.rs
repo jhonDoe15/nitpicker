@@ -1,5 +1,5 @@
 //! The methods of a class file.
-use super::{Member, MethodMarks, guard_strings, member_flags, names, text};
+use super::{MethodMarks, RawMember, guard_strings, member_flags, names, text};
 use crate::java::types::classfile::attributes::{Attributes, local_names};
 use crate::java::types::classfile::signature::{Signature, has_bounded, show_parameters};
 use crate::java::types::classfile::{ACC_ABSTRACT, ACC_VARARGS, ClassReader, Input};
@@ -15,7 +15,7 @@ struct Types {
 }
 
 impl Types {
-    fn read(input: &Input, member: &Member, found: &Attributes) -> Option<Types> {
+    fn read(input: &Input, member: &RawMember, found: &Attributes) -> Option<Types> {
         let (_, parameters, returns) = Signature::new(member.descriptor).method()?;
         let mut throws = found
             .exceptions
@@ -45,7 +45,7 @@ impl<'a> ClassReader<'a> {
     pub(in crate::java::types::classfile) fn read_methods(&mut self, input: &mut Input<'a>) -> Option<()> {
         let returns_own = format!(")L{};", self.internal);
         for _ in 0..input.reader.u2()? {
-            let member = Member::read(input)?;
+            let member = RawMember::read(input)?;
             self.class.setter_like |= !member.is_static()
                 && std::str::from_utf8(member.name).is_ok_and(setter_name)
                 && !member.descriptor.ends_with(returns_own.as_bytes());
@@ -62,7 +62,7 @@ impl<'a> ClassReader<'a> {
         Some(())
     }
 
-    fn add_method(&mut self, input: &Input<'a>, member: Member<'a>, mut found: Attributes<'a>) -> Option<()> {
+    fn add_method(&mut self, input: &Input<'a>, member: RawMember<'a>, mut found: Attributes<'a>) -> Option<()> {
         let types = Types::read(input, &member, &found)?;
         self.class
             .bounded_members
@@ -83,7 +83,10 @@ impl<'a> ClassReader<'a> {
             halts: found.halts,
             ..Detail::default()
         };
-        let parts = method_parts(input, &member, (types, &found), (written, detail));
+        let mut parts = method_parts(input, &member, (types, &found), (written, detail));
+        if self.synthetic_names {
+            parts.names = (0..parts.parameters.len()).map(|at| format!("arg{at}")).collect();
+        }
         self.method_marks.push(MethodMarks {
             at: self.class.methods.len(),
             marks,
@@ -98,12 +101,11 @@ impl<'a> ClassReader<'a> {
 
 fn method_parts(
     input: &Input,
-    member: &Member,
+    member: &RawMember,
     (types, found): (Types, &Attributes),
     (written, detail): (&[u8], Detail),
 ) -> MethodParts {
     let varargs = member.access & ACC_VARARGS != 0;
-    let names = parameter_names(input, member, (found, types.parameters.len()));
     let nullable_parameters = nullable_parameters(found, types.parameters.len());
     let (type_parameters, generic_parameters, generic_returns) = types
         .generic
@@ -123,7 +125,7 @@ fn method_parts(
         varargs,
         flags: member_flags(member.access, found),
         throws: types.throws,
-        names,
+        names: parameter_names(input, member, found),
         detail,
         shown: show_parameters(written, varargs).unwrap_or_default(),
         nullable_parameters,
@@ -136,7 +138,7 @@ fn method_parts(
 }
 
 /// The types of a method with the kind of their wildcard bounds, when one has any.
-fn bounded_method(member: &Member, found: &Attributes, parameters: &[Type]) -> Option<BoundedMember> {
+fn bounded_method(member: &RawMember, found: &Attributes, parameters: &[Type]) -> Option<BoundedMember> {
     let (_, listed, kind) = Signature::with_bounds(found.signature?)?.method()?;
     if listed.len() != parameters.len() {
         return None;
@@ -150,10 +152,7 @@ fn bounded_method(member: &Member, found: &Attributes, parameters: &[Type]) -> O
     })
 }
 
-fn parameter_names(input: &Input, member: &Member, (found, count): (&Attributes, usize)) -> Vec<String> {
-    if crate::engine::settings::on("--synthetic-parameter-names") {
-        return (0..count).map(|at| format!("arg{at}")).collect();
-    }
+fn parameter_names(input: &Input, member: &RawMember, found: &Attributes) -> Vec<String> {
     if found.names.is_empty() {
         return local_names(&found.locals, member.descriptor, member.is_static(), &input.pool);
     }

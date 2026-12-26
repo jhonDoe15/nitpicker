@@ -1143,9 +1143,7 @@ impl<'a> Resolver<'a> {
         listed.collect()
     }
 
-    /// `select`, and when arguments of unknown type leave several candidates, PMD's choice: candidates are added in
-    /// order, one that a kept candidate beats is dropped, one that beats kept candidates drops them, and the first
-    /// one left is taken.
+    /// `select`, and when arguments of unknown type leave several candidates, PMD's choice.
     fn select_as_pmd(&self, owner: Type, candidates: &[(&ClassInfo, &Method)], shapes: &[Shape]) -> Option<Call> {
         if let Some(found) = self.select(owner.clone(), candidates, shapes) {
             return Some(found);
@@ -1160,37 +1158,23 @@ impl<'a> Resolver<'a> {
             .copied()
             .collect();
         for phase in 0..3 {
-            let mut kept: Vec<(&ClassInfo, &Method)> = Vec::new();
-            for (class, method) in visible.iter().copied() {
-                let map = self.member_map(&owner, &class.name);
+            let is_applicable = |(class, method): &(&ClassInfo, &Method)| {
                 let formals: Vec<Type> = if method.type_parameters.is_empty() {
-                    method
-                        .generic_parameters
-                        .iter()
-                        .map(|generic| generic.substitute(&map))
-                        .collect()
+                    let map = self.member_map(&owner, &class.name);
+                    let generic = method.generic_parameters.iter();
+                    generic.map(|generic| generic.substitute(&map)).collect()
                 } else {
                     method.parameters.clone()
                 };
-                if !self.applicable(method, &formals, shapes, phase) {
-                    continue;
-                }
-                let phase = select::Phase { shapes, number: phase };
-                let beats = |first: &Method, second: &Method| {
-                    self.more_specific(first, second, phase) && !self.more_specific(second, first, phase)
-                };
-                if kept.iter().any(|(_, existing)| beats(existing, method)) {
-                    continue;
-                }
-                kept.retain(|(_, existing)| !beats(method, existing));
-                kept.push((class, method));
-            }
-            if let Some((class, method)) = kept.first() {
+                self.applicable(method, &formals, shapes, phase)
+            };
+            let applicable = visible.iter().copied().filter(is_applicable).collect::<Vec<_>>();
+            if let Some((class, method)) = self.unbeaten(&applicable, select::Phase { shapes, number: phase }) {
                 return Some(Call {
                     raw: false,
                     receiver: owner,
                     declaring: class.name.clone(),
-                    method: (*method).clone(),
+                    method: method.clone(),
                 });
             }
         }
