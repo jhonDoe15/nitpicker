@@ -214,84 +214,64 @@ fn tail_position(context: &Context, call: Node) -> Option<Change> {
 
 /// What javac makes of the path above a call: closed, no problem (`None`), or a problem with its fix.
 pub fn closed(context: &Context, call: Node, names: &mut Names) -> Option<Change> {
+    let mut prev = call;
+    while let Some(node) = up(prev) {
+        let is_part = |field: &str| node.child_by_field_name(field) == Some(prev);
+        let is_passed_on = match node.kind() {
+            "return_statement" => return returned(context, call),
+            "lambda_expression" => return tail_position(context, call),
+            "assignment_expression" => {
+                let sign = node.child_by_field_name("operator");
+                if sign.is_some_and(|sign| context.text(sign) == "=") {
+                    return unfixed();
+                }
+                false
+            }
+            "resource" if is_part("value") => return None,
+            "variable_declarator" if is_part("value") && is_closed_variable(context, node) => return None,
+            "ternary_expression" => is_part("consequence") || is_part("alternative"),
+            "method_invocation" => is_part("object") && stream_to_stream(context, node),
+            "object_creation_expression" => match decorator(context, node, prev) {
+                Some(true) => return None,
+                decorates => decorates.is_some(),
+            },
+            _ => false,
+        };
+        if !is_passed_on {
+            break;
+        }
+        prev = node;
+    }
+    choose(context, call, names)
+}
+
+/// The change for a value that a method or lambda returns.
+fn returned(context: &Context, call: Node) -> Option<Change> {
     let method = ancestor_until(
         call,
         &["method_declaration", "constructor_declaration"],
         &["lambda_expression", "object_creation_expression"],
     );
-    let mut prev = call;
-    let mut at = up(call);
-    while let Some(node) = at {
-        match node.kind() {
-            "return_statement" => {
-                let Some(method) = method else {
-                    return tail_position(context, call);
-                };
-                if context
-                    .resolver
-                    .annotation_names(method)
-                    .iter()
-                    .any(|name| name == super::must_be_closed::ANNOTATION)
-                {
-                    return None;
-                }
-                return Some(Change {
-                    fix: Fix::new().insert(method.start_byte(), "@MustBeClosed\n").with_imports(),
-                    close_after: None,
-                });
-            }
-            "lambda_expression" => return tail_position(context, call),
-            "ternary_expression"
-                if node.child_by_field_name("consequence") == Some(prev)
-                    || node.child_by_field_name("alternative") == Some(prev) =>
-            {
-                prev = node;
-                at = up(node);
-                continue;
-            }
-            "method_invocation" if node.child_by_field_name("object") == Some(prev) => {
-                if stream_to_stream(context, node) {
-                    prev = node;
-                    at = up(node);
-                    continue;
-                }
-            }
-            "object_creation_expression" => match decorator(context, node, prev) {
-                Some(true) => return None,
-                Some(false) => {
-                    prev = node;
-                    at = up(node);
-                    continue;
-                }
-                None => {}
-            },
-            "resource" if node.child_by_field_name("value") == Some(prev) => return None,
-            "variable_declarator" if node.child_by_field_name("value") == Some(prev) => {
-                if let Some(declaration) = parent(node) {
-                    if declaration.kind() == "local_variable_declaration"
-                        && super::streams::closed_in_finally(context, declaration, node)
-                    {
-                        return None;
-                    }
-                    if matches!(declaration.kind(), "field_declaration" | "constant_declaration")
-                        && static_final(declaration)
-                    {
-                        return None;
-                    }
-                }
-            }
-            "assignment_expression"
-                if node
-                    .child_by_field_name("operator")
-                    .is_some_and(|sign| context.text(sign) == "=") =>
-            {
-                return unfixed();
-            }
-            _ => {}
-        }
-        return choose(context, call, names);
+    let Some(method) = method else {
+        return tail_position(context, call);
+    };
+    let mut annotations = context.resolver.annotation_names(method).into_iter();
+    if annotations.any(|name| name == super::must_be_closed::ANNOTATION) {
+        return None;
     }
-    choose(context, call, names)
+    Some(Change {
+        fix: Fix::new().insert(method.start_byte(), "@MustBeClosed\n").with_imports(),
+        close_after: None,
+    })
+}
+
+/// Whether the variable is closed in a `finally`, or a constant that lives as long as the program.
+fn is_closed_variable(context: &Context, declarator: Node) -> bool {
+    parent(declarator).is_some_and(|declaration| match declaration.kind() {
+        "local_variable_declaration" => super::streams::closed_in_finally(context, declaration, declarator),
+        "field_declaration" | "constant_declaration" => static_final(declaration),
+        _ => false,
+    })
 }
 
 /// The call on a stream gives a stream again: the resource stays the same one.

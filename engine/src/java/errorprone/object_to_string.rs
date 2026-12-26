@@ -4,6 +4,7 @@ use super::mirror_to_string::{SYMBOL, TYPE as TYPE_NAME, matches_mirror, type_fi
 use super::shape::{arguments, preferred};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::children;
+use crate::java::types::expr::Call;
 use crate::java::types::model::{OBJECT, Type, flag};
 use tree_sitter::Node;
 
@@ -249,38 +250,19 @@ fn call(context: &Context, node: Node, mode: Mode) {
     let is_static = method.is_static;
     let takes_object = matches!(&method.parameters[..], [Type::Class(parameter, _)] if parameter == OBJECT);
     let handle_all = || args.iter().for_each(|argument| handle(context, node, *argument, mode));
-    let prints = || {
-        !is_static
-            && PRINT_NAMES.contains(&name)
-            && match name {
-                "append" => receiver == "java.lang.StringBuilder",
-                _ => index.is_subtype(&receiver, "java.io.PrintStream"),
-            }
-    };
-    let converts =
-        is_static && name == "valueOf" && resolved.declaring == STRING && !matches!(mode, Mode::Symbol | Mode::Type);
-    if takes_object && (converts || prints()) {
+    if takes_object && is_shown(context, &resolved, name, mode) {
         handle_all();
     }
-    if !is_static
-        && method.parameters.is_empty()
-        && name == "toString"
-        && let Some(object) = object
-    {
-        handle_kind(context, node, object, mode, true);
+    if !is_static && method.parameters.is_empty() && name == "toString" {
+        if let Some(object) = object {
+            handle_kind(context, node, object, mode, true);
+        }
     }
-    let is_format = method
-        .detail
-        .annotations
-        .iter()
-        .any(|annotation| annotation == FORMAT_METHOD)
-        || is_static && name == "format" && resolved.declaring == STRING
-        || !is_static && name == "formatted" && receiver == STRING;
-    if is_format && method.varargs {
-        for (at, arg) in args.iter().enumerate() {
-            if element_of_varargs(context, &args, at, method.parameters.len()) {
-                handle(context, node, *arg, mode);
-            }
+    if method.varargs && is_format(&resolved, name) {
+        let count = method.parameters.len();
+        let filled = args.iter().enumerate();
+        for (_, arg) in filled.filter(|(at, _)| element_of_varargs(context, &args, *at, count)) {
+            handle(context, node, *arg, mode);
         }
     }
     if !is_static && name == "log" && index.is_subtype(&receiver, "com.google.common.flogger.LoggingApi") {
@@ -289,6 +271,27 @@ fn call(context: &Context, node: Node, mode: Mode) {
     if !is_static && name == "join" && index.is_subtype(&receiver, "com.google.common.base.Joiner") {
         joined(context, node, &args, method, mode);
     }
+}
+
+/// Whether the call turns its only argument into text: `String.valueOf`, or printing and appending it.
+fn is_shown(context: &Context, call: &Call, name: &str, mode: Mode) -> bool {
+    if call.method.is_static {
+        return name == "valueOf" && call.declaring == STRING && !matches!(mode, Mode::Symbol | Mode::Type);
+    }
+    let receiver = call.receiver.name();
+    PRINT_NAMES.contains(&name)
+        && match name {
+            "append" => receiver == "java.lang.StringBuilder",
+            _ => context.resolver.index.is_subtype(&receiver, "java.io.PrintStream"),
+        }
+}
+
+fn is_format(call: &Call, name: &str) -> bool {
+    let method = &call.method;
+    let mut annotations = method.detail.annotations.iter();
+    annotations.any(|annotation| annotation == FORMAT_METHOD)
+        || method.is_static && name == "format" && call.declaring == STRING
+        || !method.is_static && name == "formatted" && call.receiver.name() == STRING
 }
 
 fn joined(context: &Context, node: Node, args: &[Node], method: &crate::java::types::model::Method, mode: Mode) {

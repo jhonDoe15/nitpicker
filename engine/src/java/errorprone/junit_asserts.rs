@@ -103,11 +103,8 @@ pub fn junit_parameter_method_not_found(context: &Context, method: Node) {
     if method.tag() != "method_declaration" || method.child_by_field_name("body").is_none() {
         return;
     }
-    let Some(parameters) = annotations(context, method)
-        .into_iter()
-        .find(|(_, name)| name == "junitparams.Parameters")
-        .map(|(annotation, _)| annotation)
-    else {
+    let mut annotations = annotations(context, method).into_iter();
+    let Some((parameters, _)) = annotations.find(|(_, name)| name == "junitparams.Parameters") else {
         return;
     };
     let Some(class) = enclosing_class(method) else { return };
@@ -119,38 +116,15 @@ pub fn junit_parameter_method_not_found(context: &Context, method: Node) {
     {
         return;
     }
-    let pairs = argument_pairs(context, parameters);
-    let mut required: Vec<String> = Vec::new();
-    let mut in_source: Vec<String> = Vec::new();
-    if pairs.is_empty() {
-        let Some(name) = method.child_by_field_name("name") else {
-            return;
-        };
-        required.push(format!("parametersFor{}", pascal_case(context.text(name))));
-    } else if let Some((_, expression)) = pairs.iter().find(|(key, _)| key == "method") {
-        let Some(Const::Str(listed)) = constant(context, *expression) else {
-            return;
-        };
-        required.extend(
-            listed
-                .split(',')
-                .map(|part| part.trim_matches(char::is_whitespace).to_string()),
-        );
-        if let Some((_, source)) = pairs.iter().find(|(key, _)| key == "source")
-            && let Some(Type::Class(_, given)) = context.resolver.type_of(*source)
-            && let Some(Type::Class(owner, _)) = given.first()
-        {
-            in_source = method_names(context, owner);
-        }
-    }
+    let Some((required, mut in_source)) = provider_names(context, method, parameters) else {
+        return;
+    };
     if in_source.is_empty() {
         let Some(own) = context.resolver.scope.names.get(&class.id()) else {
             return;
         };
         in_source = method_names(context, own);
     }
-    required.sort_by_key(|name| name.encode_utf16().collect::<Vec<u16>>());
-    required.dedup();
     let missing: Vec<&String> = required.iter().filter(|name| !in_source.contains(name)).collect();
     if missing.is_empty() {
         return;
@@ -166,6 +140,37 @@ pub fn junit_parameter_method_not_found(context: &Context, method: Node) {
         &format!("{listed} method(s) not found"),
         &[],
     );
+}
+
+/// The sorted names of the methods that give the parameters, and the methods of the class the annotation names.
+fn provider_names(context: &Context, method: Node, annotation: Node) -> Option<(Vec<String>, Vec<String>)> {
+    let pairs = argument_pairs(context, annotation);
+    if pairs.is_empty() {
+        let name = context.text(method.child_by_field_name("name")?);
+        return Some((vec![format!("parametersFor{}", pascal_case(name))], Vec::new()));
+    }
+    let value = |wanted: &str| pairs.iter().find(|(key, _)| key == wanted).map(|(_, value)| *value);
+    let Some(listed) = value("method") else {
+        return Some((Vec::new(), Vec::new()));
+    };
+    let Some(Const::Str(listed)) = constant(context, listed) else {
+        return None;
+    };
+    let required = listed
+        .split(',')
+        .map(|part| part.trim_matches(char::is_whitespace).to_string());
+    let mut required: Vec<String> = required.collect();
+    required.sort_by_key(|name| name.encode_utf16().collect::<Vec<u16>>());
+    required.dedup();
+    let source = value("source").and_then(|source| context.resolver.type_of(source));
+    let in_source = match source {
+        Some(Type::Class(_, given)) => match given.first() {
+            Some(Type::Class(owner, _)) => method_names(context, owner),
+            _ => Vec::new(),
+        },
+        _ => Vec::new(),
+    };
+    Some((required, in_source))
 }
 
 const ASSERT_CLASSES: [&str; 3] = ["org.junit.Assert", "junit.framework.Assert", "junit.framework.TestCase"];
@@ -249,16 +254,11 @@ pub fn try_fail_throwable(context: &Context, tree: Node) {
         .filter(|part| part.kind() == "catch_clause")
         .collect();
     let [catch] = catches.as_slice() else { return };
-    let Some(parameter) = children(*catch)
-        .into_iter()
-        .find(|part| part.kind() == "catch_formal_parameter")
-    else {
+    let mut parts = children(*catch).into_iter();
+    let Some(parameter) = parts.find(|part| part.kind() == "catch_formal_parameter") else {
         return;
     };
-    let Some(kind) = caught_type(context, parameter) else {
-        return;
-    };
-    let Some(handler) = catch.child_by_field_name("body") else {
+    let (Some(kind), Some(handler)) = (caught_type(context, parameter), catch.child_by_field_name("body")) else {
         return;
     };
     if !code_children(handler).is_empty() {
@@ -283,33 +283,7 @@ pub fn try_fail_throwable(context: &Context, tree: Node) {
             format!("throw new Error({message});"),
         ));
     }
-    let in_method_end = parent(tree).is_some_and(|block_parent| {
-        matches!(block_parent.kind(), "block" | "constructor_body")
-            && parent(block_parent).is_some_and(|owner| {
-                matches!(
-                    owner.kind(),
-                    "method_declaration" | "constructor_declaration" | "compact_constructor_declaration"
-                )
-            })
-            && code_children(block_parent)
-                .last()
-                .is_some_and(|last| last.id() == tree.id())
-    });
-    let fix = Fix::new().delete(fail.start_byte(), fail.end_byte());
-    if in_method_end {
-        let message = message_snippet(context, fail, false);
-        fixes.push(
-            fix.and(handler.start_byte(), handler.end_byte(), "{ return; }")
-                .insert(tree.end_byte(), format!("fail({message});")),
-        );
-    } else {
-        let message = message_snippet(context, fail, true);
-        fixes.push(
-            fix.insert(tree.start_byte(), "boolean threw = false;")
-                .and(handler.start_byte(), handler.end_byte(), "{ threw = true; }")
-                .insert(tree.end_byte(), format!("assertTrue({message}threw);")),
-        );
-    }
+    fixes.push(late_failure_fix(context, tree, (fail, handler)));
     let text = "Catching Throwable/Error masks failures from fail() or assert*() in the try block";
     context.report_fixed(
         "TryFailThrowable",
@@ -320,6 +294,27 @@ pub fn try_fail_throwable(context: &Context, tree: Node) {
         text,
         &fixes,
     );
+}
+
+/// Moves the failure behind the `try`, where the handler can't catch it.
+fn late_failure_fix(context: &Context, tree: Node, (fail, handler): (Node, Node)) -> Fix {
+    let owner = parent(tree).and_then(parent).map_or("", |owner| owner.kind());
+    let is_last_of_method = matches!(
+        owner,
+        "method_declaration" | "constructor_declaration" | "compact_constructor_declaration"
+    ) && parent(tree).is_some_and(|block| {
+        matches!(block.kind(), "block" | "constructor_body") && code_children(block).last() == Some(&tree)
+    });
+    let message = message_snippet(context, fail, !is_last_of_method);
+    let fix = Fix::new().delete(fail.start_byte(), fail.end_byte());
+    if is_last_of_method {
+        return fix
+            .and(handler.start_byte(), handler.end_byte(), "{ return; }")
+            .insert(tree.end_byte(), format!("fail({message});"));
+    }
+    fix.insert(tree.start_byte(), "boolean threw = false;")
+        .and(handler.start_byte(), handler.end_byte(), "{ threw = true; }")
+        .insert(tree.end_byte(), format!("assertTrue({message}threw);"))
 }
 
 fn skip_parens(node: Node) -> Node {

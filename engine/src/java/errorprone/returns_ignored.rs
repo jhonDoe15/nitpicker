@@ -90,40 +90,34 @@ fn inside_throw_assertion(context: &Context, node: Node) -> bool {
             "class_body" => parent(current).filter(|up| up.kind() == "object_creation_expression"),
             _ => None,
         };
-        if let Some(mut arg) = expr {
-            let target_node = arg;
-            while let Some(up) =
-                parent(arg).filter(|up| matches!(up.kind(), "parenthesized_expression" | "cast_expression"))
-            {
-                arg = up;
-            }
-            let call = parent(arg)
-                .filter(|up| up.kind() == "argument_list")
-                .and_then(parent)
-                .filter(|up| up.kind() == "method_invocation");
-            let call_name = call
-                .and_then(|call| call.child_by_field_name("name"))
-                .map(|name| context.text(name));
-            let does_not_throw =
-                call_name == Some("assertDoesNotThrow") || call.is_some_and(|call| expects_no_exception(context, call));
-            if !does_not_throw {
-                if call.is_some_and(|call| {
-                    call_name.is_some_and(|name| THROW_ASSERTIONS.contains(&name)) && test_library(context, call)
-                }) {
-                    return true;
-                }
-                if context
-                    .resolver
-                    .type_of(target_node)
-                    .is_some_and(|kind| throwing_type(context, &kind.name()))
-                {
-                    return true;
-                }
-            }
+        if expr.is_some_and(|expr| is_expected_to_throw(context, expr)) {
+            return true;
         }
         at = parent(current);
     }
     false
+}
+
+/// Whether the function is given to an assertion that it throws, or has a type made for code that throws.
+fn is_expected_to_throw(context: &Context, function: Node) -> bool {
+    let is_wrapped = |at: &Node| matches!(at.kind(), "parenthesized_expression" | "cast_expression");
+    let mut around = std::iter::successors(parent(function), |at| parent(*at)).skip_while(is_wrapped);
+    let call = around
+        .next()
+        .filter(|up| up.kind() == "argument_list")
+        .and_then(parent)
+        .filter(|up| up.kind() == "method_invocation");
+    if let Some(call) = call {
+        let name = call.child_by_field_name("name").map_or("", |name| context.text(name));
+        if name == "assertDoesNotThrow" || expects_no_exception(context, call) {
+            return false;
+        }
+        if THROW_ASSERTIONS.contains(&name) && test_library(context, call) {
+            return true;
+        }
+    }
+    let kind = context.resolver.type_of(function);
+    kind.is_some_and(|kind| throwing_type(context, &kind.name()))
 }
 
 /// `then(mock).should().m(...)`: BDDMockito's form of `verify(mock).m(...)`, which records a call, not a value.

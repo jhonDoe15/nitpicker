@@ -266,39 +266,8 @@ fn method_name(context: &Context, node: Node) {
     if lower_camel(name) || name.starts_with("parametersFor") || has_modifier(node, "native") {
         return;
     }
-    let simple = |written: &str| written.rsplit('.').next().unwrap_or(written).to_string();
-    let own: Vec<String> = annotation_names(context, node).into_iter().map(simple).collect();
-    if own.iter().any(|name| {
-        name.contains("Test")
-            || matches!(
-                name.as_str(),
-                "Ignore" | "Theory" | "Property" | "Benchmark" | "Macrobenchmark" | "Footprint"
-            )
-    }) {
+    if has_given_name(context, node, name) {
         return;
-    }
-    let owner = parent(node).and_then(parent);
-    if owner.is_some_and(|owner| {
-        annotation_names(context, owner)
-            .into_iter()
-            .any(|name| simple(name) == "Implements")
-    }) {
-        return;
-    }
-    let parameters = node
-        .child_by_field_name("parameters")
-        .map_or(0, |list| list.named_child_count());
-    let returns = node.child_by_field_name("type").map(|kind| context.text(kind));
-    if name.starts_with("test") && parameters == 0 && has_modifier(node, "public") && returns == Some("void") {
-        return;
-    }
-    if node.kind() == "method_declaration" {
-        let Some((origin, declared)) = declared_method(context, node) else {
-            return;
-        };
-        if super_method(context, origin, declared).is_some() {
-            return;
-        }
     }
     let plain = renamed(name, false);
     let suggested = fix_initialisms(&plain);
@@ -322,6 +291,43 @@ fn method_name(context: &Context, node: Node) {
         let _ = write!(text, "; did you mean '{suggested}'?");
     }
     context.report_fixed(NAME, node, name_node.start_byte(), &text, &fixes);
+}
+
+/// Whether the name follows another convention: that of a test, of the implemented class or of a super method.
+fn has_given_name(context: &Context, node: Node, name: &str) -> bool {
+    let simple = |written: &str| written.rsplit('.').next().unwrap_or(written).to_string();
+    let own: Vec<String> = annotation_names(context, node).into_iter().map(simple).collect();
+    if own.iter().any(|name| {
+        name.contains("Test")
+            || matches!(
+                name.as_str(),
+                "Ignore" | "Theory" | "Property" | "Benchmark" | "Macrobenchmark" | "Footprint"
+            )
+    }) {
+        return true;
+    }
+    let owner = parent(node).and_then(parent);
+    if owner.is_some_and(|owner| {
+        annotation_names(context, owner)
+            .into_iter()
+            .any(|name| simple(name) == "Implements")
+    }) {
+        return true;
+    }
+    let parameters = node
+        .child_by_field_name("parameters")
+        .map_or(0, |list| list.named_child_count());
+    let returns = node.child_by_field_name("type").map(|kind| context.text(kind));
+    if name.starts_with("test") && parameters == 0 && has_modifier(node, "public") && returns == Some("void") {
+        return true;
+    }
+    if node.kind() == "method_declaration" {
+        let Some((origin, declared)) = declared_method(context, node) else {
+            return true;
+        };
+        return super_method(context, origin, declared).is_some();
+    }
+    false
 }
 
 #[derive(PartialEq)]

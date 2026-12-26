@@ -185,84 +185,47 @@ pub fn chained_assertion_loses_context(context: &Context, call: Node) {
     let Some(name) = call.child_by_field_name("name").map(|name| context.text(name)) else {
         return;
     };
-    if !matches!(name, "assertThat" | "assertAbout" | "assertWithMessage" | "assert_")
-        || !in_subject_method(context, call)
-    {
+    let is_entry = matches!(name, "assertThat" | "assertAbout" | "assertWithMessage" | "assert_");
+    if !is_entry || !in_subject_method(context, call) {
         return;
     }
-    let select_end = call
-        .child_by_field_name("name")
-        .map_or(call.end_byte(), |name| name.end_byte());
+    if let Some((at, fix)) = check_fix(context, call, name) {
+        let message = "Inside a Subject, use check(...) instead of assert*() to preserve user-supplied messages and \
+                       other settings.";
+        context.report_fixed("ChainedAssertionLosesContext", call, at, message, &[fix]);
+    }
+}
+
+/// Where the assertion is reported, and `check(…)` with what was asserted in its place.
+fn check_fix(context: &Context, call: Node, name: &str) -> Option<(usize, Fix)> {
+    let select_end = call.child_by_field_name("name")?.end_byte();
     let on_select = |text: String| Fix::replace(select_start(call), select_end, text);
-    let message =
-        "Inside a Subject, use check(...) instead of assert*() to preserve user-supplied messages and other settings.";
-    let args = arguments(call);
-    if name == "assertThat" && static_on_class(context, call, TRUTH, &["assertThat"]) {
-        let [only] = args.as_slice() else { return };
-        let Some(description) = check_description(context, *only) else {
-            return;
-        };
-        context.report_fixed(
-            "ChainedAssertionLosesContext",
-            call,
-            select_position(call),
-            message,
-            &[on_select(format!("check({description}).that"))],
-        );
-    } else if name == "assertThat"
-        && context
+    let described_argument = || match arguments(call)[..] {
+        [only] => check_description(context, only),
+        _ => None,
+    };
+    let is_truth = static_on_class(context, call, TRUTH, &[name]);
+    if name == "assertThat" && !is_truth {
+        context
             .resolver
             .resolve_call(call)
-            .is_some_and(|resolved| resolved.method.is_static)
-    {
-        let Some((_, method)) = find_factory(context, call) else {
-            return;
-        };
-        let [only] = args.as_slice() else { return };
-        let Some(description) = check_description(context, *only) else {
-            return;
-        };
-        let fix = on_select(format!("check({description}).about({method}()).that")).with_imports();
-        context.report_fixed(
-            "ChainedAssertionLosesContext",
-            call,
-            preferred(context, call),
-            message,
-            &[fix],
-        );
-    } else if name == "assertAbout" && static_on_class(context, call, TRUTH, &["assertAbout"]) {
-        let Some(description) = that_description(context, call) else {
-            return;
-        };
-        context.report_fixed(
-            "ChainedAssertionLosesContext",
-            call,
-            select_position(call),
-            message,
-            &[on_select(format!("check({description}).about"))],
-        );
-    } else if name == "assertWithMessage" && static_on_class(context, call, TRUTH, &["assertWithMessage"]) {
-        let Some(description) = that_description(context, call) else {
-            return;
-        };
-        context.report_fixed(
-            "ChainedAssertionLosesContext",
-            call,
-            select_position(call),
-            message,
-            &[on_select(format!("check({description}).withMessage"))],
-        );
-    } else if name == "assert_" && static_on_class(context, call, TRUTH, &["assert_"]) {
-        let Some(description) = that_description(context, call) else {
-            return;
-        };
-        let fix = Fix::replace(call.start_byte(), call.end_byte(), format!("check({description})"));
-        context.report_fixed(
-            "ChainedAssertionLosesContext",
-            call,
-            preferred(context, call),
-            message,
-            &[fix],
-        );
+            .filter(|resolved| resolved.method.is_static)?;
+        let (_, method) = find_factory(context, call)?;
+        let text = format!("check({}).about({method}()).that", described_argument()?);
+        return Some((preferred(context, call), on_select(text).with_imports()));
     }
+    if !is_truth {
+        return None;
+    }
+    if name == "assertThat" {
+        let text = format!("check({}).that", described_argument()?);
+        return Some((select_position(call), on_select(text)));
+    }
+    let description = that_description(context, call)?;
+    if name == "assert_" {
+        let fix = Fix::replace(call.start_byte(), call.end_byte(), format!("check({description})"));
+        return Some((preferred(context, call), fix));
+    }
+    let next = if name == "assertAbout" { "about" } else { "withMessage" };
+    Some((select_position(call), on_select(format!("check({description}).{next}"))))
 }

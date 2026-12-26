@@ -306,52 +306,49 @@ fn mark_named(found: &mut [Candidate], name: &str, count: Option<usize>) {
 }
 
 fn method_sources(context: &Context, method: Node, found: &mut [Candidate]) {
-    let sources: Vec<Node> = annotation_nodes(method)
-        .into_iter()
-        .filter(|annotation| annotation_named(context, *annotation, "org.junit.jupiter.params.provider.MethodSource"))
+    let sources = annotation_nodes(method).into_iter();
+    let provider = "org.junit.jupiter.params.provider.MethodSource";
+    let sources: Vec<Node> = sources
+        .filter(|source| annotation_named(context, *source, provider))
         .collect();
     // javac keeps a repeated annotation only inside its container (`@MethodSources`), where Error Prone does not look.
-    if sources.len() > 1 {
-        return;
+    let [source] = sources[..] else { return };
+    let mut names = written_names(context, source);
+    if names.is_empty() {
+        let own = method.child_by_field_name("name");
+        names.extend(own.map(|name| context.text(name).to_string()));
     }
-    for annotation in sources {
-        let mut names = Vec::new();
-        if let Some(arguments) = annotation.child_by_field_name("arguments") {
-            let keyed: Vec<Node> = named_children(arguments)
-                .into_iter()
-                .filter(|part| part.kind() == "element_value_pair")
-                .collect();
-            let values: Vec<Node> = if keyed.is_empty() {
-                vec![arguments]
-            } else {
-                keyed
-                    .into_iter()
-                    .filter(|pair| {
-                        pair.child_by_field_name("key")
-                            .is_some_and(|key| context.text(key) == "value")
-                    })
-                    .collect()
-            };
-            for value in values {
-                walk(value, |part| {
-                    if part.kind() == "string_literal" {
-                        names.extend(crate::java::types::expr::literal_text(context.file, part));
-                    }
-                });
+    for candidate in found.iter_mut() {
+        let qualified = format!("{}#{}", candidate.class, candidate.name);
+        candidate.used |= names.contains(&candidate.name) || names.contains(&qualified);
+    }
+}
+
+/// The strings an annotation gives as its `value`.
+fn written_names(context: &Context, annotation: Node) -> Vec<String> {
+    let mut names = Vec::new();
+    let Some(arguments) = annotation.child_by_field_name("arguments") else {
+        return names;
+    };
+    let pairs = named_children(arguments).into_iter();
+    let pairs: Vec<Node> = pairs.filter(|part| part.kind() == "element_value_pair").collect();
+    let is_value = |pair: &Node| {
+        let key = pair.child_by_field_name("key");
+        key.is_some_and(|key| context.text(key) == "value")
+    };
+    let values = if pairs.is_empty() {
+        vec![arguments]
+    } else {
+        pairs.into_iter().filter(is_value).collect()
+    };
+    for value in values {
+        walk(value, |part| {
+            if part.kind() == "string_literal" {
+                names.extend(crate::java::types::expr::literal_text(context.file, part));
             }
-        }
-        if names.is_empty() {
-            names.extend(
-                method
-                    .child_by_field_name("name")
-                    .map(|name| context.text(name).to_string()),
-            );
-        }
-        for candidate in found.iter_mut() {
-            let qualified = format!("{}#{}", candidate.class, candidate.name);
-            candidate.used |= names.contains(&candidate.name) || names.contains(&qualified);
-        }
+        });
     }
+    names
 }
 
 /// The one method a call can mean when a single method of that name takes that many arguments: the types of the

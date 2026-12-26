@@ -74,21 +74,17 @@ fn factory<'t>(context: &Context, usage: Node<'t>) -> Option<(Node<'t>, String, 
     match call.kind() {
         "method_invocation" => {
             let name = context.text(call.child_by_field_name("name")?);
-            for (owner, names, parameter) in FACTORIES {
-                if !names.contains(&name) {
-                    continue;
-                }
-                let signature = format!("{owner}#{name}({})", parameter.map_or("_*", |kind| kind));
-                if context.resolver.matches_sig(call, &signature) {
-                    let (resolved, _) = context.resolver.call_formals(call)?;
-                    let made = match &resolved.method.returns {
-                        Type::Class(made, _) => made.clone(),
-                        _ => return None,
-                    };
-                    return Some((call, format!("{owner}#{name}{:?}", resolved.method.parameters), made));
-                }
-            }
-            None
+            let mut factories = FACTORIES.iter().filter(|(_, names, _)| names.contains(&name));
+            let (owner, ..) = factories.find(|(owner, _, parameter)| {
+                let signature = format!("{owner}#{name}({})", parameter.unwrap_or("_*"));
+                context.resolver.matches_sig(call, &signature)
+            })?;
+            let (resolved, _) = context.resolver.call_formals(call)?;
+            let Type::Class(made, _) = &resolved.method.returns else {
+                return None;
+            };
+            let shown = format!("{owner}#{name}{:?}", resolved.method.parameters);
+            Some((call, shown, made.clone()))
         }
         "object_creation_expression" => {
             let (resolved, _) = context.resolver.call_formals(call)?;

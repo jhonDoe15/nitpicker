@@ -211,26 +211,9 @@ pub fn compute_if_absent_ambiguous_reference(context: &Context, node: Node) {
     if call.method.is_static || !selected || !context.resolver.index.is_subtype(&owner, "java.util.Map") {
         return;
     }
-    let Some(qualifier) = function.named_child(0).map(|part| {
-        if part.kind() == "generic_type" {
-            part.named_child(0).unwrap_or(part)
-        } else {
-            part
-        }
-    }) else {
-        return;
-    };
-    if !matches!(
-        qualifier.kind(),
-        "type_identifier" | "scoped_type_identifier" | "identifier" | "field_access" | "scoped_identifier"
-    ) {
-        return;
-    }
-    let text: String = context.text(qualifier).split_whitespace().collect();
-    let Some(class) = context
-        .resolver
-        .class_name(qualifier, &text)
-        .filter(|name| context.resolver.index.has(name))
+    let Some(class) = function
+        .named_child(0)
+        .and_then(|created| created_class(context, created))
     else {
         return;
     };
@@ -252,4 +235,16 @@ pub fn compute_if_absent_ambiguous_reference(context: &Context, node: Node) {
         "computeIfAbsent passes the map key to the provided class's constructor",
         &[],
     );
+}
+
+fn created_class(context: &Context, created: Node) -> Option<String> {
+    let raw = created.named_child(0).filter(|_| created.kind() == "generic_type");
+    let name = raw.unwrap_or(created);
+    let is_name = matches!(
+        name.kind(),
+        "type_identifier" | "scoped_type_identifier" | "identifier" | "field_access" | "scoped_identifier"
+    );
+    let text: String = context.text(name).split_whitespace().collect();
+    let class = context.resolver.class_name(name, &text).filter(|_| is_name)?;
+    context.resolver.index.has(&class).then_some(class)
 }

@@ -30,33 +30,21 @@ fn class_name<'f>(context: &'f Context, class: Node) -> Option<&'f String> {
 }
 
 fn walk_up(context: &Context, node: Node, junit: bool) -> bool {
-    let mut current = Some(node);
-    while let Some(at) = current {
-        if at.kind() == "method_declaration"
-            && method_annotated(context, at, if junit { "org.junit." } else { "org.testng." })
-        {
-            return true;
-        }
-        if TYPE_DECLARATIONS.contains(&at.kind()) {
-            if junit {
-                let case = class_name(context, at)
-                    .is_some_and(|name| context.resolver.index.is_subtype(name, "junit.framework.TestCase"));
-                if case
-                    || context
-                        .resolver
-                        .annotation_names(at)
-                        .iter()
-                        .any(|name| name == "org.junit.runner.RunWith")
-                {
-                    return true;
-                }
-            } else if annotated_with(context, at, "org.testng.") {
-                return true;
-            }
-        }
-        current = parent(at);
-    }
-    false
+    let is_test = |at: Node| match at.kind() {
+        "method_declaration" => method_annotated(context, at, if junit { "org.junit." } else { "org.testng." }),
+        kind if !TYPE_DECLARATIONS.contains(&kind) => false,
+        _ if junit => is_junit_class(context, at),
+        _ => annotated_with(context, at, "org.testng."),
+    };
+    std::iter::successors(Some(node), |at| parent(*at)).any(is_test)
+}
+
+/// A JUnit 3 `TestCase`, or a class that names its JUnit 4 runner.
+fn is_junit_class(context: &Context, class: Node) -> bool {
+    let index = context.resolver.index;
+    let is_case = class_name(context, class).is_some_and(|name| index.is_subtype(name, "junit.framework.TestCase"));
+    let mut annotations = context.resolver.annotation_names(class).into_iter();
+    is_case || annotations.any(|name| name == "org.junit.runner.RunWith")
 }
 
 pub fn is_junit_test_code(context: &Context, node: Node) -> bool {

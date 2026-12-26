@@ -261,28 +261,18 @@ fn reference(context: &Context, node: Node) {
         return;
     };
     let index = context.resolver.index;
-    let Some(target) = context.resolver.type_of(node) else {
-        return;
-    };
-    let functional = index
-        .functional_method(&target.name())
-        .filter(|(_, function)| function.returns == VOID)
-        .filter(|_| !throwing_type(context, &target.name()) && !mocking(context, node));
-    let Some((functional, function)) = functional else {
+    let Some((taken, count)) = taken_by_void(context, node) else {
         return;
     };
     let constructor = last.kind() == "new";
     let name = if constructor { "<init>" } else { context.text(last) };
-    let map = index.member_map(&target, &functional.name);
-    let taken = function.generic_parameters.iter().map(|kind| kind.substitute(&map));
-    let taken: Vec<Type> = taken.collect();
     if let Some(call) = super::reference_choice::chosen(context, node, &taken) {
         if let Some(declaring) = index.get(&call.declaring) {
             chosen_reference(context, node, qualifier, constructor, (declaring, &call.method));
         }
         return;
     }
-    let candidates = most_specific(index, &referenced(context, qualifier, name, function.parameters.len()));
+    let candidates = most_specific(index, &referenced(context, qualifier, name, count));
     let Some(is_bare) = agreed(index, &candidates, constructor) else {
         return;
     };
@@ -302,6 +292,20 @@ fn reference(context: &Context, node: Node) {
         .map(|(class, method)| declaration_fix(context, &class.name, method));
     let fixes: Vec<Fix> = fix.into_iter().collect();
     report(context, node, node.start_byte(), &short, &fixes);
+}
+
+/// The types that the void functional interface expected in place of the reference passes on, and their number; none
+/// when the interface is made for code that throws.
+fn taken_by_void(context: &Context, reference: Node) -> Option<(Vec<Type>, usize)> {
+    let index = context.resolver.index;
+    let target = context.resolver.type_of(reference)?;
+    let (interface, function) = index.functional_method(&target.name())?;
+    if function.returns != VOID || throwing_type(context, &target.name()) || mocking(context, reference) {
+        return None;
+    }
+    let map = index.member_map(&target, &interface.name);
+    let taken = function.generic_parameters.iter().map(|kind| kind.substitute(&map));
+    Some((taken.collect(), function.parameters.len()))
 }
 
 type Candidate<'c> = (&'c ClassInfo, &'c Method);

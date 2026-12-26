@@ -123,10 +123,10 @@ fn builder_fix(context: &Context, method: Node, declarator: Node, details: &Deta
         }
         if part.id() == declarator.id() {
             let value = part.child_by_field_name("value");
-            let skipped = value
-                .and_then(|value| context.resolver.type_of(value))
-                .is_some_and(|kind| !details.skip.is_empty() && under(context, &kind, details.skip));
-            if value.is_none_or(|value| !empty_initializer(context, value)) || skipped {
+            let is_empty = value.is_some_and(|value| empty_initializer(context, value));
+            let kind = value.and_then(|value| context.resolver.type_of(value));
+            let is_skipped = kind.is_some_and(|kind| !details.skip.is_empty() && under(context, &kind, details.skip));
+            if !is_empty || is_skipped {
                 failed = true;
                 return;
             }

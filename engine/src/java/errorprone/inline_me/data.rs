@@ -140,70 +140,85 @@ fn no_qualification(parent: Parent) -> bool {
 /// `buildExpectedInlineMeAnnotation`: the replacement and imports Error Prone expects for the method's body.
 pub fn expected(context: &Context, scopes: &Scopes, method: Node, body: Node) -> Data {
     let class = enclosing_type(context.file, context.resolver.scope, method).unwrap_or_default();
-    let class_name = sym::javac_name(&class);
-    let simple = class_name.rsplit('.').next().unwrap_or_default().to_string();
-    let index = context.resolver.index;
-    let mut imports = BTreeSet::new();
-    let mut static_imports = BTreeSet::new();
-    let mut qualified: HashMap<usize, String> = HashMap::new();
+    let mut names = Names {
+        context,
+        scopes,
+        class_name: sym::javac_name(&class),
+        class,
+        imports: BTreeSet::new(),
+        static_imports: BTreeSet::new(),
+        qualified: HashMap::new(),
+    };
     scan(body, true, &mut |event| {
         match event {
-            Event::Select(node) => {
-                if !selected(node).is_some_and(is_select)
-                    && !super::tree::qualified_super(node)
-                    && let Some(found) = sym::select(context, node).filter(|found| found.is_static)
-                    && let Some(owner) = &found.owner
-                {
-                    add_import(&mut imports, &sym::javac_name(owner));
-                }
-            }
-            Event::Ident(node) => {
-                let Some(found) = (context.text(node) != "this")
-                    .then(|| sym::ident(context, scopes, node))
-                    .flatten()
-                else {
-                    return true;
-                };
-                let parent = ident_parent(node);
-                if found.kind == Kind::Local || parent == Parent::MemberSelect {
-                    return true;
-                }
-                let member = found
-                    .owner
-                    .as_deref()
-                    .is_some_and(|owner| index.is_subtype(&class, owner))
-                    && parent != Parent::NewClass;
-                let plain = no_qualification(parent);
-                if found.is_static {
-                    if member {
-                        add_import(&mut imports, &class_name);
-                        if !plain {
-                            qualified.insert(node.id(), simple.clone());
-                        }
-                    } else if parent == Parent::NewClass
-                        && crate::engine::source::parent(node).and_then(|up| up.child_by_field_name("type"))
-                            == Some(node)
-                    {
-                        add_import(&mut imports, &found.qualified);
-                    } else {
-                        let owner = found.owner.as_deref().map_or_default(sym::javac_name);
-                        static_imports.insert(format!("{owner}.{}", found.qualified));
-                    }
-                } else if member {
-                    if !plain {
-                        qualified.insert(node.id(), "this".to_string());
-                    }
-                } else {
-                    add_import(&mut imports, &found.qualified);
-                }
-            }
+            Event::Select(node) => names.add_select(node),
+            Event::Ident(node) => names.add_ident(node),
             Event::Invocation(_) | Event::NewClass(_) | Event::QualifiedSuper(_) => {}
         }
         true
     });
     Data {
-        replacement: printed_google(context.file, body, &qualified),
-        imports: imports.into_iter().collect(),
-        static_imports: static_imports.into_iter().collect(),
+        replacement: printed_google(context.file, body, &names.qualified),
+        imports: names.imports.into_iter().collect(),
+        static_imports: names.static_imports.into_iter().collect(),
+    }
+}
+
+/// What the replacement needs to compile elsewhere: imports, and the names to write in front of its identifiers.
+struct Names<'c, 'a, 's, 'x> {
+    context: &'c Context<'a>,
+    scopes: &'s Scopes<'x>,
+    /// The class around the method, as the engine and as javac name it.
+    class: String,
+    class_name: String,
+    imports: BTreeSet<String>,
+    static_imports: BTreeSet<String>,
+    qualified: HashMap<usize, String>,
+}
+
+impl Names<'_, '_, '_, '_> {
+    fn add_select(&mut self, node: Node) {
+        if selected(node).is_some_and(is_select) || super::tree::qualified_super(node) {
+            return;
+        }
+        let found = sym::select(self.context, node).filter(|found| found.is_static);
+        if let Some(owner) = found.and_then(|found| found.owner) {
+            add_import(&mut self.imports, &sym::javac_name(&owner));
+        }
+    }
+
+    fn add_ident(&mut self, node: Node) {
+        if self.context.text(node) == "this" {
+            return;
+        }
+        let parent = ident_parent(node);
+        let found = sym::ident(self.context, self.scopes, node);
+        let Some(found) = found.filter(|found| found.kind != Kind::Local && parent != Parent::MemberSelect) else {
+            return;
+        };
+        let index = self.context.resolver.index;
+        let owner = found.owner.as_deref();
+        let is_created = parent == Parent::NewClass;
+        if !is_created && owner.is_some_and(|owner| index.is_subtype(&self.class, owner)) {
+            let mut qualifier = "this";
+            if found.is_static {
+                add_import(&mut self.imports, &self.class_name);
+                qualifier = self.class_name.rsplit('.').next().unwrap_or_default();
+            }
+            if !no_qualification(parent) {
+                self.qualified.insert(node.id(), qualifier.to_string());
+            }
+            return;
+        }
+        let is_created_type = || {
+            let creation = crate::engine::source::parent(node);
+            is_created && creation.and_then(|creation| creation.child_by_field_name("type")) == Some(node)
+        };
+        if !found.is_static || is_created_type() {
+            add_import(&mut self.imports, &found.qualified);
+        } else {
+            let owner = owner.map_or_default(sym::javac_name);
+            self.static_imports.insert(format!("{owner}.{}", found.qualified));
+        }
     }
 }

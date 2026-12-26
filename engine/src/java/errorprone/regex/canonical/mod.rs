@@ -35,21 +35,19 @@ pub(super) fn rewrite(text: &[u32], jdk: u32) -> Option<Vec<u32>> {
             classes = false;
             stray = true;
         }
-        if point == OPEN && !escaped {
-            if stray {
-                return None;
+        if point == OPEN && !escaped && stray {
+            return None;
+        }
+        if point == OPEN && !escaped && classes {
+            out.push(OPEN);
+            let end = class_end(text, at);
+            classes = end.is_some();
+            if let Some(end) = end {
+                out.extend(table.compose(&text[at + 1..end]));
+                out.push(CLOSE);
             }
-            if classes {
-                let end = class_end(text, at);
-                classes = end.is_some();
-                out.push(OPEN);
-                if let Some(end) = end {
-                    out.extend(table.compose(&text[at + 1..end]));
-                    out.push(CLOSE);
-                }
-                at = end.unwrap_or(at) + 1;
-                continue;
-            }
+            at = end.unwrap_or(at) + 1;
+            continue;
         }
         if table.kind(point) == Kind::Lone {
             out.push(point);

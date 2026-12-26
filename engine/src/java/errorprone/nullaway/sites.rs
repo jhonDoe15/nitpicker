@@ -7,7 +7,7 @@ use super::{
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children, parent};
 use crate::java::types::expr::{Binding, Call};
-use crate::java::types::model::{Type, flag};
+use crate::java::types::model::{Method, Type, flag};
 use tree_sitter::Node;
 
 /// Where javac puts a diagnostic for an expression: the operator of a binary expression or an assignment, the
@@ -76,41 +76,7 @@ impl<'t> Flow<'_, 't> {
         let resolver = self.context.resolver;
         let resolved = resolver.call_formals(node);
         if traced(self.context, node, "resolver") {
-            let line = node.start_position().row + 1;
-            eprintln!(
-                "DBG {line} {} -> {:?}",
-                self.context.text(node).lines().next().unwrap_or(""),
-                resolved.as_ref().map(|(call, _)| (
-                    &call.declaring,
-                    &call.method.name,
-                    &call.method.parameters,
-                    call.method.nullable_parameters,
-                    call.method.varargs
-                ))
-            );
-            if let (None, Some(object)) = (&resolved, node.child_by_field_name("object")) {
-                let name = node
-                    .child_by_field_name("name")
-                    .map_or_default(|name| self.context.text(name));
-                let owner = resolver.type_of(object);
-                let known = owner.as_ref().map(|owner| {
-                    resolver
-                        .index
-                        .methods(&owner.name(), name)
-                        .iter()
-                        .map(|(class, method)| format!("{}{:?}", class.name, method.parameters))
-                        .collect::<Vec<_>>()
-                });
-                eprintln!("   UNRESOLVED receiver {owner:?} methods {known:?}");
-            }
-            for actual in Self::arguments(node) {
-                eprintln!(
-                    "   arg {} may {} known {:?}",
-                    self.context.text(actual).lines().next().unwrap_or(""),
-                    self.may_be_null(actual),
-                    self.known(strip(actual))
-                );
-            }
+            self.trace_call(node, resolved.as_ref().map(|(call, _)| call));
         }
         let Some(call) = anonymous_override(self.context, node, resolved.map(|(call, _)| call)) else {
             return;
@@ -141,6 +107,45 @@ impl<'t> Flow<'_, 't> {
                 self.context.text(*actual)
             );
             self.context.report("NullAway", *actual, position(*actual), &message);
+        }
+    }
+
+    fn trace_call(&mut self, node: Node<'t>, resolved: Option<&Call>) {
+        let line = node.start_position().row + 1;
+        eprintln!(
+            "DBG {line} {} -> {:?}",
+            self.context.text(node).lines().next().unwrap_or(""),
+            resolved.map(|call| (
+                &call.declaring,
+                &call.method.name,
+                &call.method.parameters,
+                call.method.nullable_parameters,
+                call.method.varargs
+            ))
+        );
+        if let (None, Some(object)) = (resolved, node.child_by_field_name("object")) {
+            let name = node
+                .child_by_field_name("name")
+                .map_or_default(|name| self.context.text(name));
+            let owner = self.context.resolver.type_of(object);
+            let known = owner.as_ref().map(|owner| {
+                self.context
+                    .resolver
+                    .index
+                    .methods(&owner.name(), name)
+                    .iter()
+                    .map(|(class, method)| format!("{}{:?}", class.name, method.parameters))
+                    .collect::<Vec<_>>()
+            });
+            eprintln!("   UNRESOLVED receiver {owner:?} methods {known:?}");
+        }
+        for actual in Self::arguments(node) {
+            eprintln!(
+                "   arg {} may {} known {:?}",
+                self.context.text(actual).lines().next().unwrap_or(""),
+                self.may_be_null(actual),
+                self.known(strip(actual))
+            );
         }
     }
 
@@ -454,34 +459,13 @@ pub(super) fn overriding(context: &Context, method: Node) {
     if !annotated(context, &declaring.name) {
         return;
     }
-    let generic = if above.type_parameters.is_empty() {
-        String::new()
-    } else {
-        format!("<{}>", above.type_parameters.join(","))
-    };
-    let parameters = if above.detail.marked.is_empty() {
-        &above.shown
-    } else {
-        &above.detail.marked
-    };
-    let shown = format!("{}.{generic}{}({parameters})", declaring.name, above.name);
-    let void = matches!(&above.returns, Type::Primitive(name) if *name == "void");
-    let models = super::models::NONNULL_RETURNS;
-    let nullable_above = (above.flags & flag::NULLABLE != 0
-        || !rows(super::models::ALWAYS_NULLABLE_RETURNS, &declaring.name, above).is_empty())
-        && rows(models, &declaring.name, above).is_empty();
-    let nullable_own = (own.flags & flag::NULLABLE != 0
-        || !rows(super::models::ALWAYS_NULLABLE_RETURNS, &origin.name, own).is_empty())
-        && rows(models, &origin.name, own).is_empty();
+    let shown = shown_method(&declaring.name, above);
+    let is_void = matches!(&above.returns, Type::Primitive(name) if *name == "void");
     let accepted = accepted(context, &declaring.name, above);
-    if !void && !nullable_above && nullable_own {
+    if !is_void && !can_return_null(&declaring.name, above) && can_return_null(&origin.name, own) {
         if let Some(name) = method.child_by_field_name("name") {
-            context.report(
-                "NullAway",
-                method,
-                name.start_byte(),
-                &format!("method returns @Nullable, but superclass method {shown} returns @NonNull"),
-            );
+            let message = format!("method returns @Nullable, but superclass method {shown} returns @NonNull");
+            context.report("NullAway", method, name.start_byte(), &message);
         }
         return;
     }
@@ -489,12 +473,7 @@ pub(super) fn overriding(context: &Context, method: Node) {
     for (at, formal) in formals.iter().enumerate().take(64) {
         let accepts = accepted & (1 << at) != 0;
         let refuses = own.nullable_parameters & (1 << at) == 0;
-        let name = formal.child_by_field_name("name").or_else(|| {
-            children(*formal)
-                .into_iter()
-                .find(|part| part.kind() == "variable_declarator")
-                .and_then(|part| part.child_by_field_name("name"))
-        });
+        let name = formal_name(*formal);
         if let (true, true, Some(name)) = (accepts, refuses, name) {
             let message = format!(
                 "parameter {} is @NonNull, but parameter in superclass method {shown} is @Nullable",
@@ -504,6 +483,36 @@ pub(super) fn overriding(context: &Context, method: Node) {
             return;
         }
     }
+}
+
+/// The method as javac prints it, with its class.
+fn shown_method(class: &str, method: &Method) -> String {
+    let generic = match &method.type_parameters[..] {
+        [] => String::new(),
+        parameters => format!("<{}>", parameters.join(",")),
+    };
+    let parameters = match &method.detail.marked {
+        marked if marked.is_empty() => &method.shown,
+        marked => marked,
+    };
+    format!("{class}.{generic}{}({parameters})", method.name)
+}
+
+fn can_return_null(class: &str, method: &Method) -> bool {
+    use super::models::{ALWAYS_NULLABLE_RETURNS, NONNULL_RETURNS};
+    (method.flags & flag::NULLABLE != 0 || !rows(ALWAYS_NULLABLE_RETURNS, class, method).is_empty())
+        && rows(NONNULL_RETURNS, class, method).is_empty()
+}
+
+/// The name of a parameter; a varargs parameter has it in a declarator.
+fn formal_name<'t>(formal: Node<'t>) -> Option<Node<'t>> {
+    let declarator = || {
+        children(formal)
+            .into_iter()
+            .find(|part| part.kind() == "variable_declarator")
+    };
+    let name = formal.child_by_field_name("name");
+    name.or_else(|| declarator()?.child_by_field_name("name"))
 }
 
 /// A call on `new X() { ... }`, or on a `var` holding one, binds against the anonymous class as javac does: the
@@ -521,11 +530,7 @@ pub(super) fn anonymous_override(
 }
 
 /// The parameter positions a library model table gives for exactly this method of this class.
-pub(super) fn rows(
-    table: &'static [super::models::Model],
-    class: &str,
-    method: &crate::java::types::model::Method,
-) -> Vec<usize> {
+pub(super) fn rows(table: &'static [super::models::Model], class: &str, method: &Method) -> Vec<usize> {
     let erased = erase(&method.shown);
     table
         .iter()
@@ -536,7 +541,7 @@ pub(super) fn rows(
 
 /// The parameters of a method that accept null: its own marks where its class is checked, then the library models.
 /// A variable arity parameter accepts null when its array may be null.
-pub(super) fn accepted(context: &Context, class: &str, method: &crate::java::types::model::Method) -> u64 {
+pub(super) fn accepted(context: &Context, class: &str, method: &Method) -> u64 {
     let mut accepted = if annotated(context, class) {
         method.nullable_parameters
     } else {

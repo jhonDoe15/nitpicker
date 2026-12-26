@@ -101,8 +101,9 @@ pub fn container_parameters(context: &Context, start: &str) -> Vec<String> {
     while let Some(name) = current {
         let Some(info) = index.get(&name) else { break };
         if let Some(held) = marker(context, &name) {
-            for (parameter, _) in &info.type_parameters {
-                if held.container_of.contains(parameter) && !found.contains(parameter) {
+            let parameters = info.type_parameters.iter().map(|(parameter, _)| parameter);
+            for parameter in parameters.filter(|parameter| held.container_of.contains(parameter)) {
+                if !found.contains(parameter) {
                     found.push(parameter.clone());
                 }
             }

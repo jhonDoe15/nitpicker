@@ -186,14 +186,9 @@ pub fn missing_cases_in_enum_switch(context: &Context, node: Node) {
         }
         "Non-exhaustive switch; ensure all cases are handled in addition to the default case"
     };
-    let mut handled: Vec<&str> = Vec::new();
-    for label in &all_labels {
-        for part in named_children(*label) {
-            if matches!(part.kind(), "identifier" | "field_access") {
-                handled.push(last_name(context, part));
-            }
-        }
-    }
+    let named = all_labels.iter().flat_map(|label| named_children(*label));
+    let named = named.filter(|part| matches!(part.kind(), "identifier" | "field_access"));
+    let handled: Vec<&str> = named.map(|part| last_name(context, part)).collect();
     let unhandled: Vec<String> = info
         .fields
         .iter()

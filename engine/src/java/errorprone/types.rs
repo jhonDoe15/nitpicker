@@ -5,7 +5,7 @@ use super::hierarchy::{declared_method, super_methods};
 use super::shape::{arguments, class_keyword, preferred, suppressed_any};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, parent, walk};
-use crate::java::types::model::{Type, flag};
+use crate::java::types::model::{ClassInfo, Field, Type, flag};
 use crate::java::types::scope::type_parameter;
 use tree_sitter::Node;
 
@@ -40,67 +40,49 @@ const HIDING: [&str; 3] = ["HidingField", "hiding", "OvershadowingSubclassFields
 pub fn hiding_field(context: &Context, node: Node) {
     let Some(body) = class_body(node) else { return };
     let index = context.resolver.index;
-    let Some(mut current) = context
-        .resolver
-        .scope
-        .names
-        .get(&node.id())
-        .and_then(|name| index.get(name))
-    else {
+    let name = context.resolver.scope.names.get(&node.id());
+    let Some(mut current) = name.and_then(|name| index.get(name)) else {
         return;
     };
     let package = current.package.clone();
-    let mut own: Vec<(Node, Node)> = Vec::new();
-    for declaration in fields_of(body) {
-        if crate::java::helpers::has_modifier(declaration, "static") || suppressed_any(context, &HIDING, declaration) {
-            continue;
-        }
-        for declarator in children(declaration)
-            .into_iter()
-            .filter(|part| part.kind() == "variable_declarator")
-        {
-            own.push((declaration, declarator));
-        }
-    }
-    if own.is_empty() {
-        return;
-    }
-    let mut seen = 0;
-    while let Some(parent_info) = current.superclass.as_deref().and_then(|name| index.get(name)) {
-        seen += 1;
-        if seen > 64 {
+    let is_checked = |declaration: &Node| {
+        !crate::java::helpers::has_modifier(*declaration, "static") && !suppressed_any(context, &HIDING, *declaration)
+    };
+    let own = fields_of(body).into_iter().filter(is_checked).flat_map(children);
+    let mut own: Vec<Node> = own.filter(|part| part.kind() == "variable_declarator").collect();
+    for _ in 0..HIGHEST_CLASS {
+        if own.is_empty() {
             return;
         }
-        let mut remaining = Vec::new();
-        for (declaration, declarator) in own {
-            let name = declarator
-                .child_by_field_name("name")
-                .map_or_default(|name| context.text(name));
-            let hidden = parent_info
-                .fields
-                .iter()
-                .find(|field| field.name == name && !field.is_private && field.flags & flag::STATIC == 0);
-            let hidden = hidden.filter(|field| {
-                field.flags & (flag::PUBLIC | flag::PROTECTED) != 0
-                    || parent_info.package == package
-                    || parent_info.is_interface
-            });
-            if hidden.is_none() {
-                remaining.push((declaration, declarator));
-                continue;
+        let Some(above) = current.superclass.as_deref().and_then(|name| index.get(name)) else {
+            return;
+        };
+        own.retain(|declarator| {
+            let name = declarator.child_by_field_name("name");
+            let at = name.unwrap_or(*declarator).start_byte();
+            let name = name.map_or_default(|name| context.text(name));
+            let is_hidden = above.fields.iter().any(|field| field.name == name && is_inherited(field, above, &package));
+            if is_hidden {
+                let simple = above.name.rsplit('.').next().unwrap_or(&above.name);
+                let message = format!(
+                    "Hiding fields of superclasses may cause confusion and errors. This field is hiding {simple}.{name}."
+                );
+                context.report_fixed("HidingField", *declarator, at, &message, &[]);
             }
-            let simple = parent_info.name.rsplit('.').next().unwrap_or(&parent_info.name);
-            let message = format!(
-                "Hiding fields of superclasses may cause confusion and errors. This field is hiding {simple}.{name}."
-            );
-            let at = declarator
-                .child_by_field_name("name")
-                .map_or(declarator.start_byte(), |name| name.start_byte());
-            context.report_fixed("HidingField", declarator, at, &message, &[]);
-        }
-        own = remaining;
-        current = parent_info;
+            !is_hidden
+        });
+        current = above;
     }
+}
+
+/// How far up the superclasses are followed, which ends a class that extends itself.
+const HIGHEST_CLASS: usize = 64;
+
+/// An instance field that code in the package sees as inherited from the class.
+fn is_inherited(field: &Field, class: &ClassInfo, package: &str) -> bool {
+    !field.is_private
+        && field.flags & flag::STATIC == 0
+        && (field.flags & (flag::PUBLIC | flag::PROTECTED) != 0 || class.package == package || class.is_interface)
 }
 
 const JAVA_LANG: &str = "java.lang.";

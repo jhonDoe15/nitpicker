@@ -43,26 +43,21 @@ fn local_partition(context: &Context, usage: Node) -> bool {
     if !matches!(context.resolver.binding(usage, name), Some(Binding::Local(_))) {
         return false;
     }
+    let is_named = |declarator: &Node| {
+        let written = declarator.child_by_field_name("name");
+        written.is_some_and(|written| context.text(written) == name)
+    };
     let mut inner = usage;
     while let Some(scope) = parent(inner) {
-        for statement in children(scope)
+        let before = children(scope)
             .into_iter()
-            .filter(|part| part.kind() == "local_variable_declaration" && part.end_byte() <= usage.start_byte())
-        {
-            for declarator in declarators(statement) {
-                if declarator
-                    .child_by_field_name("name")
-                    .is_some_and(|written| context.text(written) == name)
-                {
-                    let whole = parent(scope)
-                        .filter(|_| scope.kind() == "switch_block_statement_group")
-                        .unwrap_or(scope);
-                    return declarator
-                        .child_by_field_name("value")
-                        .is_some_and(|value| partitioned(context, value))
-                        && !assigns(context, whole, name);
-                }
-            }
+            .filter(|part| part.kind() == "local_variable_declaration" && part.end_byte() <= usage.start_byte());
+        let mut before = before.flat_map(declarators);
+        if let Some(declarator) = before.find(is_named) {
+            let group = parent(scope).filter(|_| scope.kind() == "switch_block_statement_group");
+            let value = declarator.child_by_field_name("value");
+            return value.is_some_and(|value| partitioned(context, value))
+                && !assigns(context, group.unwrap_or(scope), name);
         }
         if matches!(scope.kind(), "method_declaration" | "constructor_declaration") {
             return false;

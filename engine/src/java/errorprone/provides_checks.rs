@@ -232,47 +232,12 @@ pub fn empty_set_multibinding_contributions(context: &Context, method: Node) {
     let Some(body) = method.child_by_field_name("body") else {
         return;
     };
-    let mut flags = flag_names(method);
-    flags.retain(|flag| !matches!(*flag, "static" | "final"));
-    if !flags.contains(&"abstract") {
-        flags.push("abstract");
-    }
+    let flags = made_abstract(flag_names(method), &["static", "final"]);
     let replacement = joined_modifiers(context, method, Some("@Multibinds"), true, flags);
-    let mut fix = Fix::replace(own.start_byte(), own.end_byte(), replacement)
+    let fix = Fix::replace(own.start_byte(), own.end_byte(), replacement)
         .and(body.start_byte(), body.end_byte(), ";")
         .with_imports();
-    let (holder, modifiers_of) = match class.kind() {
-        "class_body" => (parent(class).filter(|holder| holder.kind() == "enum_constant"), None),
-        _ => (Some(class), Some(class)),
-    };
-    let mut class_flags = if class.kind() == "class_body" {
-        holder.map_or_default(flag_names)
-    } else {
-        flag_names(class)
-    };
-    class_flags.retain(|flag| *flag != "final");
-    if !class_flags.contains(&"abstract") {
-        class_flags.push("abstract");
-    }
-    let class_text = match modifiers_of {
-        Some(declared) => joined_modifiers(context, declared, None, false, class_flags),
-        None => class_flags.join(" "),
-    };
-    let existing = modifiers_of.and_then(modifiers);
-    fix = if let Some(existing) = existing {
-        fix.and(existing.start_byte(), existing.end_byte(), class_text)
-    } else {
-        let at = match (modifiers_of, holder) {
-            (Some(declared), _) => token(declared, "class")
-                .or_else(|| token(declared, "enum"))
-                .or_else(|| token(declared, "record"))
-                .or_else(|| token(declared, "interface"))
-                .map_or(declared.start_byte(), |keyword| keyword.start_byte()),
-            (None, Some(constant)) => constant.start_byte(),
-            (None, None) => class.start_byte(),
-        };
-        fix.insert(at, class_text)
-    };
+    let fix = abstract_class(context, class, fix);
     let message = "@Multibinds is a more efficient and declarative mechanism for ensuring that a set multibinding is present in the graph.";
     context.report_fixed(
         "EmptySetMultibindingContributions",
@@ -281,4 +246,29 @@ pub fn empty_set_multibinding_contributions(context: &Context, method: Node) {
         message,
         &[fix],
     );
+}
+
+fn made_abstract<'t>(mut flags: Vec<&'t str>, dropped: &[&str]) -> Vec<&'t str> {
+    flags.retain(|flag| !dropped.contains(flag));
+    if !flags.contains(&"abstract") {
+        flags.push("abstract");
+    }
+    flags
+}
+
+/// Makes the class abstract; the class of an enum constant has no modifiers, so they go before the constant.
+fn abstract_class(context: &Context, class: Node, fix: Fix) -> Fix {
+    if class.kind() == "class_body" {
+        let constant = parent(class).filter(|holder| holder.kind() == "enum_constant");
+        let flags = made_abstract(constant.map_or_default(flag_names), &["final"]);
+        return fix.insert(constant.unwrap_or(class).start_byte(), flags.join(" "));
+    }
+    let flags = made_abstract(flag_names(class), &["final"]);
+    let text = joined_modifiers(context, class, None, false, flags);
+    if let Some(existing) = modifiers(class) {
+        return fix.and(existing.start_byte(), existing.end_byte(), text);
+    }
+    let mut keywords = ["class", "enum", "record", "interface"].into_iter();
+    let keyword = keywords.find_map(|keyword| token(class, keyword));
+    fix.insert(keyword.unwrap_or(class).start_byte(), text)
 }

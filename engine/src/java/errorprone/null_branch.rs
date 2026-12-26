@@ -164,35 +164,34 @@ pub fn definitely_null(context: &Context, node: Node, proven: &[&str]) -> bool {
 /// The names proven null where the node stands: `x` inside `x == null ? <here> : ...`.
 fn proven_by_ternary<'t>(context: &'t Context, node: Node<'t>) -> Vec<&'t str> {
     let mut child = node;
-    let mut current = parent(node);
-    while let Some(above) = current {
-        let kind = above.kind();
-        if kind != "argument_list" {
-            if kind.ends_with("_statement")
-                || kind.ends_with("_declaration")
-                || matches!(
-                    kind,
-                    "block" | "variable_declarator" | "class_body" | "switch_rule" | "switch_block" | "program"
-                )
-            {
-                break;
-            }
-            if kind == "ternary_expression" {
-                let check = above
-                    .child_by_field_name("condition")
-                    .and_then(|condition| null_check(context, condition));
-                return match check {
-                    Some(check) if check.null_case(above) == Some(child) => {
-                        check.bare_identifier(context).into_iter().collect()
-                    }
-                    _ => Vec::new(),
-                };
-            }
-            child = above;
+    let around = std::iter::successors(parent(node), |at| parent(*at));
+    for above in around
+        .filter(|above| above.kind() != "argument_list")
+        .take_while(|above| !ends_expression(*above))
+    {
+        if above.kind() == "ternary_expression" {
+            let condition = above.child_by_field_name("condition");
+            let check = condition.and_then(|condition| null_check(context, condition));
+            let check = check.filter(|check| check.null_case(above) == Some(child));
+            return check
+                .and_then(|check| check.bare_identifier(context))
+                .into_iter()
+                .collect();
         }
-        current = parent(above);
+        child = above;
     }
     Vec::new()
+}
+
+/// Whether the node is no expression, so that no expression goes on around it.
+fn ends_expression(node: Node) -> bool {
+    let kind = node.kind();
+    kind.ends_with("_statement")
+        || kind.ends_with("_declaration")
+        || matches!(
+            kind,
+            "block" | "variable_declarator" | "class_body" | "switch_rule" | "switch_block" | "program"
+        )
 }
 
 fn is_type_name(context: &Context, expression: Node) -> bool {

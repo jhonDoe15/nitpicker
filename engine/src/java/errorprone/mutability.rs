@@ -95,12 +95,8 @@ pub fn mixed_mutability_return_type(context: &Context, node: Node) {
     let (Some(body), Some(written)) = (node.child_by_field_name("body"), node.child_by_field_name("type")) else {
         return;
     };
-    let dimensions = node.child_by_field_name("dimensions").is_some();
-    if dimensions
-        || !context
-            .resolver
-            .type_node(written)
-            .is_some_and(|kind| under(context, &kind, &COLLECTIONS))
+    let kind = context.resolver.type_node(written);
+    if node.child_by_field_name("dimensions").is_some() || !kind.is_some_and(|kind| under(context, &kind, &COLLECTIONS))
     {
         return;
     }
@@ -108,26 +104,21 @@ pub fn mixed_mutability_return_type(context: &Context, node: Node) {
     returns(body, &mut found);
     let (mut immutable, mut mutable) = (Vec::new(), Vec::new());
     for statement in found {
-        let Some(value) = named_children(statement)
-            .into_iter()
-            .find(|part| !part.kind().ends_with("comment"))
-        else {
+        let mut values = named_children(statement).into_iter();
+        let Some(value) = values.find(|part| !part.kind().ends_with("comment")) else {
             continue;
         };
-        if value.kind() == "identifier"
-            && let Some(Named::Variable(declarator)) = named(context, value)
+        let (fixed, open) = match Some(value)
+            .filter(|value| value.kind() == "identifier")
+            .and_then(|name| named(context, name))
         {
-            let (fixed, open) = variable_sides(context, declarator);
-            if open || fixed {
-                if open {
-                    mutable.push(value);
-                } else {
-                    immutable.push(value);
-                }
-                continue;
-            }
-        }
-        let (fixed, open) = sides(context, value);
+            Some(Named::Variable(declarator)) => match variable_sides(context, declarator) {
+                (_, true) => (false, true),
+                (true, false) => (true, false),
+                (false, false) => sides(context, value),
+            },
+            _ => sides(context, value),
+        };
         if fixed {
             immutable.push(value);
         }

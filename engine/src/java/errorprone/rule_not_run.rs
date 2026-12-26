@@ -35,74 +35,66 @@ fn qualifier_of_member_select(node: Node) -> bool {
 }
 
 pub fn rule_not_run(context: &Context, root: Node) {
-    let mut rules: Vec<(Node, SymbolKey, String)> = Vec::new();
-    for class in named_children(root)
-        .into_iter()
-        .filter(|part| super::shape::is_class(*part) || matches!(part.kind(), "annotation_type_declaration"))
-    {
-        if context.suppressed("RuleNotRun", class) || !is_junit4_test_class_of_any_kind(context, class) {
-            continue;
-        }
-        for field in class_members(class)
-            .into_iter()
-            .filter(|member| member.kind() == "field_declaration")
-        {
-            for declarator in declarators(field) {
-                if context.suppressed("RuleNotRun", declarator) || !is_rule(context, field, declarator) {
-                    continue;
-                }
-                let Some(key) = declared_key(context, declarator) else {
-                    continue;
-                };
-                let Some(name) = declarator.child_by_field_name("name") else {
-                    continue;
-                };
-                rules.push((declarator, key, context.text(name).to_string()));
-            }
-        }
-    }
+    let is_type = |part: &Node| super::shape::is_class(*part) || part.kind() == "annotation_type_declaration";
+    let classes = named_children(root).into_iter().filter(is_type);
+    let mut rules: Vec<Rule> = classes.flat_map(|class| rules_of(context, class)).collect();
     if rules.is_empty() {
         return;
     }
-    let mut remaining: Vec<bool> = vec![true; rules.len()];
     walk(root, |node| {
         let written = match node.kind() {
-            "identifier" if is_use(node) => context.text(node),
-            "field_access" => match node.child_by_field_name("field") {
-                Some(field) => context.text(field),
-                None => return,
-            },
-            _ => return,
+            "identifier" if is_use(node) => Some(node),
+            "field_access" => node.child_by_field_name("field"),
+            _ => None,
         };
-        if qualifier_of_member_select(node) || !rules.iter().any(|(_, _, name)| name == written) {
+        let is_name = |written: Node| rules.iter().any(|rule| rule.name == context.text(written));
+        if !written.is_some_and(is_name) || qualifier_of_member_select(node) {
             return;
         }
-        let Some(found) = reference_key(context, node) else {
-            return;
-        };
-        for (at, (_, key, _)) in rules.iter().enumerate() {
-            if *key == found {
-                remaining[at] = false;
-            }
+        if let Some(found) = reference_key(context, node) {
+            rules.retain(|rule| rule.key != found);
         }
     });
-    for ((declarator, _, _), keep) in rules.iter().zip(remaining) {
-        if !keep {
-            continue;
-        }
-        let Some(field) = parent(*declarator) else { continue };
+    for Rule { declarator, .. } in rules {
+        let Some(field) = parent(declarator) else { continue };
         let mut fix = Fix::new();
         let rule = qualify_type(context, field, "org.junit.Rule", &mut fix);
         let fix = fix.insert(field.start_byte(), format!("@{rule} "));
-        let at = declarator
-            .child_by_field_name("name")
-            .map_or(declarator.start_byte(), |name| name.start_byte());
-        context.report_fixed(
-            "RuleNotRun",
-            *declarator,
-            at,
-            "This TestRule isn't annotated with @Rule, so won't be run.",
-            &[fix],
-        );
+        let name = declarator.child_by_field_name("name");
+        let at = name.map_or(declarator.start_byte(), |name| name.start_byte());
+        let message = "This TestRule isn't annotated with @Rule, so won't be run.";
+        context.report_fixed("RuleNotRun", declarator, at, message, &[fix]);
     }
+}
+
+/// A field of a test class that JUnit could run as a rule.
+struct Rule<'t> {
+    declarator: Node<'t>,
+    key: SymbolKey,
+    name: &'t str,
+}
+
+fn rules_of<'t>(context: &'t Context, class: Node<'t>) -> Vec<Rule<'t>> {
+    if context.suppressed("RuleNotRun", class) || !is_junit4_test_class_of_any_kind(context, class) {
+        return Vec::new();
+    }
+    let fields = class_members(class)
+        .into_iter()
+        .filter(|member| member.kind() == "field_declaration");
+    let declared = fields.flat_map(|field| {
+        declarators(field)
+            .into_iter()
+            .map(move |declarator| (field, declarator))
+    });
+    let rules = declared.filter(|(field, declarator)| {
+        !context.suppressed("RuleNotRun", *declarator) && is_rule(context, *field, *declarator)
+    });
+    let rules = rules.filter_map(|(_, declarator)| {
+        Some(Rule {
+            declarator,
+            key: declared_key(context, declarator)?,
+            name: context.text(declarator.child_by_field_name("name")?),
+        })
+    });
+    rules.collect()
 }

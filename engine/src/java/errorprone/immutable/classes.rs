@@ -208,25 +208,19 @@ fn fields_of_tree(context: &Context, reporter: &Reporter, class: Node, name: &st
         let label = context.text(field.name);
         if !field.fixed && !field.lazy {
             let fix = add_modifiers(Fix::new(), field.declaration, &["final"]);
-            reporter.report(
-                context,
-                field.name,
-                field.name.start_byte(),
-                &[format!("'{pretty}' has non-final field '{label}'")],
-                &[fix],
-            );
+            let message = [format!("'{pretty}' has non-final field '{label}'")];
+            reporter.report(context, field.name, field.name.start_byte(), &message, &[fix]);
             continue;
         }
         let Some(kind) = field.kind else { continue };
-        if let Some(why) = thread_safe(context, true, containers, &kind, &mut Vec::new()) {
-            if !field.printable {
-                if !reporter.quiet(context, field.name) {
-                    context.hand_back(reporter.check, field.name);
-                }
-                continue;
-            }
+        let Some(why) = thread_safe(context, true, containers, &kind, &mut Vec::new()) else {
+            continue;
+        };
+        if field.printable {
             let why = plus(why, format!("'{pretty}' has field '{label}' of type '{}'", text(&kind)));
             reporter.report(context, field.name, field.name.start_byte(), &why, &[]);
+        } else if !reporter.quiet(context, field.name) {
+            context.hand_back(reporter.check, field.name);
         }
     }
 }

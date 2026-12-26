@@ -194,34 +194,18 @@ fn call_fix(context: &Context, node: Node, call: Node, left: Node, right: Node, 
     let name = call.child_by_field_name("name").map(|name| context.text(name))?;
     let receiver = call.child_by_field_name("object");
     if matches!(name, "size" | "length") {
-        if let Some(owner) = receiver_name(context, call, false) {
-            let classes: &[&str] = if name == "size" { &SIZE_CLASSES } else { &LENGTH_CLASSES };
-            if is_descendant(context, &owner, classes) {
-                return Some(if has_is_empty(context, receiver) {
-                    Fix::replace(
-                        node.start_byte(),
-                        node.end_byte(),
-                        format!("!{}.isEmpty()", context.text(receiver?)),
-                    )
-                } else {
-                    remove_equals(context, node, left, right, greater)
-                });
+        let classes: &[&str] = if name == "size" { &SIZE_CLASSES } else { &LENGTH_CLASSES };
+        let owner = receiver_name(context, call, false);
+        let is_own_size = owner.is_some_and(|owner| is_descendant(context, &owner, classes));
+        let iterables = "com.google.common.collect.Iterables";
+        if is_own_size || name == "size" && static_on_class(context, call, iterables, &["size"]) {
+            if !has_is_empty(context, receiver) {
+                return Some(remove_equals(context, node, left, right, greater));
             }
-        }
-        if name == "size" && static_on_class(context, call, "com.google.common.collect.Iterables", &["size"]) {
-            return Some(if has_is_empty(context, receiver) {
-                let args: Vec<&str> = arguments(call)
-                    .into_iter()
-                    .map(|argument| context.text(argument))
-                    .collect();
-                Fix::replace(
-                    node.start_byte(),
-                    node.end_byte(),
-                    format!("!{}.isEmpty({})", context.text(receiver?), args.join(",")),
-                )
-            } else {
-                remove_equals(context, node, left, right, greater)
-            });
+            let given = if is_own_size { Vec::new() } else { arguments(call) };
+            let given: Vec<&str> = given.into_iter().map(|argument| context.text(argument)).collect();
+            let text = format!("!{}.isEmpty({})", context.text(receiver?), given.join(","));
+            return Some(Fix::replace(node.start_byte(), node.end_byte(), text));
         }
     }
     if is_proto_count(context, call) {
@@ -372,15 +356,11 @@ pub fn preconditions_invalid_placeholder(context: &Context, node: Node) {
         );
         return;
     }
-    let missing = args.len() as isize - 2 - expected_arguments(&fixed) as isize;
-    let mut builder = fixed;
-    builder.pop();
-    builder.push_str(" [%s");
-    for _ in 1..missing {
-        builder.push_str(", %s");
-    }
-    builder.push_str("]\"");
-    let fix = Fix::replace(format_tree.start_byte(), format_tree.end_byte(), builder);
+    let missing = (args.len() - 2).saturating_sub(expected_arguments(&fixed)).max(1);
+    let mut unclosed = fixed;
+    unclosed.pop();
+    let added = format!("{unclosed} [{}]\"", vec!["%s"; missing].join(", "));
+    let fix = Fix::replace(format_tree.start_byte(), format_tree.end_byte(), added);
     context.report_fixed(
         "PreconditionsInvalidPlaceholder",
         node,

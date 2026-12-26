@@ -262,15 +262,10 @@ fn string_value(text: &str) -> Option<String> {
                 u32::from_str_radix(&digits, 16).ok().filter(|_| digits.len() == 4)?
             }
             first @ '0'..='7' => {
-                let mut value = first.to_digit(8)?;
-                let limit = if first <= '3' { 2 } else { 1 };
-                for _ in 0..limit {
-                    match letters.next_if(|next| next.is_digit(8)) {
-                        Some(next) => value = value * 8 + next.to_digit(8)?,
-                        None => break,
-                    }
-                }
-                value
+                let more = if first <= '3' { 2 } else { 1 };
+                let digits = (0..more).map_while(|_| letters.next_if(|next| next.is_digit(8)));
+                let digits: String = std::iter::once(first).chain(digits).collect();
+                u32::from_str_radix(&digits, 8).ok()?
             }
             _ => return None,
         };

@@ -64,140 +64,118 @@ fn type_annotated(context: &Context, nodes: &[Node]) -> bool {
     found
 }
 
-/// The sites whose type the file writes: supertypes, uninitialized fields, explicit type arguments and `new`.
-fn written_sites<'t>(
-    context: &'t Context<'t>,
-    root: Node<'t>,
-    taint: &Taint,
-    sites: &mut Vec<Site<'t>>,
-    unsure: &mut bool,
-) {
-    let printing = context.resolver.printing();
-    let typed = |written: Node| printing.generic_type_node(written);
-    walk(root, |node| {
-        let file = context.file;
-        let mut add =
-            |header: &'static str, written: Node<'t>, at: Node<'t>, offset: Option<usize>, extra: Vec<Node<'t>>| {
-                if !file.text_of(written).contains("super") {
-                    return;
-                }
-                match typed(written) {
-                    Some(kind) => sites.push(Site {
-                        header,
-                        kind,
-                        written: [vec![written], extra].concat(),
-                        at,
-                        offset,
-                    }),
-                    None => *unsure = true,
-                }
-            };
-        match node.tag() {
-            "superclass" | "super_interfaces" | "extends_interfaces" => {
-                let list = named_children(node);
-                let types = list.iter().flat_map(|part| {
-                    if part.kind() == "type_list" {
-                        named_children(*part)
-                    } else {
-                        vec![*part]
-                    }
-                });
-                for written in types {
-                    add(
-                        "Unsafe wildcard type: ",
-                        written,
-                        written,
-                        type_position(written),
-                        Vec::new(),
-                    );
-                }
-            }
-            "field_declaration" if !crate::java::helpers::has_modifier(node, "final") => {
-                let Some(written) = node.child_by_field_name("type") else {
-                    return;
-                };
-                for declarator in children(node)
-                    .into_iter()
-                    .filter(|part| part.kind() == "variable_declarator" && part.child_by_field_name("value").is_none())
-                {
-                    let offset = declarator.child_by_field_name("name").map(|name| name.start_byte());
-                    if !file.text_of(written).contains("super") {
-                        continue;
-                    }
-                    match printing.generic_declared_type(node, Some(declarator)) {
-                        Some(kind) => sites.push(Site {
-                            header: "Uninitialized field with unsafe wildcard type: ",
-                            kind,
-                            written: super::unsafe_wildcard_targets::heads(node),
-                            at: declarator,
-                            offset,
-                        }),
-                        None => *unsure = true,
-                    }
-                }
-            }
-            "method_invocation" | "explicit_constructor_invocation" => {
-                let arguments = node
-                    .child_by_field_name("type_arguments")
-                    .map_or_default(named_children);
-                for written in arguments.into_iter().filter(|part| !part.kind().ends_with("comment")) {
-                    add(
-                        "Unsafe wildcard type: ",
-                        written,
-                        written,
-                        type_position(written),
-                        Vec::new(),
-                    );
-                }
-                if node.child_by_field_name("type_arguments").is_none() && taint.tainted(node) {
-                    let generic = context
-                        .resolver
-                        .resolve_call(node)
-                        .is_none_or(|call| !call.method.type_parameters.is_empty());
-                    *unsure |= node.kind() == "explicit_constructor_invocation" || generic;
-                }
-            }
-            "object_creation_expression" => {
-                let Some(written) = node.child_by_field_name("type") else {
-                    return;
-                };
-                let body = children(node).iter().any(|part| part.kind() == "class_body");
-                let diamond = written.kind() == "generic_type"
-                    && children(written)
-                        .iter()
-                        .any(|part| part.kind() == "type_arguments" && named_children(*part).is_empty());
-                let outer = children(node).first().is_some_and(|first| first.kind() != "new");
-                if diamond || outer {
-                    *unsure |= taint.tainted(node) || (outer && file.text_of(written).contains("super"));
-                } else if body {
-                    add(
-                        "Unsafe wildcard type: ",
-                        written,
-                        written,
-                        type_position(written),
-                        Vec::new(),
-                    );
-                } else {
-                    add(
-                        "Unsafe wildcard type argument: ",
-                        written,
-                        node,
-                        Some(node.start_byte()),
-                        Vec::new(),
-                    );
-                }
-            }
-            _ => {}
+/// The sites found so far, and whether one of them has a type the engine doesn't know.
+#[derive(Default)]
+struct Sites<'t> {
+    found: Vec<Site<'t>>,
+    is_unsure: bool,
+}
+
+impl<'t> Sites<'t> {
+    fn add(&mut self, kind: Option<Type>, site: impl FnOnce(Type) -> Site<'t>) {
+        match kind {
+            Some(kind) => self.found.push(site(kind)),
+            None => self.is_unsure = true,
         }
+    }
+
+    /// A type written in a place javac checks as it stands.
+    fn add_written(&mut self, context: &'t Context<'t>, written: Node<'t>) {
+        if context.text(written).contains("super") {
+            let kind = context.resolver.printing().generic_type_node(written);
+            self.add(kind, |kind| Site {
+                header: "Unsafe wildcard type: ",
+                kind,
+                written: vec![written],
+                at: written,
+                offset: type_position(written),
+            });
+        }
+    }
+
+    fn add_fields(&mut self, context: &'t Context<'t>, field: Node<'t>) {
+        let written = field.child_by_field_name("type");
+        if !written.is_some_and(|written| context.text(written).contains("super")) {
+            return;
+        }
+        let declarators = children(field)
+            .into_iter()
+            .filter(|part| part.kind() == "variable_declarator" && part.child_by_field_name("value").is_none());
+        for declarator in declarators {
+            let kind = context
+                .resolver
+                .printing()
+                .generic_declared_type(field, Some(declarator));
+            self.add(kind, |kind| Site {
+                header: "Uninitialized field with unsafe wildcard type: ",
+                kind,
+                written: super::unsafe_wildcard_targets::heads(field),
+                at: declarator,
+                offset: declarator.child_by_field_name("name").map(|name| name.start_byte()),
+            });
+        }
+    }
+
+    fn add_creation(&mut self, (context, taint): (&'t Context<'t>, &Taint), creation: Node<'t>) {
+        let Some(written) = creation.child_by_field_name("type") else {
+            return;
+        };
+        let parts = children(creation);
+        let is_empty = |part: &Node| part.kind() == "type_arguments" && named_children(*part).is_empty();
+        let is_diamond = written.kind() == "generic_type" && children(written).iter().any(is_empty);
+        let is_inner = parts.first().is_some_and(|first| first.kind() != "new");
+        let has_super = context.text(written).contains("super");
+        if is_diamond || is_inner {
+            self.is_unsure |= taint.tainted(creation) || is_inner && has_super;
+        } else if parts.iter().any(|part| part.kind() == "class_body") {
+            self.add_written(context, written);
+        } else if has_super {
+            let kind = context.resolver.printing().generic_type_node(written);
+            self.add(kind, |kind| Site {
+                header: "Unsafe wildcard type argument: ",
+                kind,
+                written: vec![written],
+                at: creation,
+                offset: Some(creation.start_byte()),
+            });
+        }
+    }
+}
+
+/// Finds the sites whose type the file writes: supertypes, uninitialized fields, explicit type arguments and `new`.
+fn written_sites<'t>(context: &'t Context<'t>, root: Node<'t>, taint: &Taint, sites: &mut Sites<'t>) {
+    walk(root, |node| match node.tag() {
+        "superclass" | "super_interfaces" | "extends_interfaces" => {
+            let types = named_children(node).into_iter().flat_map(|part| match part.kind() {
+                "type_list" => named_children(part),
+                _ => vec![part],
+            });
+            types.for_each(|written| sites.add_written(context, written));
+        }
+        "field_declaration" if !crate::java::helpers::has_modifier(node, "final") => sites.add_fields(context, node),
+        "method_invocation" | "explicit_constructor_invocation" => {
+            let arguments = node.child_by_field_name("type_arguments");
+            let written = arguments.map_or_default(named_children).into_iter();
+            for written in written.filter(|part| !part.kind().ends_with("comment")) {
+                sites.add_written(context, written);
+            }
+            if arguments.is_none() && taint.tainted(node) {
+                let call = context.resolver.resolve_call(node);
+                let is_generic = call.is_none_or(|call| !call.method.type_parameters.is_empty());
+                sites.is_unsure |= node.kind() == "explicit_constructor_invocation" || is_generic;
+            }
+        }
+        "object_creation_expression" => sites.add_creation((context, taint), node),
+        _ => {}
     });
 }
 
 /// The `null` sites, each the outermost expression of the null type, checked against the type its place asks for.
-fn null_sites<'t>(targets: &Targets<'t>, root: Node<'t>, taint: &Taint, sites: &mut Vec<Site<'t>>, unsure: &mut bool) {
+fn null_sites<'t>(targets: &Targets<'t>, root: Node<'t>, taint: &Taint, sites: &mut Sites<'t>) {
     let mut seen = HashSet::new();
     walk(root, |node| {
         if node.tag() == "switch_expression" && null_switch(node) {
-            *unsure = true;
+            sites.is_unsure = true;
         }
         if node.tag() != "null_literal" {
             return;
@@ -216,7 +194,7 @@ fn null_sites<'t>(targets: &Targets<'t>, root: Node<'t>, taint: &Taint, sites: &
         };
         let header = "Cast to wildcard type unsafe: ";
         match targets.place(expression) {
-            Target::Known(kind, written) => sites.push(Site {
+            Target::Known(kind, written) => sites.found.push(Site {
                 header,
                 kind,
                 written,
@@ -225,7 +203,7 @@ fn null_sites<'t>(targets: &Targets<'t>, root: Node<'t>, taint: &Taint, sites: &
             }),
             Target::Bounds(kinds, written) => {
                 for kind in kinds {
-                    sites.push(Site {
+                    sites.found.push(Site {
                         header: "Cast to wildcard type unsafe: bound ",
                         kind,
                         written: written.clone(),
@@ -234,7 +212,7 @@ fn null_sites<'t>(targets: &Targets<'t>, root: Node<'t>, taint: &Taint, sites: &
                     });
                 }
             }
-            Target::Unknown => *unsure |= taint.tainted(expression),
+            Target::Unknown => sites.is_unsure |= taint.tainted(expression),
             Target::Unchecked => {}
         }
     });
@@ -282,44 +260,39 @@ pub fn unsafe_wildcard(context: &Context, root: Node) {
         safety: WrittenSafety::new(index),
     };
     let taint = Taint::new(context, &classes.safety, &run, &sources.classes);
-    let mut sites = Vec::new();
-    let mut unsure = false;
-    written_sites(context, root, &taint, &mut sites, &mut unsure);
+    let mut sites = Sites::default();
+    written_sites(context, root, &taint, &mut sites);
     let targets = Targets {
         context,
         printing: context.resolver.printing(),
         classes: &classes,
     };
-    null_sites(&targets, root, &taint, &mut sites, &mut unsure);
-    if unsure {
+    null_sites(&targets, root, &taint, &mut sites);
+    let rows = if sites.is_unsure {
+        None
+    } else {
+        rows(&classes, &sites.found)
+    };
+    let Some(rows) = rows else {
         context.hand_back(CHECK, root);
         return;
-    }
-    let mut rows = Vec::new();
-    for site in sites.iter().filter(|site| has_lower_bound(&site.kind)) {
-        match check(
-            &At {
-                classes: &classes,
-                at: site.at,
-            },
-            site.header,
-            &site.kind,
-        ) {
-            Verdict::NoRow => {}
-            Verdict::Row(message) => match site.offset {
-                Some(offset) if !type_annotated(context, &site.written) => rows.push((site.at, offset, message)),
-                _ => {
-                    context.hand_back(CHECK, root);
-                    return;
-                }
-            },
-            Verdict::Unsure => {
-                context.hand_back(CHECK, root);
-                return;
-            }
-        }
-    }
+    };
     for (at, offset, message) in rows {
         context.report(CHECK, at, offset, &message);
     }
+}
+
+/// What is reported where; none when the engine can't tell for one of the sites.
+fn rows<'t>(classes: &Classes, sites: &[Site<'t>]) -> Option<Vec<(Node<'t>, usize, String)>> {
+    let mut rows = Vec::new();
+    for site in sites.iter().filter(|site| has_lower_bound(&site.kind)) {
+        match check(&At { classes, at: site.at }, site.header, &site.kind) {
+            Verdict::NoRow => {}
+            Verdict::Row(message) if !type_annotated(classes.context, &site.written) => {
+                rows.push((site.at, site.offset?, message));
+            }
+            Verdict::Row(_) | Verdict::Unsure => return None,
+        }
+    }
+    Some(rows)
 }

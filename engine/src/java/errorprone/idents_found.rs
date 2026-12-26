@@ -5,6 +5,7 @@ use super::hierarchy::closure;
 use super::idents::{class_body, is_class_tree};
 use crate::engine::source::{children, named_children, parent};
 use crate::java::helpers::{declarators, has_modifier};
+use crate::java::types::index::TypeIndex;
 use crate::java::types::model::flag;
 use tree_sitter::Node;
 
@@ -73,103 +74,70 @@ pub(super) fn add_locals(context: &Context, declaration: Node, out: &mut Vec<Var
 }
 
 pub(super) fn add_fields(context: &Context, class: Node, prev: Node, out: &mut Vec<Var>) {
-    let Some(owner) = context.resolver.scope.names.get(&class.id()).cloned() else {
+    let Some(owner) = context.resolver.scope.names.get(&class.id()) else {
         return;
     };
-    let package = context.resolver.scope.package.clone();
-    let interface = matches!(class.kind(), "interface_declaration" | "annotation_type_declaration");
-    if let Some(components) = (class.kind() == "record_declaration")
-        .then(|| class.child_by_field_name("parameters"))
-        .flatten()
-    {
-        for component in named_children(components)
-            .into_iter()
-            .filter(|part| part.kind() == "formal_parameter")
-        {
-            if let Some(name) = component.child_by_field_name("name") {
-                out.push(Var {
-                    name: context.text(name).to_string(),
-                    kind: Kind::Field {
-                        owner: owner.clone(),
-                        is_static: false,
-                        is_private: true,
-                        public_or_protected: false,
-                        package: package.clone(),
-                    },
-                    final_local: true,
-                });
-            }
-        }
-    }
+    let own_field = |name: Node, (is_static, is_private, public_or_protected): (bool, bool, bool)| Var {
+        name: context.text(name).to_string(),
+        kind: Kind::Field {
+            owner: owner.clone(),
+            is_static,
+            is_private,
+            public_or_protected,
+            package: context.resolver.scope.package.clone(),
+        },
+        final_local: true,
+    };
+    let components = class
+        .child_by_field_name("parameters")
+        .filter(|_| class.kind() == "record_declaration");
+    let components = components.map_or_default(named_children).into_iter();
+    let names = components
+        .filter(|part| part.kind() == "formal_parameter")
+        .filter_map(|component| component.child_by_field_name("name"));
+    out.extend(names.map(|name| own_field(name, (false, true, false))));
     let Some(body) = class_body(class) else { return };
-    let mut members: Vec<Node> = Vec::new();
-    for part in named_children(body) {
-        if part.kind() == "enum_body_declarations" {
-            members.extend(named_children(part));
-        } else {
-            members.push(part);
-        }
-    }
-    for member in members {
-        if member.id() == prev.id() {
-            break;
-        }
+    let members = named_children(body).into_iter().flat_map(|part| match part.kind() {
+        "enum_body_declarations" => named_children(part),
+        _ => vec![part],
+    });
+    let in_interface = matches!(class.kind(), "interface_declaration" | "annotation_type_declaration");
+    for member in members.take_while(|member| member.id() != prev.id()) {
         match member.kind() {
             "enum_constant" => {
-                if let Some(name) = member.child_by_field_name("name") {
-                    out.push(Var {
-                        name: context.text(name).to_string(),
-                        kind: Kind::Field {
-                            owner: owner.clone(),
-                            is_static: true,
-                            is_private: false,
-                            public_or_protected: true,
-                            package: package.clone(),
-                        },
-                        final_local: true,
-                    });
-                }
+                let name = member.child_by_field_name("name");
+                out.extend(name.map(|name| own_field(name, (true, false, true))));
             }
             "field_declaration" | "constant_declaration" => {
-                let is_static = interface || member.kind() == "constant_declaration" || has_modifier(member, "static");
-                let is_private = has_modifier(member, "private");
-                let public_or_protected =
-                    interface || has_modifier(member, "public") || has_modifier(member, "protected");
-                for name in names_of(member) {
-                    out.push(Var {
-                        name: context.text(name).to_string(),
-                        kind: Kind::Field {
-                            owner: owner.clone(),
-                            is_static,
-                            is_private,
-                            public_or_protected,
-                            package: package.clone(),
-                        },
-                        final_local: true,
-                    });
-                }
+                let is = |modifier: &str| has_modifier(member, modifier);
+                let is_static = in_interface || member.kind() == "constant_declaration" || is("static");
+                let access = (
+                    is_static,
+                    is("private"),
+                    in_interface || is("public") || is("protected"),
+                );
+                out.extend(names_of(member).into_iter().map(|name| own_field(name, access)));
             }
             _ => {}
         }
     }
-    let index = context.resolver.index;
-    for parent_class in closure(index, &owner) {
-        let Some(info) = index.get(&parent_class) else { continue };
-        for field in &info.fields {
-            let public_or_protected = field.flags & (flag::PUBLIC | flag::PROTECTED) != 0;
-            let kind = Kind::Field {
-                owner: parent_class.clone(),
+    add_inherited_fields(context.resolver.index, owner, out);
+}
+
+fn add_inherited_fields(index: &TypeIndex, class: &str, out: &mut Vec<Var>) {
+    for above in closure(index, class) {
+        let Some(info) = index.get(&above) else { continue };
+        out.extend(info.fields.iter().map(|field| Var {
+            name: field.name.clone(),
+            kind: Kind::Field {
+                owner: above.clone(),
                 is_static: field.flags & flag::STATIC != 0,
                 is_private: field.is_private,
-                public_or_protected,
+                public_or_protected: field.flags & (flag::PUBLIC | flag::PROTECTED) != 0,
                 package: info.package.clone(),
-            };
-            out.push(Var {
-                name: field.name.clone(),
-                kind,
-                final_local: true,
-            });
-        }
+            },
+            final_local: true,
+        }));
     }
 }
 

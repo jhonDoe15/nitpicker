@@ -60,32 +60,25 @@ fn declared_in<'t>(
     name: &str,
     file: &crate::engine::source::SourceFile,
 ) -> Option<(Node<'t>, Option<Node<'t>>)> {
-    let body = class.child_by_field_name("body")?;
-    for member in children(body) {
-        if matches!(member.kind(), "field_declaration" | "constant_declaration") {
-            for declarator in children(member)
-                .into_iter()
-                .filter(|part| part.kind() == "variable_declarator")
-            {
-                if declarator
-                    .child_by_field_name("name")
-                    .is_some_and(|written| file.text_of(written) == name)
-                {
-                    return Some((member, Some(declarator)));
-                }
-            }
+    let is_named = |part: &Node| {
+        let written = part.child_by_field_name("name");
+        written.is_some_and(|written| file.text_of(written) == name)
+    };
+    let fields = children(class.child_by_field_name("body")?)
+        .into_iter()
+        .filter(|member| matches!(member.kind(), "field_declaration" | "constant_declaration"));
+    for field in fields {
+        let mut parts = children(field).into_iter();
+        let declarator = parts.find(|part| part.kind() == "variable_declarator" && is_named(part));
+        if declarator.is_some() {
+            return Some((field, declarator));
         }
     }
     let components = (class.kind() == "record_declaration")
         .then(|| class.child_by_field_name("parameters"))
         .flatten();
-    named_children(components?)
-        .into_iter()
-        .find(|part| {
-            part.child_by_field_name("name")
-                .is_some_and(|written| file.text_of(written) == name)
-        })
-        .map(|part| (part, None))
+    let mut components = named_children(components?).into_iter();
+    components.find(is_named).map(|part| (part, None))
 }
 
 impl<'c> Targets<'c> {
@@ -102,51 +95,15 @@ impl<'c> Targets<'c> {
 
     /// The local variable or parameter a simple name stands for, searched from its use up to the class around it.
     fn local(&self, usage: Node<'c>, name: &str) -> Option<Target<'c>> {
-        let file = self.context.file;
-        let named = |node: Node| {
-            node.child_by_field_name("name")
-                .is_some_and(|written| file.text_of(written) == name)
-        };
         let mut inner = usage;
-        let mut current = parent(usage);
-        while let Some(node) = current {
-            match node.kind() {
+        while let Some(node) = parent(inner) {
+            let found = match node.kind() {
                 "block" | "constructor_body" | "switch_block_statement_group" => {
-                    for statement in children(node)
-                        .into_iter()
-                        .take_while(|statement| statement.start_byte() < inner.start_byte())
-                    {
-                        let mut bound = false;
-                        crate::engine::source::walk(statement, |part| {
-                            bound |= matches!(part.kind(), "type_pattern" | "record_pattern")
-                                && named_children(part)
-                                    .iter()
-                                    .any(|binding| binding.kind() == "identifier" && file.text_of(*binding) == name);
-                        });
-                        if bound {
-                            return Some(Target::Unknown);
-                        }
-                        if statement.kind() == "local_variable_declaration"
-                            && let Some(declarator) = children(statement)
-                                .into_iter()
-                                .find(|part| part.kind() == "variable_declarator" && named(*part))
-                        {
-                            return Some(self.known(statement, Some(declarator)));
-                        }
-                    }
+                    self.declared_before(inner, node, name)
                 }
                 "for_statement" => {
-                    let init = node
-                        .child_by_field_name("init")
-                        .filter(|init| init.kind() == "local_variable_declaration");
-                    if let Some((init, declarator)) = init.and_then(|init| {
-                        children(init)
-                            .into_iter()
-                            .find(|part| named(*part))
-                            .map(|found| (init, found))
-                    }) {
-                        return Some(self.known(init, Some(declarator)));
-                    }
+                    let init = node.child_by_field_name("init");
+                    init.and_then(|init| self.declared_by(init, name))
                 }
                 "enhanced_for_statement"
                 | "catch_clause"
@@ -154,73 +111,96 @@ impl<'c> Targets<'c> {
                 | "lambda_expression"
                 | "switch_rule"
                 | "instanceof_expression" => {
-                    let mut found = false;
-                    crate::engine::source::walk(node, |part| {
-                        found |= part.kind() == "identifier"
-                            && file.text_of(part) == name
-                            && part.start_byte() < usage.start_byte();
-                    });
-                    if found {
-                        return Some(Target::Unknown);
-                    }
+                    let is_mentioned = self.has_name(node, name, |part| part.start_byte() < usage.start_byte());
+                    is_mentioned.then_some(Target::Unknown)
                 }
-                "method_declaration" | "constructor_declaration" => {
-                    let parameters = node.child_by_field_name("parameters").map_or_default(named_children);
-                    if let Some(parameter) = parameters
-                        .into_iter()
-                        .find(|parameter| parameter.kind() == "formal_parameter" && named(*parameter))
-                    {
-                        return Some(self.known(parameter, None));
-                    }
-                    let mut spread = false;
-                    crate::engine::source::walk(node.child_by_field_name("parameters")?, |part| {
-                        spread |= part.kind() == "identifier" && file.text_of(part) == name;
-                    });
-                    return spread.then_some(Target::Unknown);
-                }
+                "method_declaration" | "constructor_declaration" => return self.parameter(node, name),
                 "compact_constructor_declaration" | "class_body" | "interface_body" | "enum_body" | "program" => {
                     return None;
                 }
-                _ => {}
+                _ => None,
+            };
+            if found.is_some() {
+                return found;
             }
             inner = node;
-            current = parent(node);
         }
         None
+    }
+
+    /// The variable that a statement of the block before `inner` declares.
+    fn declared_before(&self, inner: Node<'c>, block: Node<'c>, name: &str) -> Option<Target<'c>> {
+        let is_pattern = |part: Node| {
+            let holder = parent(part).map_or("", |holder| holder.kind());
+            matches!(holder, "type_pattern" | "record_pattern")
+        };
+        children(block)
+            .into_iter()
+            .take_while(|statement| statement.start_byte() < inner.start_byte())
+            .find_map(|statement| {
+                if self.has_name(statement, name, is_pattern) {
+                    return Some(Target::Unknown);
+                }
+                self.declared_by(statement, name)
+            })
+    }
+
+    fn declared_by(&self, statement: Node<'c>, name: &str) -> Option<Target<'c>> {
+        let declarator = children(statement)
+            .into_iter()
+            .filter(|_| statement.kind() == "local_variable_declaration")
+            .find(|part| part.kind() == "variable_declarator" && self.is_named(*part, name))?;
+        Some(self.known(statement, Some(declarator)))
+    }
+
+    fn parameter(&self, method: Node<'c>, name: &str) -> Option<Target<'c>> {
+        let parameters = method.child_by_field_name("parameters")?;
+        let mut plain = named_children(parameters).into_iter();
+        let plain = plain.find(|part| part.kind() == "formal_parameter" && self.is_named(*part, name));
+        if let Some(parameter) = plain {
+            return Some(self.known(parameter, None));
+        }
+        self.has_name(parameters, name, |_| true).then_some(Target::Unknown)
+    }
+
+    fn is_named(&self, declaration: Node, name: &str) -> bool {
+        let written = declaration.child_by_field_name("name");
+        written.is_some_and(|written| self.context.file.text_of(written) == name)
+    }
+
+    /// Whether the name is written anywhere under the node, at a place that counts.
+    fn has_name(&self, under: Node, name: &str, counts: impl Fn(Node) -> bool) -> bool {
+        let mut is_found = false;
+        crate::engine::source::walk(under, |part| {
+            is_found |= part.kind() == "identifier" && self.context.file.text_of(part) == name && counts(part);
+        });
+        is_found
     }
 
     /// The field a name stands for in the classes around a place, when one of them declares it before any inherits it.
     fn field(&self, at: Node<'c>, name: &str, innermost: bool) -> Target<'c> {
         let index = self.context.resolver.index;
-        let scope = self.context.resolver.scope;
-        let mut current = parent(at);
-        while let Some(node) = current {
-            if node.kind() == "object_creation_expression"
-                && children(node).iter().any(|part| part.kind() == "class_body")
-            {
-                return Target::Unknown;
+        let is_anonymous = |node: Node| {
+            node.kind() == "object_creation_expression" && children(node).iter().any(|part| part.kind() == "class_body")
+        };
+        let around = std::iter::successors(parent(at), |node| parent(*node));
+        for node in around.take_while(|node| !is_anonymous(*node)) {
+            if !TYPE_DECLARATIONS.contains(&node.kind()) {
+                continue;
             }
-            if TYPE_DECLARATIONS.contains(&node.kind()) {
-                if let Some((declaration, declarator)) = declared_in(node, name, self.context.file) {
-                    return if declarator.is_some() {
-                        self.known(declaration, declarator)
-                    } else {
-                        self.known(declaration, None)
-                    };
-                }
-                let Some(class) = scope.names.get(&node.id()) else {
-                    return Target::Unknown;
-                };
-                let inherited = index.lineage(class).iter().skip(1).any(|ancestor| {
-                    index
-                        .get(ancestor)
-                        .is_none_or(|info| info.fields.iter().any(|field| field.name == name))
-                });
-                if inherited || innermost {
-                    return Target::Unknown;
-                }
+            if let Some((declaration, declarator)) = declared_in(node, name, self.context.file) {
+                return self.known(declaration, declarator);
             }
-            current = parent(node);
+            let Some(class) = self.context.resolver.scope.names.get(&node.id()) else {
+                break;
+            };
+            let may_have_field = |class: &String| {
+                let info = index.get(class);
+                info.is_none_or(|info| info.fields.iter().any(|field| field.name == name))
+            };
+            if innermost || index.lineage(class).iter().skip(1).any(may_have_field) {
+                break;
+            }
         }
         Target::Unknown
     }

@@ -87,50 +87,36 @@ const IMMUTABLE: &[&str] = &[
 
 /// The declaration of the field in a class around the use, when this file has it, and the field's facts.
 fn field_declaration<'t>(context: &Context, from: Node<'t>, class: &str, name: &str) -> Option<Node<'t>> {
-    let mut current = parent(from);
-    while let Some(above) = current {
-        if matches!(
-            above.kind(),
-            "class_declaration"
-                | "interface_declaration"
-                | "enum_declaration"
-                | "record_declaration"
-                | "annotation_type_declaration"
-                | "object_creation_expression"
-        ) && let Some(body) = children(above)
-            .into_iter()
-            .find(|part| part.kind().ends_with("_body"))
-            .filter(|_| context.resolver.scope.names.contains_key(&above.id()))
-        {
-            for member in children(body)
-                .into_iter()
-                .chain(children(body).into_iter().flat_map(|part| {
-                    if part.kind() == "enum_body_declarations" {
-                        children(part)
-                    } else {
-                        Vec::new()
-                    }
-                }))
-            {
-                if member.kind() != "field_declaration" {
-                    continue;
-                }
-                let owner = context.resolver.scope.names.get(&above.id());
-                let named = children(member).into_iter().any(|part| {
-                    part.kind() == "variable_declarator"
-                        && part
-                            .child_by_field_name("name")
-                            .is_some_and(|written| context.text(written) == name)
-                });
-                if named && owner.is_some_and(|owner| owner == class) {
-                    return Some(member);
-                }
-            }
-        }
-        current = parent(above);
-    }
-    None
+    let is_owner = |above: &Node| {
+        CLASSES.contains(&above.kind())
+            && context
+                .resolver
+                .scope
+                .names
+                .get(&above.id())
+                .is_some_and(|owner| owner == class)
+    };
+    let is_named = |part: Node| {
+        let written = part.child_by_field_name("name");
+        part.kind() == "variable_declarator" && written.is_some_and(|written| context.text(written) == name)
+    };
+    let owners = std::iter::successors(parent(from), |at| parent(*at)).filter(is_owner);
+    let bodies = owners.filter_map(|owner| children(owner).into_iter().find(|part| part.kind().ends_with("_body")));
+    let mut members = bodies.flat_map(children).flat_map(|part| match part.kind() {
+        "enum_body_declarations" => children(part),
+        _ => vec![part],
+    });
+    members.find(|member| member.kind() == "field_declaration" && children(*member).into_iter().any(is_named))
 }
+
+const CLASSES: [&str; 6] = [
+    "class_declaration",
+    "interface_declaration",
+    "enum_declaration",
+    "record_declaration",
+    "annotation_type_declaration",
+    "object_creation_expression",
+];
 
 fn handle_field(context: &Context, outer: Node, class: &str, name: &str) {
     let Some((info, field)) = context.resolver.index.field(class, name) else {

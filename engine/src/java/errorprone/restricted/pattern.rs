@@ -95,25 +95,25 @@ impl Parser<'_> {
                     }
                     out.push_str(class_escape(letter)?);
                 }
-                _ => {
-                    let first = self.class_char()?;
-                    if self.peek() == Some('-') && self.chars.get(self.at + 1).is_some_and(|after| *after != ']') {
-                        self.at += 1;
-                        let last = self.class_char()?;
-                        if last < first {
-                            return None;
-                        }
-                        literal(first, out);
-                        out.push('-');
-                        literal(last, out);
-                    } else {
-                        literal(first, out);
-                    }
-                }
+                _ => self.class_range(out)?,
             }
             items += 1;
         }
         out.push(']');
+        Some(())
+    }
+
+    /// A character of a class, or a range of them.
+    fn class_range(&mut self, out: &mut String) -> Option<()> {
+        let first = self.class_char()?;
+        literal(first, out);
+        let is_range = self.peek() == Some('-') && self.chars.get(self.at + 1).is_some_and(|after| *after != ']');
+        if is_range {
+            self.at += 1;
+            let last = self.class_char().filter(|last| *last >= first)?;
+            out.push('-');
+            literal(last, out);
+        }
         Some(())
     }
 

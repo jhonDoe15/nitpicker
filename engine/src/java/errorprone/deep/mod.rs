@@ -220,20 +220,17 @@ fn dump(context: &Context, root: Node, folder: &str) {
     units[text.len()] = count;
     let place = |pos: Option<usize>| pos.map_or(-1, |pos| units[pos] as i64);
     let mut out = format!("F {}\n", context.file.path);
-    match slots(context, root) {
-        Ok(found) => {
-            for slot in found {
-                let (level, at, (low, high)) = (slot.level, place(slot.pos), slot.span);
-                let _ = match slot.kind {
-                    "?" => writeln!(out, "{level} ? {at} {low} {high}"),
-                    "NULL" => writeln!(out, "{level} NULL"),
-                    kind => writeln!(out, "{level} {kind}{} {at}", if slot.cut { "!" } else { "" }),
-                };
-            }
-        }
-        Err(line) => {
-            let _ = writeln!(out, "UNSURE {line}");
-        }
+    let found = slots(context, root);
+    if let Err(line) = &found {
+        let _ = writeln!(out, "UNSURE {line}");
+    }
+    for slot in found.into_iter().flatten() {
+        let (level, at, (low, high)) = (slot.level, place(slot.pos), slot.span);
+        let _ = match slot.kind {
+            "?" => writeln!(out, "{level} ? {at} {low} {high}"),
+            "NULL" => writeln!(out, "{level} NULL"),
+            kind => writeln!(out, "{level} {kind}{} {at}", if slot.cut { "!" } else { "" }),
+        };
     }
     let name = format!("{}.txt", context.file.path.replace('/', "_"));
     let _ = std::fs::write(std::path::Path::new(folder).join(name), out);

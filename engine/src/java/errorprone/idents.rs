@@ -63,42 +63,31 @@ pub(super) fn is_class_tree(node: Node) -> bool {
 
 /// The binding variables a condition introduces when it is true (or false, when negated).
 fn bindings(context: &Context, condition: Node, negated: bool, out: &mut Vec<Var>) {
+    let field = |name: &str| condition.child_by_field_name(name);
+    let operator = field("operator").map_or("", |operator| context.text(operator));
     match condition.kind() {
         "instanceof_expression" if !negated => {
-            if let Some(name) = condition.child_by_field_name("name") {
+            if let Some(name) = field("name") {
                 out.push(Var::local(context, name, condition));
             }
-            if let Some(pattern) = condition.child_by_field_name("pattern") {
+            if let Some(pattern) = field("pattern") {
                 record_bindings(context, pattern, out);
             }
         }
         "parenthesized_expression" => {
-            if let Some(inner) = named_children(condition)
-                .into_iter()
-                .find(|part| !part.kind().ends_with("comment"))
-            {
+            let mut parts = named_children(condition).into_iter();
+            if let Some(inner) = parts.find(|part| !part.kind().ends_with("comment")) {
                 bindings(context, inner, negated, out);
             }
         }
-        "unary_expression"
-            if condition
-                .child_by_field_name("operator")
-                .is_some_and(|operator| context.text(operator) == "!") =>
-        {
-            if let Some(operand) = condition.child_by_field_name("operand") {
+        "unary_expression" if operator == "!" => {
+            if let Some(operand) = field("operand") {
                 bindings(context, operand, !negated, out);
             }
         }
-        "binary_expression" => {
-            let operator = condition
-                .child_by_field_name("operator")
-                .map_or("", |operator| context.text(operator));
-            if (operator == "&&" && !negated) || (operator == "||" && negated) {
-                for side in ["left", "right"] {
-                    if let Some(operand) = condition.child_by_field_name(side) {
-                        bindings(context, operand, negated, out);
-                    }
-                }
+        "binary_expression" if operator == if negated { "||" } else { "&&" } => {
+            for operand in ["left", "right"].into_iter().filter_map(field) {
+                bindings(context, operand, negated, out);
             }
         }
         _ => {}

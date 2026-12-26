@@ -75,24 +75,7 @@ impl Parser {
                 '>' => Shape::Atomic,
                 '$' | '@' => return fail("Unknown group type", self.at - 1),
                 '=' | '!' => Shape::Around,
-                '<' => {
-                    let c = self.peek();
-                    if is(c, '=') || is(c, '!') {
-                        self.at += 1;
-                        Shape::Behind
-                    } else {
-                        let name = self.group_name()?;
-                        if self.names.contains(&name) {
-                            let shown: String = name.iter().filter_map(|c| char::from_u32(*c)).collect();
-                            return fail(
-                                format!("Named capturing group <{shown}> is already defined"),
-                                self.at - 1,
-                            );
-                        }
-                        self.names.push(name);
-                        Shape::Capturing
-                    }
-                }
+                '<' => self.named_or_behind()?,
                 _ => {
                     self.at -= 1;
                     self.inline_flags()?;
@@ -122,5 +105,24 @@ impl Parser {
             Shape::Atomic => (vec![Node::Atomic(body)], Kind::Other),
             _ => (body, Kind::Group),
         }))
+    }
+
+    /// What follows `(?<`: a look-behind or the name of a group.
+    fn named_or_behind(&mut self) -> Parsed<Shape> {
+        let c = self.peek();
+        if is(c, '=') || is(c, '!') {
+            self.at += 1;
+            return Ok(Shape::Behind);
+        }
+        let name = self.group_name()?;
+        if self.names.contains(&name) {
+            let shown: String = name.iter().filter_map(|c| char::from_u32(*c)).collect();
+            return fail(
+                format!("Named capturing group <{shown}> is already defined"),
+                self.at - 1,
+            );
+        }
+        self.names.push(name);
+        Ok(Shape::Capturing)
     }
 }

@@ -359,28 +359,11 @@ fn nullable_wildcard(context: &Context, annotated: &Annotated, wildcard: Node) {
     if relevant.is_empty() {
         return;
     }
-    let mut fixes = Vec::new();
-    if let [only] = relevant.as_slice() {
-        let shown = only.shown(context);
-        let deleted = Fix::new().delete(only.start, only.end);
-        let parts = children(wildcard);
-        let bound = named_children(wildcard).into_iter().rfind(|part| !is_annotation(*part));
-        if parts.iter().any(|part| part.kind() == "extends") {
-            if let Some(bound) = bound {
-                let annotated_bound =
-                    bound.kind() == "annotated_type" && !relevant_ones(&annotations_in(context, bound)).is_empty();
-                if !annotated_bound {
-                    fixes.push(deleted.insert(bound.start_byte(), format!("{shown} ")));
-                }
-            }
-        } else if !parts.iter().any(|part| part.kind() == "super") {
-            let question = parts
-                .iter()
-                .find(|part| part.kind() == "?")
-                .map_or(wildcard.end_byte(), Node::end_byte);
-            fixes.push(deleted.insert(question, format!(" extends {shown} Object")));
-        }
-    }
+    let fix = match &relevant[..] {
+        [only] => wildcard_fix(context, only, wildcard),
+        _ => None,
+    };
+    let fixes: Vec<Fix> = fix.into_iter().collect();
     context.report_fixed(
         "NullableWildcard",
         annotated.at,
@@ -388,6 +371,27 @@ fn nullable_wildcard(context: &Context, annotated: &Annotated, wildcard: Node) {
         "Nullness annotations directly on wildcard types are interpreted differently by different tools",
         &fixes,
     );
+}
+
+/// Moves the annotation of a wildcard to its upper bound; none when it has a lower or an annotated one.
+fn wildcard_fix(context: &Context, mark: &Mark, wildcard: Node) -> Option<Fix> {
+    let shown = mark.shown(context);
+    let deleted = Fix::new().delete(mark.start, mark.end);
+    let parts = children(wildcard);
+    let token = |kind: &str| parts.iter().find(|part| part.kind() == kind);
+    if token("extends").is_some() {
+        let bound = named_children(wildcard)
+            .into_iter()
+            .rfind(|part| !is_annotation(*part))?;
+        let is_annotated =
+            bound.kind() == "annotated_type" && !relevant_ones(&annotations_in(context, bound)).is_empty();
+        return (!is_annotated).then(|| deleted.insert(bound.start_byte(), format!("{shown} ")));
+    }
+    if token("super").is_some() {
+        return None;
+    }
+    let question = token("?").map_or(wildcard.end_byte(), Node::end_byte);
+    Some(deleted.insert(question, format!(" extends {shown} Object")))
 }
 
 pub fn nullable_type_parameter(context: &Context, node: Node) {

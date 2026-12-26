@@ -220,21 +220,7 @@ pub fn inlined(
         let named = idents.iter().filter(|ident| ident.name == simple);
         edits.extend(named.map(|ident| (ident.start, ident.end, name.clone())));
     }
-    let without_this = replacement.starts_with("this.") && site.has_receiver;
-    if without_this {
-        edits.push((0, 4, String::new()));
-    }
-    for ident in idents.iter().filter(|ident| ident.name == "this") {
-        if site.receiver.is_empty() {
-            let next = replacement[ident.end..].chars().next().ok_or(Unknown)?;
-            if !next.is_ascii() {
-                return Err(Unknown);
-            }
-            edits.push((ident.start, ident.end + 1, String::new()));
-        } else if !without_this || ident.start != 0 {
-            edits.push((ident.start, ident.end, site.receiver.clone()));
-        }
-    }
+    edits.extend(receiver_edits(replacement, &idents, site)?);
     let empty_varargs = site.varargs && site.arguments.len() + 1 == names.len();
     for (at, name) in names.iter().enumerate() {
         if super::super::inline_me::matches_arg_n(name) {
@@ -252,10 +238,9 @@ pub fn inlined(
             .is_some_and(|(_, kind)| argument_requires_parentheses(*kind, site.around));
         for ident in idents.iter().filter(|ident| ident.name == *name) {
             let start = match ident.argument {
-                _ if !is_left_out => ident.start,
-                Some((0, _)) => ident.start,
-                Some((_, Some(before))) => before,
-                _ => return Err(Unknown),
+                Some((at, before)) if is_left_out && at != 0 => before.ok_or(Unknown)?,
+                None if is_left_out => return Err(Unknown),
+                _ => ident.start,
             };
             let is_alone = is_left_out || ident.whole || ident.argument.is_some();
             let written = if is_wrapped && !is_alone {
@@ -267,6 +252,27 @@ pub fn inlined(
         }
     }
     applied(replacement, edits).map(Some)
+}
+
+/// Writes the receiver in place of `this`, or leaves `this` out when the call has none.
+fn receiver_edits(replacement: &str, idents: &[Ident], site: &Site) -> Result<Vec<(usize, usize, String)>, Unknown> {
+    let mut edits = Vec::new();
+    let without_this = replacement.starts_with("this.") && site.has_receiver;
+    if without_this {
+        edits.push((0, 4, String::new()));
+    }
+    for ident in idents.iter().filter(|ident| ident.name == "this") {
+        if site.receiver.is_empty() {
+            let next = replacement[ident.end..].chars().next().ok_or(Unknown)?;
+            if !next.is_ascii() {
+                return Err(Unknown);
+            }
+            edits.push((ident.start, ident.end + 1, String::new()));
+        } else if !without_this || ident.start != 0 {
+            edits.push((ident.start, ident.end, site.receiver.clone()));
+        }
+    }
+    Ok(edits)
 }
 
 /// The source for a parameter: the argument, or for the varargs parameter all its arguments joined by `, `.

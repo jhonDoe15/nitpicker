@@ -103,33 +103,7 @@ fn class(context: &Context, node: Node) {
     if trusted(&annotation) {
         return;
     }
-    let own: Vec<(String, usize)> = type_parameters(context, node);
-    let missing: Vec<&String> = annotation
-        .container_of
-        .iter()
-        .filter(|held| !own.iter().any(|(name, _)| name == *held))
-        .collect();
-    if !missing.is_empty() {
-        let names: Vec<&str> = missing.iter().map(|name| name.as_str()).collect();
-        let message = format!(
-            "could not find type(s) referenced by containerOf: {}",
-            names.join("', '")
-        );
-        context.report_always(NAME, keyword(node), &message);
-        return;
-    }
-    let both: Vec<String> = java_hash_order(&own)
-        .into_iter()
-        .filter(|(parameter, at)| {
-            annotation.container_of.contains(parameter) && accepted(context, parameter, &Decl::Source(*at))
-        })
-        .map(|(parameter, _)| parameter)
-        .collect();
-    if !both.is_empty() {
-        let message = format!(
-            "using both @ImmutableTypeParameter and containerOf is redundant: {}",
-            both.join("', '")
-        );
+    if let Some(message) = wrong_container(context, node, &annotation) {
         context.report_always(NAME, keyword(node), &message);
         return;
     }
@@ -150,6 +124,26 @@ fn class(context: &Context, node: Node) {
     if let Some(why) = why {
         context.report_always(NAME, keyword(node), &describe(&why.join(", ")));
     }
+}
+
+/// What is wrong with the type parameters the annotation names in its `containerOf`.
+fn wrong_container(context: &Context, class: Node, annotation: &super::safety::Marker) -> Option<String> {
+    let held = &annotation.container_of;
+    let own: Vec<(String, usize)> = type_parameters(context, class);
+    let is_own = |name: &&String| own.iter().any(|(parameter, _)| parameter == *name);
+    let missing: Vec<&str> = held.iter().filter(|name| !is_own(name)).map(String::as_str).collect();
+    if !missing.is_empty() {
+        let names = missing.join("', '");
+        return Some(format!("could not find type(s) referenced by containerOf: {names}"));
+    }
+    let both = java_hash_order(&own)
+        .into_iter()
+        .filter(|(parameter, at)| held.contains(parameter) && accepted(context, parameter, &Decl::Source(*at)));
+    let both: Vec<String> = both.map(|(parameter, _)| parameter).collect();
+    (!both.is_empty()).then(|| {
+        let names = both.join("', '");
+        format!("using both @ImmutableTypeParameter and containerOf is redundant: {names}")
+    })
 }
 
 fn describe_class(own: &str, type_name: &str, why: &str) -> String {

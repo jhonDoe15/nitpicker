@@ -54,94 +54,47 @@ pub fn named<'t>(context: &Context<'t>, usage: Node<'t>) -> Option<Named<'t>> {
     let name = context.text(usage);
     let mut inner = usage;
     while let Some(scope) = parent(inner) {
-        match scope.tag() {
-            "block" | "constructor_body" | "switch_block_statement_group" | "program" => {
-                for statement in children(scope) {
-                    if statement.tag() != "local_variable_declaration" || statement.start_byte() > usage.start_byte() {
-                        continue;
-                    }
-                    if let Some(found) = declarators(statement)
-                        .into_iter()
-                        .find(|declarator| is_named(context, *declarator, name))
-                    {
-                        return Some(Named::Variable(found));
-                    }
-                }
-            }
-            "for_statement" => {
-                for part in children(scope)
-                    .into_iter()
-                    .filter(|part| part.kind() == "local_variable_declaration")
-                {
-                    if let Some(found) = declarators(part)
-                        .into_iter()
-                        .find(|declarator| is_named(context, *declarator, name))
-                    {
-                        return Some(Named::Variable(found));
-                    }
-                }
+        let is_declared = |part: &Node| part.start_byte() <= usage.start_byte() && is_named(context, *part, name);
+        let first = |kind: &str| {
+            children(scope)
+                .into_iter()
+                .find(|part| part.kind() == kind && is_declared(part))
+        };
+        let given = || parameter(context, scope.child_by_field_name("parameters"), name);
+        let found = match scope.tag() {
+            "block" | "constructor_body" | "switch_block_statement_group" | "program" | "for_statement" => {
+                let before =
+                    |part: &Node| part.tag() == "local_variable_declaration" && part.start_byte() <= usage.start_byte();
+                let declared = children(scope).into_iter().filter(before).flat_map(declarators);
+                let mut declared = declared.filter(|declarator| is_named(context, *declarator, name));
+                declared.next().map(Named::Variable)
             }
             "enhanced_for_statement" => {
-                if is_named(context, scope, name)
-                    && scope
-                        .child_by_field_name("value")
-                        .is_none_or(|value| value.id() != inner.id())
-                {
-                    return Some(Named::Other(scope));
-                }
+                let is_value = scope.child_by_field_name("value") == Some(inner);
+                (!is_value && is_named(context, scope, name)).then_some(Named::Other(scope))
             }
-            "catch_clause" => {
-                if let Some(found) = children(scope)
-                    .into_iter()
-                    .find(|part| part.kind() == "catch_formal_parameter" && is_named(context, *part, name))
-                {
-                    return Some(Named::Other(found));
-                }
-            }
+            "catch_clause" => first("catch_formal_parameter").map(Named::Other),
             "try_with_resources_statement" => {
                 let resources = scope.child_by_field_name("resources").map_or_default(named_children);
-                if let Some(found) = resources.into_iter().find(|part| {
-                    part.kind() == "resource"
-                        && part.start_byte() <= usage.start_byte()
-                        && is_named(context, *part, name)
-                }) {
-                    return Some(Named::Variable(found));
-                }
+                let mut resources = resources.into_iter().filter(|part| part.kind() == "resource");
+                resources.find(is_declared).map(Named::Variable)
             }
-            "lambda_expression" => {
-                if let Some(found) = parameter(context, scope.child_by_field_name("parameters"), name) {
-                    return Some(Named::Other(found));
-                }
-            }
+            "lambda_expression" | "record_declaration" => given().map(Named::Other),
             "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" => {
-                if let Some(found) = pattern(context, scope, usage, name) {
-                    return Some(Named::Other(found));
-                }
-                if let Some(found) = parameter(context, scope.child_by_field_name("parameters"), name) {
-                    return Some(Named::Other(found));
-                }
+                pattern(context, scope, usage, name).or_else(given).map(Named::Other)
             }
             "class_body" | "interface_body" | "enum_body_declarations" | "annotation_type_body" => {
-                if let Some(found) = context.scopes.field(scope, name) {
-                    return Some(Named::Variable(found));
-                }
+                context.scopes.field(scope, name).map(Named::Variable)
             }
             "enum_body" => {
-                for member in children(scope)
-                    .into_iter()
-                    .filter(|member| member.kind() == "enum_constant")
-                {
-                    if is_named(context, member, name) {
-                        return Some(Named::Other(member));
-                    }
-                }
+                let mut constants = children(scope).into_iter();
+                let constant = constants.find(|part| part.kind() == "enum_constant" && is_named(context, *part, name));
+                constant.map(Named::Other)
             }
-            "record_declaration" => {
-                if let Some(found) = parameter(context, scope.child_by_field_name("parameters"), name) {
-                    return Some(Named::Other(found));
-                }
-            }
-            _ => {}
+            _ => None,
+        };
+        if found.is_some() {
+            return found;
         }
         inner = scope;
     }

@@ -8,7 +8,7 @@ use super::shape::is_class;
 use crate::engine::source::{children, named_children, parent, walk};
 use crate::java::errorprone::parts::name_text;
 use crate::java::helpers::{declarators, has_modifier};
-use crate::java::types::model::Type;
+use crate::java::types::model::{Type, flag};
 use tree_sitter::Node;
 
 const MESSAGE: &str = "Tree#toString shouldn't be used.";
@@ -84,32 +84,21 @@ fn static_symbol(context: &Context, node: Node) -> bool {
 }
 
 fn field_visible(context: &Context, node: Node, field: &FieldFacts) -> bool {
-    if !field.is_static {
-        if in_static_context(node) {
-            return false;
-        }
-        let mut current = parent(node);
-        while let Some(at) = current {
-            if is_class(at)
-                && context
-                    .resolver
-                    .scope
-                    .names
-                    .get(&at.id())
-                    .is_some_and(|name| *name == field.owner)
-            {
-                break;
-            }
-            if static_symbol(context, at) {
-                if ancestors_have_owner(context, at, &field.owner) {
-                    return false;
-                }
-                break;
-            }
-            current = parent(at);
-        }
+    if !field.is_static && (in_static_context(node) || is_behind_static(context, node, &field.owner)) {
+        return false;
     }
     field.reachable || !field.is_private
+}
+
+/// Whether something static stands between the place and the class that owns the field.
+fn is_behind_static(context: &Context, node: Node, owner: &str) -> bool {
+    let is_owner = |at: Node| {
+        let name = context.resolver.scope.names.get(&at.id());
+        is_class(at) && name.is_some_and(|name| *name == owner)
+    };
+    let mut around = std::iter::successors(parent(node), |at| parent(*at)).take_while(|at| !is_owner(*at));
+    let barrier = around.find(|at| static_symbol(context, *at));
+    barrier.is_some_and(|at| ancestors_have_owner(context, at, owner))
 }
 
 fn ancestors_have_owner(context: &Context, from: Node, owner: &str) -> bool {
@@ -156,92 +145,137 @@ fn captured(node: Node, scope: Node) -> bool {
 
 type Found<'t> = Vec<(String, Option<(Node<'t>, Node<'t>)>, Option<FieldFacts>)>;
 
-fn local<'t>(
-    context: &Context,
-    wanted: &dyn Fn(Option<Type>) -> bool,
-    found: &mut Found<'t>,
-    declaration: Node<'t>,
-    declarator: Option<Node<'t>>,
-    scope: Node<'t>,
-) {
-    if wanted(context.resolver.declared_type(declaration, declarator))
-        && let Some(name) = declarator.unwrap_or(declaration).child_by_field_name("name")
-    {
-        found.push((context.text(name).to_string(), Some((declaration, scope)), None));
+/// The variables of a `VisitorState` type in scope of a place, from the inside out.
+struct States<'c, 'a, 't> {
+    context: &'c Context<'a>,
+    found: Found<'t>,
+}
+
+impl<'t> States<'_, '_, 't> {
+    fn collect(&mut self, node: Node<'t>) {
+        let mut prev = node;
+        while let Some(at) = parent(prev) {
+            let is_class = is_class(at)
+                || at.kind() == "object_creation_expression"
+                    && children(at).iter().any(|part| part.kind() == "class_body");
+            if is_class {
+                self.add_fields(at, prev);
+            }
+            for (declaration, declarator) in declared_in(at, prev) {
+                self.add_local(declaration, declarator, at);
+            }
+            prev = at;
+        }
     }
+
+    fn wants(&self, kind: Option<Type>) -> bool {
+        let index = self.context.resolver.index;
+        let kind = kind.map(|kind| kind.erased());
+        matches!(kind, Some(Type::Class(name, _)) if index.is_subtype(&name, VISITOR_STATE))
+    }
+
+    fn add_local(&mut self, declaration: Node<'t>, declarator: Option<Node<'t>>, scope: Node<'t>) {
+        let is_wanted = self.wants(self.context.resolver.declared_type(declaration, declarator));
+        let name = declarator.unwrap_or(declaration).child_by_field_name("name");
+        if let Some(name) = name.filter(|_| is_wanted) {
+            let name = self.context.text(name).to_string();
+            self.found.push((name, Some((declaration, scope)), None));
+        }
+    }
+
+    fn add_fields(&mut self, class: Node<'t>, prev: Node<'t>) {
+        let context = self.context;
+        let Some(owner) = context.resolver.scope.names.get(&class.id()) else {
+            return;
+        };
+        let Some(body) = children(class).into_iter().find(|part| part.kind().ends_with("_body")) else {
+            return;
+        };
+        let package = &context.resolver.scope.package;
+        for member in children(body)
+            .into_iter()
+            .take_while(|member| member.id() != prev.id())
+            .filter(|member| matches!(member.kind(), "field_declaration" | "constant_declaration"))
+        {
+            for declarator in declarators(member) {
+                let is_wanted = self.wants(context.resolver.declared_type(member, Some(declarator)));
+                let Some(name) = declarator.child_by_field_name("name").filter(|_| is_wanted) else {
+                    continue;
+                };
+                let is_static = has_modifier(member, "static")
+                    || member.kind() == "constant_declaration"
+                    || in_interface_body(member);
+                let facts = FieldFacts {
+                    owner: owner.clone(),
+                    is_static,
+                    is_private: has_modifier(member, "private"),
+                    reachable: true,
+                    same_package: true,
+                };
+                self.found.push((context.text(name).to_string(), None, Some(facts)));
+            }
+        }
+        let index = context.resolver.index;
+        for parent_class in closure(index, owner) {
+            let Some(info) = index.get(&parent_class) else { continue };
+            for field in &info.fields {
+                if !self.wants(Some(field.generic.clone())) {
+                    continue;
+                }
+                let flags = field.flags;
+                let facts = FieldFacts {
+                    owner: parent_class.clone(),
+                    is_static: flags & flag::STATIC != 0,
+                    is_private: field.is_private,
+                    reachable: false,
+                    same_package: info.package == *package,
+                };
+                let public_or_protected = flags & (flag::PUBLIC | flag::PROTECTED) != 0;
+                if facts.same_package || public_or_protected {
+                    self.found.push((field.name.clone(), None, Some(facts)));
+                }
+            }
+        }
+    }
+}
+
+/// The local variables and parameters the node declares for the part `prev` of it.
+fn declared_in<'t>(at: Node<'t>, prev: Node<'t>) -> Vec<(Node<'t>, Option<Node<'t>>)> {
+    let parameters = match at.kind() {
+        "block" | "constructor_body" | "for_statement" => {
+            let is_loop = at.kind() == "for_statement";
+            let before = children(at)
+                .into_iter()
+                .take_while(|part| is_loop || part.id() != prev.id())
+                .filter(|part| part.kind() == "local_variable_declaration");
+            let declared = before.flat_map(|part| declarators(part).into_iter().map(move |each| (part, Some(each))));
+            return declared.collect();
+        }
+        "method_declaration" | "constructor_declaration" => formals(at),
+        "lambda_expression" => {
+            let mut parameters = at.child_by_field_name("parameters").map_or_default(named_children);
+            parameters.retain(|parameter| parameter.kind() == "formal_parameter");
+            parameters
+        }
+        "catch_clause" => {
+            let mut parts = children(at);
+            parts.retain(|part| part.kind() == "catch_formal_parameter");
+            parts
+        }
+        "enhanced_for_statement" => vec![at],
+        _ => Vec::new(),
+    };
+    parameters.into_iter().map(|parameter| (parameter, None)).collect()
 }
 
 /// The first variable in scope of a `VisitorState` type, in the order of `FindIdentifiers.findAllIdents`.
 fn visitor_state(context: &Context, node: Node) -> Option<String> {
-    let wanted = |kind: Option<Type>| {
-        kind.is_some_and(|kind| {
-            matches!(
-                kind.erased(),
-                Type::Class(name, _) if context.resolver.index.is_subtype(&name, VISITOR_STATE)
-            )
-        })
+    let mut states = States {
+        context,
+        found: Vec::new(),
     };
-    let mut found: Found<'_> = Vec::new();
-    let mut prev = node;
-    let mut current = parent(node);
-    while let Some(at) = current {
-        match at.kind() {
-            "block" | "constructor_body" => {
-                for statement in children(at)
-                    .into_iter()
-                    .take_while(|statement| statement.id() != prev.id())
-                    .filter(|statement| statement.kind() == "local_variable_declaration")
-                {
-                    for declarator in declarators(statement) {
-                        local(context, &wanted, &mut found, statement, Some(declarator), at);
-                    }
-                }
-            }
-            "method_declaration" | "constructor_declaration" => {
-                for parameter in formals(at) {
-                    local(context, &wanted, &mut found, parameter, None, at);
-                }
-            }
-            "lambda_expression" => {
-                let parameters = at.child_by_field_name("parameters").map_or_default(named_children);
-                for parameter in parameters
-                    .into_iter()
-                    .filter(|parameter| parameter.kind() == "formal_parameter")
-                {
-                    local(context, &wanted, &mut found, parameter, None, at);
-                }
-            }
-            "catch_clause" => {
-                if let Some(parameter) = children(at)
-                    .into_iter()
-                    .find(|part| part.kind() == "catch_formal_parameter")
-                {
-                    local(context, &wanted, &mut found, parameter, None, at);
-                }
-            }
-            "enhanced_for_statement" => local(context, &wanted, &mut found, at, None, at),
-            "for_statement" => {
-                for statement in children(at)
-                    .into_iter()
-                    .filter(|part| part.kind() == "local_variable_declaration")
-                {
-                    for declarator in declarators(statement) {
-                        local(context, &wanted, &mut found, statement, Some(declarator), at);
-                    }
-                }
-            }
-            kind if is_class(at)
-                || (kind == "object_creation_expression"
-                    && children(at).iter().any(|part| part.kind() == "class_body")) =>
-            {
-                fields_of(context, at, prev, &wanted, &mut found);
-            }
-            _ => {}
-        }
-        prev = at;
-        current = parent(at);
-    }
-    for (name, local, field) in found {
+    states.collect(node);
+    for (name, local, field) in states.found {
         let visible = match (&local, &field) {
             (Some((declaration, scope)), _) => {
                 !captured(node, *scope) || is_final_local(context, *declaration, &name, *scope)
@@ -254,68 +288,6 @@ fn visitor_state(context: &Context, node: Node) -> Option<String> {
         }
     }
     None
-}
-
-fn fields_of<'t>(
-    context: &Context,
-    class: Node<'t>,
-    prev: Node<'t>,
-    wanted: &dyn Fn(Option<Type>) -> bool,
-    found: &mut Found<'t>,
-) {
-    let Some(owner) = context.resolver.scope.names.get(&class.id()) else {
-        return;
-    };
-    let Some(body) = children(class).into_iter().find(|part| part.kind().ends_with("_body")) else {
-        return;
-    };
-    let package = &context.resolver.scope.package;
-    for member in children(body)
-        .into_iter()
-        .take_while(|member| member.id() != prev.id())
-        .filter(|member| matches!(member.kind(), "field_declaration" | "constant_declaration"))
-    {
-        for declarator in declarators(member) {
-            if let (true, Some(name)) = (
-                wanted(context.resolver.declared_type(member, Some(declarator))),
-                declarator.child_by_field_name("name"),
-            ) {
-                let is_static = has_modifier(member, "static")
-                    || member.kind() == "constant_declaration"
-                    || in_interface_body(member);
-                found.push((
-                    context.text(name).to_string(),
-                    None,
-                    Some(FieldFacts {
-                        owner: owner.clone(),
-                        is_static,
-                        is_private: has_modifier(member, "private"),
-                        reachable: true,
-                        same_package: true,
-                    }),
-                ));
-            }
-        }
-    }
-    let index = context.resolver.index;
-    for parent_class in closure(index, owner) {
-        let Some(info) = index.get(&parent_class) else { continue };
-        for field in info.fields.iter().filter(|field| wanted(Some(field.generic.clone()))) {
-            let flags = field.flags;
-            let facts = FieldFacts {
-                owner: parent_class.clone(),
-                is_static: flags & crate::java::types::model::flag::STATIC != 0,
-                is_private: field.is_private,
-                reachable: false,
-                same_package: info.package == *package,
-            };
-            let public_or_protected =
-                flags & (crate::java::types::model::flag::PUBLIC | crate::java::types::model::flag::PROTECTED) != 0;
-            if facts.same_package || public_or_protected {
-                found.push((field.name.clone(), None, Some(facts)));
-            }
-        }
-    }
 }
 
 fn replacement(context: &Context, state: &str, expression: Node) -> String {
@@ -514,33 +486,22 @@ fn member_reference(context: &Context, node: Node) {
 }
 
 fn check(context: &Context, node: Node) {
+    let field = |name: &str| node.child_by_field_name(name);
+    let is_operator = |sign: &str| field("operator").is_some_and(|operator| operator.kind() == sign);
+    let is_string = |value: Node| {
+        let kind = context.resolver.type_of(value);
+        matches!(kind, Some(Type::Class(name, _)) if name == "java.lang.String")
+    };
     match node.kind() {
         "method_invocation" => method_call(context, node),
         "method_reference" => member_reference(context, node),
-        "binary_expression" => {
-            if node
-                .child_by_field_name("operator")
-                .is_some_and(|operator| operator.kind() == "+")
-                && matches!(context.resolver.type_of(node), Some(Type::Class(name, _)) if name == "java.lang.String")
-            {
-                for side in ["left", "right"] {
-                    if let Some(operand) = node.child_by_field_name(side) {
-                        handle_expression(context, node, operand, Kind::Implicit);
-                    }
-                }
+        "binary_expression" if is_operator("+") && is_string(node) => {
+            for operand in ["left", "right"].into_iter().filter_map(field) {
+                handle_expression(context, node, operand, Kind::Implicit);
             }
         }
-        "assignment_expression" => {
-            let plus = node
-                .child_by_field_name("operator")
-                .is_some_and(|operator| operator.kind() == "+=");
-            let variable = node
-                .child_by_field_name("left")
-                .and_then(|variable| context.resolver.type_of(variable));
-            if plus
-                && matches!(variable, Some(Type::Class(name, _)) if name == "java.lang.String")
-                && let Some(value) = node.child_by_field_name("right")
-            {
+        "assignment_expression" if is_operator("+=") && field("left").is_some_and(is_string) => {
+            if let Some(value) = field("right") {
                 handle_expression(context, node, value, Kind::Implicit);
             }
         }

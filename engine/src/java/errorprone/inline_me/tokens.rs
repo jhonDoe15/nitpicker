@@ -105,17 +105,10 @@ fn unescaped(body: &[char]) -> String {
             'f' => out.push('\u{c}'),
             's' => out.push(' '),
             '0'..='7' => {
-                let mut value = escape.to_digit(8).unwrap_or(0);
-                let most = if escape <= '3' { 2 } else { 1 };
-                for _ in 0..most {
-                    match body.get(at).and_then(|digit| digit.to_digit(8)) {
-                        Some(digit) => {
-                            value = value * 8 + digit;
-                            at += 1;
-                        }
-                        None => break,
-                    }
-                }
+                let most = if escape <= '3' { 3 } else { 2 };
+                let digits = body[at - 1..].iter().take(most).map_while(|digit| digit.to_digit(8));
+                let (value, count) = digits.fold((0, 0), |(value, count), digit| (value * 8 + digit, count + 1));
+                at += count - 1;
                 out.extend(char::from_u32(value));
             }
             other => out.push(other),

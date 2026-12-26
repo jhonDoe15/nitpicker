@@ -444,31 +444,9 @@ pub fn checked_exception_not_thrown(context: &Context, node: Node) {
         };
         thrown.extend(implicit);
     }
-    let mut real = Vec::new();
-    for name in thrown {
-        match checked(context, &name) {
-            Some(true) => real.push(name),
-            Some(false) => {}
-            None => return,
-        }
-    }
-    let mut unthrown = Vec::new();
-    for listed in named_children(clause) {
-        let Some(Type::Class(name, _)) = context.resolver.type_node(listed) else {
-            return;
-        };
-        match checked(context, &name) {
-            Some(true)
-                if !real
-                    .iter()
-                    .any(|thrown| context.resolver.index.is_subtype(thrown, &name)) =>
-            {
-                unthrown.push(listed);
-            }
-            Some(_) => {}
-            None => return,
-        }
-    }
+    let Some(unthrown) = unthrown(context, clause, thrown) else {
+        return;
+    };
     let Some(first) = unthrown.first() else { return };
     let at = children(*first)
         .into_iter()
@@ -487,6 +465,27 @@ pub fn checked_exception_not_thrown(context: &Context, node: Node) {
         .collect();
     let fix = javadoc_fix(context, node, &kept).merged(throws_fix(context, clause, &kept));
     context.report_fixed("CheckedExceptionNotThrown", node, at, &text, &[fix]);
+}
+
+/// The listed checked exceptions that no thrown one is a kind of; none when the engine doesn't know them all.
+fn unthrown<'t>(context: &Context, clause: Node<'t>, thrown: Vec<String>) -> Option<Vec<Node<'t>>> {
+    let index = context.resolver.index;
+    let mut real = Vec::new();
+    for name in thrown {
+        if checked(context, &name)? {
+            real.push(name);
+        }
+    }
+    let mut unthrown = Vec::new();
+    for listed in named_children(clause) {
+        let Some(Type::Class(name, _)) = context.resolver.type_node(listed) else {
+            return None;
+        };
+        if checked(context, &name)? && !real.iter().any(|thrown| index.is_subtype(thrown, &name)) {
+            unthrown.push(listed);
+        }
+    }
+    Some(unthrown)
 }
 
 /// The `throws` clause without the exceptions that cannot be thrown.

@@ -229,12 +229,14 @@ impl<'t> Flow<'_, 't> {
             self.copy = self.cfg.blocks[block].copy;
             for position in 0..self.cfg.blocks[block].steps.len() {
                 let node = self.cfg.blocks[block].steps[position];
-                if reads && let Some(read) = self.field_read(node, unit, &store) {
-                    if let Some(at) = seen.get(&node.id()) {
-                        summary.reads[*at].known &= read.known;
-                    } else {
-                        seen.insert(node.id(), summary.reads.len());
-                        summary.reads.push(read);
+                if let Some(read) = Some(node)
+                    .filter(|_| reads)
+                    .and_then(|node| self.field_read(node, unit, &store))
+                {
+                    let at = *seen.entry(node.id()).or_insert(summary.reads.len());
+                    match summary.reads.get_mut(at) {
+                        Some(earlier) => earlier.known &= read.known,
+                        None => summary.reads.push(read),
                     }
                 }
                 self.advance(node, &mut store);
@@ -484,10 +486,8 @@ impl<'c, 't> Entities<'c, 't> {
 
     /// The safe methods called as statements of a body, also inside a `try` that has no `catch`.
     fn safe_calls(&self, block: Node<'t>, until: Option<usize>, out: &mut Vec<Node<'t>>) {
-        for statement in named_children(block) {
-            if until.is_some_and(|until| statement.start_byte() > until) {
-                continue;
-            }
+        let is_before = |statement: &Node| until.is_none_or(|until| statement.start_byte() <= until);
+        for statement in named_children(block).into_iter().filter(is_before) {
             match statement.kind() {
                 "expression_statement" => {
                     let call = first_statement(statement).filter(|call| call.kind() == "method_invocation");
@@ -498,13 +498,10 @@ impl<'c, 't> Entities<'c, 't> {
                     if parts.iter().any(|part| part.kind() == "catch_clause") {
                         continue;
                     }
-                    if let Some(body) = statement.child_by_field_name("body") {
+                    let last = parts.into_iter().filter(|part| part.kind() == "finally_clause");
+                    let last = last.filter_map(|last| children(last).into_iter().find(|part| part.kind() == "block"));
+                    for body in statement.child_by_field_name("body").into_iter().chain(last) {
                         self.safe_calls(body, until, out);
-                    }
-                    for last in parts.into_iter().filter(|part| part.kind() == "finally_clause") {
-                        if let Some(body) = children(last).into_iter().find(|part| part.kind() == "block") {
-                            self.safe_calls(body, until, out);
-                        }
                     }
                 }
                 _ => {}

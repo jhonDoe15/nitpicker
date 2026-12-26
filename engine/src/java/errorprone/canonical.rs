@@ -65,37 +65,25 @@ fn protected_visible(context: &Context, name: &str, owner: Option<&str>, receive
 fn visible(context: &Context, class: &str, at: Node, receiver: Option<&str>) -> bool {
     let index = context.resolver.index;
     let scope = context.resolver.scope;
-    let usage_outer = enclosing_types(scope, at).last().cloned();
-    let mut current = Some(class.to_string());
-    while let Some(name) = current {
+    let owner_of = |name: &str| {
+        let (owner, _) = name.rsplit_once('.')?;
+        index.get(owner).map(|_| owner.to_string())
+    };
+    let outwards = |name: &str| std::iter::successors(Some(name.to_string()), |inner| owner_of(inner));
+    let is_visible = |name: String| {
         let Some(info) = index.get(&name) else { return false };
-        let outer = name
-            .rsplit_once('.')
-            .map(|(owner, _)| owner.to_string())
-            .filter(|owner| index.get(owner).is_some());
-        let inside_interface = outer
-            .as_ref()
-            .and_then(|owner| index.get(owner))
-            .is_some_and(|owner| owner.is_interface);
-        if info.flags & flag::PUBLIC == 0 && !inside_interface {
-            if info.flags & flag::PRIVATE != 0 {
-                let mut top = name.clone();
-                while let Some((owner, _)) = top.rsplit_once('.').filter(|(owner, _)| index.get(owner).is_some()) {
-                    top = owner.to_string();
-                }
-                if usage_outer.as_ref() != Some(&top) {
-                    return false;
-                }
-            } else if info.package != scope.package
-                && (info.flags & flag::PROTECTED == 0
-                    || !protected_visible(context, &name, outer.as_deref(), receiver, at))
-            {
-                return false;
-            }
+        let outer = owner_of(&name);
+        let around = outer.as_ref().and_then(|owner| index.get(owner));
+        if info.flags & flag::PUBLIC != 0 || around.is_some_and(|owner| owner.is_interface) {
+            return true;
         }
-        current = outer;
-    }
-    true
+        if info.flags & flag::PRIVATE != 0 {
+            return enclosing_types(scope, at).last().cloned() == outwards(&name).last();
+        }
+        info.package == scope.package
+            || info.flags & flag::PROTECTED != 0 && protected_visible(context, &name, outer.as_deref(), receiver, at)
+    };
+    outwards(class).all(is_visible)
 }
 
 /// `a.new B(s) {}`: javac gives the anonymous class's qualified creation a synthetic type tree `A.B`, where `A` is the

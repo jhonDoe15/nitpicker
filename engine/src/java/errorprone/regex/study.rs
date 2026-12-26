@@ -118,23 +118,28 @@ pub(super) fn study(nodes: &[Node], info: &mut Info) {
             }
             Node::Atomic(atom) => study(atom, info),
             Node::Choice(alternatives) => {
-                let (min, max, bounded) = (info.min, info.max, info.bounded);
-                let (mut least, mut most, mut all_bounded) = (i32::MAX, -1, bounded);
-                for alternative in alternatives {
-                    let mut each = Info::new();
-                    study(alternative, &mut each);
-                    least = least.min(each.min);
-                    most = most.max(each.max);
-                    all_bounded &= each.bounded;
-                }
-                *info = Info::new();
-                study(&nodes[at + 1..], info);
-                info.min = info.min.wrapping_add(min.wrapping_add(least));
-                info.max = info.max.wrapping_add(max.wrapping_add(most));
-                info.bounded &= all_bounded;
-                info.fixed = false;
+                choice(alternatives, &nodes[at + 1..], info);
                 return;
             }
         }
     }
+}
+
+/// What follows the alternatives is studied from a fresh start, and only then joined with what came before.
+fn choice(alternatives: &[Vec<Node>], rest: &[Node], info: &mut Info) {
+    let (min, max, bounded) = (info.min, info.max, info.bounded);
+    let (mut least, mut most, mut all_bounded) = (i32::MAX, -1, bounded);
+    for alternative in alternatives {
+        let mut each = Info::new();
+        study(alternative, &mut each);
+        least = least.min(each.min);
+        most = most.max(each.max);
+        all_bounded &= each.bounded;
+    }
+    *info = Info::new();
+    study(rest, info);
+    info.min = info.min.wrapping_add(min.wrapping_add(least));
+    info.max = info.max.wrapping_add(max.wrapping_add(most));
+    info.bounded &= all_bounded;
+    info.fixed = false;
 }

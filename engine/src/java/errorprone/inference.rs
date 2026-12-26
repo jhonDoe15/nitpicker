@@ -1,7 +1,7 @@
 //! The type arguments of a class instance creation, diamond included, the way javac infers them from the place it stands in.
 use super::Context;
-use crate::java::types::model::Bindings;
 use crate::java::types::model::Type;
+use crate::java::types::model::{Bindings, ClassInfo};
 use tree_sitter::Node;
 
 /// The type arguments of the created class, or empty for a raw type; `None` when they cannot be told.
@@ -17,30 +17,32 @@ pub fn created_arguments(context: &Context, creation: Node) -> Option<Vec<Type>>
     if info.type_parameters.is_empty() {
         return Some(Vec::new());
     }
-    if let Some(Type::Class(target, wanted)) = context.resolver.expected(creation) {
-        let variables: Vec<Type> = info
-            .type_parameters
-            .iter()
-            .map(|(own, _)| Type::Variable(own.clone()))
-            .collect();
-        let upward = context
-            .resolver
-            .index
-            .arguments_as(&Type::Class(name.clone(), variables.clone()), &target);
-        if let Some(upward) = upward {
-            let mut map: Bindings = Bindings::default();
-            for (pattern, actual) in upward.iter().zip(&wanted) {
-                if let Type::Variable(own) = pattern {
-                    map.insert(own.clone(), actual.clone());
-                }
-            }
-            if !map.is_empty() {
-                return Some(variables.iter().map(|variable| variable.substitute(&map)).collect());
-            }
-        }
+    let expected = expected_arguments(context, creation, (&name, info));
+    if expected.is_some() {
+        return expected;
     }
     match context.resolver.type_of(creation)? {
         Type::Class(_, arguments) => Some(arguments),
         _ => None,
     }
+}
+
+/// The type arguments that make the created class the type expected in its place.
+fn expected_arguments(context: &Context, creation: Node, (name, info): (&str, &ClassInfo)) -> Option<Vec<Type>> {
+    let Type::Class(target, wanted) = context.resolver.expected(creation)? else {
+        return None;
+    };
+    let variables = info.type_parameters.iter().map(|(own, _)| Type::Variable(own.clone()));
+    let variables: Vec<Type> = variables.collect();
+    let created = Type::Class(name.to_string(), variables.clone());
+    let upward = context.resolver.index.arguments_as(&created, &target)?;
+    let fixed = upward
+        .iter()
+        .zip(&wanted)
+        .filter_map(|(pattern, actual)| match pattern {
+            Type::Variable(own) => Some((own.clone(), actual.clone())),
+            _ => None,
+        });
+    let map: Bindings = fixed.collect();
+    (!map.is_empty()).then(|| variables.iter().map(|variable| variable.substitute(&map)).collect())
 }

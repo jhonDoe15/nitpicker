@@ -505,32 +505,18 @@ fn expected_to_throw(context: &Context, call: Node) -> Know {
     let mut current = Some(call);
     while let Some(at) = current {
         match at.kind() {
-            "method_invocation"
-                if at
-                    .child_by_field_name("name")
-                    .is_some_and(|name| context.text(name) == "assertThrows") =>
-            {
-                for argument in arguments(at) {
-                    if matches!(argument.kind(), "lambda_expression" | "method_reference") {
-                        continue;
-                    }
-                    match context.resolver.type_of(argument) {
-                        Some(Type::Class(name, given)) if name == CLASS && !given.is_empty() => {
-                            return throwable_of_npe(context, &given[0]);
-                        }
-                        Some(Type::Class(..) | Type::Primitive(_) | Type::Array(_)) => {}
-                        _ => return Know::Unsure,
-                    }
+            "method_invocation" => {
+                if let Some(known) = asserted_throwable(context, at) {
+                    return known;
                 }
             }
             "try_statement" | "try_with_resources_statement" => {
                 if at.child_by_field_name("body").map(|body| body.id()) != previous.map(|node| node.id()) {
                     return Know::No;
                 }
-                for catch in children(at).into_iter().filter(|part| part.kind() == "catch_clause") {
-                    if let Some(found) = caught(context, catch) {
-                        return found;
-                    }
+                let mut clauses = children(at).into_iter().filter(|part| part.kind() == "catch_clause");
+                if let Some(found) = clauses.find_map(|clause| caught(context, clause)) {
+                    return found;
                 }
             }
             "class_declaration"
@@ -550,6 +536,21 @@ fn expected_to_throw(context: &Context, call: Node) -> Know {
         current = parent(at);
     }
     Know::No
+}
+
+/// Whether `assertThrows(…)` expects a `NullPointerException`; none when the call names no exception.
+fn asserted_throwable(context: &Context, call: Node) -> Option<Know> {
+    call.child_by_field_name("name")
+        .filter(|name| context.text(*name) == "assertThrows")?;
+    let given = arguments(call).into_iter();
+    let mut given = given.filter(|argument| !matches!(argument.kind(), "lambda_expression" | "method_reference"));
+    given.find_map(|argument| match context.resolver.type_of(argument) {
+        Some(Type::Class(name, given)) if name == CLASS && !given.is_empty() => {
+            Some(throwable_of_npe(context, &given[0]))
+        }
+        Some(Type::Class(..) | Type::Primitive(_) | Type::Array(_)) => None,
+        _ => Some(Know::Unsure),
+    })
 }
 
 fn throwable_of_npe(context: &Context, kind: &Type) -> Know {

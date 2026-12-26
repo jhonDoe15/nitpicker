@@ -125,49 +125,51 @@ pub fn variable_typed(context: &Context, node: Node) -> Option<bool> {
 /// result stands for a written type. The model keeps a wildcard's bound only, so a field whose type arguments hold a
 /// boxed type (which `? extends` of a final class would also give) does not count; a local's written type shows it.
 fn concrete(context: &Context, receiver: Node) -> bool {
-    fn open(kind: &Type, written: bool) -> bool {
-        match kind {
-            Type::Variable(_) | Type::Wildcard | Type::Bounded(..) => true,
-            Type::Class(_, arguments) => arguments
-                .iter()
-                .any(|argument| !written && primitive_kind(argument).is_some() || open(argument, written)),
-            Type::Array(element) => open(element, written),
-            _ => false,
-        }
-    }
-
     let receiver = unwrap(receiver);
-    let (declared, written) = match receiver.kind() {
+    let (declared, is_written) = match receiver.kind() {
         "identifier" => match super::paths::name(context, receiver) {
-            super::paths::Name::Local(_) => {
-                let (holder, declarator) = match super::super::vars::named(context, receiver) {
-                    Some(super::super::vars::Named::Variable(at)) if at.kind() == "variable_declarator" => {
-                        match parent(at) {
-                            Some(holder) => (holder, Some(at)),
-                            None => return false,
-                        }
-                    }
-                    Some(super::super::vars::Named::Variable(at) | super::super::vars::Named::Other(at)) => (at, None),
-                    None => return false,
-                };
-                let text = holder
-                    .child_by_field_name("type")
-                    .map_or("var", |kind| context.text(kind));
-                (
-                    context.resolver.generic_declared_type(holder, declarator),
-                    !text.contains('?') && text != "var",
-                )
-            }
+            super::paths::Name::Local(_) => local_type(context, receiver),
             super::paths::Name::Field(_, field) => (Some(field.generic.clone()), false),
             super::paths::Name::Unknown => (None, false),
         },
-        "field_access" => (
-            field_of(context, receiver).map(|(_, field, _)| field.generic.clone()),
-            false,
-        ),
+        "field_access" => {
+            let found = field_of(context, receiver);
+            (found.map(|(_, field, _)| field.generic.clone()), false)
+        }
         _ => (None, false),
     };
-    declared.is_some_and(|kind| matches!(kind, Type::Class(..)) && !open(&kind, written))
+    declared.is_some_and(|kind| matches!(kind, Type::Class(..)) && !is_open(&kind, is_written))
+}
+
+/// The declared type of a local variable, and whether it is written out in full.
+fn local_type(context: &Context, usage: Node) -> (Option<Type>, bool) {
+    use super::super::vars::{Named, named};
+    let (holder, declarator) = match named(context, usage) {
+        Some(Named::Variable(at)) if at.kind() == "variable_declarator" => (parent(at), Some(at)),
+        Some(Named::Variable(at) | Named::Other(at)) => (Some(at), None),
+        None => (None, None),
+    };
+    let Some(holder) = holder else {
+        return (None, false);
+    };
+    let written = holder.child_by_field_name("type");
+    let written = written.map_or("var", |kind| context.text(kind));
+    (
+        context.resolver.generic_declared_type(holder, declarator),
+        !written.contains('?') && written != "var",
+    )
+}
+
+/// Whether the type leaves a type argument open: a type variable, a wildcard or a boxed type javac may have inferred.
+fn is_open(kind: &Type, is_written: bool) -> bool {
+    match kind {
+        Type::Variable(_) | Type::Wildcard | Type::Bounded(..) => true,
+        Type::Class(_, arguments) => arguments
+            .iter()
+            .any(|argument| !is_written && primitive_kind(argument).is_some() || is_open(argument, is_written)),
+        Type::Array(element) => is_open(element, is_written),
+        _ => false,
+    }
 }
 
 fn unboxed_raw(context: &Context, node: Node) -> bool {
@@ -186,11 +188,7 @@ fn unboxed_raw(context: &Context, node: Node) -> bool {
     let used = match above.kind() {
         "binary_expression" if matches!(operator, Some("&&" | "||")) => false,
         "binary_expression" if matches!(operator, Some("==" | "!=")) => {
-            let other = if field("left") == Some(node) {
-                field("right")
-            } else {
-                field("left")
-            };
+            let other = field(if field("left") == Some(node) { "right" } else { "left" });
             other.is_some_and(|other| primitive(context, other))
         }
         "binary_expression" if operator == Some("+") => !textual(context, above),
@@ -215,30 +213,29 @@ fn unboxed_raw(context: &Context, node: Node) -> bool {
                 .find(|part| !part.kind().ends_with("comment"))
                 == Some(node)
         }
-        "argument_list" => {
-            let Some(call) = parent(above) else { return false };
-            let at = arguments(call).iter().position(|actual| *actual == node);
-            let formals = context
-                .resolver
-                .call_formals(call)
-                .map(|(call, _)| call.method.parameters.clone());
-            let Some((at, formals)) = at.zip(formals) else {
-                return false;
-            };
-            let last = at + 1 >= formals.len();
-            match formals.get(at.min(formals.len().saturating_sub(1))) {
-                Some(Type::Primitive(_)) => true,
-                Some(Type::Array(element))
-                    if last && !matches!(context.resolver.type_of(node), Some(Type::Array(_))) =>
-                {
-                    matches!(**element, Type::Primitive(_))
-                }
-                _ => false,
-            }
-        }
+        "argument_list" => passed_as_primitive(context, above, node),
         _ => false,
     };
     used && boxed(context, node)
+}
+
+/// Whether the parameter the argument fills has a primitive type.
+fn passed_as_primitive(context: &Context, list: Node, argument: Node) -> bool {
+    let Some(call) = parent(list) else { return false };
+    let at = arguments(call).iter().position(|actual| *actual == argument);
+    let call = context.resolver.call_formals(call);
+    let Some((at, (call, _))) = at.zip(call) else {
+        return false;
+    };
+    let formals = &call.method.parameters;
+    let is_array = || matches!(context.resolver.type_of(argument), Some(Type::Array(_)));
+    match formals.get(at.min(formals.len().saturating_sub(1))) {
+        Some(Type::Primitive(_)) => true,
+        Some(Type::Array(element)) if at + 1 >= formals.len() && !is_array() => {
+            matches!(**element, Type::Primitive(_))
+        }
+        _ => false,
+    }
 }
 
 /// Whether the place unboxes the value.

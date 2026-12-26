@@ -29,17 +29,17 @@ const CONSTRUCTORS: [(&str, &[&str]); 9] = [
 /// `MisusedDateFormat.parseDateFormat`: quoted text goes to `literal`, everything else to `special`.
 fn parse(format: &str, mut special: impl FnMut(char), mut literal: impl FnMut(char)) {
     let mut chars = format.chars().peekable();
+    let mut is_quoted = false;
     while let Some(character) = chars.next() {
-        special(character);
-        if character != '\'' {
+        if !is_quoted {
+            special(character);
+            is_quoted = character == '\'';
             continue;
         }
-        while let Some(quoted) = chars.next() {
-            literal(quoted);
-            if quoted == '\'' {
-                if chars.next_if_eq(&'\'').is_none() {
-                    break;
-                }
+        literal(character);
+        if character == '\'' {
+            is_quoted = chars.next_if_eq(&'\'').is_some();
+            if is_quoted {
                 special('\'');
             }
         }

@@ -383,8 +383,9 @@ pub(super) fn parameter_names<'f>(context: &'f Context, method: Node) -> Vec<&'f
         .collect()
 }
 
+const INVALID_BLOCK_TAG: &str = "InvalidBlockTag";
+
 fn invalid_block_tag(documented: &Documented, declaration: Node) {
-    const CHECK: &str = "InvalidBlockTag";
     let own = match documented.element {
         Element::Class => CLASS_BLOCKS,
         Element::Method => METHOD_BLOCKS,
@@ -407,16 +408,10 @@ fn invalid_block_tag(documented: &Documented, declaration: Node) {
         match tree.kind {
             Kind::StartElement if matches!(name, "code" | "pre") => depth += 1,
             Kind::EndElement if matches!(name, "code" | "pre") => depth -= 1,
-            Kind::Erroneous if tree.code == "dc.bad.inline.tag" => {
-                let inline = name.trim_start_matches('@');
-                let inherits = inline == "inheritDoc" && documented.element != Element::Variable;
-                let fixed = inherits || inline == "value" || INLINE_COMMON.contains(&inline);
-                let fix = if fixed { documented.replace(tree, &format!("{{{name}}}")) } else { Fix::new() };
-                documented.report_fixed(CHECK, tree.pos, &format!("{name} is not a valid block tag. Should it be an inline tag instead?"), &[fix]);
-            }
+            Kind::Erroneous if tree.code == "dc.bad.inline.tag" => bad_inline_tag(documented, tree),
             Kind::UnknownBlock if OTHER_BLOCKS.contains(&name) => {}
             Kind::UnknownBlock if depth > 0 && broken_code => {
-                documented.report(CHECK, tree.pos, &format!("@{name} is interpreted as a block tag here, not as a literal."));
+                documented.report(INVALID_BLOCK_TAG, tree.pos, &format!("@{name} is interpreted as a block tag here, not as a literal."));
             }
             Kind::UnknownBlock if depth > 0 => {
                 let text = format!(
@@ -424,39 +419,60 @@ fn invalid_block_tag(documented: &Documented, declaration: Node) {
                      within <pre> and <code>, but will be rendered correctly inside {{@code blocks."
                 );
                 let fix = documented.source(tree.pos);
-                documented.report_fixed(CHECK, tree.pos, &text, &[Fix::replace(fix, fix + 1, "{@literal @}")]);
+                documented.report_fixed(INVALID_BLOCK_TAG, tree.pos, &text, &[Fix::replace(fix, fix + 1, "{@literal @}")]);
             }
             Kind::UnknownBlock if parameters.contains(&name) => {
                 let text = format!("@{name} is not a valid tag, but is a parameter name. Use {{@code {name}}} to refer to parameter names inline.");
                 let fix = documented.source(tree.pos);
-                documented.report_fixed(CHECK, tree.pos, &text, &[Fix::replace(fix, fix + 1, "@param ")]);
+                documented.report_fixed(INVALID_BLOCK_TAG, tree.pos, &text, &[Fix::replace(fix, fix + 1, "@param ")]);
             }
-            Kind::UnknownBlock => {
-                let mut best: Option<(&str, usize)> = None;
-                for choice in &valid {
-                    let distance = edit_distance(name, choice);
-                    if distance < 2 && best.is_none_or(|(_, least)| distance < least) {
-                        best = Some((choice, distance));
-                    }
-                }
-                let at = documented.source(tree.pos) + 1;
-                let (hint, fixes) = match best {
-                    Some((choice, _)) => (format!(" Did you mean tag `{choice}`?"), vec![Fix::replace(at, at + name.len(), choice)]),
-                    None => (" If this is a commonly-used custom tag, please click 'not useful' and file a bug.".to_string(), Vec::new()),
-                };
-                documented.report_fixed(CHECK, tree.pos, &format!("Tag name `{name}` is unknown.{hint}"), &fixes);
-            }
+            Kind::UnknownBlock => unknown_block_tag(documented, tree, &valid),
             Kind::Block | Kind::Inline
                 if tree.is_block_tag() && !valid.contains(&name) && !OTHER_BLOCKS.contains(&name) =>
             {
                 let message = format!("The tag @{name} is not allowed on this type of element.");
                 let fixes = [documented.replace(tree, "")];
                 match parent {
-                    Some(parent) => documented.report_fixed(CHECK, parent.pos, &message, &fixes),
-                    None => documented.report_comment_fixed(CHECK, &message, &fixes),
+                    Some(parent) => documented.report_fixed(INVALID_BLOCK_TAG, parent.pos, &message, &fixes),
+                    None => documented.report_comment_fixed(INVALID_BLOCK_TAG, &message, &fixes),
                 }
             }
             _ => {}
         }
     });
+}
+
+/// A block tag that is only known as an inline tag.
+fn bad_inline_tag(documented: &Documented, tree: &Tree) {
+    let name = tree.name.as_str();
+    let inline = name.trim_start_matches('@');
+    let inherits = inline == "inheritDoc" && documented.element != Element::Variable;
+    let fix = if inherits || inline == "value" || INLINE_COMMON.contains(&inline) {
+        documented.replace(tree, &format!("{{{name}}}"))
+    } else {
+        Fix::new()
+    };
+    let message = format!("{name} is not a valid block tag. Should it be an inline tag instead?");
+    documented.report_fixed(INVALID_BLOCK_TAG, tree.pos, &message, &[fix]);
+}
+
+fn unknown_block_tag(documented: &Documented, tree: &Tree, valid: &[&str]) {
+    let name = tree.name.as_str();
+    let near = valid.iter().map(|choice| (choice, edit_distance(name, choice)));
+    let best = near
+        .filter(|(_, distance)| *distance < 2)
+        .min_by_key(|(_, distance)| *distance);
+    let at = documented.source(tree.pos) + 1;
+    let (hint, fixes) = match best {
+        Some((choice, _)) => (
+            format!("Did you mean tag `{choice}`?"),
+            vec![Fix::replace(at, at + name.len(), *choice)],
+        ),
+        None => (
+            "If this is a commonly-used custom tag, please click 'not useful' and file a bug.".to_string(),
+            Vec::new(),
+        ),
+    };
+    let message = format!("Tag name `{name}` is unknown. {hint}");
+    documented.report_fixed(INVALID_BLOCK_TAG, tree.pos, &message, &fixes);
 }

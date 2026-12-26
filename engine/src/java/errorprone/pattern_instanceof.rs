@@ -329,15 +329,9 @@ pub fn pattern_matching_instanceof(context: &Context, node: Node) {
     if node.tag() != "instanceof_expression" || context.resolver.index.source_level < 16 {
         return;
     }
-    if node.child_by_field_name("name").is_some() || node.child_by_field_name("pattern").is_some() {
-        return;
-    }
-    let (Some(value), Some(written)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else {
+    let Some((value, written)) = plain_check(node) else {
         return;
     };
-    if written.kind() == "generic_type" {
-        return;
-    }
     let trees = implied(context, node);
     if trees.is_empty() {
         return;
@@ -346,13 +340,11 @@ pub fn pattern_matching_instanceof(context: &Context, node: Node) {
         return;
     };
     let mut casts = casts_of(context, value, (written, &target), &trees);
-    let parameters = match &target {
-        Type::Class(name, _) => {
-            let info = context.resolver.index.get(name);
-            info.map_or(0, |info| info.type_parameters.len())
-        }
-        _ => 0,
+    let info = match &target {
+        Type::Class(name, _) => context.resolver.index.get(name),
+        _ => None,
     };
+    let parameters = info.map_or(0, |info| info.type_parameters.len());
     if parameters != 0 && casts.iter().any(|cast| needs_raw(context, node, *cast)) {
         return;
     }
@@ -381,6 +373,14 @@ pub fn pattern_matching_instanceof(context: &Context, node: Node) {
     }
     let message = "This code can be simplified to use a pattern-matching instanceof.";
     context.report_fixed("PatternMatchingInstanceof", node, position(node), message, &[fix]);
+}
+
+/// The value and the type of an `instanceof` that binds no name yet and gives no type arguments.
+fn plain_check<'t>(node: Node<'t>) -> Option<(Node<'t>, Node<'t>)> {
+    let field = |name: &str| node.child_by_field_name(name);
+    let (value, written) = field("left").zip(field("right"))?;
+    let is_plain = field("name").is_none() && field("pattern").is_none() && written.kind() != "generic_type";
+    is_plain.then_some((value, written))
 }
 
 /// The casts of `value` to the type `written` asks for, each where its result is used.

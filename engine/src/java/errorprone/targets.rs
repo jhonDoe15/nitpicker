@@ -63,71 +63,33 @@ pub fn target_type(context: &Context, expression: Node) -> Option<Type> {
                 left.map(Type::unboxed_or_same)
             }
         }
-        "binary_expression" => {
-            let operator = context.text(holder.child_by_field_name("operator")?);
-            let left = resolver.type_of(holder.child_by_field_name("left")?);
-            let right = resolver.type_of(holder.child_by_field_name("right")?);
-            let (own, other) = if field("left") { (left, right) } else { (right, left) };
-            let string = |kind: &Option<Type>| kind.as_ref().is_some_and(|kind| kind.name() == "java.lang.String");
-            match operator {
-                "&&" | "||" => boolean(),
-                "+" if string(&own) || string(&other) => Some(Type::class("java.lang.String")),
-                "==" | "!=" => {
-                    if is_boolean(own.as_ref()) || is_boolean(other.as_ref()) {
-                        boolean()
-                    } else {
-                        own
-                    }
-                }
-                _ => own.map(Type::unboxed_or_same),
-            }
-        }
+        "binary_expression" => operand_target(context, holder, field("left")),
         _ => resolver.expected(expression),
+    }
+}
+
+/// The type an operator asks of one of its operands.
+fn operand_target(context: &Context, binary: Node, is_left: bool) -> Option<Type> {
+    const STRING: &str = "java.lang.String";
+    let operator = context.text(binary.child_by_field_name("operator")?);
+    let left = context.resolver.type_of(binary.child_by_field_name("left")?);
+    let right = context.resolver.type_of(binary.child_by_field_name("right")?);
+    let (own, other) = if is_left { (left, right) } else { (right, left) };
+    let either = |is: fn(Option<&Type>) -> bool| is(own.as_ref()) || is(other.as_ref());
+    match operator {
+        "&&" | "||" => boolean(),
+        "+" if either(|kind| kind.is_some_and(|kind| kind.name() == STRING)) => Some(Type::class(STRING)),
+        "==" | "!=" if either(is_boolean) => boolean(),
+        "==" | "!=" => own,
+        _ => own.map(Type::unboxed_or_same),
     }
 }
 
 /// `Boolean.TRUE` where `true` says the same.
 pub fn boolean_literal(context: &Context, node: Node) {
     const TEXT: &str = "This expression can be written more clearly with a boolean literal.";
-    let (name, at) = match node.tag() {
-        "field_access" => {
-            let Some(object) = node.child_by_field_name("object") else {
-                return;
-            };
-            let Some(field) = node.child_by_field_name("field") else {
-                return;
-            };
-            let name = context.text(field);
-            if !matches!(name, "TRUE" | "FALSE")
-                || !matches!(context.resolver.receiver(object), Some(Receiver::Static(class)) if class == BOOLEAN)
-            {
-                return;
-            }
-            let dot = crate::engine::source::children(node)
-                .into_iter()
-                .rfind(|part| part.kind() == ".");
-            (name, dot.map_or(node.start_byte(), |dot| dot.start_byte()))
-        }
-        "identifier" => {
-            let name = context.text(node);
-            let imported = context
-                .resolver
-                .scope
-                .static_single
-                .get(name)
-                .is_some_and(|owners| owners.iter().any(|owner| owner == BOOLEAN));
-            // The static import binds the name to the constant itself; only another variable of that name hides it.
-            let shadowed = match context.resolver.binding(node, name) {
-                Some(Binding::Field(_, owner, _)) => owner.name != BOOLEAN,
-                Some(_) => true,
-                None => context.resolver.is_variable(node, name),
-            };
-            if !matches!(name, "TRUE" | "FALSE") || !imported || !value_name(node) || shadowed {
-                return;
-            }
-            (name, node.start_byte())
-        }
-        _ => return,
+    let Some((name, at)) = boolean_constant(context, node) else {
+        return;
     };
     let value = name.to_lowercase();
     let Some(holder) = parent(node) else { return };
@@ -162,6 +124,37 @@ pub fn boolean_literal(context: &Context, node: Node) {
             &[Fix::replace(node.start_byte(), node.end_byte(), value)],
         ),
     }
+}
+
+/// `TRUE` or `FALSE` of `Boolean`, and where javac puts it.
+fn boolean_constant<'c>(context: &'c Context, node: Node) -> Option<(&'c str, usize)> {
+    let is_access = match node.tag() {
+        "field_access" => true,
+        "identifier" => false,
+        _ => return None,
+    };
+    let name = if is_access {
+        node.child_by_field_name("field")?
+    } else {
+        node
+    };
+    let name = Some(context.text(name)).filter(|name| matches!(*name, "TRUE" | "FALSE"))?;
+    if is_access {
+        let object = node.child_by_field_name("object")?;
+        let mut parts = crate::engine::source::children(node).into_iter();
+        let dot = parts.rfind(|part| part.kind() == ".").unwrap_or(node);
+        let owner = context.resolver.receiver(object);
+        return matches!(owner, Some(Receiver::Static(class)) if class == BOOLEAN).then(|| (name, dot.start_byte()));
+    }
+    let owners = context.resolver.scope.static_single.get(name)?;
+    // The static import binds the name to the constant itself; only another variable of that name hides it.
+    let is_shadowed = || match context.resolver.binding(node, name) {
+        Some(Binding::Field(_, owner, _)) => owner.name != BOOLEAN,
+        Some(_) => true,
+        None => context.resolver.is_variable(node, name),
+    };
+    let is_imported = owners.iter().any(|owner| owner == BOOLEAN);
+    (is_imported && value_name(node) && !is_shadowed()).then(|| (name, node.start_byte()))
 }
 
 /// javac infers the method type variable the argument fills from the argument alone (its lower bound): the
