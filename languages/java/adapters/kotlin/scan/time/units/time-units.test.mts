@@ -166,9 +166,11 @@ describe('timeUnitMismatches', () => {
 
   it('cuts a long name before an emoji, not inside it', () => {
     const name = 'n'.repeat(35);
-    const [message] = messages([`val timeoutMs: Long = \`${name}\u{1F600}s\`.timeoutSeconds`]);
+    const source = `val timeoutMs: Long = \`${name}\u{1F600}s\`.timeoutSeconds`;
 
-    expect(message).toContain(`gets \`\`${name}...\`, which`);
+    expect(messages([source])).toEqual([
+      `\`timeoutMs\` is named in milliseconds but gets \`\`${name}...\`, which is in seconds (off by 1000x). Convert the value once where it enters (\`\`${name}... * 1000\`); or, if the name is wrong, rename it to its real unit.`,
+    ]);
   });
 
   it('checks kotlin.time units only where the extension is imported', () => {

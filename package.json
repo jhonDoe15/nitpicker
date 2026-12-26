@@ -62,7 +62,7 @@
     "test:typescript": "NITPICKER_TS_RED_BASE=1 vitest run --config vitest.config.mts --testTimeout=300000 --hookTimeout=300000 core/diff/tests/policy/base-red/ts-red-base.test.mts languages/typescript/adapters/quality-areas/unreached-mutants.test.mts",
     "test:kotlin": "NITPICKER_KOTLIN_E2E=1 vitest run --config vitest.config.mts",
     "test:affected": "node scripts/ci/affected-tests.mts --run",
-    "test:affected:verify": "node scripts/ci/verify-affected-tests.mts",
+    "test:affected:verify": "node --max-old-space-size=8192 scripts/ci/verify-affected-tests.mts",
     "test:go": "NITPICKER_GO_E2E=1 vitest run --config vitest.config.mts --testTimeout=600000 --hookTimeout=600000",
     "test:rust": "NITPICKER_RUST_E2E=1 vitest run --config vitest.config.mts --testTimeout=600000 --hookTimeout=600000"
   },
