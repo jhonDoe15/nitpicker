@@ -5,7 +5,7 @@ import path from 'node:path';
 import tseslint from 'typescript-eslint';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { HEAD_POLICY_ENV } from '../../../../../../shared/head-policy.mts';
-import { askedRule } from '../../test-support/engine-cases/asked-rule.mts';
+import { askedRule } from '../../test-support/engine-cases/asked/asked-rule.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const ruleTester = typescriptRuleTester();

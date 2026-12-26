@@ -44,7 +44,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useCalendarStore, usePlainStore, useShallowStore, useWrappedStore, useAppSelector, useTypedSelector, useShallowSelector, useRenamedStore } from '../state/stores';
 import { useCalendar, useShallowStore as useBarrelShallow } from '../state';
 import { useOtherStore } from 'store-kit';
-import { askedRule } from '../../../test-support/engine-cases/asked-rule.mts';
+import { askedRule } from '../../../test-support/engine-cases/asked/asked-rule.mts';
 
 const rule = askedRule('react-no-unstable-selector-result');
 const useLocalStore = create((set) => ({ items: [] }));

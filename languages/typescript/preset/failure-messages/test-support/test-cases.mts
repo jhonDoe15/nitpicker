@@ -1,4 +1,4 @@
-import { OWNED_CONSTANT } from './fixture-root.mts';
+import { OWNED_CONSTANT } from './project/fixture-root.mts';
 import type { FailureMessageCase } from './typed/case-types.mts';
 import * as typescriptParser from '@typescript-eslint/parser';
 import { nitpickerRules } from '../../eslint-plugin/index.mts';

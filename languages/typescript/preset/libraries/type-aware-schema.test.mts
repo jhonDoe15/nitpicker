@@ -3,7 +3,7 @@ import path from 'node:path';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
-import { askedRule } from '../eslint-plugin/test-support/engine-cases/asked-rule.mts';
+import { askedRule } from '../eslint-plugin/test-support/engine-cases/asked/asked-rule.mts';
 import { useTemporaryProjects } from '../test-support/temporary-projects.mts';
 
 const linterClass: new (options: { cwd: string }) => {

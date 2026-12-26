@@ -6,7 +6,7 @@ import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { afterAll, describe, expect, it } from 'vitest';
 import { truthinessRuleOptions } from '../../../eslint-config/truthiness/truthiness-rules.mts';
-import { askedRule } from '../../test-support/engine-cases/asked-rule.mts';
+import { askedRule } from '../../test-support/engine-cases/asked/asked-rule.mts';
 
 const rule = askedRule('strict-boolean-expressions');
 

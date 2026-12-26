@@ -5,7 +5,7 @@ import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { writeProjectFiles } from '../../../test-support/temporary-projects.mts';
-import { askedRule } from '../../test-support/engine-cases/asked-rule.mts';
+import { askedRule } from '../../test-support/engine-cases/asked/asked-rule.mts';
 
 const rule = askedRule('no-copied-constant');
 

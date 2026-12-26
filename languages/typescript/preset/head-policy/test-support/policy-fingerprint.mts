@@ -7,7 +7,7 @@ import { testControlFlowSelectors } from '../../eslint-config/strict/strict-cont
 import { escapeHatchSelectors } from '../../eslint-config/strict/strict-escape-hatches.mts';
 import { testingLibraryPlugin } from '../../eslint-config/react/react-plugins.mts';
 import { nitpickerRules } from '../../eslint-plugin/index.mts';
-import { verifyOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked-lint.mts';
+import { verifyOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 
 const PRODUCTION_FILE = 'src/main/features/orders/cast.ts';
 const TEST_FILE = 'src/main/features/orders/orders.test.tsx';

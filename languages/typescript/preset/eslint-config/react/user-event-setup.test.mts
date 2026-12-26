@@ -9,7 +9,7 @@ import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
 import { writeReplay } from '../../eslint-plugin/replay/replay-file.mts';
 import { resolveLayout } from '../../layout.mts';
 import { reactSyntaxConfigFor } from './react-scope.mts';
-import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked-lint.mts';
+import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-user-event-setup-'));
 

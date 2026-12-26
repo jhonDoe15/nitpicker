@@ -7,8 +7,8 @@ import { defaultResolvedLayout, resolveLayout } from '../../layout.mts';
 import { applyJavascriptDialect } from '../../../../javascript/preset/eslint-dialect.mts';
 import { applyRuleExceptions } from '../exceptions.mts';
 import { atomicUpdateConfigFor } from './atomic-updates.mts';
-import { verifyOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked-lint.mts';
-import { ruleMessages } from '../../eslint-plugin/test-support/engine-cases/asked-rule.mts';
+import { verifyOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
+import { ruleMessages } from '../../eslint-plugin/test-support/engine-cases/asked/asked-rule.mts';
 import { namedMessage } from '../../eslint-plugin/test-support/engine-cases/message-ids.mts';
 
 const rule = 'nitpicker/require-atomic-updates';

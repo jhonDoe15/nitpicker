@@ -6,7 +6,7 @@ import { Linter } from 'eslint';
 import { parser as typescriptParser } from 'typescript-eslint';
 import { afterAll, describe, expect, it } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { askedRule } from '../../test-support/engine-cases/asked-rule.mts';
+import { askedRule } from '../../test-support/engine-cases/asked/asked-rule.mts';
 
 const rule = askedRule('no-dropped-test-callback');
 

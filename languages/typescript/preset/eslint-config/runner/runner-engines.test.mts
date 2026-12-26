@@ -9,7 +9,7 @@ import tseslint from 'typescript-eslint';
 import { nitpickerRules } from '../../eslint-plugin/index.mts';
 import { linterConfigs } from '../typed/config-types.mts';
 import { testRunnerLintConfig } from './runner-rules.mts';
-import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked-lint.mts';
+import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 
 const RUNNERS = ['vitest', 'jest', 'node', 'mocha'];
 

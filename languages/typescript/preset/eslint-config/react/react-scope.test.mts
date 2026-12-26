@@ -21,7 +21,7 @@ import { bridged } from './react-plugins.mts';
 import { fileURLToPath } from 'node:url';
 import { lintFixture } from '../../failure-messages/test-support/harness.mts';
 import { runnerVocabulary } from '../../test-runner/vocabulary/runner-vocabulary.mts';
-import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked-lint.mts';
+import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 
 const layout = resolveLayout();
 

@@ -1,7 +1,7 @@
 import globals from 'globals';
 import { describe, expect, it } from 'vitest';
 import tseslint from 'typescript-eslint';
-import { ruleMessages } from '../eslint-plugin/test-support/engine-cases/asked-rule.mts';
+import { ruleMessages } from '../eslint-plugin/test-support/engine-cases/asked/asked-rule.mts';
 import { failureMessagesFor } from '../failure-messages/test-support/harness.mts';
 import type { Environments } from './typed/environment-types.mts';
 import { resolveLayout } from '../layout.mts';

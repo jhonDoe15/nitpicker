@@ -6,9 +6,9 @@ import { appendSentence } from '../../../../../shared/messages/exception-sentenc
 import { eslintRoute } from '../../../adapters/hints/eslint-routes.mts';
 import { objectOf } from '../../../../../shared/values/readers.mts';
 import { linterConfigs } from '../../eslint-config/typed/config-types.mts';
-import { verifyOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked-lint.mts';
+import { verifyOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 import { writeFiles } from '../../../../../core/test-support/temporary-roots.mts';
-import { FIXTURE_ROOT } from './fixture-root.mts';
+import { FIXTURE_ROOT } from './project/fixture-root.mts';
 
 export function projectRelative(filename: string): string {
   return path.relative(FIXTURE_ROOT, path.resolve(FIXTURE_ROOT, filename));

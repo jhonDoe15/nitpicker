@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveHeadPolicy, withHeadPolicyFile } from '../../../head-policy.mts';
 import { TEST_RUNNERS } from '../../../test-runner/runners.mts';
 import type { RunnerName } from '../../../test-runner/typed/command-types.mts';
-import { askedRule } from '../../test-support/engine-cases/asked-rule.mts';
+import { askedRule } from '../../test-support/engine-cases/asked/asked-rule.mts';
 
 const noRaisedTimeout = askedRule('no-raised-test-timeout');
 const noIntervalPolling = askedRule('no-interval-polling-in-tests');

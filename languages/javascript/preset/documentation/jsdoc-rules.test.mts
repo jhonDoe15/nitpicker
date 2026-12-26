@@ -1,6 +1,6 @@
 import { RuleTester, type Rule } from 'eslint';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from 'vitest';
-import { askedRule } from '../../../typescript/preset/eslint-plugin/test-support/engine-cases/asked-rule.mts';
+import { askedRule } from '../../../typescript/preset/eslint-plugin/test-support/engine-cases/asked/asked-rule.mts';
 
 const untypedNoComments = askedRule('no-comments');
 const untypedNoHandwrittenBoundaryGuard = askedRule('no-handwritten-boundary-guard');

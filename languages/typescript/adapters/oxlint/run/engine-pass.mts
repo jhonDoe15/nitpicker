@@ -178,6 +178,16 @@ async function engineLint(pass: EnginePass): Promise<EngineLint> {
     noteMissingEngine(LINT_STEP);
     return engineOutput(pass, rules, { files: filesOfRules(pass.plan, rules.ids), rows: [] });
   }
+  return askedEngine(pass, rules, binary);
+}
+
+async function askedEngine(
+  pass: EnginePass,
+  rules: EngineRules,
+  binary: string,
+): Promise<EngineLint> {
+  const { environment } = pass;
+  const { narrowedFiles } = rules;
   if (rules.lacksCompiler) {
     noteMissingCompiler();
   }

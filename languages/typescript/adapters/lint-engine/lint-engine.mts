@@ -17,7 +17,7 @@ import { type LintEngineOptions, projectLayerValue } from './typed/tools.mts';
 import { readHeadPolicy } from '../../preset/head-policy.mts';
 import { type CollectedRun, spawnCollected } from '../oxlint/oxlint-process.mts';
 import { lintWithOxlint } from '../oxlint/oxlint-runner.mts';
-import { lintWithEslint } from '../oxlint/run/eslint-replay.mts';
+import { lintWithEslint } from '../oxlint/run/replay/eslint-replay.mts';
 import { withRejectionsTraced } from '../oxlint/run/compiler-rejections.mts';
 import type { Trace } from '../../../../shared/engine/engine-rows.mts';
 import {

@@ -7,7 +7,7 @@ import parser from '@typescript-eslint/parser';
 import { resolveLayout } from '../../../../../layout.mts';
 import { reactScopeConfigFor } from '../../../react-scope.mts';
 import type { ReactScope } from '../../../../typed/config-types.mts';
-import { lintTextOnEngine } from '../../../../../eslint-plugin/test-support/engine-cases/asked-lint.mts';
+import { lintTextOnEngine } from '../../../../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 
 const nodeModules = path.resolve(import.meta.dirname, '../../../../../../../../node_modules');
 

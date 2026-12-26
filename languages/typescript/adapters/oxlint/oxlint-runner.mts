@@ -148,11 +148,19 @@ async function lintStage({
     }),
   );
   const linted = withoutNarrowedKeys(results, narrowedKeys);
-  const merged = mergeResults([...linted, ...inlineConfig.results, ...residual]);
+  return reportedResults([...linted, ...inlineConfig.results, ...residual], refused, projectRoot);
+}
+
+function reportedResults(
+  results: LintResult[],
+  refused: ReadonlyMap<string, string>,
+  projectRoot: string,
+): LintResult[] {
+  const merged = mergeResults(results);
   noteRefusedFiles(refused, merged);
   return merged.map((result) => ({
     ...result,
-    filePath: path.join(options.projectRoot, result.filePath),
+    filePath: path.join(projectRoot, result.filePath),
   }));
 }
 

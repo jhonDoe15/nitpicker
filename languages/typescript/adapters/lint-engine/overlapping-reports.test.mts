@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { withoutSupersededMessages } from './overlapping-reports.mts';
-import { ruleMessages } from '../../preset/eslint-plugin/test-support/engine-cases/asked-rule.mts';
+import { ruleMessages } from '../../preset/eslint-plugin/test-support/engine-cases/asked/asked-rule.mts';
 
 const RULE = 'nitpicker/no-accumulating-spread';
 const LOOP_BAN = 'domain/ code has no loops: transform with map, filter or flatMap.';

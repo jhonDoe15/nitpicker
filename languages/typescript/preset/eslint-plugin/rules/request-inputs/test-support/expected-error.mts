@@ -1,4 +1,4 @@
-import { ruleMessages } from '../../../test-support/engine-cases/asked-rule.mts';
+import { ruleMessages } from '../../../test-support/engine-cases/asked/asked-rule.mts';
 
 function escaped(text: string): string {
   return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, (special) => `\\${special}`);
