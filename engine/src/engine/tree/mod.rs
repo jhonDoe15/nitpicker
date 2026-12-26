@@ -67,6 +67,11 @@ impl Tree {
         self.root_node().walk()
     }
 
+    /// The memory the nodes take.
+    pub fn bytes(&self) -> usize {
+        std::mem::size_of_val(self.0.entries.as_slice()) + std::mem::size_of_val(self.0.rows.as_slice())
+    }
+
     /// How many levels the deepest node lies below the root.
     pub fn depth(&self) -> usize {
         self.0.depth

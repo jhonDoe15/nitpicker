@@ -88,6 +88,15 @@ describe('reads the guard leaves alone', () => {
     expect(contents).toBe('{ "knip": {} }');
   });
 
+  it('passes through a manifest without a knip key as it is written', async () => {
+    const root = manifestIn('{ "name": "app" }');
+    guarded(path.join(root, 'package.json'));
+
+    const contents = await readFile(path.join(root, 'package.json'), 'utf8');
+
+    expect(contents).toBe('{ "name": "app" }');
+  });
+
   it('guards a manifest that does not exist yet by its resolved path', async () => {
     const root = manifestIn('{}');
     const manifest = path.join(root, 'sub', 'package.json');

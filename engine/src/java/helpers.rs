@@ -1,5 +1,6 @@
 use crate::engine::finding::Finding;
 use crate::engine::nodes::java_kinds::Tag;
+use crate::engine::nodes::sitter::each_child;
 use crate::engine::source::{SourceFile, children, named_children};
 use crate::java::fields::Fields;
 use tree_sitter::Node;
@@ -52,13 +53,11 @@ pub fn modifiers(declaration: Node<'_>) -> Option<Node<'_>> {
     if !WITH_MODIFIERS.contains(&declaration.kind()) {
         return None;
     }
-    children(declaration)
-        .into_iter()
-        .find(|child| child.kind() == "modifiers")
+    each_child(declaration).find(|child| child.kind() == "modifiers")
 }
 
 pub fn has_modifier(declaration: Node, keyword: &str) -> bool {
-    modifiers(declaration).is_some_and(|m| children(m).iter().any(|child| child.kind() == keyword))
+    modifiers(declaration).is_some_and(|m| each_child(m).any(|child| child.kind() == keyword))
 }
 
 /// Checkstyle's ScopeUtil.isInInterfaceOrAnnotationBlock: the nearest type scope decides.
@@ -75,8 +74,7 @@ pub fn in_interface_or_annotation(node: Node) -> bool {
 
 pub fn annotation_names<'f>(file: &'f SourceFile, declaration: Node) -> Vec<&'f str> {
     modifiers(declaration).map_or_default(|m| {
-        children(m)
-            .into_iter()
+        each_child(m)
             .filter(|child| matches!(child.kind(), "marker_annotation" | "annotation"))
             .filter_map(|annotation| annotation.field("name"))
             .map(|name| file.text_of(name))

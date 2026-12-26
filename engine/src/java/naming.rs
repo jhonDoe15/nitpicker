@@ -6,6 +6,7 @@ use crate::engine::source::{SourceFile, children, walk};
 use crate::engine::{FileRule, finding::Finding};
 use crate::java::fields::Fields;
 use regex::Regex;
+use std::cell::LazyCell;
 use tree_sitter::Node;
 
 type Names = for<'t> fn(&SourceFile, Node<'t>, &mut Vec<Node<'t>>);
@@ -256,11 +257,10 @@ impl FileRule for NameRule {
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
         let mut names = Vec::new();
         walk(file.tree.root_node(), |node| (self.names)(file, node, &mut names));
-        let ranges = serial_fixtures::type_ranges(file);
-        names.retain(|name| !serial_fixtures::covered(&ranges, file.line(*name)));
+        let ranges = LazyCell::new(|| serial_fixtures::type_ranges(file));
         for name in names {
             let text = file.text_of(name);
-            if !self.format.is_match(text) {
+            if !self.format.is_match(text) && !serial_fixtures::covered(&ranges, file.line(name)) {
                 report(out, file, name, self.id, (self.message)(text, self.format.as_str()));
             }
         }

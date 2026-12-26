@@ -247,3 +247,31 @@ fn the_xpath_rules_and_the_custom_rules_of_one_module_share_a_process_and_keep_t
     }
     let _ = std::fs::remove_dir_all(out);
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn files_shown_alike_are_checked_each_by_their_own_text() {
+    use std::os::unix::ffi::OsStrExt;
+    let out = scratch("shown-alike");
+    let sources = out.join("src");
+    std::fs::create_dir_all(&sources).expect("folder");
+    let write = |name: &[u8], text: &str| {
+        std::fs::write(sources.join(std::ffi::OsStr::from_bytes(name)), text).expect("source");
+    };
+    write(
+        b"A\xe8.java",
+        "class First {\n  boolean same(String s) {\n    return s == \"x\";\n  }\n}\n",
+    );
+    write(b"A\xe9.java", "class Second {\n  void run() {}\n}\n");
+    let family = json!({
+        "name": "spotbugs",
+        "command": "java",
+        "arguments": [text(&sources), "--rules", "_SpotBugs", "--out", text(&out.join("found.json"))],
+    });
+    assert!(module(&out, &[family]).status.success());
+    assert_eq!(
+        found(&out, "found.json"),
+        ["A\u{FFFD}.java:3 ES_COMPARING_PARAMETER_STRING_WITH_EQ"]
+    );
+    std::fs::remove_dir_all(&out).expect("removed");
+}

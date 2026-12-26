@@ -6,15 +6,14 @@
 use super::super::Context;
 use super::effects::Shared;
 use crate::engine::source::SourceFile;
-use crate::java::Java;
 use crate::java::types::expr::Call;
 use crate::java::types::project::JavaProject;
 use crate::java::types::scope::{FileScope, Memory, Resolver};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::sync::RwLock;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, RwLock};
 
 type Key = (String, String, String, u8);
 
@@ -33,7 +32,7 @@ thread_local! {
 
 #[cfg(test)]
 thread_local! {
-    /// How many files this thread parsed for a question from another file.
+    /// How many files this thread asked for, parsed again or kept, for a question from another file.
     pub static PARSES: Cell<usize> = const { Cell::new(0) };
 }
 
@@ -67,14 +66,14 @@ fn key(call: &Call, round: u8) -> Key {
     )
 }
 
-/// A file read again, with what resolving its names and calls found so far.
+/// A file of the run, with what resolving its names and calls found so far.
 struct Parsed {
-    file: SourceFile,
+    file: Arc<SourceFile>,
     scope: FileScope,
     memory: RefCell<Memory>,
 }
 
-fn parsed(run: u64, path: &str) -> Option<Rc<Parsed>> {
+fn parsed(run: u64, project: &JavaProject, path: &str) -> Option<Rc<Parsed>> {
     let kept = PARSED.with(|kept| {
         kept.borrow()
             .iter()
@@ -86,7 +85,7 @@ fn parsed(run: u64, path: &str) -> Option<Rc<Parsed>> {
     }
     #[cfg(test)]
     PARSES.set(PARSES.get() + 1);
-    let file = crate::engine::runner::parse(&path.into(), &Java)?;
+    let file = project.source(path)?;
     let scope = FileScope::of(&file);
     let parsed = Rc::new(Parsed {
         file,
@@ -121,7 +120,7 @@ impl Elsewhere {
         if let Some(known) = cache.read().ok()?.get(&wanted) {
             return Some(*known);
         }
-        let parsed = parsed(self.run, path)?;
+        let parsed = parsed(self.run, project, path)?;
         let resolver = Resolver::remembering(&project.index, &parsed.file, &parsed.scope, parsed.memory.take());
         let (context, _) = Context::of(&resolver, project, self, Some(Vec::new()));
         let outer = ROUND.replace(Some(round - 1));
@@ -137,9 +136,9 @@ impl Elsewhere {
         Some(found)
     }
 
-    /// Runs `work` on the file of the run that declares a class, read again as a file of its own.
+    /// Runs `work` on the file of the run that declares a class, as a file of its own.
     pub fn within<T>(&self, project: &JavaProject, declaring: &str, work: impl FnOnce(&Context) -> T) -> Option<T> {
-        let parsed = parsed(self.run, project.sources.get(declaring)?)?;
+        let parsed = parsed(self.run, project, project.sources.get(declaring)?)?;
         let resolver = Resolver::remembering(&project.index, &parsed.file, &parsed.scope, parsed.memory.take());
         let (context, _) = Context::of(&resolver, project, self, Some(Vec::new()));
         let found = work(&context);

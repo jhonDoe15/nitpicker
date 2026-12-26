@@ -1,3 +1,6 @@
+pub mod kept;
+mod outline;
+
 use super::finding::Finding;
 use super::source::SourceFile;
 use super::{FileFacts, FunctionMetric, Language, Options};
@@ -23,6 +26,10 @@ pub struct Duplicate {
     pub first: (String, u32),
     pub second: (String, u32),
 }
+
+#[cfg(test)]
+pub(crate) use outline::project_outline;
+pub use outline::{outline_and_file, outline_of};
 
 thread_local! {
     static PARSERS: RefCell<HashMap<&'static str, tree_sitter::Parser>> = RefCell::new(HashMap::new());
@@ -94,23 +101,6 @@ pub(crate) fn parse_in(
     })
 }
 
-pub(crate) fn project_outline(file: SourceFile, language: &dyn Language) -> Option<SourceFile> {
-    let Some(text) = language.outline(&file) else {
-        return Some(file);
-    };
-    let tree = parse_text(&text, language)?;
-    let names = language.names(&text, &tree);
-    Some(SourceFile {
-        path: file.path,
-        text,
-        tree,
-        names,
-        lone_returns: Vec::new(),
-        above: Default::default(),
-        patterns: Default::default(),
-    })
-}
-
 /// What one file gives a run: its findings, facts and line count, whether it is broken, and its path.
 pub type Checked = (Vec<Finding>, FileFacts, usize, bool, String);
 
@@ -121,19 +111,6 @@ pub fn rules_of(language: &dyn Language, options: &Options, only: Option<&[Strin
         .into_iter()
         .filter(|rule| rule.selected(only))
         .collect()
-}
-
-/// A file's outline for the project pass, or `None` when it cannot be read, parsed or walked.
-pub fn outline_of(path: &PathBuf, language: &dyn Language, options: &Options) -> Option<SourceFile> {
-    let outlined = || {
-        project_outline(
-            parse_in(path, language, options.encoding).filter(|file| super::guard::within_limit(&file.tree))?,
-            language,
-        )
-    };
-    super::guard::file("outline", &path.to_string_lossy(), outlined)
-        .ok()
-        .flatten()
 }
 
 pub fn run(

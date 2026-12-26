@@ -8,9 +8,12 @@
 //! on another `scala.util.Random` and the static forwarders of the companion class are quiet.
 use super::super::Context;
 use std::sync::PoisonError;
+mod names;
 mod spread;
 use crate::engine::finding::Finding;
 use crate::engine::source::children;
+use names::Around;
+pub(crate) use names::words;
 use std::collections::HashSet;
 use std::sync::Mutex;
 use tree_sitter::Node;
@@ -54,18 +57,13 @@ impl Secrets {
 /// The methods of the run that the file calls where the result may become a secret: the call sits around a secret
 /// name, or the variable it is stored in is used around one.
 fn secret_calls(context: &Context) -> Vec<Method> {
-    let mut calls = Vec::new();
-    crate::engine::source::walk(context.file.tree.root_node(), |part| {
-        if part.kind() == "method_invocation" {
-            calls.push(part);
-        }
-    });
-    let mut kept: Option<HashSet<String>> = None;
+    let around = Around::of(context);
+    let mut kept: Option<HashSet<&str>> = None;
     let mut found = Vec::new();
-    for call in calls {
-        let secret = around_a_secret(context, call)
+    for call in method_calls(context.file) {
+        let secret = around.a_secret(call)
             || stored_in(context, call)
-                .is_some_and(|variable| kept.get_or_insert_with(|| secret_names(context)).contains(&variable));
+                .is_some_and(|variable| kept.get_or_insert_with(|| secret_names(&around)).contains(variable));
         if !secret {
             continue;
         }
@@ -79,12 +77,23 @@ fn secret_calls(context: &Context) -> Vec<Method> {
     found
 }
 
+fn method_calls(file: &crate::engine::source::SourceFile) -> Vec<Node<'_>> {
+    let mut calls = Vec::new();
+    crate::engine::source::walk(file.tree.root_node(), |part| {
+        if part.kind() == "method_invocation" {
+            calls.push(part);
+        }
+    });
+    calls
+}
+
 /// The names of the file used around a secret.
-fn secret_names(context: &Context) -> HashSet<String> {
+fn secret_names<'a>(around: &Around<'a>) -> HashSet<&'a str> {
     let mut names = HashSet::new();
-    crate::engine::source::walk(context.file.tree.root_node(), |part| {
-        if part.kind() == "identifier" && !names.contains(context.text(part)) && around_a_secret(context, part) {
-            names.insert(context.text(part).to_string());
+    crate::engine::source::walk(around.file.tree.root_node(), |part| {
+        let name = around.file.text_of(part);
+        if part.kind() == "identifier" && !names.contains(name) && around.a_secret(part) {
+            names.insert(name);
         }
     });
     names
@@ -110,7 +119,7 @@ fn users(context: &Context, node: Node) -> Vec<Method> {
     let mut found: Vec<Method> = method_of(node).into_iter().collect();
     if let Some(variable) = stored_in(context, node) {
         crate::engine::source::walk(context.file.tree.root_node(), |part| {
-            if part.kind() == "identifier" && context.text(part) == variable.as_str() {
+            if part.kind() == "identifier" && context.text(part) == variable {
                 found.extend(method_of(part).filter(|method| !found.contains(method)));
             }
         });
@@ -193,127 +202,9 @@ pub fn generator(context: &Context, node: Node) -> Option<&'static str> {
     }
 }
 
-/// Words that name a value an attacker must not guess.
-const SECRET_WORDS: &[&str] = &[
-    "token",
-    "tokens",
-    "password",
-    "passwords",
-    "passwd",
-    "pwd",
-    "secret",
-    "secrets",
-    "salt",
-    "nonce",
-    "key",
-    "keys",
-    "session",
-    "otp",
-    "code",
-    "codes",
-    "csrf",
-    "uuid",
-    "id",
-    "ids",
-    "pin",
-    "iv",
-    "credential",
-    "credentials",
-    "auth",
-    "captcha",
-    "reset",
-    "invite",
-    "invitation",
-    "sid",
-    "jwt",
-    "challenge",
-    "activation",
-    "verification",
-    "signature",
-    "apikey",
-    "passcode",
-];
-
-/// Parts of a run-together lower-case name that still name a secret (`apikey`, `resetpassword`).
-const SECRET_PARTS: &[&str] = &[
-    "password", "passwd", "passcode", "secret", "token", "apikey", "nonce", "csrf",
-];
-
-const STATEMENTS: &[&str] = &[
-    "expression_statement",
-    "local_variable_declaration",
-    "return_statement",
-    "field_declaration",
-    "if_statement",
-    "for_statement",
-    "while_statement",
-    "constant_declaration",
-];
-
-/// The words of a name, split at `_`, at digits, before an upper-case letter that follows a lower-case one and before
-/// the last capital of an acronym (`OTPCode` is `otp` and `code`); digits are dropped.
-pub(crate) fn words(name: &str) -> Vec<String> {
-    let letters: Vec<char> = name.chars().collect();
-    let mut found = Vec::new();
-    let mut word = String::new();
-    for (at, letter) in letters.iter().enumerate() {
-        let previous = at.checked_sub(1).map(|before| letters[before]);
-        let next = letters.get(at + 1);
-        let after_lower = previous.is_some_and(|before| before.is_ascii_lowercase());
-        let acronym_end =
-            previous.is_some_and(|before| before.is_ascii_uppercase()) && next.is_some_and(char::is_ascii_lowercase);
-        let split = !letter.is_ascii_alphabetic() || (letter.is_ascii_uppercase() && (after_lower || acronym_end));
-        if split && !word.is_empty() {
-            found.push(std::mem::take(&mut word));
-        }
-        if letter.is_ascii_alphabetic() {
-            word.push(letter.to_ascii_lowercase());
-        }
-    }
-    found.extend((!word.is_empty()).then_some(word));
-    found
-}
-
-fn names_a_secret(name: &str) -> bool {
-    words(name)
-        .iter()
-        .any(|word| SECRET_WORDS.contains(&word.as_str()) || SECRET_PARTS.iter().any(|part| word.contains(part)))
-}
-
-/// Whether the statement around the node, the method or constructor that holds it, or a class around it names a
-/// secret.
-fn around_a_secret(context: &Context, node: Node) -> bool {
-    let statement = crate::engine::source::ancestor(node, STATEMENTS);
-    let mut named = false;
-    if let Some(statement) = statement {
-        crate::engine::source::walk(statement, |part| {
-            named |= part.kind() == "identifier" && names_a_secret(context.text(part));
-        });
-    }
-    let named_secret = |declaration: Node| {
-        declaration
-            .child_by_field_name("name")
-            .is_some_and(|name| names_a_secret(context.text(name)))
-    };
-    let mut at = crate::engine::source::parent(node);
-    while let Some(place) = at {
-        let declares = matches!(
-            place.kind(),
-            "method_declaration"
-                | "constructor_declaration"
-                | "class_declaration"
-                | "record_declaration"
-                | "enum_declaration"
-        );
-        named |= declares && named_secret(place);
-        at = crate::engine::source::parent(place);
-    }
-    named
-}
-
 /// The variable a generator or a number it makes is stored in: `Random random = new Random();`,
 /// `this.random = new Random();`, `int n = (int) (Math.random() * 1e6);`, `int n = new Random().nextInt();`.
-fn stored_in(context: &Context, node: Node) -> Option<String> {
+fn stored_in<'a>(context: &Context<'a>, node: Node) -> Option<&'a str> {
     let mut value = node;
     let mut holder = crate::engine::source::parent(node)?;
     loop {
@@ -337,7 +228,7 @@ fn stored_in(context: &Context, node: Node) -> Option<String> {
             .map(|left| left.child_by_field_name("field").unwrap_or(left)),
         _ => None,
     }?;
-    Some(context.text(target).to_string())
+    Some(context.file.text_of(target))
 }
 
 /// A seed that asks for the same numbers on every run: a literal or a constant (`new Random(42)`, `new Random(SEED)`).
@@ -391,7 +282,8 @@ fn may_make_a_secret(context: &Context, node: Node) -> bool {
     if node.kind() == "object_creation_expression" && repeatable_seed(context, node) {
         return false;
     }
-    if around_a_secret(context, node) {
+    let around = Around::of(context);
+    if around.a_secret(node) {
         return true;
     }
     let Some(variable) = stored_in(context, node) else {
@@ -399,8 +291,7 @@ fn may_make_a_secret(context: &Context, node: Node) -> bool {
     };
     let mut used = false;
     crate::engine::source::walk(context.file.tree.root_node(), |part| {
-        used |=
-            part.kind() == "identifier" && context.text(part) == variable.as_str() && around_a_secret(context, part);
+        used |= part.kind() == "identifier" && context.text(part) == variable && around.a_secret(part);
     });
     used
 }
