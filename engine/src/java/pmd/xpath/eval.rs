@@ -21,6 +21,17 @@ pub struct Focus<'f> {
     pub size: usize,
 }
 
+impl Focus<'_> {
+    /// The focus on one item alone.
+    pub fn on(item: &Item) -> Focus<'_> {
+        Focus {
+            item: Some(item),
+            position: 1,
+            size: 1,
+        }
+    }
+}
+
 pub const NOWHERE: Focus<'static> = Focus {
     item: None,
     position: 0,
