@@ -284,118 +284,102 @@ fn is_unit(call: &Call, owner: &str, classes: &[&str], names: &[&str]) -> bool {
 }
 
 fn invocation(context: &Context, node: Node) {
-    let named = node.child_by_field_name("name").map(|name| context.text(name));
-    if !matches!(
-        named,
-        Some(
-            "checkNotNull"
-                | "verifyNotNull"
-                | "requireNonNull"
-                | "assertNotNull"
-                | "ofNullable"
-                | "fromNullable"
-                | "isNotNull"
-        )
-    ) {
+    let name = node.child_by_field_name("name").map(|name| context.text(name));
+    if !name.is_some_and(|name| name == "isNotNull" || NULL_CHECKS.iter().any(|(_, known, _)| *known == name)) {
         return;
     }
-    let Some((call, owner)) = resolved(context, node) else {
+    let Some((argument, check)) = null_check(context, node) else {
         return;
     };
-    let args = arguments(node);
-    let name = call.method.name.as_str();
-    let (argument, fix_for): (Node, u8) =
-        if is_unit(
-            &call,
-            &owner,
-            &["com.google.common.base.Preconditions"],
-            &["checkNotNull"],
-        ) || is_unit(&call, &owner, &["com.google.common.base.Verify"], &["verifyNotNull"])
-            || is_unit(&call, &owner, &["java.util.Objects"], &["requireNonNull"])
-        {
-            let Some(first) = args.first() else { return };
-            (*first, 0)
-        } else if is_unit(
-            &call,
-            &owner,
-            &["junit.framework.Assert", "org.junit.Assert"],
-            &["assertNotNull"],
-        ) {
-            let Some(last) = args.last() else { return };
-            (*last, 1)
-        } else if is_unit(&call, &owner, &["java.util.Optional"], &["ofNullable"])
-            || is_unit(&call, &owner, &["com.google.common.base.Optional"], &["fromNullable"])
-        {
-            if args.len() != 1 {
-                return;
-            }
-            (args[0], 2)
-        } else if !call.method.is_static && name == "isNotNull" {
-            let Some(receiver) = node
-                .child_by_field_name("object")
-                .filter(|object| object.kind() == "method_invocation")
-            else {
-                return;
-            };
-            let Some((inner, inner_owner)) = resolved(context, receiver) else {
-                return;
-            };
-            let truth = (inner.method.is_static && inner.method.name == "assertThat")
-                || (!inner.method.is_static
-                    && inner.method.name == "that"
-                    && context
-                        .resolver
-                        .index
-                        .is_subtype(&inner_owner, "com.google.common.truth.StandardSubjectBuilder"));
-            let inner_args = arguments(receiver);
-            if !truth || inner_args.len() != 1 {
-                return;
-            }
-            (inner_args[0], 3)
-        } else {
-            return;
-        };
     let Some(fixer) = fixer_of(context, argument) else {
         return;
     };
-    let fix = match fix_for {
-        0 => match parent(node) {
+    let fix = match check {
+        NullCheck::Required => match parent(node) {
             Some(statement) if statement.kind() == "expression_statement" => {
-                Fix::new().delete(statement.start_byte(), statement.end_byte())
+                Some(Fix::new().delete(statement.start_byte(), statement.end_byte()))
             }
-            _ => Fix::replace(node.start_byte(), node.end_byte(), context.text(args[0])),
+            _ => Some(Fix::replace(node.start_byte(), node.end_byte(), context.text(argument))),
         },
-        1 => match replacement(context, fixer, false) {
-            Some(text) => {
-                let start = node.start_byte();
-                Fix::replace(argument.start_byte(), argument.end_byte(), text).and(
-                    start,
-                    start + "assertNotNull".len(),
-                    "assertTrue",
-                )
-            }
-            None => Fix::new(),
-        },
-        2 => match node.child_by_field_name("name") {
-            Some(name) => Fix::replace(name.start_byte(), name.end_byte(), "of"),
-            None => Fix::new(),
-        },
-        _ => match (replacement(context, fixer, false), node.child_by_field_name("object")) {
-            (Some(text), Some(receiver)) => {
-                let method_select = &context.file.text[receiver.start_byte()
-                    ..receiver
-                        .child_by_field_name("arguments")
-                        .map_or(receiver.end_byte(), |list| list.start_byte())];
-                Fix::replace(
-                    node.start_byte(),
-                    node.end_byte(),
-                    format!("{method_select}({text}).isTrue()"),
-                )
-            }
-            _ => Fix::new(),
-        },
+        NullCheck::Asserted => replacement(context, fixer, false).map(|text| {
+            let start = node.start_byte();
+            let end = start + "assertNotNull".len();
+            Fix::replace(argument.start_byte(), argument.end_byte(), text).and(start, end, "assertTrue")
+        }),
+        NullCheck::Optional => node
+            .child_by_field_name("name")
+            .map(|name| Fix::replace(name.start_byte(), name.end_byte(), "of")),
+        NullCheck::Truth => replacement(context, fixer, false)
+            .zip(node.child_by_field_name("object"))
+            .map(|(text, receiver)| {
+                let list = receiver.child_by_field_name("arguments");
+                let end = list.map_or(receiver.end_byte(), |list| list.start_byte());
+                let select = &context.file.text[receiver.start_byte()..end];
+                Fix::replace(node.start_byte(), node.end_byte(), format!("{select}({text}).isTrue()"))
+            }),
     };
-    report(context, node, position(node), fix);
+    report(context, node, position(node), fix.unwrap_or_default());
+}
+
+#[derive(Clone, Copy)]
+enum NullCheck {
+    Required,
+    Asserted,
+    Optional,
+    Truth,
+}
+
+const NULL_CHECKS: [(&[&str], &str, NullCheck); 6] = [
+    (
+        &["com.google.common.base.Preconditions"],
+        "checkNotNull",
+        NullCheck::Required,
+    ),
+    (&["com.google.common.base.Verify"], "verifyNotNull", NullCheck::Required),
+    (&["java.util.Objects"], "requireNonNull", NullCheck::Required),
+    (
+        &["junit.framework.Assert", "org.junit.Assert"],
+        "assertNotNull",
+        NullCheck::Asserted,
+    ),
+    (&["java.util.Optional"], "ofNullable", NullCheck::Optional),
+    (
+        &["com.google.common.base.Optional"],
+        "fromNullable",
+        NullCheck::Optional,
+    ),
+];
+
+/// The value a call checks for null.
+fn null_check<'t>(context: &Context, node: Node<'t>) -> Option<(Node<'t>, NullCheck)> {
+    let (call, owner) = resolved(context, node)?;
+    let args = arguments(node);
+    let is_check = |(classes, name, _): &&(&[&str], &str, NullCheck)| is_unit(&call, &owner, classes, &[*name]);
+    if let Some((.., check)) = NULL_CHECKS.iter().find(is_check) {
+        let argument = match check {
+            NullCheck::Asserted => args.last(),
+            NullCheck::Optional if args.len() != 1 => None,
+            _ => args.first(),
+        };
+        return Some((*argument?, *check));
+    }
+    if call.method.is_static || call.method.name != "isNotNull" {
+        return None;
+    }
+    let receiver = node.child_by_field_name("object")?;
+    let (inner, inner_owner) = Some(receiver)
+        .filter(|receiver| receiver.kind() == "method_invocation")
+        .and_then(|receiver| resolved(context, receiver))?;
+    let builder = "com.google.common.truth.StandardSubjectBuilder";
+    let is_truth = match inner.method.name.as_str() {
+        "assertThat" => inner.method.is_static,
+        "that" => !inner.method.is_static && context.resolver.index.is_subtype(&inner_owner, builder),
+        _ => false,
+    };
+    match arguments(receiver)[..] {
+        [argument] if is_truth => Some((argument, NullCheck::Truth)),
+        _ => None,
+    }
 }
 
 fn switches(context: &Context, node: Node) {

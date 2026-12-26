@@ -7,6 +7,7 @@ use crate::engine::source::{children, named_children, parent};
 use crate::java::flow::cfg::{self, Catch, Exit, unwrap};
 use crate::java::flow::exceptions::landings;
 use crate::java::flow::worklist::Worklist;
+use crate::java::types::expr::Call;
 use crate::java::types::model::{ClassInfo, Field, Type, flag};
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
@@ -100,23 +101,30 @@ impl<'t> Flow<'_, 't> {
             }
         }
         if matches!(call.method.returns, Type::Primitive("boolean")) {
-            let (mut holds, mut fails) = (store.clone(), store.clone());
-            if let Some(argument) = local(0) {
-                if let Ok(Some(name)) = paths::trackable(context, argument) {
-                    let (when_true, when_false) = calls::conditional(&call);
-                    for (side, value) in [(&mut holds, when_true), (&mut fails, when_false)] {
-                        if let Some(value) = value {
-                            self.set(side, name.clone(), Value::sure(value));
-                        }
-                    }
-                }
-                if call.method.name == "equals" && arguments.len() == 1 && is_object_local(context, arguments[0]) {
-                    self.non_null(&mut holds, arguments[0], false);
-                }
-            }
+            let (holds, fails) = self.sides(&call, (local(0), arguments.len()), store);
             self.settle(store, holds, fails, tested);
         }
         self.result(node, &call, arguments.len())
+    }
+
+    /// What is known after a call that is true, and after one that is false.
+    fn sides(&mut self, call: &Call, (first, count): (Option<Node<'t>>, usize), store: &Store) -> (Store, Store) {
+        let (mut holds, mut fails) = (store.clone(), store.clone());
+        let Some(argument) = first else {
+            return (holds, fails);
+        };
+        if let Ok(Some(name)) = paths::trackable(self.context, argument) {
+            let (when_true, when_false) = calls::conditional(call);
+            for (side, value) in [(&mut holds, when_true), (&mut fails, when_false)] {
+                if let Some(value) = value {
+                    self.set(side, name.clone(), Value::sure(value));
+                }
+            }
+        }
+        if call.method.name == "equals" && count == 1 && is_object_local(self.context, argument) {
+            self.non_null(&mut holds, argument, false);
+        }
+        (holds, fails)
     }
 
     fn unknown_call(&mut self, node: Node<'t>, store: &mut Store) -> Value {

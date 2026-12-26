@@ -379,56 +379,55 @@ impl Walk<'_, '_> {
             return self.doubt_gather();
         }
         if let Some(list) = call.child_by_field_name("type_arguments") {
-            let written: Option<Vec<Type>> = named_children(list)
-                .into_iter()
+            let written = named_children(list).into_iter();
+            let written: Option<Vec<Type>> = written
                 .map(|kind| context.resolver.wildcards().type_node(kind))
                 .collect();
-            match written.filter(|written| written.len() == renamed.len()) {
-                Some(written) => {
-                    for ((_, var), kind) in renamed.iter().zip(written) {
-                        system.bound(&Type::Variable(var.clone()), kind, 0, true);
-                    }
-                }
-                None => return self.doubt_gather(),
+            let Some(written) = written.filter(|written| written.len() == renamed.len()) else {
+                return self.doubt_gather();
+            };
+            for ((_, var), kind) in renamed.iter().zip(written) {
+                system.bound(&Type::Variable(var.clone()), kind, 0, true);
             }
         }
         let mut later = Vec::new();
         for (argument, formal) in arguments.iter().zip(&formals) {
             system.places += 1;
             let from = system.places;
-            match crate::java::types::expr::unwrap(*argument).kind() {
-                "lambda_expression" | "method_reference" => {
-                    later.push((crate::java::types::expr::unwrap(*argument), formal, from));
-                }
+            let inner = crate::java::types::expr::unwrap(*argument);
+            match inner.kind() {
+                "lambda_expression" | "method_reference" => later.push((inner, formal, from)),
                 "ternary_expression" | "switch_expression" => return self.doubt_gather(),
                 _ => {
-                    let given = match self.nested(*argument) {
-                        Some(nested) => {
-                            let receiver = self
-                                .receiver_of(*argument, nested.method.is_static, &nested.declaring)
-                                .ok()?;
-                            self.gather(*argument, &nested, receiver.as_ref(), system, bodies)?.1
-                        }
-                        None => match self.kept_argument(*argument)? {
-                            Type::Bounded(false, bound) if is_var(formal) => *bound,
-                            given => given,
-                        },
-                    };
+                    let given = self.given_type(*argument, formal, (system, bodies))?;
                     system.below(self, &given, formal, from);
                 }
             }
         }
-        if bodies {
-            for (argument, formal, from) in later {
-                let solved = system.solve(self);
-                let formal = formal.substitute(&solved);
-                if let Some(result) = self.function_result(argument, &formal)? {
-                    let given = self.body_type(argument, &formal)?;
-                    system.below(self, &given, &result, from);
-                }
+        for (argument, formal, from) in later.into_iter().filter(|_| bodies) {
+            let solved = system.solve(self);
+            let formal = formal.substitute(&solved);
+            if let Some(result) = self.function_result(argument, &formal)? {
+                let given = self.body_type(argument, &formal)?;
+                system.below(self, &given, &result, from);
             }
         }
         Some((renamed, returns))
+    }
+
+    /// The type an argument has where the formal parameter is expected.
+    fn given_type(&self, argument: Node, formal: &Type, (system, bodies): (&mut System, bool)) -> Option<Type> {
+        let Some(nested) = self.nested(argument) else {
+            return Some(match self.kept_argument(argument)? {
+                Type::Bounded(false, bound) if is_var(formal) => *bound,
+                given => given,
+            });
+        };
+        let receiver = self
+            .receiver_of(argument, nested.method.is_static, &nested.declaring)
+            .ok()?;
+        let (_, returns) = self.gather(argument, &nested, receiver.as_ref(), system, bodies)?;
+        Some(returns)
     }
 
     /// Whether a varargs method takes its trailing arguments one by one: javac passes the last argument as the array

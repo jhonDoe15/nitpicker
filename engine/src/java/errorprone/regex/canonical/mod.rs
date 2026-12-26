@@ -35,21 +35,21 @@ pub(super) fn rewrite(text: &[u32], jdk: u32) -> Option<Vec<u32>> {
             classes = false;
             stray = true;
         }
-        if point == OPEN && stray && !escaped {
-            return None;
-        }
-        if point == OPEN && classes && !escaped {
-            if let Some(end) = class_end(text, at) {
-                out.push(OPEN);
-                out.extend(table.compose(&text[at + 1..end]));
-                out.push(CLOSE);
-                at = end + 1;
-            } else {
-                classes = false;
-                out.push(OPEN);
-                at += 1;
+        if point == OPEN && !escaped {
+            if stray {
+                return None;
             }
-            continue;
+            if classes {
+                let end = class_end(text, at);
+                classes = end.is_some();
+                out.push(OPEN);
+                if let Some(end) = end {
+                    out.extend(table.compose(&text[at + 1..end]));
+                    out.push(CLOSE);
+                }
+                at = end.unwrap_or(at) + 1;
+                continue;
+            }
         }
         if table.kind(point) == Kind::Lone {
             out.push(point);
@@ -64,18 +64,23 @@ pub(super) fn rewrite(text: &[u32], jdk: u32) -> Option<Vec<u32>> {
         if sequence.len() == 1 && spellings.len() == 1 {
             out.push(point);
         } else {
-            out.extend("(?:".chars().map(u32::from));
-            for (index, spelling) in spellings.iter().enumerate() {
-                if index > 0 {
-                    out.push(u32::from('|'));
-                }
-                out.extend(spelling);
-            }
-            out.push(u32::from(')'));
+            push_choice(&mut out, &spellings);
         }
         at = end;
     }
     Some(out)
+}
+
+/// Writes `(?:…|…)`, a group that matches any of the spellings.
+fn push_choice(out: &mut Vec<u32>, spellings: &[Vec<u32>]) {
+    out.extend("(?:".chars().map(u32::from));
+    for (index, spelling) in spellings.iter().enumerate() {
+        if index > 0 {
+            out.push(u32::from('|'));
+        }
+        out.extend(spelling);
+    }
+    out.push(u32::from(')'));
 }
 
 /// The `]` that closes the class opened at `open`: a bracket after a backslash neither opens nor closes one.

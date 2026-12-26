@@ -183,95 +183,118 @@ fn written(
     text: &str,
     class: &CompiledClass,
     members: &[(&String, &CompiledClass)],
-    own: &str,
-    field: &str,
-    descriptor: &str,
-    builder: bool,
+    field: &DocumentedField,
 ) -> Option<Written> {
-    let reads_only = |method: &CompiledMethod| {
-        !method.accesses.is_empty()
-            && method
-                .accesses
-                .iter()
-                .all(|access| !access.store && access.owner == own && access.name == field)
-    };
-    let stores = |method: &CompiledMethod, owner: &str| {
-        method.accesses.iter().any(|access| {
-            access.store && access.owner == owner && (access.name == field || access.name == format!("{field}$value"))
-        })
-    };
-    let internal = |binary: &str| binary.replace('.', "/");
-    let own_type = format!("L{};", internal(own));
-    let ours = wither_names(field, descriptor);
-    let anyone = |name: &str| {
-        class.fields.iter().any(|other| {
-            wither_names(&other.name, &other.descriptor)
-                .iter()
-                .any(|known| known == name)
-        })
-    };
     let mut found = Written {
         getter: None,
         setters: Vec::new(),
     };
-    let accessor = |method: &&CompiledMethod| method.generated && !NOT_ACCESSORS.contains(&method.name.as_str());
-    for method in class.methods.iter().filter(accessor) {
-        let parameters = shown_parameters(&method.descriptor);
-        let returns = method.descriptor.rsplit(')').next().unwrap_or_default();
-        if method.descriptor == format!("(){descriptor}") && reads_only(method) {
-            found.getter = Some(has_section(text, &["GETTER"]));
-        } else if parameters.len() == 1
-            && method.descriptor.starts_with(&format!("({descriptor})"))
-            && (returns == "V" || returns == own_type)
-            && stores(method, own)
-        {
-            found.setters.push(has_section(text, &["SETTER"]));
-        } else if parameters.len() == 1
-            && returns == own_type
-            && method.name.starts_with("with")
-            && method.access & ACC_STATIC == 0
-        {
-            if !anyone(&method.name) {
-                return None;
-            }
-            if ours.contains(&method.name) {
-                let plain = ours.iter().step_by(2).any(|name| *name == method.name);
-                let by = !plain;
-                let wither = method.descriptor.starts_with(&format!("({descriptor})")) && !by;
-                found.setters.push(wither && has_section(text, &["WITH", "WITHER"]));
-            }
+    let is_accessor = |method: &&CompiledMethod| method.generated && !NOT_ACCESSORS.contains(&method.name.as_str());
+    for method in class.methods.iter().filter(is_accessor) {
+        match field.accessor(class, method)? {
+            Accessor::Getter => found.getter = Some(has_section(text, &["GETTER"])),
+            Accessor::Setter => found.setters.push(has_section(text, &["SETTER"])),
+            Accessor::Wither => found.setters.push(has_section(text, &["WITH", "WITHER"])),
+            Accessor::WitherBy => found.setters.push(false),
+            Accessor::Other => {}
         }
     }
-    for (name, member) in members.iter().filter(|_| builder) {
-        let builder_type = format!("L{};", internal(name));
-        for method in member
-            .methods
-            .iter()
-            .filter(|method| method.generated || member.generated)
-        {
-            let returns = method.descriptor.rsplit(')').next().unwrap_or_default();
-            if shown_parameters(&method.descriptor).len() != 1 || returns != builder_type {
-                continue;
-            }
-            let stored: Vec<&str> = method
+    for (name, member) in members.iter().filter(|_| field.is_built) {
+        let builder_type = object_descriptor(name);
+        let is_written = |method: &&CompiledMethod| {
+            (method.generated || member.generated)
+                && shown_parameters(&method.descriptor).len() == 1
+                && returned(method) == builder_type
+        };
+        for method in member.methods.iter().filter(is_written) {
+            let stores = method
                 .accesses
                 .iter()
-                .filter(|access| access.store && access.owner == **name)
-                .map(|access| access.name.as_str())
-                .collect();
-            if stored.iter().any(|stored| {
-                class
-                    .field(stored.trim_end_matches("$set").trim_end_matches("$value"))
-                    .is_none()
-            }) {
+                .filter(|access| access.store && access.owner == **name);
+            let mut plain = stores.map(|access| access.name.trim_end_matches("$set").trim_end_matches("$value"));
+            if plain.any(|stored| class.field(stored).is_none()) {
                 return None;
             }
-            if method.descriptor == format!("({descriptor}){builder_type}") && stores(method, name) {
+            if method.descriptor == format!("({}){builder_type}", field.descriptor) && field.is_stored(method, name) {
                 found.setters.push(has_section(text, &["SETTER"]));
             }
         }
     }
     Some(found)
+}
+
+struct DocumentedField<'a> {
+    /// The binary name of the class that declares it.
+    owner: &'a str,
+    name: &'a str,
+    descriptor: &'a str,
+    /// Whether the class's builder sets it.
+    is_built: bool,
+}
+
+/// What a method Lombok wrote does with the field.
+enum Accessor {
+    Getter,
+    Setter,
+    Wither,
+    WitherBy,
+    Other,
+}
+
+impl DocumentedField<'_> {
+    /// None when the method looks like a wither of no field of the class.
+    fn accessor(&self, class: &CompiledClass, method: &CompiledMethod) -> Option<Accessor> {
+        let descriptor = self.descriptor;
+        let returns = returned(method);
+        let own_type = object_descriptor(self.owner);
+        if method.descriptor == format!("(){descriptor}") && self.is_all_read(method) {
+            return Some(Accessor::Getter);
+        }
+        if shown_parameters(&method.descriptor).len() != 1 {
+            return Some(Accessor::Other);
+        }
+        let takes_value = method.descriptor.starts_with(&format!("({descriptor})"));
+        if takes_value && (returns == "V" || returns == own_type) && self.is_stored(method, self.owner) {
+            return Some(Accessor::Setter);
+        }
+        if returns != own_type || !method.name.starts_with("with") || method.access & ACC_STATIC != 0 {
+            return Some(Accessor::Other);
+        }
+        let is_known = class
+            .fields
+            .iter()
+            .any(|other| wither_names(&other.name, &other.descriptor).contains(&method.name));
+        if !is_known {
+            return None;
+        }
+        let ours = wither_names(self.name, descriptor);
+        Some(match ours.iter().position(|name| *name == method.name) {
+            None => Accessor::Other,
+            Some(_) if takes_value && ours.iter().step_by(2).any(|name| *name == method.name) => Accessor::Wither,
+            Some(_) => Accessor::WitherBy,
+        })
+    }
+
+    fn is_all_read(&self, method: &CompiledMethod) -> bool {
+        let mut accesses = method.accesses.iter();
+        !method.accesses.is_empty()
+            && accesses.all(|access| !access.store && access.owner == self.owner && access.name == self.name)
+    }
+
+    fn is_stored(&self, method: &CompiledMethod, owner: &str) -> bool {
+        let is_own = |name: &str| name == self.name || name.strip_suffix("$value") == Some(self.name);
+        let mut accesses = method.accesses.iter();
+        accesses.any(|access| access.store && access.owner == owner && is_own(&access.name))
+    }
+}
+
+fn object_descriptor(class: &str) -> String {
+    format!("L{};", class.replace('.', "/"))
+}
+
+/// The descriptor of what the method returns.
+fn returned(method: &CompiledMethod) -> &str {
+    method.descriptor.rsplit(')').next().unwrap_or_default()
 }
 
 /// What Lombok does to the doc comment of a field declaration, read from the class files of the build.
@@ -312,9 +335,15 @@ pub fn field_doc(context: &Context, field: Node, comment: &Comment) -> FieldDoc 
         .iter()
         .filter_map(|member| context.project.compiled.get(member).map(|compiled| (member, compiled)))
         .collect();
-    let builder =
+    let is_built =
         super::lombok_rewrites::builds_fields(context, class_node) && !super::lombok_rewrites::singular(context, field);
-    let Some(found) = written(&text, class, &members, &own, field_name, &descriptor, builder) else {
+    let documented = DocumentedField {
+        owner: &own,
+        name: field_name,
+        descriptor: &descriptor,
+        is_built,
+    };
+    let Some(found) = written(&text, class, &members, &documented) else {
         return FieldDoc::Unknown;
     };
     if found.getter.is_none() && found.setters.is_empty() {

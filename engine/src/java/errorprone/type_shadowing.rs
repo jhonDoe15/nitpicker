@@ -108,61 +108,25 @@ fn scope<'t>(context: &'t Context<'t>, start: Node) -> Scope<'t> {
         skip = !is_member(at);
         class = enclosing_class(at);
     }
-    let program = context.file.tree.root_node();
-    for member in children(program)
-        .into_iter()
-        .filter(|member| CLASS_LIKE.contains(&member.kind()))
-    {
+    let program = children(context.file.tree.root_node());
+    for member in program.iter().filter(|member| CLASS_LIKE.contains(&member.kind())) {
         if let Some(name) = member.child_by_field_name("name") {
-            let full = enclosing_type(context.file, context.resolver.scope, member).unwrap_or_default();
+            let full = enclosing_type(context.file, context.resolver.scope, *member).unwrap_or_default();
             local.push((context.text(name).to_string(), flat_name(context, &full)));
         }
     }
-    let root = context.file.tree.root_node();
-    let mut imports = Vec::new();
-    let mut package = String::new();
-    for declaration in children(root) {
-        let text: String = context
-            .text(declaration)
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ");
-        if declaration.kind() == "package_declaration" {
-            package = text
-                .trim_start_matches("package")
-                .trim_end_matches(';')
-                .chars()
-                .filter(|letter| !letter.is_whitespace())
-                .collect();
-        }
-        if declaration.kind() != "import_declaration" || text.ends_with(".*;") {
-            continue;
-        }
-        let is_static = text.starts_with("import static ");
-        let full: String = text
-            .trim_start_matches("import")
-            .trim_start_matches(" static")
-            .trim_end_matches(';')
-            .chars()
-            .filter(|letter| !letter.is_whitespace())
-            .collect();
-        if is_static && !context.resolver.index.has(&full) {
-            continue;
-        }
-        let simple = full.rsplit('.').next().unwrap_or_default().to_string();
-        imports.push((simple, flat_name(context, &full)));
-    }
-    let own_class = if CLASS_LIKE.contains(&start.kind()) {
-        Some(start)
-    } else {
-        None
-    };
-    let own = own_class.map_or_default(|class| {
-        parameters_of(context, class)
+    let package = program.iter().rfind(|part| part.kind() == "package_declaration");
+    let package = package.map_or_default(|package| without_space(context.text(*package).trim_start_matches("package")));
+    let imports = program.iter().filter(|part| part.kind() == "import_declaration");
+    let imports = imports.filter_map(|import| imported(context, *import)).collect();
+    let own = if CLASS_LIKE.contains(&start.kind()) {
+        parameters_of(context, start)
             .into_iter()
             .map(|(name, _)| name)
             .collect()
-    });
+    } else {
+        Vec::new()
+    };
     Scope {
         local,
         imports,
@@ -170,6 +134,26 @@ fn scope<'t>(context: &'t Context<'t>, start: Node) -> Scope<'t> {
         own,
         context,
     }
+}
+
+/// The simple and full name of an import of one class or static member.
+fn imported(context: &Context, import: Node) -> Option<(String, String)> {
+    let text = context.text(import).trim_start_matches("import").trim_start();
+    let member = text
+        .strip_prefix("static")
+        .filter(|rest| rest.starts_with(char::is_whitespace));
+    let full = without_space(member.unwrap_or(text));
+    if full.ends_with(".*") || member.is_some() && !context.resolver.index.has(&full) {
+        return None;
+    }
+    let simple = full.rsplit('.').next().unwrap_or_default().to_string();
+    Some((simple, flat_name(context, &full)))
+}
+
+/// A written name without the spaces in it and the `;` after it.
+fn without_space(written: &str) -> String {
+    let name = written.trim_end_matches(';').chars();
+    name.filter(|letter| !letter.is_whitespace()).collect()
 }
 
 /// A member class: javac's environment of a local or anonymous class leads past the class around it, since the

@@ -222,22 +222,7 @@ pub fn find_comments(context: &Context, call: Node, arguments: &[Node], start: u
             on_line = 0;
         }
         if on_line == 0 && !previous_empty {
-            let is_inside = |comment: &&Comment| {
-                let mut spans = arguments
-                    .iter()
-                    .map(|argument| (argument.start_byte(), argument.end_byte()));
-                spans.any(|(from, to)| comment.pos <= to && comment.end > from)
-            };
-            for comment in token.comments.iter().filter(|comment| !is_inside(comment)) {
-                let is_above = line(comment.pos) == current_line - 1 && token.pos <= track.current_start;
-                if is_above && track.previous_is_a_line_up(line) {
-                    if let Some(index) = track.previous {
-                        add(&mut results[index], comment, track.previous_start, Position::Any);
-                    }
-                } else if comment.pos <= call.end_byte() || line(comment.pos) <= line(track.current_end) {
-                    add(&mut results[track.current], comment, track.current_start, Position::Any);
-                }
-            }
+            track.add_loose(token, (call, arguments, &line), &mut results);
         } else {
             track.add_beside(token, &mut results);
         }
@@ -273,6 +258,31 @@ impl Tracker {
 
     fn previous_is_a_line_up(&self, line: impl Fn(usize) -> i64) -> bool {
         self.previous_start != usize::MAX && line(self.previous_start) == line(self.current_start) - 1
+    }
+
+    /// Adds the comments that stand on lines of their own before a token.
+    fn add_loose(
+        &self,
+        token: &Token,
+        (call, arguments, line): (Node, &[Node], &impl Fn(usize) -> i64),
+        results: &mut [Commented],
+    ) {
+        let is_inside = |comment: &&Comment| {
+            let mut spans = arguments
+                .iter()
+                .map(|argument| (argument.start_byte(), argument.end_byte()));
+            spans.any(|(from, to)| comment.pos <= to && comment.end > from)
+        };
+        for comment in token.comments.iter().filter(|comment| !is_inside(comment)) {
+            let is_above = line(comment.pos) == line(token.pos) - 1 && token.pos <= self.current_start;
+            if is_above && self.previous_is_a_line_up(line) {
+                if let Some(index) = self.previous {
+                    add(&mut results[index], comment, self.previous_start, Position::Any);
+                }
+            } else if comment.pos <= call.end_byte() || line(comment.pos) <= line(self.current_end) {
+                add(&mut results[self.current], comment, self.current_start, Position::Any);
+            }
+        }
     }
 
     /// Adds the comments before a token that starts the argument, or that ends after it.

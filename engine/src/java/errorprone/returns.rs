@@ -264,12 +264,13 @@ fn reference(context: &Context, node: Node) {
     let Some(target) = context.resolver.type_of(node) else {
         return;
     };
-    let Some((functional, function)) = index.functional_method(&target.name()) else {
+    let functional = index
+        .functional_method(&target.name())
+        .filter(|(_, function)| function.returns == VOID)
+        .filter(|_| !throwing_type(context, &target.name()) && !mocking(context, node));
+    let Some((functional, function)) = functional else {
         return;
     };
-    if function.returns != VOID || throwing_type(context, &target.name()) || mocking(context, node) {
-        return;
-    }
     let constructor = last.kind() == "new";
     let name = if constructor { "<init>" } else { context.text(last) };
     let map = index.member_map(&target, &functional.name);
@@ -288,11 +289,8 @@ fn reference(context: &Context, node: Node) {
     if !constructor && returns_nothing(context, qualifier, &candidates) {
         return;
     }
-    let short = if constructor {
-        format!("new {}", context.text(qualifier))
-    } else {
-        name.to_string()
-    };
+    let shown = context.text(if constructor { qualifier } else { last });
+    let short = format!("{}{shown}{}", if constructor { "new " } else { "" }, parens(is_bare));
     let chosen = context.resolver.reference_method(node, &taken);
     let chosen = chosen.and_then(|(_, class, method, _)| {
         candidates.iter().find(|(own, other)| {
@@ -303,13 +301,7 @@ fn reference(context: &Context, node: Node) {
         .or(candidates.first())
         .map(|(class, method)| declaration_fix(context, &class.name, method));
     let fixes: Vec<Fix> = fix.into_iter().collect();
-    report(
-        context,
-        node,
-        node.start_byte(),
-        &format!("{short}{}", parens(is_bare)),
-        &fixes,
-    );
+    report(context, node, node.start_byte(), &short, &fixes);
 }
 
 type Candidate<'c> = (&'c ClassInfo, &'c Method);
