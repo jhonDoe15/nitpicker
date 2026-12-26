@@ -81,7 +81,7 @@ fn check_struct(view: &View, imports: &Serde, given: &Given) -> Vec<Finding> {
 fn calls_in_methods(view: &View, given: &Given) -> Vec<(u32, u32)> {
     let bodies = given.impls.iter().filter_map(|block| view.field(*block, "body"));
     let methods = bodies
-        .flat_map(|body| view.children(body).iter().copied().collect::<Vec<u32>>())
+        .flat_map(|body| view.children(body).to_vec())
         .filter(|item| view.kind(*item) == "function_item" && has_self(view, *item));
     methods
         .flat_map(|method| calls(view, method).into_iter().map(move |call| (method, call)))

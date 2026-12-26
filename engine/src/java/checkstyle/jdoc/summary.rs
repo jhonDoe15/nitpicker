@@ -66,7 +66,9 @@ fn summary_text(nodes: &[&JNode], out: &mut String) {
     for node in nodes {
         if node.kind == "HTML_ELEMENT" && out.trim().is_empty() {
             let content = node.first("HTML_CONTENT").map_or(&[][..], |content| &content.children);
-            content.iter().for_each(|child| push_text(child, out));
+            for child in content {
+                push_text(child, out);
+            }
         }
         push_text(node, out);
     }

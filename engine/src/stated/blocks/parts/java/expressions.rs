@@ -33,8 +33,9 @@ impl Reader<'_> {
             "break_statement" => self.jump(node, Kind::Break),
             "continue_statement" => self.jump(node, Kind::Continue),
             "method_reference" => self.within(Kind::Other, node, |reader| {
-                let target = named_children(node).into_iter().next();
-                target.into_iter().for_each(|child| reader.node(child));
+                if let Some(target) = named_children(node).into_iter().next() {
+                    reader.node(target);
+                }
             }),
             "lambda_expression" => self.lambda(node),
             "instanceof_expression" => self.within(Kind::Logic, node, |reader| {

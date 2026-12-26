@@ -227,7 +227,6 @@ struct Involved {
 
 fn involve(place: &Place, kind: &JType, into: &mut Involved) {
     match kind {
-        JType::Primitive(_) => {}
         JType::Class(name, arguments) => {
             into.found.push(name.clone());
             for argument in arguments {
@@ -245,7 +244,7 @@ fn involve(place: &Place, kind: &JType, into: &mut Involved) {
                 involve(place, &bound, into);
             }
         }
-        JType::Variable(_) => {}
+        JType::Primitive(_) | JType::Variable(_) => {}
     }
 }
 

@@ -62,23 +62,24 @@ struct Read {
     result: RunResult,
 }
 
-impl Read {
-    fn shown(&self, given: &Given, path: &str) -> String {
-        let file = given.files.iter().find(|(read, _)| read == path);
-        file.map_or_else(|| path.to_string(), |(_, shown)| shown.clone())
-    }
+/// The path a file read at `path` is reported under.
+fn shown(given: &Given, path: &str) -> String {
+    let file = given.files.iter().find(|(read, _)| read == path);
+    file.map_or_else(|| path.to_string(), |(_, shown)| shown.clone())
+}
 
+impl Read {
     fn facts(&self, given: &Given, asked: Facts) -> Map<String, Value> {
         let result = &self.result;
         let functions: Vec<_> = result
             .functions
             .iter()
             .map(|function| engine::FunctionMetric {
-                file: self.shown(given, &function.file),
+                file: shown(given, &function.file),
                 ..function.clone()
             })
             .collect();
-        let place = |(file, line): &(String, u32)| json!([self.shown(given, file), line]);
+        let place = |(file, line): &(String, u32)| json!([shown(given, file), line]);
         let duplicates: Vec<Value> = result
             .duplicates
             .iter()
@@ -136,10 +137,10 @@ pub fn run(rest: &[String]) {
     let mut hand_backs = report::HandBacks::default();
     for file in &result.broken_files {
         let every = [report::EVERY_RULE.to_string()];
-        hand_backs.add(&read.shown(&given, file), every, Reason::Unparsed, None);
+        hand_backs.add(&shown(&given, file), every, Reason::Unparsed, None);
     }
     let finding = |found: &engine::finding::Finding| {
-        let (file, at) = (read.shown(&given, &found.file), (found.line, found.column));
+        let (file, at) = (shown(&given, &found.file), (found.line, found.column));
         report::finding(&file, &found.rule, at, None, &found.message, Map::new())
     };
     let findings: Vec<Value> = result.findings.iter().map(finding).collect();
