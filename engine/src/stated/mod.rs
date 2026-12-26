@@ -103,40 +103,88 @@ fn usage(reason: &str) -> ! {
     crate::engine::stop::stop(2, &format!("nitpicker-engine {COMMAND}: {reason}"))
 }
 
-pub fn run(args: &[String]) {
-    let mut arguments = crate::cli::Args::new(COMMAND, args);
-    let (mut out, mut project, mut files, mut rules) = (None, None, None, None);
-    while let Some(argument) = arguments.next() {
-        match argument.as_str() {
-            "--out" => out = Some(arguments.value("--out")),
-            "--project" => project = Some(arguments.value("--project")),
-            "--files" => files = Some(arguments.value("--files")),
-            "--rules" => rules = Some(arguments.value("--rules")),
-            _ => arguments.unknown(&argument),
+struct Asked {
+    out: String,
+    project: String,
+    files: Vec<String>,
+    rules: Vec<String>,
+}
+
+impl Asked {
+    fn read(args: &[String]) -> Asked {
+        let mut arguments = crate::cli::Args::new(COMMAND, args);
+        let (mut out, mut project, mut files, mut rules) = (None, None, None, None);
+        while let Some(argument) = arguments.next() {
+            match argument.as_str() {
+                "--out" => out = Some(arguments.value("--out")),
+                "--project" => project = Some(arguments.value("--project")),
+                "--files" => files = Some(arguments.value("--files")),
+                "--rules" => rules = Some(arguments.value("--rules")),
+                _ => arguments.unknown(&argument),
+            }
+        }
+        let out = arguments.required(out, "--out");
+        let project = arguments.required(project, "--project");
+        let list = arguments.required(files, "--files");
+        let rules: Vec<String> = rules.map_or_else(
+            || RULES.iter().map(|rule| (*rule).to_string()).collect(),
+            |named| named.split(',').map(str::to_string).collect(),
+        );
+        if let Some(unknown) = rules.iter().find(|rule| !RULES.contains(&rule.as_str())) {
+            usage(&format!("unknown rule {unknown}; --rules takes {}", RULES.join(", ")));
+        }
+        let mut files: Vec<String> = crate::cli::args::read(&list)
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .map(|line| line.replace('\\', "/"))
+            .collect();
+        files.sort();
+        files.dedup();
+        Asked {
+            out,
+            project,
+            files,
+            rules,
         }
     }
-    let out = arguments.required(out, "--out");
-    let project = arguments.required(project, "--project");
-    let list = arguments.required(files, "--files");
-    let rules: Vec<String> = rules.map_or_else(
-        || RULES.iter().map(|rule| (*rule).to_string()).collect(),
-        |named| named.split(',').map(str::to_string).collect(),
-    );
-    if let Some(unknown) = rules.iter().find(|rule| !RULES.contains(&rule.as_str())) {
-        usage(&format!("unknown rule {unknown}; --rules takes {}", RULES.join(", ")));
+
+    fn asks(&self, rule: &str) -> bool {
+        self.rules.iter().any(|named| named == rule)
     }
-    let listed = crate::cli::args::read(&list);
-    let mut names: Vec<String> = listed
-        .lines()
-        .filter(|line| !line.trim().is_empty())
-        .map(|line| line.replace('\\', "/"))
-        .collect();
-    names.sort();
-    names.dedup();
-    let listing = rules.iter().any(|rule| rule == blocks::RULE);
-    let read: Vec<_> = names
+
+    fn findings(&self, stated: &[Stated]) -> Vec<Finding> {
+        let project = Path::new(&self.project);
+        let on_files: [(&str, fn(&[Stated]) -> Vec<Finding>); 6] = [
+            (formats::RULE, formats::findings),
+            (lists::RULE, lists::findings),
+            (libraries::RULE, libraries::findings),
+            (shapes::RULE, shapes::findings),
+            (defaults::RULE, defaults::findings),
+            (hooks::RULE, hooks::findings),
+        ];
+        let asked = on_files.into_iter().filter(|(rule, _)| self.asks(rule));
+        let mut found: Vec<Finding> = asked.flat_map(|(_, findings)| findings(stated)).collect();
+        if self.asks(blocks::RULE) {
+            found.extend(blocks::findings(project, stated, &hooks::reported(stated)));
+        }
+        if self.asks(settings::RULE) {
+            found.extend(settings::findings(project, &self.files));
+        }
+        if self.asks(provided::RULE) {
+            found.extend(provided::findings(project, stated));
+        }
+        found.sort();
+        found
+    }
+}
+
+pub fn run(args: &[String]) {
+    let asked = Asked::read(args);
+    let listing = asked.asks(blocks::RULE);
+    let read: Vec<_> = asked
+        .files
         .par_iter()
-        .map(|name| read(Path::new(&project), name, listing))
+        .map(|name| read(Path::new(&asked.project), name, listing))
         .collect();
     let (mut stated, mut hand_backs) = (Vec::new(), Vec::new());
     for result in read {
@@ -145,40 +193,8 @@ pub fn run(args: &[String]) {
             Err(hand_back) => hand_backs.push(hand_back),
         }
     }
-    let mut found = Vec::new();
-    if listing {
-        found.extend(blocks::findings(
-            Path::new(&project),
-            &stated,
-            &hooks::reported(&stated),
-        ));
-    }
-    if rules.iter().any(|rule| rule == formats::RULE) {
-        found.extend(formats::findings(&stated));
-    }
-    if rules.iter().any(|rule| rule == lists::RULE) {
-        found.extend(lists::findings(&stated));
-    }
-    if rules.iter().any(|rule| rule == libraries::RULE) {
-        found.extend(libraries::findings(&stated));
-    }
-    if rules.iter().any(|rule| rule == shapes::RULE) {
-        found.extend(shapes::findings(&stated));
-    }
-    if rules.iter().any(|rule| rule == defaults::RULE) {
-        found.extend(defaults::findings(&stated));
-    }
-    if rules.iter().any(|rule| rule == hooks::RULE) {
-        found.extend(hooks::findings(&stated));
-    }
-    if rules.iter().any(|rule| rule == settings::RULE) {
-        found.extend(settings::findings(Path::new(&project), &names));
-    }
-    if rules.iter().any(|rule| rule == provided::RULE) {
-        found.extend(provided::findings(Path::new(&project), &stated));
-    }
-    found.sort();
-    let findings: Vec<Value> = found
+    let findings: Vec<Value> = asked
+        .findings(&stated)
         .iter()
         .map(|it| {
             let data = Map::from_iter([("subject".to_string(), json!(it.symbol))]);
@@ -186,5 +202,8 @@ pub fn run(args: &[String]) {
         })
         .collect();
     let output = report::facts(COMMAND, hand_backs, json!({ "findings": findings }));
-    crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));
+    crate::cli::args::write(
+        &asked.out,
+        &format!("{}\n", serde_json::to_string(&output).expect("json")),
+    );
 }

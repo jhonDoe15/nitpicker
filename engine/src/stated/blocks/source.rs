@@ -160,25 +160,31 @@ impl<'t> Source<'t> {
     }
 
     pub fn blocks(&self) -> Vec<Written> {
-        let mut found = Vec::new();
-        for (_, statements) in self.lists() {
-            for (at, first) in statements.iter().enumerate() {
-                for (more, last) in statements[at..].iter().take(LONGEST).enumerate() {
-                    let span = self.span(*first, *last);
-                    if span.len() >= MINIMUM_TOKENS {
-                        let before = self.hashes[span.start].wrapping_mul(SPREAD.wrapping_pow(span.len() as u32));
-                        let key = self.hashes[span.end].wrapping_sub(before);
-                        let from = self.tree.part(*first).from as u32;
-                        found.push(Written {
-                            key,
-                            from,
-                            length: more as u8 + 1,
-                        });
-                    }
+        let of_list = |(_, statements): (At, Vec<At>)| {
+            (0..statements.len())
+                .flat_map(|at| self.starting(&statements[at..]))
+                .collect::<Vec<_>>()
+        };
+        self.lists().flat_map(of_list).collect()
+    }
+
+    /// The blocks that start with the first statement.
+    fn starting(&self, statements: &[At]) -> Vec<Written> {
+        let first = statements[0];
+        let from = self.tree.part(first).from as u32;
+        let ends = statements.iter().take(LONGEST).enumerate();
+        let spans = ends.map(|(more, last)| (more, self.span(first, *last)));
+        spans
+            .filter(|(_, span)| span.len() >= MINIMUM_TOKENS)
+            .map(|(more, span)| {
+                let before = self.hashes[span.start].wrapping_mul(SPREAD.wrapping_pow(span.len() as u32));
+                Written {
+                    key: self.hashes[span.end].wrapping_sub(before),
+                    from,
+                    length: more as u8 + 1,
                 }
-            }
-        }
-        found
+            })
+            .collect()
     }
 
     pub fn find(&self, wanted: &[Written]) -> Vec<Block> {

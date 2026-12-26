@@ -206,12 +206,8 @@ pub fn findings(project: &Path, files: &[Stated], held: &HashMap<&str, Vec<(usiz
         groups[place.group].push(place);
     }
     let kept = |place: &Place| {
-        let spans = held.get(files[place.file].file.as_str());
-        spans.is_some_and(|spans| {
-            spans
-                .iter()
-                .any(|(from, to)| *from <= place.line && place.end_line <= *to)
-        })
+        let mut spans = held.get(files[place.file].file.as_str()).into_iter().flatten();
+        spans.any(|(from, to)| *from <= place.line && place.end_line <= *to)
     };
     let mut shared: Vec<Shared> = keys
         .iter()
@@ -222,32 +218,43 @@ pub fn findings(project: &Path, files: &[Stated], held: &HashMap<&str, Vec<(usiz
         let first = shared.places[0];
         (std::cmp::Reverse(first.tokens), first.file, first.from)
     });
+    untaken(shared)
+        .iter()
+        .flat_map(|shared| reported(files, shared))
+        .collect()
+}
+
+/// Leaves out the places inside a block an earlier group reports, and the groups with too few files left.
+fn untaken(shared: Vec<Shared>) -> Vec<Shared> {
     let mut taken: HashMap<usize, Vec<(usize, usize)>> = HashMap::new();
-    let mut found = Vec::new();
-    for Shared { key, places } in shared {
-        let clear = |place: &&Place| {
-            let spans = taken.get(&place.file);
-            !spans.is_some_and(|spans| spans.iter().any(|(from, to)| *from < place.to && place.from < *to))
-        };
-        let places: Vec<&Place> = places.into_iter().filter(clear).collect();
-        let within = files_of(&places);
-        if within.len() < MINIMUM_FILES {
+    let mut left = Vec::new();
+    for Shared { key, mut places } in shared {
+        places.retain(|place| {
+            let mut spans = taken.get(&place.file).into_iter().flatten();
+            !spans.any(|(from, to)| *from < place.to && place.from < *to)
+        });
+        if files_of(&places).len() < MINIMUM_FILES {
             continue;
         }
-        let mut last = None;
-        for place in places {
+        for place in &places {
             taken.entry(place.file).or_default().push((place.from, place.to));
-            if last.replace(place.file) != Some(place.file) {
-                let at = (place.line, place.column);
-                let subject = format!("{key:016x}");
-                found.push(crate::stated::finding(
-                    &files[place.file].file,
-                    at,
-                    RULE,
-                    subject,
-                    told(files, place, &within),
-                ));
-            }
+        }
+        left.push(Shared { key, places });
+    }
+    left
+}
+
+/// One finding for the first place of each file in a row.
+fn reported(files: &[Stated], shared: &Shared) -> Vec<Finding> {
+    let within = files_of(&shared.places);
+    let mut last = None;
+    let mut found = Vec::new();
+    for place in &shared.places {
+        if last.replace(place.file) != Some(place.file) {
+            let at = (place.line, place.column);
+            let subject = format!("{:016x}", shared.key);
+            let told = told(files, place, &within);
+            found.push(crate::stated::finding(&files[place.file].file, at, RULE, subject, told));
         }
     }
     found
