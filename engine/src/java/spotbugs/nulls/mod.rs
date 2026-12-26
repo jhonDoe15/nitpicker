@@ -45,7 +45,7 @@ use crate::engine::source::{children, parent};
 use crate::java::helpers::{body_children, has_modifier};
 use effects::{How, Mode, Shared, Unit};
 pub use elsewhere::Elsewhere;
-use forward::{Flow, Kind, NULL, Site};
+use forward::{Flow, Kind, NULL, Origin, Site};
 use paths::strip;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use tree_sitter::Node;
@@ -224,156 +224,166 @@ fn line(context: &Context, site: &Site) -> usize {
     }
 }
 
-fn report<'a>(shared: &Shared<'_, 'a>, unit: &Unit<'_, 'a>, flow: &Flow, label: &str) {
-    let context = shared.context;
+fn report<'a>(shared: &Shared<'_, 'a>, unit: &Unit<'_, 'a>, flow: &Flow<'_, '_, 'a>, label: &str) {
     let mut grouped: BTreeMap<u32, Vec<&Site>> = BTreeMap::new();
     for site in &flow.sites {
         grouped.entry(site.origin).or_default().push(site);
     }
-    let checks = std::cell::OnceCell::new();
-    let mut returned = std::collections::HashSet::new();
-    let mut dereferenced = std::collections::HashSet::new();
+    let mut reporter = Reporter {
+        context: shared.context,
+        unit,
+        flow,
+        label,
+        checks: std::cell::OnceCell::new(),
+        returned: std::collections::HashSet::new(),
+        dereferenced: std::collections::HashSet::new(),
+    };
     for (origin, mut sites) in grouped {
         let origin = &flow.origins[origin as usize];
         // Only a result marked as possibly null is reported where a method marked never null returns it; any other
         // value returned there is NP_NONNULL_RETURN_VIOLATION.
         if origin.kind != Kind::Returned {
             sites.retain(|site| site.how != How::Return);
-            if sites.is_empty() {
-                continue;
-            }
         }
         sites.sort_by_key(|site| site.at.start_byte());
         sites.dedup_by_key(|site| site.at.id());
-        let first = sites[0];
         // SpotBugs reports nothing for a dereference a `catch` of `NullPointerException` itself would see.
-        if priority::swallowed(unit, first.at) {
+        let Some(first) = sites.first().filter(|first| !priority::swallowed(unit, first.at)) else {
             continue;
-        }
-        let at = line(context, first);
+        };
         // Nor for one past which the method can neither return nor throw.
-        let never = first.tag != NULL && ends::past(unit, first.at) == ends::Ends::Never;
+        let is_last = first.tag != NULL && ends::past(unit, first.at) == ends::Ends::Never;
         if origin.kind == Kind::Returned {
-            if never {
-                continue;
+            if !is_last {
+                reporter.from_return(origin, first, sites.len());
             }
-            // One finding for each called method and line, however many of its results are dereferenced there.
-            if !returned.insert((at, origin.name.clone())) {
-                continue;
-            }
-            // SpotBugs names the local or field the result was stored in, a nameless local for the copy javac makes of
-            // an iterated array, a switched-on string or a locked value, else the called method as the reading class
-            // sees it.
-            let place = match first.named.filter(|_| !first.phi).map(|path| &unit.finder.all[path]) {
-                Some(path) if path.field => format!("member:{}", path.full),
-                Some(path) => super::place::variable(label, &path.shown),
-                None if copied(unit, first.at) => super::place::variable(label, "?"),
-                None => {
-                    let reader = names::binary(context, unit.finder.class);
-                    let called = origin.name.as_deref().unwrap_or("?");
-                    let package = names::package_of(&reader);
-                    let shown = called.strip_prefix(&format!("{reader}.")).unwrap_or(called);
-                    let shown = if package.is_empty() {
-                        shown
-                    } else {
-                        shown.strip_prefix(&format!("{package}.")).unwrap_or(shown)
-                    };
-                    format!("{}|{package}@{shown}", super::place::function(called))
-                }
-            };
-            let message = format!("Possible null pointer dereference in {label} due to return value of called method");
-            // SpotBugs gives a result dereferenced whichever way the flow goes the high priority.
-            let level = if sites.len() > 1 { 1 } else { 2 };
-            context.report_listed(
-                FROM_RETURN,
-                first.at,
-                at,
-                message,
-                place,
-                level,
-                vec![label.to_string()],
-            );
             continue;
         }
         // A value handed to a method that dereferences it is NP_NULL_PARAM_DEREF (it only may be null) or, when it
         // is certainly null, the variant for the kind of call. A value dereferenced at several places past a
         // split is NP_GUARANTEED_DEREF, which is not reported here. Nothing that only may be null is reported when a
         // check call starts after the place it came from.
-        let checked = || {
-            checks
-                .get_or_init(|| checked::Checks::of(context, unit.body))
-                .after(origin.node, unit.body)
-        };
-        if first.tag != NULL && (sites.len() > 1 || checked()) {
+        if first.tag != NULL && (sites.len() > 1 || reporter.is_checked(origin)) {
             continue;
         }
         let name = shown(unit, origin, first);
         if super::hardened() && given::never_null(unit, &shared.calls, origin, first, &name) {
             continue;
         }
-        if first.how == How::Parameter {
+        match (first.how, first.tag) {
             // A value certainly null handed to a parameter marked never null is NP_NONNULL_PARAM_VIOLATION.
-            if first.tag == NULL && unit.marked_arguments.contains(&first.of.id()) {
-                continue;
+            (How::Parameter, NULL) if unit.marked_arguments.contains(&first.of.id()) => {}
+            (How::Parameter, _) => {
+                handed::report(shared.context, unit, flow, first, label, line(shared.context, first));
             }
-            handed::report(context, unit, flow, first, label, at);
-            continue;
+            (_, NULL) => reporter.always(first, name),
+            _ => reporter.sometimes(first, name, is_last),
         }
-        if first.tag == NULL {
-            let place = place_of(unit, label, &name);
-            // SpotBugs keeps one of the findings that name the same place on the same line.
-            if !dereferenced.insert((at, place.clone())) {
-                continue;
+    }
+}
+
+/// Reports the dereferences of one body.
+struct Reporter<'r, 'c, 'u, 'f, 'g, 'a> {
+    context: &'c Context<'a>,
+    unit: &'r Unit<'u, 'a>,
+    flow: &'r Flow<'f, 'g, 'a>,
+    label: &'r str,
+    checks: std::cell::OnceCell<checked::Checks>,
+    returned: std::collections::HashSet<(usize, Option<String>)>,
+    dereferenced: std::collections::HashSet<(usize, String)>,
+}
+
+impl<'a> Reporter<'_, '_, '_, '_, '_, 'a> {
+    fn is_checked(&self, origin: &Origin) -> bool {
+        let body = self.unit.body;
+        let checks = self.checks.get_or_init(|| checked::Checks::of(self.context, body));
+        checks.after(origin.node, body)
+    }
+
+    /// One finding for each called method and line, however many of its results are dereferenced there.
+    fn from_return(&mut self, origin: &Origin, first: &Site<'a>, count: usize) {
+        let (context, unit, label) = (self.context, self.unit, self.label);
+        let at = line(context, first);
+        if !self.returned.insert((at, origin.name.clone())) {
+            return;
+        }
+        // SpotBugs names the local or field the result was stored in, a nameless local for the copy javac makes of
+        // an iterated array, a switched-on string or a locked value, else the called method as the reading class
+        // sees it.
+        let place = match first.named.filter(|_| !first.phi).map(|path| &unit.finder.all[path]) {
+            Some(path) if path.field => format!("member:{}", path.full),
+            Some(path) => super::place::variable(label, &path.shown),
+            None if copied(unit, first.at) => super::place::variable(label, "?"),
+            None => {
+                let reader = names::binary(context, unit.finder.class);
+                let called = origin.name.as_deref().unwrap_or("?");
+                let package = names::package_of(&reader);
+                let shown = called.strip_prefix(&format!("{reader}.")).unwrap_or(called);
+                let in_package = shown.strip_prefix(&format!("{package}."));
+                let shown = in_package.filter(|_| !package.is_empty()).unwrap_or(shown);
+                format!("{}|{package}@{shown}", super::place::function(called))
             }
-            let message = format!("Null pointer dereference of {name} in {label}");
-            // SpotBugs gives a local that is thrown while null one step less than a local that is dereferenced.
-            let thrown = strip(first.at).kind() == "identifier"
-                && parent(first.at).is_some_and(|holder| holder.kind() == "throw_statement");
-            context.report_listed(
-                ALWAYS,
-                first.at,
-                at,
-                message,
-                place,
-                if thrown { 2 } else { 1 },
-                vec![name, label.to_string()],
-            );
+        };
+        let message = format!("Possible null pointer dereference in {label} due to return value of called method");
+        // SpotBugs gives a result dereferenced whichever way the flow goes the high priority.
+        let level = if count > 1 { 1 } else { 2 };
+        context.report_listed(
+            FROM_RETURN,
+            first.at,
+            at,
+            message,
+            place,
+            level,
+            vec![label.to_string()],
+        );
+    }
+
+    /// A value that is certainly null. SpotBugs keeps one of the findings that name the same place on the same line.
+    fn always(&mut self, first: &Site<'a>, name: String) {
+        let at = line(self.context, first);
+        let place = place_of(self.unit, self.label, &name);
+        if !self.dereferenced.insert((at, place.clone())) {
+            return;
+        }
+        let message = format!("Null pointer dereference of {name} in {}", self.label);
+        // SpotBugs gives a local that is thrown while null one step less than a local that is dereferenced.
+        let is_thrown = strip(first.at).kind() == "identifier"
+            && parent(first.at).is_some_and(|holder| holder.kind() == "throw_statement");
+        let level = if is_thrown { 2 } else { 1 };
+        let listed = vec![name, self.label.to_string()];
+        self.context
+            .report_listed(ALWAYS, first.at, at, message, place, level, listed);
+    }
+
+    /// A value that is null on some path. SpotBugs names the local, the field under its own class, or for a value
+    /// without a name the method.
+    fn sometimes(&self, first: &Site<'a>, name: String, is_last: bool) {
+        let (context, label) = (self.context, self.label);
+        let at = line(context, first);
+        let message = format!("Possible null pointer dereference of {name} in {label}");
+        let place = match self.unit.finder.all.iter().find(|path| path.shown == name) {
+            Some(path) if path.field => format!("member:{}", path.full),
+            Some(_) => super::place::variable(label, &name),
+            None => crate::java::spotbugs::place::function(label),
+        };
+        let is_excluded = || is_last || super::hardened() && chain::excluded(context, first.at, &name);
+        let (check, message, level) = if first.exception {
+            // A null that came only by the way a `switch` takes when no case matches.
+            (EXCEPTION_PATH, format!("{message} on exception path"), 2)
+        } else if is_excluded() {
+            return;
         } else {
-            // SpotBugs names the local, the field under its own class, or for a value without a name the method.
-            let message = format!("Possible null pointer dereference of {name} in {label}");
-            let place = match unit.finder.all.iter().find(|path| path.shown == name) {
-                Some(path) if path.field => format!("member:{}", path.full),
-                Some(_) => super::place::variable(label, &name),
-                None => crate::java::spotbugs::place::function(label),
-            };
-            if first.exception {
-                // A null that came only by the way a `switch` takes when no case matches.
-                let message = format!("{message} on exception path");
-                context.report_listed(
-                    EXCEPTION_PATH,
-                    first.at,
-                    at,
-                    message,
-                    place,
-                    2,
-                    vec![name, label.to_string()],
-                );
-                continue;
-            }
-            if never || (super::hardened() && chain::excluded(context, first.at, &name)) {
-                continue;
-            }
-            let level = priority::of(unit, flow, first);
-            context.report_listed(
-                SOME_PATH,
-                first.at,
-                at,
-                message,
-                place,
-                level,
-                vec![name, label.to_string()],
-            );
-        }
+            (SOME_PATH, message, priority::of(self.unit, self.flow, first))
+        };
+        context.report_listed(
+            check,
+            first.at,
+            at,
+            message,
+            place,
+            level,
+            vec![name, label.to_string()],
+        );
     }
 }
 

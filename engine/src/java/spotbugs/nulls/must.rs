@@ -1,7 +1,7 @@
 //! Backward over a body: at each point, the paths whose current value is dereferenced on every way out of the
 //! body that does not go through an exception handler. A `throw` statement and a `return` are ways out.
 use super::effects::Mode;
-use super::effects::{Effect, Unit};
+use super::effects::{Effect, Test, Unit};
 use super::redundant::{first_doing, joins};
 use crate::engine::source::{ancestor, named_children};
 use crate::java::flow::cfg::Exit;
@@ -84,130 +84,164 @@ fn both(a: &Bits, b: &Bits) -> Bits {
 /// The set where each block starts and where it ends.
 pub fn run(unit: &Unit) -> (Vec<Bits>, Vec<Bits>) {
     let words = unit.finder.all.len() / 64 + 1;
-    let blocks = &unit.cfg.blocks;
-    let mut starts: Vec<Bits> = vec![vec![u64::MAX; words]; blocks.len()];
-    let mut ends: Vec<Bits> = vec![vec![0; words]; blocks.len()];
-    // A block from which the body is never left says nothing: without this, a loop without an end would count
-    // as dereferencing everything.
-    let mut leaves: Vec<bool> = blocks.iter().map(|block| matches!(block.exit, Exit::End)).collect();
-    let mut grown = true;
-    while grown {
-        grown = false;
-        for block in 0..blocks.len() {
-            let onward = match &blocks[block].exit {
-                Exit::End => true,
-                Exit::Jump(to) => leaves[*to],
-                Exit::Branch(_, holds, fails) => leaves[*holds] || leaves[*fails],
-                Exit::Any(all) => all.iter().any(|to| leaves[*to]),
-            };
-            if onward && !leaves[block] {
-                leaves[block] = true;
-                grown = true;
-            }
-        }
-    }
-    for block in (0..blocks.len()).filter(|block| !leaves[*block]) {
-        starts[block] = vec![0; words];
-    }
+    let count = unit.cfg.blocks.len();
+    let leaves = leaving(unit);
+    let starts = leaves
+        .iter()
+        .map(|leaves| vec![if *leaves { u64::MAX } else { 0 }; words]);
     let mut assigned: HashMap<usize, Vec<&Effect>> = HashMap::new();
     for effect in unit.effects.iter().flatten().flatten().filter(|_| unit.equals_rules()) {
         if let Effect::Assign { to, .. } = effect {
             assigned.entry(*to).or_default().push(effect);
         }
     }
-    let thrown = thrown_on_null(unit);
+    let mut walk = Backward {
+        unit,
+        starts: starts.collect(),
+        assigned,
+        thrown: thrown_on_null(unit),
+    };
+    let mut ends: Vec<Bits> = vec![vec![0; words]; count];
     let mut changed = true;
     while changed {
         changed = false;
-        for block in (0..blocks.len())
-            .rev()
-            .filter(|block| leaves[*block] && !thrown.contains(block))
-        {
-            let mut now = match &blocks[block].exit {
-                Exit::End => vec![0; words],
-                Exit::Jump(to) => starts[*to].clone(),
-                Exit::Branch(_, holds, fails) => both(&starts[*holds], &starts[*fails]),
-                Exit::Any(all) => all
-                    .iter()
-                    .fold(vec![if all.is_empty() { 0 } else { u64::MAX }; words], |kept, to| {
-                        both(&kept, &starts[*to])
-                    }),
-            };
-            let meet = |holds: usize, fails: usize| first_doing(&unit.cfg, holds) == first_doing(&unit.cfg, fails);
-            if let Some(test) = &unit.tests[block] {
-                let null_way = match (&blocks[block].exit, test.null_holds) {
-                    (Exit::Branch(_, holds, fails), held)
-                        if unit.equals_rules() && !(test.compared && meet(*holds, *fails)) =>
-                    {
-                        Some(if held == Some(true) { *holds } else { *fails })
-                    }
-                    // An `instanceof` keeps what may be null on its false way: dereferenced there, it counts (not
-                    // under `!`, as measured).
-                    (Exit::Branch(node, _, fails), None) if !negated(*node) => Some(*fails),
-                    (Exit::Branch(_, holds, _), Some(true)) if thrown.contains(&first_doing(&unit.cfg, *holds)) => {
-                        Some(*holds)
-                    }
-                    _ => None,
-                };
-                set(
-                    &mut now,
-                    test.path,
-                    null_way.is_some_and(|way| has(&starts[way], test.path)),
-                );
-                if let Some(way) = null_way {
-                    for alias in copied(&assigned, test.path) {
-                        set(&mut now, alias, has(&starts[way], alias));
-                    }
-                }
+        for block in (0..count).rev() {
+            if !leaves[block] || walk.thrown.contains(&block) {
+                continue;
             }
+            let mut now = walk.end(block);
             ends[block].clone_from(&now);
-            for effects in unit.effects[block].iter().rev() {
-                for effect in effects.iter().rev() {
-                    match effect {
-                        Effect::Deref {
-                            path: Some(path), at, ..
-                        } => {
-                            let counted = if unit.equals_rules() {
-                                !caught(unit, block, *at)
-                            } else {
-                                !(unit.catching && handled(unit, block, false))
-                            };
-                            if counted {
-                                set(&mut now, *path, true);
-                            }
-                        }
-                        Effect::Deref { .. } => {}
-                        Effect::Assign { to, sources, .. } => {
-                            let wanted = has(&now, *to);
-                            set(&mut now, *to, false);
-                            for dependent in &unit.dependents[*to] {
-                                set(&mut now, *dependent, false);
-                            }
-                            if wanted {
-                                for source in sources {
-                                    set(&mut now, *source, true);
-                                }
-                            }
-                        }
-                        Effect::Invalidate(forget) => {
-                            let (forgotten, reached) = unit.forgotten(forget);
-                            for path in forgotten.iter().chain(&reached) {
-                                set(&mut now, *path, false);
-                            }
-                        }
-                        Effect::Checked(path, _) => set(&mut now, *path, false),
-                        Effect::Asserted => now.iter_mut().for_each(|word| *word = 0),
-                        Effect::MayBeNull(_) => {}
-                    }
-                }
+            for effect in unit.effects[block]
+                .iter()
+                .rev()
+                .flat_map(|effects| effects.iter().rev())
+            {
+                walk.undo(block, effect, &mut now);
             }
-            if now != starts[block] {
-                starts[block] = now;
+            if now != walk.starts[block] {
+                walk.starts[block] = now;
                 changed = true;
             }
         }
     }
-    (starts, ends)
+    (walk.starts, ends)
+}
+
+/// The blocks from which the body is left at some point. A block from which it never is says nothing: without this, a
+/// loop without an end would count as dereferencing everything.
+fn leaving(unit: &Unit) -> Vec<bool> {
+    let blocks = &unit.cfg.blocks;
+    let mut leaves = vec![false; blocks.len()];
+    let mut grown = true;
+    while grown {
+        grown = false;
+        for (block, code) in blocks.iter().enumerate() {
+            let is_onward = match &code.exit {
+                Exit::End => true,
+                Exit::Jump(to) => leaves[*to],
+                Exit::Branch(_, holds, fails) => leaves[*holds] || leaves[*fails],
+                Exit::Any(all) => all.iter().any(|to| leaves[*to]),
+            };
+            if is_onward && !leaves[block] {
+                leaves[block] = true;
+                grown = true;
+            }
+        }
+    }
+    leaves
+}
+
+struct Backward<'u, 'c, 'a> {
+    unit: &'u Unit<'c, 'a>,
+    /// Per block, the paths dereferenced on every way from its start.
+    starts: Vec<Bits>,
+    assigned: HashMap<usize, Vec<&'u Effect<'a>>>,
+    /// The blocks that throw when a value is null.
+    thrown: Vec<usize>,
+}
+
+impl Backward<'_, '_, '_> {
+    /// The paths dereferenced on every way from the end of the block.
+    fn end(&self, block: usize) -> Bits {
+        let (unit, starts) = (self.unit, &self.starts);
+        let words = starts[block].len();
+        let mut now = match &unit.cfg.blocks[block].exit {
+            Exit::End => vec![0; words],
+            Exit::Jump(to) => starts[*to].clone(),
+            Exit::Branch(_, holds, fails) => both(&starts[*holds], &starts[*fails]),
+            Exit::Any(all) => {
+                let start = vec![if all.is_empty() { 0 } else { u64::MAX }; words];
+                all.iter().fold(start, |kept, to| both(&kept, &starts[*to]))
+            }
+        };
+        let Some(test) = &unit.tests[block] else { return now };
+        let null_way = self.null_way(block, test);
+        let is_dereferenced = null_way.is_some_and(|way| has(&starts[way], test.path));
+        set(&mut now, test.path, is_dereferenced);
+        if let Some(way) = null_way {
+            for alias in copied(&self.assigned, test.path) {
+                set(&mut now, alias, has(&starts[way], alias));
+            }
+        }
+        now
+    }
+
+    /// The way out on which a dereference of the tested value counts.
+    fn null_way(&self, block: usize, test: &Test) -> Option<usize> {
+        let cfg = &self.unit.cfg;
+        let Exit::Branch(node, holds, fails) = &cfg.blocks[block].exit else {
+            return None;
+        };
+        let does_meet = || first_doing(cfg, *holds) == first_doing(cfg, *fails);
+        if self.unit.equals_rules() && !(test.compared && does_meet()) {
+            return Some(if test.null_holds == Some(true) { *holds } else { *fails });
+        }
+        match test.null_holds {
+            // An `instanceof` keeps what may be null on its false way: dereferenced there, it counts (not
+            // under `!`, as measured).
+            None if !negated(*node) => Some(*fails),
+            Some(true) if self.thrown.contains(&first_doing(cfg, *holds)) => Some(*holds),
+            _ => None,
+        }
+    }
+
+    /// Goes back over one effect.
+    fn undo(&self, block: usize, effect: &Effect, now: &mut Bits) {
+        let unit = self.unit;
+        match effect {
+            Effect::Deref {
+                path: Some(path), at, ..
+            } => {
+                let is_counted = if unit.equals_rules() {
+                    !caught(unit, block, *at)
+                } else {
+                    !(unit.catching && handled(unit, block, false))
+                };
+                if is_counted {
+                    set(now, *path, true);
+                }
+            }
+            Effect::Deref { .. } | Effect::MayBeNull(_) => {}
+            Effect::Assign { to, sources, .. } => {
+                let is_wanted = has(now, *to);
+                set(now, *to, false);
+                for dependent in &unit.dependents[*to] {
+                    set(now, *dependent, false);
+                }
+                for source in sources.iter().filter(|_| is_wanted) {
+                    set(now, *source, true);
+                }
+            }
+            Effect::Invalidate(forget) => {
+                let (forgotten, reached) = unit.forgotten(forget);
+                for path in forgotten.iter().chain(&reached) {
+                    set(now, *path, false);
+                }
+            }
+            Effect::Checked(path, _) => set(now, *path, false),
+            Effect::Asserted => now.fill(0),
+        }
+    }
 }
 
 fn negated(node: tree_sitter::Node) -> bool {

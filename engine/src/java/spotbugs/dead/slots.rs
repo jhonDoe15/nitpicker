@@ -202,39 +202,13 @@ impl<'a> Walker<'_, 'a> {
         let field = |name: &str| node.child_by_field_name(name);
         match node.kind() {
             "block" | "constructor_body" => {
-                let (next, depth) = (self.next, self.scope.len());
-                for child in named_children(node) {
-                    self.statement(child);
-                }
-                self.next = next;
-                self.scope.truncate(depth);
+                self.restoring(|walker| {
+                    named_children(node)
+                        .into_iter()
+                        .for_each(|child| walker.statement(child))
+                });
             }
-            "local_variable_declaration" => {
-                self.hoist(node);
-                let fixed = has_modifier(node, "final");
-                for declarator in declarators(node) {
-                    let Some(name) = declarator.child_by_field_name("name") else {
-                        continue;
-                    };
-                    let value = declarator.child_by_field_name("value");
-                    let written = node.child_by_field_name("type");
-                    let inferred = written.is_some_and(|written| self.context.text(written) == "var");
-                    let ty = match (inferred, value) {
-                        (true, Some(value)) => self.context.resolver.type_of(value),
-                        _ => self.context.resolver.declared_type(node, Some(declarator)),
-                    };
-                    let index = self.declare(declarator, name, ty, Kind::Local);
-                    if let Some(value) = value {
-                        self.scope.pop();
-                        self.expression(value);
-                        self.scope.push((self.layout.vars[index].name.clone(), Some(index)));
-                        let slot = self.layout.vars[index].slot;
-                        self.count(slot, false);
-                    }
-                    self.layout.vars[index].constant =
-                        fixed && super::value::constant_local(self.context, &self.layout, declarator);
-                }
-            }
+            "local_variable_declaration" => self.locals(node),
             "if_statement" | "while_statement" => {
                 let (next, depth) = (self.next, self.scope.len());
                 let condition = field("condition");
@@ -253,31 +227,7 @@ impl<'a> Walker<'_, 'a> {
                     self.scope.truncate(depth);
                 }
             }
-            "for_statement" => {
-                let (next, depth) = (self.next, self.scope.len());
-                let mut cursor = node.walk();
-                let starts: Vec<Node> = node.children_by_field_name("init", &mut cursor).collect();
-                for start in starts {
-                    if start.kind() == "local_variable_declaration" {
-                        self.statement(start);
-                    } else {
-                        self.expression(start);
-                    }
-                }
-                if let Some(condition) = field("condition") {
-                    self.expression(condition);
-                }
-                if let Some(body) = field("body") {
-                    self.scoped(body);
-                }
-                let mut cursor = node.walk();
-                let updates: Vec<Node> = node.children_by_field_name("update", &mut cursor).collect();
-                for update in updates {
-                    self.expression(update);
-                }
-                self.next = next;
-                self.scope.truncate(depth);
-            }
+            "for_statement" => self.restoring(|walker| walker.for_loop(node)),
             "enhanced_for_statement" => self.each(node),
             "do_statement" => {
                 if let Some(body) = field("body") {
@@ -293,38 +243,90 @@ impl<'a> Walker<'_, 'a> {
                 .for_each(|part| self.statement(part)),
             "try_statement" | "try_with_resources_statement" => self.guarded(node),
             "switch_expression" => self.switch(node),
-            "synchronized_statement" => {
-                let (next, depth) = (self.next, self.scope.len());
-                named_children(node)
-                    .into_iter()
-                    .filter(|part| part.kind() != "block")
-                    .for_each(|part| self.expression(part));
-                let lock = self.hide(1);
-                self.count(lock[0], false);
-                if let Some(held) = named_children(node)
-                    .into_iter()
-                    .find(|part| part.kind() == "parenthesized_expression")
-                {
-                    self.layout.hidden.insert(held.id(), lock);
-                }
-                if let Some(body) = field("body") {
-                    self.statement(body);
-                }
-                self.next = next;
-                self.scope.truncate(depth);
-            }
+            "synchronized_statement" => self.restoring(|walker| walker.locked(node)),
             "class_declaration" | "record_declaration" | "enum_declaration" | "interface_declaration" => {
                 self.foreign(node);
             }
-            _ => {
-                let (next, depth) = (self.next, self.scope.len());
-                self.hoist(node);
-                for part in named_children(node) {
-                    self.expression(part);
-                }
-                self.next = next;
-                self.scope.truncate(depth);
+            _ => self.restoring(|walker| {
+                walker.hoist(node);
+                named_children(node)
+                    .into_iter()
+                    .for_each(|part| walker.expression(part));
+            }),
+        }
+    }
+
+    /// Walks with the slots and names free again afterwards.
+    fn restoring(&mut self, inside: impl FnOnce(&mut Self)) {
+        let (next, depth) = (self.next, self.scope.len());
+        inside(self);
+        self.next = next;
+        self.scope.truncate(depth);
+    }
+
+    fn locals(&mut self, node: Node<'a>) {
+        self.hoist(node);
+        let fixed = has_modifier(node, "final");
+        for declarator in declarators(node) {
+            let Some(name) = declarator.child_by_field_name("name") else {
+                continue;
+            };
+            let value = declarator.child_by_field_name("value");
+            let written = node.child_by_field_name("type");
+            let inferred = written.is_some_and(|written| self.context.text(written) == "var");
+            let ty = match (inferred, value) {
+                (true, Some(value)) => self.context.resolver.type_of(value),
+                _ => self.context.resolver.declared_type(node, Some(declarator)),
+            };
+            let index = self.declare(declarator, name, ty, Kind::Local);
+            if let Some(value) = value {
+                self.scope.pop();
+                self.expression(value);
+                self.scope.push((self.layout.vars[index].name.clone(), Some(index)));
+                let slot = self.layout.vars[index].slot;
+                self.count(slot, false);
             }
+            self.layout.vars[index].constant =
+                fixed && super::value::constant_local(self.context, &self.layout, declarator);
+        }
+    }
+
+    fn for_loop(&mut self, node: Node<'a>) {
+        let in_field = |field: &str| {
+            let mut cursor = node.walk();
+            node.children_by_field_name(field, &mut cursor).collect::<Vec<Node>>()
+        };
+        for start in in_field("init") {
+            if start.kind() == "local_variable_declaration" {
+                self.statement(start);
+            } else {
+                self.expression(start);
+            }
+        }
+        for condition in in_field("condition") {
+            self.expression(condition);
+        }
+        for body in in_field("body") {
+            self.scoped(body);
+        }
+        for update in in_field("update") {
+            self.expression(update);
+        }
+    }
+
+    /// The body of `synchronized` keeps the lock in a slot without a name.
+    fn locked(&mut self, node: Node<'a>) {
+        let parts = named_children(node);
+        for part in parts.iter().filter(|part| part.kind() != "block") {
+            self.expression(*part);
+        }
+        let lock = self.hide(1);
+        self.count(lock[0], false);
+        if let Some(held) = parts.iter().find(|part| part.kind() == "parenthesized_expression") {
+            self.layout.hidden.insert(held.id(), lock);
+        }
+        if let Some(body) = node.child_by_field_name("body") {
+            self.statement(body);
         }
     }
 }

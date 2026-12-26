@@ -29,37 +29,10 @@ impl<'t> Size<'_, '_, 't> {
                 floating(text, node.kind() == "hex_floating_point_literal", false)
             }
             "true" | "false" | "null_literal" | "this" => 1,
-            "character_literal" => {
-                let value = text.trim_matches('\'').chars().next().map_or(0, u32::from);
-                if text.len() == 3 && value <= 5 {
-                    1
-                } else if value < 128 || text.contains('\\') {
-                    2
-                } else {
-                    3
-                }
-            }
+            "character_literal" => character(text),
             "string_literal" | "text_block" | "class_literal" => 2,
             "identifier" => self.name(node),
-            "field_access" => {
-                if self.context.resolver.constant_field(node) {
-                    return 2;
-                }
-                let object = field("object");
-                let length = field("field").is_some_and(|name| self.context.text(name) == "length")
-                    && object
-                        .and_then(|object| self.kind(object))
-                        .is_some_and(|kind| matches!(kind, Type::Array(_)));
-                let class = object.is_some_and(|object| {
-                    let name = self.context.text(object);
-                    let bound = object.kind() == "identifier" && self.context.resolver.binding(object, name).is_some();
-                    !bound
-                        && matches!(object.kind(), "identifier" | "field_access" | "scoped_identifier")
-                        && self.context.resolver.class_name(object, name).is_some()
-                });
-                let base = object.filter(|_| !class).map_or(0, |object| self.expression(object));
-                base + if length { 1 } else { 3 }
-            }
+            "field_access" => self.field_read(node),
             "method_invocation" => self.call(node),
             "object_creation_expression" => {
                 7 + self.arguments(node) + field("object").map_or(0, |object| self.value(object) + 5)
@@ -67,64 +40,9 @@ impl<'t> Size<'_, '_, 't> {
             "explicit_constructor_invocation" => 4 + self.arguments(node),
             "assignment_expression" => self.assignment(node, true),
             "update_expression" => self.update(node, true),
-            "binary_expression" => {
-                let operator = field("operator").map_or("", |operator| self.context.text(operator));
-                if operator == "+" && self.kind(node).is_some_and(|kind| kind.name() == "java.lang.String") {
-                    return self.concatenation(node);
-                }
-                if matches!(operator, "&&" | "||") || super::size::COMPARISONS.contains(&operator) {
-                    return self.condition(node) + 5;
-                }
-                if self.constant(node) {
-                    return 2;
-                }
-                field("left").map_or(0, |left| self.operand(left))
-                    + field("right").map_or(0, |right| self.operand(right))
-                    + 1
-            }
-            "unary_expression" => {
-                let operator = field("operator").map_or("", |operator| self.context.text(operator));
-                let operand = field("operand");
-                match operator {
-                    "!" => operand.map_or(0, |operand| self.condition(operand)) + 5,
-                    "-" if operand.is_some_and(|operand| {
-                        matches!(
-                            operand.kind(),
-                            "decimal_floating_point_literal" | "hex_floating_point_literal"
-                        )
-                    }) =>
-                    {
-                        operand.map_or(0, |operand| {
-                            floating(
-                                self.context.text(operand),
-                                operand.kind() == "hex_floating_point_literal",
-                                true,
-                            )
-                        })
-                    }
-                    "-" if operand.is_some_and(|operand| operand.kind().ends_with("literal")) => literal(
-                        &format!("-{}", operand.map_or("", |operand| self.context.text(operand))),
-                        "decimal_integer_literal",
-                    ),
-                    "+" => operand.map_or(0, |operand| self.operand(operand)),
-                    "~" => operand.map_or(0, |operand| self.operand(operand)) + 2,
-                    _ => operand.map_or(0, |operand| self.operand(operand)) + 1,
-                }
-            }
-            "cast_expression" => {
-                let value = field("value").map_or(0, |value| self.value(value));
-                let target = field("type").and_then(|kind| self.context.resolver.type_node(kind));
-                let from = field("value").and_then(|value| self.kind(value));
-                let step = match (target, from) {
-                    (Some(Type::Primitive(to)), Some(Type::Primitive(from))) => {
-                        usize::from(to != from && !(matches!(to, "int") && matches!(from, "short" | "byte" | "char")))
-                    }
-                    (Some(Type::Primitive(_)), _) => 3,
-                    (Some(to), Some(from)) => 3 * usize::from(!self.context.resolver.assignable(&from, &to, true)),
-                    _ => 3,
-                };
-                value + step
-            }
+            "binary_expression" => self.binary(node),
+            "unary_expression" => self.unary(node),
+            "cast_expression" => self.conversion(node),
             "instanceof_expression" => {
                 field("left").map_or(0, |left| self.value(left)) + 3 + field("name").map_or(0, |_| 11)
             }
@@ -135,35 +53,109 @@ impl<'t> Size<'_, '_, 't> {
                     + field("alternative").map_or(0, |part| self.value(part))
             }
             "array_access" => self.all(named_children(node)) + 1,
-            "array_creation_expression" => {
-                let dimensions: Vec<Node> = children(node)
-                    .into_iter()
-                    .filter(|part| part.kind() == "dimensions_expr")
-                    .collect();
-                let primitive = field("type").is_some_and(|kind| {
-                    kind.kind() == "integral_type"
-                        || kind.kind() == "floating_point_type"
-                        || kind.kind() == "boolean_type"
-                });
-                let create = if dimensions.len() > 1 {
-                    4
-                } else if primitive {
-                    2
-                } else {
-                    3
-                };
-                let sizes: usize = dimensions
-                    .iter()
-                    .filter_map(|dimension| dimension.named_child(0))
-                    .map(|dimension| self.value(dimension))
-                    .sum();
-                sizes + create + field("value").map_or(0, |values| self.initializer(values))
-            }
+            "array_creation_expression" => self.new_array(node),
             "array_initializer" => 3 + self.initializer(node),
             "lambda_expression" | "method_reference" => 5 + usize::from(text.starts_with("this")),
             "switch_expression" => LARGE,
             _ => 2,
         }
+    }
+
+    fn field_read(&self, node: Node<'t>) -> usize {
+        let field = |name: &str| node.child_by_field_name(name);
+        if self.context.resolver.constant_field(node) {
+            return 2;
+        }
+        let object = field("object");
+        let length = field("field").is_some_and(|name| self.context.text(name) == "length")
+            && object
+                .and_then(|object| self.kind(object))
+                .is_some_and(|kind| matches!(kind, Type::Array(_)));
+        let class = object.is_some_and(|object| {
+            let name = self.context.text(object);
+            let bound = object.kind() == "identifier" && self.context.resolver.binding(object, name).is_some();
+            !bound
+                && matches!(object.kind(), "identifier" | "field_access" | "scoped_identifier")
+                && self.context.resolver.class_name(object, name).is_some()
+        });
+        let base = object.filter(|_| !class).map_or(0, |object| self.expression(object));
+        base + if length { 1 } else { 3 }
+    }
+
+    fn binary(&self, node: Node<'t>) -> usize {
+        let field = |name: &str| node.child_by_field_name(name);
+        let operator = field("operator").map_or("", |operator| self.context.text(operator));
+        if operator == "+" && self.kind(node).is_some_and(|kind| kind.name() == "java.lang.String") {
+            return self.concatenation(node);
+        }
+        if matches!(operator, "&&" | "||") || super::size::COMPARISONS.contains(&operator) {
+            return self.condition(node) + 5;
+        }
+        if self.constant(node) {
+            return 2;
+        }
+        field("left").map_or(0, |left| self.operand(left)) + field("right").map_or(0, |right| self.operand(right)) + 1
+    }
+
+    fn unary(&self, node: Node<'t>) -> usize {
+        let field = |name: &str| node.child_by_field_name(name);
+        let operator = field("operator").map_or("", |operator| self.context.text(operator));
+        let Some(operand) = field("operand") else {
+            return 0;
+        };
+        let is_real = |kind: &str| matches!(kind, "decimal_floating_point_literal" | "hex_floating_point_literal");
+        match (operator, operand.kind()) {
+            ("!", _) => self.condition(operand) + 5,
+            ("-", kind) if is_real(kind) => {
+                floating(self.context.text(operand), kind == "hex_floating_point_literal", true)
+            }
+            ("-", kind) if kind.ends_with("literal") => {
+                literal(&format!("-{}", self.context.text(operand)), "decimal_integer_literal")
+            }
+            ("+", _) => self.operand(operand),
+            ("~", _) => self.operand(operand) + 2,
+            _ => self.operand(operand) + 1,
+        }
+    }
+
+    fn conversion(&self, node: Node<'t>) -> usize {
+        let field = |name: &str| node.child_by_field_name(name);
+        let value = field("value").map_or(0, |value| self.value(value));
+        let target = field("type").and_then(|kind| self.context.resolver.type_node(kind));
+        let from = field("value").and_then(|value| self.kind(value));
+        let step = match (target, from) {
+            (Some(Type::Primitive(to)), Some(Type::Primitive(from))) => {
+                usize::from(to != from && !(matches!(to, "int") && matches!(from, "short" | "byte" | "char")))
+            }
+            (Some(Type::Primitive(_)), _) => 3,
+            (Some(to), Some(from)) => 3 * usize::from(!self.context.resolver.assignable(&from, &to, true)),
+            _ => 3,
+        };
+        value + step
+    }
+
+    fn new_array(&self, node: Node<'t>) -> usize {
+        let field = |name: &str| node.child_by_field_name(name);
+        let dimensions: Vec<Node> = children(node)
+            .into_iter()
+            .filter(|part| part.kind() == "dimensions_expr")
+            .collect();
+        let primitive = field("type").is_some_and(|kind| {
+            kind.kind() == "integral_type" || kind.kind() == "floating_point_type" || kind.kind() == "boolean_type"
+        });
+        let create = if dimensions.len() > 1 {
+            4
+        } else if primitive {
+            2
+        } else {
+            3
+        };
+        let sizes: usize = dimensions
+            .iter()
+            .filter_map(|dimension| dimension.named_child(0))
+            .map(|dimension| self.value(dimension))
+            .sum();
+        sizes + create + field("value").map_or(0, |values| self.initializer(values))
     }
 
     /// Whether javac folds an expression to one constant: literals and constant fields joined by operators.
@@ -315,35 +307,8 @@ impl<'t> Size<'_, '_, 't> {
                 .into_iter()
                 .filter(Node::is_named)
                 .for_each(|part| self.statement(part)),
-            "local_variable_declaration" => {
-                for declarator in crate::java::helpers::declarators(node) {
-                    let Some(value) = declarator.child_by_field_name("value") else {
-                        continue;
-                    };
-                    let slot = self.slots.slot(declarator).unwrap_or(4);
-                    let bytes = if value.kind() == "array_initializer" {
-                        self.expression(value)
-                    } else {
-                        self.value(value)
-                    };
-                    self.add(bytes + Size::slot_bytes(slot));
-                }
-            }
-            "expression_statement" => {
-                let Some(inner) = node.named_child(0) else { return };
-                let bytes = match inner.kind() {
-                    "assignment_expression" => self.assignment(inner, false),
-                    "update_expression" => self.update(inner, false),
-                    "explicit_constructor_invocation" => self.expression(inner),
-                    _ => {
-                        let kind = self.kind(inner);
-                        let dropped = usize::from(!matches!(kind, Some(Type::Primitive("void"))));
-                        let cast = inner.kind() == "method_invocation" && self.cast(inner);
-                        self.expression(inner) + dropped - 3 * usize::from(cast)
-                    }
-                };
-                self.add(bytes);
-            }
+            "local_variable_declaration" => self.locals(node),
+            "expression_statement" => self.dropped(node),
             "return_statement" => {
                 let kept = if self.finally || self.closes > 0 {
                     Size::slot_bytes(self.slots.slot(node).unwrap_or(4))
@@ -370,47 +335,8 @@ impl<'t> Size<'_, '_, 't> {
                     self.statement(other);
                 }
             }
-            "while_statement" | "for_statement" | "do_statement" => {
-                for part in children(node)
-                    .into_iter()
-                    .filter(|part| part.kind() == "local_variable_declaration")
-                {
-                    self.statement(part);
-                }
-                for init in node
-                    .children_by_field_name("init", &mut node.walk())
-                    .filter(|part| part.kind() != "local_variable_declaration")
-                {
-                    let bytes = self.expression(init)
-                        + usize::from(!matches!(init.kind(), "assignment_expression" | "update_expression"));
-                    self.add(bytes);
-                }
-                let bytes = field("condition").map_or(0, |condition| self.condition(condition));
-                self.add(bytes);
-                if let Some(body) = field("body") {
-                    self.statement(body);
-                }
-                let updates: usize = node
-                    .children_by_field_name("update", &mut node.walk())
-                    .map(|update| match update.kind() {
-                        "update_expression" => self.update(update, false),
-                        "assignment_expression" => self.assignment(update, false),
-                        _ => self.expression(update),
-                    })
-                    .sum();
-                self.add(updates + if node.kind() == "do_statement" { 0 } else { 3 });
-            }
-            "enhanced_for_statement" => {
-                let array = field("value")
-                    .and_then(|value| self.kind(value))
-                    .is_some_and(|kind| matches!(kind, Type::Array(_)));
-                let bytes = field("value").map_or(0, |value| self.value(value)) + if array { 22 } else { 28 };
-                self.add(bytes);
-                if let Some(body) = field("body") {
-                    self.statement(body);
-                }
-                self.add(if array { 6 } else { 3 });
-            }
+            "while_statement" | "for_statement" | "do_statement" => self.repeated(node),
+            "enhanced_for_statement" => self.each(node),
             "try_statement" => {
                 if let Some(body) = field("body") {
                     self.statement(body);
@@ -434,27 +360,106 @@ impl<'t> Size<'_, '_, 't> {
                 }
                 self.try_clauses(node);
             }
-            // javac lowers `assert c : d` to `if (!$assertionsDisabled && !c) throw new AssertionError(d)`: a flag test
-            // (getstatic, ifne), the condition, and new, dup, invokespecial, athrow. A constant condition adds nothing.
-            "assert_statement" => {
-                let named = named_children(node);
-                let condition = named.first().map_or(0, |condition| {
-                    if self.constant(*condition) {
-                        0
-                    } else {
-                        self.condition(*condition)
-                    }
-                });
-                // `AssertionError` has overloads for the primitive types, so the detail is not boxed.
-                let detail = named.get(1).map_or(0, |detail| self.expression(*detail));
-                self.add(6 + condition + 8 + detail);
-            }
+            "assert_statement" => self.assertion(node),
             // The grammar parses a `switch` statement as a `switch_expression` in statement position.
             "switch_statement" | "switch_expression" if !self.switch(node) => {
                 self.add(LARGE);
             }
             _ => {}
         }
+    }
+
+    fn locals(&mut self, node: Node<'t>) {
+        for declarator in crate::java::helpers::declarators(node) {
+            let Some(value) = declarator.child_by_field_name("value") else {
+                continue;
+            };
+            let slot = self.slots.slot(declarator).unwrap_or(4);
+            let bytes = if value.kind() == "array_initializer" {
+                self.expression(value)
+            } else {
+                self.value(value)
+            };
+            self.add(bytes + Size::slot_bytes(slot));
+        }
+    }
+
+    /// An expression whose value is dropped.
+    fn dropped(&mut self, node: Node<'t>) {
+        let Some(inner) = node.named_child(0) else { return };
+        let bytes = match inner.kind() {
+            "assignment_expression" => self.assignment(inner, false),
+            "update_expression" => self.update(inner, false),
+            "explicit_constructor_invocation" => self.expression(inner),
+            _ => {
+                let kind = self.kind(inner);
+                let dropped = usize::from(!matches!(kind, Some(Type::Primitive("void"))));
+                let cast = inner.kind() == "method_invocation" && self.cast(inner);
+                self.expression(inner) + dropped - 3 * usize::from(cast)
+            }
+        };
+        self.add(bytes);
+    }
+
+    fn repeated(&mut self, node: Node<'t>) {
+        let field = |name: &str| node.child_by_field_name(name);
+        for part in children(node)
+            .into_iter()
+            .filter(|part| part.kind() == "local_variable_declaration")
+        {
+            self.statement(part);
+        }
+        for init in node
+            .children_by_field_name("init", &mut node.walk())
+            .filter(|part| part.kind() != "local_variable_declaration")
+        {
+            let bytes = self.expression(init)
+                + usize::from(!matches!(init.kind(), "assignment_expression" | "update_expression"));
+            self.add(bytes);
+        }
+        let bytes = field("condition").map_or(0, |condition| self.condition(condition));
+        self.add(bytes);
+        if let Some(body) = field("body") {
+            self.statement(body);
+        }
+        let updates: usize = node
+            .children_by_field_name("update", &mut node.walk())
+            .map(|update| match update.kind() {
+                "update_expression" => self.update(update, false),
+                "assignment_expression" => self.assignment(update, false),
+                _ => self.expression(update),
+            })
+            .sum();
+        self.add(updates + if node.kind() == "do_statement" { 0 } else { 3 });
+    }
+
+    fn each(&mut self, node: Node<'t>) {
+        let field = |name: &str| node.child_by_field_name(name);
+        let array = field("value")
+            .and_then(|value| self.kind(value))
+            .is_some_and(|kind| matches!(kind, Type::Array(_)));
+        let bytes = field("value").map_or(0, |value| self.value(value)) + if array { 22 } else { 28 };
+        self.add(bytes);
+        if let Some(body) = field("body") {
+            self.statement(body);
+        }
+        self.add(if array { 6 } else { 3 });
+    }
+
+    /// javac lowers `assert c : d` to `if (!$assertionsDisabled && !c) throw new AssertionError(d)`: a flag test
+    /// (getstatic, ifne), the condition, and new, dup, invokespecial, athrow. A constant condition adds nothing.
+    fn assertion(&mut self, node: Node<'t>) {
+        let named = named_children(node);
+        let condition = named.first().map_or(0, |condition| {
+            if self.constant(*condition) {
+                0
+            } else {
+                self.condition(*condition)
+            }
+        });
+        // `AssertionError` has overloads for the primitive types, so the detail is not boxed.
+        let detail = named.get(1).map_or(0, |detail| self.expression(*detail));
+        self.add(6 + condition + 8 + detail);
     }
 }
 
@@ -493,4 +498,16 @@ pub fn ranges(context: &Context, tried: Node) -> Vec<(usize, usize, usize)> {
             range
         })
         .collect()
+}
+
+/// The bytes that load a `char`: small values have an instruction of their own.
+fn character(text: &str) -> usize {
+    let value = text.trim_matches('\'').chars().next().map_or(0, u32::from);
+    if text.len() == 3 && value <= 5 {
+        1
+    } else if value < 128 || text.contains('\\') {
+        2
+    } else {
+        3
+    }
 }

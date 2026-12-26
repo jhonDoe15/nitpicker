@@ -260,156 +260,179 @@ pub struct Leaks<'t> {
 }
 
 pub fn leaks<'t>(context: &Context, graph: &Cfg<'t>, resource: &dyn Resource) -> Leaks<'t> {
+    let steps = || graph.blocks.iter().flat_map(|block| &block.steps);
     let mut sites = Vec::new();
     let mut site_of = BTreeMap::new();
-    for step in graph.blocks.iter().flat_map(|block| &block.steps) {
-        if resource.opens(context, *step) {
-            site_of.entry(step.id()).or_insert_with(|| {
-                sites.push(*step);
-                sites.len() - 1
-            });
-        }
+    for step in steps().filter(|step| resource.opens(context, **step)) {
+        site_of.entry(step.id()).or_insert_with(|| {
+            sites.push(*step);
+            sites.len() - 1
+        });
     }
     let count = sites.len();
-    let none = vec![false; count];
     let at = sites.clone();
-    let mut leaks = Leaks {
-        sites,
-        normal: none.clone(),
-        exceptional: none.clone(),
-        closes: false,
-        closed_after: none,
-        at,
+    let mut flow = Flow {
+        context,
+        graph,
+        resource,
+        site_of,
+        opened: vec![String::new(); count],
+        exits: Vec::new(),
+        leaks: Leaks {
+            sites,
+            normal: vec![false; count],
+            exceptional: vec![false; count],
+            closes: false,
+            closed_after: vec![false; count],
+            at,
+        },
     };
     if count == 0 {
-        return leaks;
+        return flow.leaks;
     }
-    let fresh: HashSet<usize> = graph
-        .blocks
-        .iter()
-        .flat_map(|block| &block.steps)
-        .filter(|step| step.kind() == "method_invocation" && resource.fresh(context, **step))
-        .map(Node::id)
-        .collect();
+    let fresh = steps().filter(|step| step.kind() == "method_invocation" && resource.fresh(context, **step));
     let keys = Keys {
-        fresh: Rc::new(fresh),
+        fresh: Rc::new(fresh.map(Node::id).collect()),
         ..Keys::default()
     };
-    let empty = State {
-        reach: [false; 2],
+    flow.run(State {
+        reach: [true, false],
         held: vec![[false; 2]; count],
         keys,
-    };
-    let mut entry: Vec<Option<State>> = vec![None; graph.blocks.len()];
-    entry[0] = Some(State {
-        reach: [true, false],
-        ..empty.clone()
     });
-    let mut opened: Vec<String> = vec![String::new(); count];
-    let normal_ends: Vec<usize> = graph.returns.iter().copied().chain([graph.end]).collect();
-    let mut work: Vec<usize> = vec![0];
-    let mut exits: Vec<(State, bool)> = Vec::new();
-    while let Some(block) = work.pop() {
-        let Some(mut state) = entry[block].clone() else {
-            continue;
-        };
-        let mut next: Vec<(usize, State)> = Vec::new();
-        let here = &graph.blocks[block];
-        for step in &here.steps {
-            let events = resource.events(context, *step, &state.keys, &opened);
+    flow.finish()
+}
+
+struct Flow<'c, 'a, 'g, 't> {
+    context: &'c Context<'a>,
+    graph: &'g Cfg<'t>,
+    resource: &'c dyn Resource,
+    /// The number of each site, by the step that opens it.
+    site_of: BTreeMap<usize, usize>,
+    /// Per site, what holds the resource.
+    opened: Vec<String>,
+    /// What is still open where the body ends, and whether it ends normally there.
+    exits: Vec<(State, bool)>,
+    leaks: Leaks<'t>,
+}
+
+impl<'t> Flow<'_, '_, '_, 't> {
+    fn run(&mut self, start: State) {
+        let mut entry: Vec<Option<State>> = vec![None; self.graph.blocks.len()];
+        entry[0] = Some(start);
+        let mut work: Vec<usize> = vec![0];
+        while let Some(block) = work.pop() {
+            let Some(state) = entry[block].clone() else {
+                continue;
+            };
+            for (to, value) in self.block(block, state) {
+                let merged = match &entry[to] {
+                    Some(old) => {
+                        let mut merged = old.clone();
+                        merged.merge(&value);
+                        merged
+                    }
+                    None => value,
+                };
+                if entry[to].as_ref() != Some(&merged) {
+                    entry[to] = Some(merged);
+                    work.push(to);
+                }
+            }
+        }
+    }
+
+    /// The blocks that follow, each with what is open on the way there.
+    fn block(&mut self, block: usize, mut state: State) -> Vec<(usize, State)> {
+        let mut next = Vec::new();
+        for step in &self.graph.blocks[block].steps {
+            let events = self.resource.events(self.context, *step, &state.keys, &self.opened);
             let before = state.clone();
             for event in events {
-                match event {
-                    Event::Open(key) => {
-                        let site = site_of[&step.id()];
-                        opened[site] = key;
-                        let reached = state.reach[0] || state.reach[1];
-                        state.held[site] = if resource.merges() {
-                            [reached, false]
-                        } else {
-                            state.reach
-                        };
-                    }
-                    Event::Close(key) => {
-                        leaks.closes = true;
-                        let merges = resource.merges();
-                        for (site, held) in state.held.iter_mut().enumerate() {
-                            leaks.closed_after[site] |= held[0] || held[1];
-                            let hit = opened[site] == key || merges && state.keys.covers(&key, &opened[site]);
-                            if hit && !resource.parted(context, leaks.sites[site], *step) {
-                                *held = [false, false];
-                            }
-                        }
-                    }
-                    Event::Wrap { inner, outer } => {
-                        for site in 0..count {
-                            if !opened[site].is_empty()
-                                && (opened[site] == inner || state.keys.covers(&inner, &opened[site]))
-                            {
-                                opened[site].clone_from(&outer);
-                                leaks.at[site] = *step;
-                            }
-                        }
+                self.apply(event, *step, &mut state);
+            }
+            state.keys.note(self.context, *step, self.resource.merges());
+            if let Some(thrown) = self.resource.throws(self.context, *step) {
+                next.extend(self.throw(block, &before, (&thrown, false)));
+            }
+        }
+        next.extend(self.leave(block, state));
+        next
+    }
+
+    fn apply(&mut self, event: Event, step: Node<'t>, state: &mut State) {
+        let merges = self.resource.merges();
+        match event {
+            Event::Open(key) => {
+                let site = self.site_of[&step.id()];
+                self.opened[site] = key;
+                let is_reached = state.reach[0] || state.reach[1];
+                state.held[site] = if merges { [is_reached, false] } else { state.reach };
+            }
+            Event::Close(key) => {
+                self.leaks.closes = true;
+                for (site, held) in state.held.iter_mut().enumerate() {
+                    self.leaks.closed_after[site] |= held[0] || held[1];
+                    let opened = &self.opened[site];
+                    let is_hit = *opened == key || merges && state.keys.covers(&key, opened);
+                    if is_hit && !self.resource.parted(self.context, self.leaks.sites[site], step) {
+                        *held = [false, false];
                     }
                 }
             }
-            state.keys.note(context, *step, resource.merges());
-            let thrown = resource.throws(context, *step);
-            if let Some(thrown) = thrown {
-                let (handlers, caught) = handled(context, here, &thrown);
-                let out = before.thrown();
-                next.extend(handlers.into_iter().map(|to| (to, out.clone())));
-                if !caught {
-                    exits.push((out, false));
+            Event::Wrap { inner, outer } => {
+                for (site, opened) in self.opened.iter_mut().enumerate() {
+                    if !opened.is_empty() && (*opened == inner || state.keys.covers(&inner, opened)) {
+                        opened.clone_from(&outer);
+                        self.leaks.at[site] = step;
+                    }
                 }
             }
         }
+    }
+
+    /// The handlers that an exception thrown in the block reaches; the body ends there when none is sure to take it.
+    fn throw(&mut self, block: usize, state: &State, (thrown, is_taken): (&Thrown, bool)) -> Vec<(usize, State)> {
+        let (handlers, is_caught) = handled(self.context, &self.graph.blocks[block], thrown);
+        let out = state.thrown();
+        let next = handlers.into_iter().map(|to| (to, out.clone())).collect();
+        if !is_caught && !is_taken {
+            self.exits.push((out, false));
+        }
+        next
+    }
+
+    fn leave(&mut self, block: usize, state: State) -> Vec<(usize, State)> {
+        let here = &self.graph.blocks[block];
         match &here.exit {
-            Exit::End if normal_ends.contains(&block) => exits.push((state.clone(), true)),
+            Exit::End if block == self.graph.end || self.graph.returns.contains(&block) => {
+                self.exits.push((state, true));
+                Vec::new()
+            }
+            Exit::End if here.steps.last().is_some_and(|step| step.kind() == "throw_statement") => Vec::new(),
             Exit::End => {
-                let thrown_here = here.steps.last().is_some_and(|step| step.kind() == "throw_statement");
-                if !thrown_here {
-                    let (handlers, caught) = handled(context, here, &Thrown::Throw(None));
-                    let caught = caught || takes_all(context, here);
-                    let out = state.thrown();
-                    next.extend(handlers.into_iter().map(|to| (to, out.clone())));
-                    if !caught {
-                        exits.push((out, false));
-                    }
+                let takes_all = takes_all(self.context, here);
+                self.throw(block, &state, (&Thrown::Throw(None), takes_all))
+            }
+            Exit::Jump(to) => vec![(*to, state)],
+            Exit::Branch(test, holds, fails) => {
+                match self.resource.decided(self.context, *test, &state.keys, &self.opened) {
+                    Some(true) => vec![(*holds, state)],
+                    Some(false) => vec![(*fails, state)],
+                    None => vec![(*holds, state.clone()), (*fails, state)],
                 }
             }
-            Exit::Jump(to) => next.push((*to, state.clone())),
-            Exit::Branch(test, holds, fails) => match resource.decided(context, *test, &state.keys, &opened) {
-                Some(true) => next.push((*holds, state.clone())),
-                Some(false) => next.push((*fails, state.clone())),
-                None => next.extend([(*holds, state.clone()), (*fails, state.clone())]),
-            },
-            Exit::Any(all) => next.extend(all.iter().map(|to| (*to, state.clone()))),
-        }
-        for (to, value) in next {
-            let merged = match &entry[to] {
-                Some(old) => {
-                    let mut merged = old.clone();
-                    merged.merge(&value);
-                    merged
-                }
-                None => value,
-            };
-            if entry[to].as_ref() != Some(&merged) {
-                entry[to] = Some(merged);
-                work.push(to);
-            }
+            Exit::Any(all) => all.iter().map(|to| (*to, state.clone())).collect(),
         }
     }
-    for (state, normal) in exits {
-        for (site, held) in state.held.iter().enumerate() {
-            if normal && held[0] {
-                leaks.normal[site] = true;
-            }
-            if held[1] || !normal && held[0] {
-                leaks.exceptional[site] = true;
+
+    fn finish(mut self) -> Leaks<'t> {
+        for (state, is_normal) in self.exits {
+            for (site, [on_normal, on_thrown]) in state.held.into_iter().enumerate() {
+                self.leaks.normal[site] |= is_normal && on_normal;
+                self.leaks.exceptional[site] |= on_thrown || !is_normal && on_normal;
             }
         }
+        self.leaks
     }
-    leaks
 }

@@ -29,46 +29,11 @@ impl<'a> Walk<'_, 'a> {
 
     /// Walks a statement; whether it can complete normally.
     pub fn statement(&mut self, node: Node<'a>) -> bool {
-        let context = self.context;
         let part = |field: &str| node.child_by_field_name(field);
         match node.kind() {
-            "block" | "constructor_body" | "switch_block_statement_group" => {
-                let mark = self.env.locals.len();
-                let mut completes = true;
-                for statement in named_children(node)
-                    .into_iter()
-                    .filter(|statement| !statement.kind().ends_with("comment"))
-                {
-                    if matches!(statement.kind(), "switch_label") {
-                        continue;
-                    }
-                    completes = self.statement(statement);
-                }
-                self.env.locals.truncate(mark);
-                completes
-            }
+            "block" | "constructor_body" | "switch_block_statement_group" => self.block(node),
             "local_variable_declaration" => {
-                let declared = part("type")
-                    .and_then(|kind| context.resolver.type_node(kind))
-                    .filter(|_| context.text(part("type").unwrap_or(node)) != "var");
-                for declarator in crate::java::helpers::declarators(node) {
-                    let Some(name) = declarator.child_by_field_name("name") else {
-                        continue;
-                    };
-                    let value = match declarator.child_by_field_name("value") {
-                        Some(value) => {
-                            let found = self.eval(value);
-                            self.boxed(found, declared.as_ref())
-                        }
-                        None => self.plain(declared.clone()),
-                    };
-                    let value = if value.1.is_none() {
-                        (value.0, declared.clone())
-                    } else {
-                        value
-                    };
-                    self.declare(context.text(name), value, declared.clone());
-                }
+                self.locals(node);
                 true
             }
             "if_statement" => {
@@ -82,87 +47,11 @@ impl<'a> Walk<'_, 'a> {
                 completes
             }
             "while_statement" | "do_statement" => {
-                let kinded = self.loop_head(node);
-                let first = node.kind() == "while_statement";
-                self.settle(&kinded, |walk| {
-                    if first {
-                        walk.eval(part("condition").unwrap_or(node));
-                    }
-                    if let Some(body) = part("body") {
-                        walk.statement(body);
-                    }
-                    if !first {
-                        walk.eval(part("condition").unwrap_or(node));
-                    }
-                });
-                if first {
-                    self.eval(part("condition").unwrap_or(node));
-                    let after = self.env.clone();
-                    self.branch(part("body"));
-                    self.env = after;
-                } else {
-                    let (completes, end) = self.branch(part("body"));
-                    if completes {
-                        self.env = end;
-                        self.eval(part("condition").unwrap_or(node));
-                    }
-                }
+                self.while_loop(node);
                 true
             }
             "for_statement" | "enhanced_for_statement" => {
-                let mark = self.env.locals.len();
-                for init in children(node)
-                    .into_iter()
-                    .filter(|child| node.field_name_for_child(child_index(node, *child)) == Some("init"))
-                {
-                    self.statement(init);
-                }
-                if let Some(value) = part("value") {
-                    self.eval(value);
-                }
-                let kinded = self.loop_head(node);
-                let updates: Vec<Node> = children(node)
-                    .into_iter()
-                    .filter(|child| node.field_name_for_child(child_index(node, *child)) == Some("update"))
-                    .collect();
-                let each = || {
-                    (node.kind() == "enhanced_for_statement")
-                        .then(|| part("name"))
-                        .flatten()
-                };
-                let declared = part("type").and_then(|kind| context.resolver.type_node(kind));
-                self.settle(&kinded, |walk| {
-                    if let Some(condition) = part("condition") {
-                        walk.eval(condition);
-                    }
-                    if let Some(name) = each() {
-                        let value = walk.plain(declared.clone());
-                        walk.declare(context.text(name), value, declared.clone());
-                    }
-                    if let Some(body) = part("body") {
-                        walk.statement(body);
-                    }
-                    for update in &updates {
-                        walk.eval(*update);
-                    }
-                });
-                if let Some(name) = each() {
-                    let value = self.plain(declared.clone());
-                    self.declare(context.text(name), value, declared);
-                }
-                let after = self.env.clone();
-                if let Some(condition) = part("condition") {
-                    self.eval(condition);
-                }
-                self.branch(part("body"));
-                for update in children(node)
-                    .into_iter()
-                    .filter(|child| node.field_name_for_child(child_index(node, *child)) == Some("update"))
-                {
-                    self.eval(update);
-                }
-                self.env = after;
-                self.env.locals.truncate(mark);
+                self.for_loop(node);
                 true
             }
             "switch_statement" => {
@@ -171,12 +60,9 @@ impl<'a> Walk<'_, 'a> {
             }
             "try_statement" | "try_with_resources_statement" => self.attempt(node),
             "synchronized_statement" => {
-                for child in named_children(node)
-                    .into_iter()
-                    .filter(|child| child.kind() == "parenthesized_expression")
-                {
-                    self.eval(child);
-                }
+                let mut locks = named_children(node);
+                locks.retain(|child| child.kind() == "parenthesized_expression");
+                self.eval_all(&locks);
                 self.env.loads.clear();
                 let completes = part("body").is_none_or(|body| self.statement(body));
                 self.env.loads.clear();
@@ -187,24 +73,18 @@ impl<'a> Walk<'_, 'a> {
                 .filter(|child| child.kind() != "identifier")
                 .fold(true, |_, inner| self.statement(inner)),
             "return_statement" | "throw_statement" | "yield_statement" => {
-                for child in named_children(node) {
-                    self.eval(child);
-                }
+                self.eval_all(&named_children(node));
                 false
             }
             "break_statement" | "continue_statement" => false,
             "assert_statement" => {
                 let before = self.env.clone();
-                for child in named_children(node) {
-                    self.eval(child);
-                }
+                self.eval_all(&named_children(node));
                 self.env = before;
                 true
             }
             "expression_statement" | "explicit_constructor_invocation" => {
-                for child in named_children(node) {
-                    self.eval(child);
-                }
+                self.eval_all(&named_children(node));
                 true
             }
             kind if CLASSES.contains(&kind) => {
@@ -218,6 +98,118 @@ impl<'a> Walk<'_, 'a> {
                 self.eval(node);
                 true
             }
+        }
+    }
+
+    fn eval_all(&mut self, nodes: &[Node<'a>]) {
+        for node in nodes {
+            self.eval(*node);
+        }
+    }
+
+    fn block(&mut self, node: Node<'a>) -> bool {
+        let mark = self.env.locals.len();
+        let mut completes = true;
+        for statement in named_children(node) {
+            if !statement.kind().ends_with("comment") && statement.kind() != "switch_label" {
+                completes = self.statement(statement);
+            }
+        }
+        self.env.locals.truncate(mark);
+        completes
+    }
+
+    fn locals(&mut self, declaration: Node<'a>) {
+        let context = self.context;
+        let written = declaration.child_by_field_name("type");
+        let written = written.filter(|kind| context.text(*kind) != "var");
+        let declared = written.and_then(|kind| context.resolver.type_node(kind));
+        for declarator in crate::java::helpers::declarators(declaration) {
+            let Some(name) = declarator.child_by_field_name("name") else {
+                continue;
+            };
+            let (value, kind) = match declarator.child_by_field_name("value") {
+                Some(value) => {
+                    let found = self.eval(value);
+                    self.boxed(found, declared.as_ref())
+                }
+                None => self.plain(declared.clone()),
+            };
+            let kind = kind.or_else(|| declared.clone());
+            self.declare(context.text(name), (value, kind), declared.clone());
+        }
+    }
+
+    fn while_loop(&mut self, node: Node<'a>) {
+        let part = |field: &str| node.child_by_field_name(field);
+        let condition = part("condition").unwrap_or(node);
+        let is_tested_first = node.kind() == "while_statement";
+        let kinded = self.loop_head(node);
+        self.settle(&kinded, |walk| {
+            if is_tested_first {
+                walk.eval(condition);
+            }
+            if let Some(body) = part("body") {
+                walk.statement(body);
+            }
+            if !is_tested_first {
+                walk.eval(condition);
+            }
+        });
+        if is_tested_first {
+            self.eval(condition);
+            let after = self.env.clone();
+            self.branch(part("body"));
+            self.env = after;
+            return;
+        }
+        let (completes, end) = self.branch(part("body"));
+        if completes {
+            self.env = end;
+            self.eval(condition);
+        }
+    }
+
+    fn for_loop(&mut self, node: Node<'a>) {
+        let part = |field: &str| node.child_by_field_name(field);
+        let mark = self.env.locals.len();
+        for init in in_field(node, "init") {
+            self.statement(init);
+        }
+        if let Some(value) = part("value") {
+            self.eval(value);
+        }
+        let kinded = self.loop_head(node);
+        let updates = in_field(node, "update");
+        self.settle(&kinded, |walk| {
+            if let Some(condition) = part("condition") {
+                walk.eval(condition);
+            }
+            walk.declare_each(node);
+            if let Some(body) = part("body") {
+                walk.statement(body);
+            }
+            walk.eval_all(&updates);
+        });
+        self.declare_each(node);
+        let after = self.env.clone();
+        if let Some(condition) = part("condition") {
+            self.eval(condition);
+        }
+        self.branch(part("body"));
+        self.eval_all(&updates);
+        self.env = after;
+        self.env.locals.truncate(mark);
+    }
+
+    /// Declares the variable an enhanced `for` gives each element to.
+    fn declare_each(&mut self, node: Node<'a>) {
+        let name = node.child_by_field_name("name");
+        if let Some(name) = name.filter(|_| node.kind() == "enhanced_for_statement") {
+            let written = node.child_by_field_name("type");
+            let declared = written.and_then(|kind| self.context.resolver.type_node(kind));
+            let value = self.plain(declared.clone());
+            self.declare(self.context.text(name), value, declared);
         }
     }
 
@@ -299,4 +291,11 @@ fn child_index(node: Node, child: Node) -> u32 {
         .iter()
         .position(|candidate| candidate.id() == child.id())
         .unwrap_or_default() as u32
+}
+
+/// The children of the node that stand in the field.
+fn in_field<'t>(node: Node<'t>, field: &str) -> Vec<Node<'t>> {
+    let mut found = children(node);
+    found.retain(|child| node.field_name_for_child(child_index(node, *child)) == Some(field));
+    found
 }

@@ -178,83 +178,33 @@ impl<'c, 'a> Walk<'c, 'a> {
         }
         let kind = node.kind();
         // An annotation is no code: `@Label(title = "x")` names an element of the annotation, not the field `title`.
-        let annotation = matches!(kind, "annotation" | "marker_annotation");
-        if annotation
-            || kind == "lambda_expression"
-            || kind == "class_body"
-            || TYPE_DECLARATIONS.contains(&kind)
-            || kind.ends_with("comment")
-        {
+        let is_apart = matches!(
+            kind,
+            "annotation" | "marker_annotation" | "lambda_expression" | "class_body"
+        );
+        if is_apart || TYPE_DECLARATIONS.contains(&kind) || kind.ends_with("comment") {
             return;
         }
         match kind {
-            "identifier"
-                if parent(node).is_some_and(|holder| {
-                    NAMES.contains(&holder.kind())
-                        || holder
-                            .child_by_field_name("name")
-                            .is_some_and(|name| name.id() == node.id() && holder.kind() == "instanceof_expression")
-                }) => {}
+            "identifier" if is_name(node) => {}
             "identifier" | "field_access" => {
-                if let Some((field, through_this)) = self.field_of(node) {
-                    if through_this {
-                        self.read(node, field);
-                    }
-                    if kind == "field_access" {
-                        self.visit_object(node);
-                    }
-                    return;
+                if let Some((field, true)) = self.field_of(node) {
+                    self.read(node, field);
                 }
                 if kind == "field_access" {
                     self.visit_object(node);
                 }
             }
-            "assignment_expression" => {
-                let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right"))
-                else {
-                    return;
-                };
-                let plain = node
-                    .child_by_field_name("operator")
-                    .is_some_and(|operator| self.context.text(operator) == "=");
-                let left = unwrap(left);
-                if left.kind() == "array_access" || (!plain && self.field_of(left).is_none()) {
-                    self.visit(left);
-                    self.visit(right);
-                    return;
-                }
-                if left.kind() == "field_access"
-                    && let Some(object) = left.child_by_field_name("object")
-                {
-                    self.visit(object);
-                }
-                self.visit(right);
-                if let Some((name, _)) = self.field_of(left) {
-                    self.written.insert(name);
-                }
-            }
+            "assignment_expression" => self.assignment(node),
             "update_expression" => {
-                let Some(target) = named_children(node).into_iter().next() else {
-                    return;
-                };
-                if self.field_of(unwrap(target)).is_some() {
-                    self.write(target);
-                } else {
-                    self.visit(target);
+                let target = named_children(node).into_iter().next();
+                match target {
+                    Some(target) if self.field_of(unwrap(target)).is_some() => self.write(target),
+                    Some(target) => self.visit(target),
+                    None => {}
                 }
             }
-            "variable_declarator" => {
-                let Some(value) = node.child_by_field_name("value") else {
-                    return;
-                };
-                self.visit(value);
-                if parent(node).is_some_and(|holder| holder.kind() == "field_declaration")
-                    && let Some(name) = node.child_by_field_name("name")
-                    && let Some(field) = self.own_field(self.own, self.context.text(name))
-                {
-                    self.written.insert(field);
-                }
-            }
+            "variable_declarator" => self.declarator(node),
             "method_invocation" => {
                 self.visit_object(node);
                 if let Some(arguments) = node.child_by_field_name("arguments") {
@@ -264,25 +214,9 @@ impl<'c, 'a> Walk<'c, 'a> {
                     self.stopped = true;
                 }
             }
-            "object_creation_expression" => {
-                for part in children(node) {
-                    if part.kind() != "type_identifier"
-                        && part.kind() != "generic_type"
-                        && part.kind() != "scoped_type_identifier"
-                    {
-                        self.visit(part);
-                    }
-                }
-                let anonymous = children(node).iter().any(|part| part.kind() == "class_body");
-                let made = self.context.resolver.type_of(node).map(|kind| kind.erased().name());
-                if !anonymous && made.as_deref() == Some(self.own) {
-                    self.stopped = true;
-                }
-            }
+            "object_creation_expression" => self.creation(node),
             "return_statement" | "break_statement" | "continue_statement" => {
-                for part in children(node) {
-                    self.visit(part);
-                }
+                self.visit_all(children(node));
                 let target = if kind == "return_statement" {
                     None
                 } else {
@@ -293,36 +227,83 @@ impl<'c, 'a> Walk<'c, 'a> {
             "for_statement" => self.visit_loop(node, &["init"]),
             "enhanced_for_statement" => self.visit_loop(node, &["value"]),
             "while_statement" | "do_statement" => self.visit_loop(node, &[]),
-            "try_statement" | "try_with_resources_statement" => {
-                let parts = children(node);
-                let (handlers, rest): (Vec<Node>, Vec<Node>) =
-                    parts.into_iter().partition(|part| part.kind() == "catch_clause");
-                let (finally, rest): (Vec<Node>, Vec<Node>) =
-                    rest.into_iter().partition(|part| part.kind() == "finally_clause");
-                let block = finally.first().copied();
-                self.finallies.extend(block);
-                for part in rest {
-                    self.visit(part);
-                }
-                if block.is_some() {
-                    self.finallies.pop();
-                }
-                for part in &finally {
-                    self.visit(*part);
-                }
-                self.finallies.extend(block);
-                for part in handlers {
-                    self.visit(part);
-                }
-                if block.is_some() {
-                    self.finallies.pop();
-                }
-            }
-            _ => {
-                for part in children(node) {
-                    self.visit(part);
-                }
-            }
+            "try_statement" | "try_with_resources_statement" => self.attempt(node),
+            _ => self.visit_all(children(node)),
+        }
+    }
+
+    fn visit_all(&mut self, nodes: Vec<Node<'a>>) {
+        for node in nodes {
+            self.visit(node);
+        }
+    }
+
+    fn assignment(&mut self, node: Node<'a>) {
+        let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else {
+            return;
+        };
+        let operator = node.child_by_field_name("operator");
+        let plain = operator.is_some_and(|operator| self.context.text(operator) == "=");
+        let left = unwrap(left);
+        if left.kind() == "array_access" || (!plain && self.field_of(left).is_none()) {
+            self.visit(left);
+            self.visit(right);
+            return;
+        }
+        if left.kind() == "field_access"
+            && let Some(object) = left.child_by_field_name("object")
+        {
+            self.visit(object);
+        }
+        self.visit(right);
+        if let Some((name, _)) = self.field_of(left) {
+            self.written.insert(name);
+        }
+    }
+
+    fn declarator(&mut self, node: Node<'a>) {
+        let Some(value) = node.child_by_field_name("value") else {
+            return;
+        };
+        self.visit(value);
+        if parent(node).is_some_and(|holder| holder.kind() == "field_declaration")
+            && let Some(name) = node.child_by_field_name("name")
+            && let Some(field) = self.own_field(self.own, self.context.text(name))
+        {
+            self.written.insert(field);
+        }
+    }
+
+    fn creation(&mut self, node: Node<'a>) {
+        let is_type = |kind: &str| matches!(kind, "type_identifier" | "generic_type" | "scoped_type_identifier");
+        let mut parts = children(node);
+        parts.retain(|part| !is_type(part.kind()));
+        self.visit_all(parts);
+        let anonymous = children(node).iter().any(|part| part.kind() == "class_body");
+        let made = self.context.resolver.type_of(node).map(|kind| kind.erased().name());
+        if !anonymous && made.as_deref() == Some(self.own) {
+            self.stopped = true;
+        }
+    }
+
+    /// The blocks and the handlers run with the `finally` body still to come, which itself is visited between them.
+    fn attempt(&mut self, node: Node<'a>) {
+        let parts = children(node);
+        let (handlers, rest): (Vec<Node>, Vec<Node>) =
+            parts.into_iter().partition(|part| part.kind() == "catch_clause");
+        let (finally, rest): (Vec<Node>, Vec<Node>) =
+            rest.into_iter().partition(|part| part.kind() == "finally_clause");
+        let block = finally.first().copied();
+        self.finallies.extend(block);
+        self.visit_all(rest);
+        if block.is_some() {
+            self.finallies.pop();
+        }
+        self.visit_all(finally);
+        self.finallies.extend(block);
+        self.visit_all(handlers);
+        if block.is_some() {
+            self.finallies.pop();
         }
     }
 
@@ -370,4 +351,12 @@ impl<'c, 'a> Walk<'c, 'a> {
         }
         self.finallies = kept;
     }
+}
+
+/// Whether the identifier names a member or a binding, and is no read of a variable.
+fn is_name(node: Node) -> bool {
+    parent(node).is_some_and(|holder| {
+        NAMES.contains(&holder.kind())
+            || holder.kind() == "instanceof_expression" && holder.child_by_field_name("name") == Some(node)
+    })
 }

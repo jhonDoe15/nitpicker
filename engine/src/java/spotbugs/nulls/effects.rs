@@ -176,6 +176,11 @@ fn empty_block(body: Node) -> bool {
         .all(|part| part.kind() == "empty_statement" || part.kind().ends_with("comment"))
 }
 
+fn first_code_child(node: Node<'_>) -> Option<Node<'_>> {
+    let mut parts = named_children(node).into_iter();
+    parts.find(|part| !part.kind().ends_with("comment"))
+}
+
 /// If `resource` is the last resource of a try-with-resources with an empty body, returns that body.
 fn empty_try_resource(resource: Node<'_>) -> Option<Node<'_>> {
     let spec = parent(resource).filter(|above| above.kind() == "resource_specification")?;
@@ -1064,247 +1069,243 @@ impl<'c, 'a> Unit<'c, 'a> {
         called: &mut Vec<(usize, Call)>,
         waiting: &mut Vec<Handed<'a>>,
     ) -> Vec<Effect<'a>> {
-        let resolver = self.finder.context.resolver;
-        let mut found = Vec::new();
-        let hands_this = |listed: &[Node]| listed.iter().any(|argument| strip(*argument).kind() == "this");
-        match step.kind() {
-            "lambda_expression" | "method_reference" => {
-                for forget in forget::captured(self.finder.context, step, self.finder.class) {
-                    let effect = match forget {
-                        forget::Captured::Own => Forget::Own,
-                        forget::Captured::Value(node) => match self.finder.of(node) {
-                            Some(path) => Forget::Value(path),
-                            None => continue,
-                        },
-                    };
-                    found.push(Effect::Invalidate(effect));
-                }
+        let mut found = match step.kind() {
+            "lambda_expression" | "method_reference" => self.captured(step),
+            "method_invocation" => self.invoked(shared, step, (called, waiting)),
+            "object_creation_expression" | "enum_constant" | "explicit_constructor_invocation" => {
+                self.constructed(shared, step, waiting)
             }
-            "method_invocation" => {
-                let call = resolver.resolve_call(step);
-                let name = step.child_by_field_name("name").unwrap_or(step);
-                let object = step.child_by_field_name("object");
-                let fixed = call.as_ref().is_some_and(|call| call.method.is_static);
-                if let Some(object) =
-                    object.filter(|object| !fixed && !matches!(resolver.receiver(*object), Some(Receiver::Static(_))))
-                {
-                    found.push(self.deref(object, name, How::Call));
-                }
-                let listed = arguments(step);
-                if let Some(call) = &call {
-                    let required = call.declaring == "java.util.Objects" && call.method.name == "requireNonNull";
-                    if required && self.mode == Mode::Dereferences {
-                        found.extend(listed.first().map(|first| self.deref(*first, name, How::Parameter)));
-                    } else if required {
-                        found.extend(
-                            listed
-                                .first()
-                                .and_then(|first| self.finder.of(*first))
-                                .map(|path| Effect::Checked(path, Check::Required)),
-                        );
-                    } else {
-                        Self::passed(call, step, name, &found, waiting);
-                    }
-                    if shared.marked(call) {
-                        let label = Self::callee_label(shared, call);
-                        self.nullable_calls.insert(step.id(), label);
-                    } else {
-                        called.push((step.id(), call.clone()));
-                    }
-                }
-                let on_this = match object {
-                    Some(object) => matches!(strip(object).kind(), "this" | "super"),
-                    None => !fixed,
-                };
-                let context = self.finder.context;
-                let keeps = forget::keeps(context, call.as_ref());
-                let own =
-                    on_this || object.is_some_and(|object| forget::outer_this(context, object, self.finder.class));
-                if !keeps {
-                    if own {
-                        found.push(Effect::Invalidate(Forget::Own));
-                    } else if let Some(path) = object.filter(|_| !fixed).and_then(|object| self.finder.of(object)) {
-                        found.push(Effect::Invalidate(Forget::Value(path)));
-                    }
-                    for argument in &listed {
-                        if hands_this(&[*argument]) {
-                            found.push(Effect::Invalidate(Forget::Own));
-                        } else if let Some(path) = self.finder.of(*argument) {
-                            found.push(Effect::Invalidate(Forget::Value(path)));
-                        }
-                    }
-                }
-                if fixed || call.as_ref().is_some_and(|call| forget::boxes(context, call, &listed)) {
-                    found.push(Effect::Invalidate(Forget::Statics));
-                }
-                let stored = call.as_ref().map_or_default(|call| forget::stores(context, call));
-                if !stored.is_empty() {
-                    found.push(Effect::Invalidate(Forget::Stores(stored)));
-                }
-            }
-            "object_creation_expression" => {
-                if let Some((call, _)) = resolver.call_formals(step) {
-                    Self::passed(&call, step, step, &found, waiting);
-                    if self.mode == Mode::Report {
-                        let label = self.producer_label(shared, &call);
-                        self.producers.insert(step.id(), label);
-                    }
-                }
-            }
-            "enum_constant" => {
-                if let Some((call, _)) = resolver.call_formals(step) {
-                    Self::passed(&call, step, step, &found, waiting);
-                }
-            }
-            "explicit_constructor_invocation" => {
-                if let Some((call, _)) = resolver.call_formals(step) {
-                    Self::passed(&call, step, step, &found, waiting);
-                }
-                found.push(Effect::Invalidate(Forget::Own));
-            }
-            "field_access" => {
-                if let Some(object) = step
-                    .child_by_field_name("object")
-                    .filter(|_| self.instance_access(step))
-                {
-                    found.push(self.deref(object, step, How::Other));
-                }
-                if let Some(path) = self.finder.of(step) {
-                    self.reads.insert(step.id(), path);
-                    if let Some(body) = parent(step)
-                        .filter(|above| above.kind() == "resource" && above.child_by_field_name("value").is_none())
-                        .and_then(empty_try_resource)
-                    {
-                        self.resource_checks.insert(step.id(), (path, body));
-                    }
-                }
-            }
-            "identifier" => {
-                if let Some(path) = self.finder.of(step) {
-                    self.reads.insert(step.id(), path);
-                    if let Some(body) = parent(step)
-                        .filter(|above| above.kind() == "resource" && above.child_by_field_name("value").is_none())
-                        .and_then(empty_try_resource)
-                    {
-                        self.resource_checks.insert(step.id(), (path, body));
-                    }
-                }
-            }
+            "field_access" | "identifier" => self.read(step),
             "array_access" => {
-                if let Some(array) = step.child_by_field_name("array") {
-                    found.push(self.deref(array, step, How::Other));
-                }
+                let array = step.child_by_field_name("array");
+                array
+                    .map(|array| self.deref(array, step, How::Other))
+                    .into_iter()
+                    .collect()
             }
-            "assignment_expression" => {
-                let (left, right) = (step.child_by_field_name("left"), step.child_by_field_name("right"));
-                let plain = step
-                    .child_by_field_name("operator")
-                    .is_some_and(|operator| operator.kind() == "=");
-                if let Some(left) = left {
-                    if let Some(object) = left
-                        .child_by_field_name("object")
-                        .filter(|_| left.kind() == "field_access" && self.instance_access(left))
-                    {
-                        found.push(self.deref(object, left, How::Other));
-                    }
-                    if let Some(to) = self.finder.of(left) {
-                        found.push(self.assign(to, right.filter(|_| plain)));
-                        self.note_made(shared, to, right.filter(|_| plain));
-                    }
-                }
-            }
+            "assignment_expression" => self.assigned(shared, step),
             "variable_declarator" | "resource" | "enhanced_for_statement" | "catch_formal_parameter" => {
-                let name = step.child_by_field_name("name").or_else(|| {
-                    children(step)
-                        .into_iter()
-                        .find(|part| part.kind() == "variable_declarator")
-                        .and_then(|part| part.child_by_field_name("name"))
-                });
-                if let Some(name) = name.filter(|name| name.kind() == "identifier") {
-                    let to = self.finder.local(self.text(name));
-                    let from = step
-                        .child_by_field_name("value")
-                        .filter(|_| step.kind() != "enhanced_for_statement");
-                    found.push(self.assign(to, from));
-                    self.note_made(shared, to, from);
-                    if step.kind() == "resource"
-                        && let Some(body) = empty_try_resource(step)
-                    {
-                        self.resource_checks.insert(step.id(), (to, body));
-                    }
-                }
+                let declared = self.declared(shared, step);
+                declared.into_iter().collect()
             }
             "update_expression" => {
                 let operand = named_children(step).into_iter().next();
-                if let Some(to) = operand.and_then(|operand| self.finder.of(operand)) {
-                    found.push(self.assign(to, None));
-                }
+                let to = operand.and_then(|operand| self.finder.of(operand));
+                to.map(|to| self.assign(to, None)).into_iter().collect()
             }
             "return_statement" if self.returns_nonnull => {
-                if let Some(value) = named_children(step)
+                let value = first_code_child(step);
+                value
+                    .map(|value| self.deref(value, step, How::Return))
                     .into_iter()
-                    .find(|part| !part.kind().ends_with("comment"))
-                {
-                    found.push(self.deref(value, step, How::Return));
-                }
+                    .collect()
             }
             "throw_statement" => {
-                if let Some(thrown) = named_children(step)
+                let thrown = first_code_child(step);
+                thrown
+                    .map(|thrown| self.deref(thrown, thrown, How::Other))
                     .into_iter()
-                    .find(|part| !part.kind().ends_with("comment"))
-                {
-                    found.push(self.deref(thrown, thrown, How::Other));
-                }
+                    .collect()
             }
-            "assert_statement" => {
-                let mut implied = Vec::new();
-                if let Some(condition) = named_children(step)
-                    .into_iter()
-                    .find(|part| !part.kind().ends_with("comment"))
-                {
-                    Self::implied(condition, &mut implied);
-                }
-                let mut tested = Vec::new();
-                crate::engine::source::walk(step, |part| {
-                    if part.kind() == "binary_expression"
-                        && children(part).iter().any(|side| side.kind() == "null_literal")
-                    {
-                        tested.extend(named_children(part));
-                    }
-                });
-                found.push(Effect::Asserted);
-                for side in tested {
-                    let check = if implied.contains(&side.id()) {
-                        Check::Implied
-                    } else {
-                        Check::Compared
-                    };
-                    found.extend(self.finder.of(side).map(|path| Effect::Checked(path, check)));
-                }
-            }
+            "assert_statement" => self.asserted(step),
             "binary_expression" => {
-                if let Some(path) = self.loop_or_null_test(step) {
-                    found.push(Effect::MayBeNull(path));
-                }
+                let path = self.loop_or_null_test(step);
+                path.map(Effect::MayBeNull).into_iter().collect()
             }
-            _ => {}
-        }
-        let lock = parent(step)
-            .filter(|above| above.kind() == "synchronized_statement" && step.kind() == "parenthesized_expression");
-        if !self.locks && lock.is_some() {
-            found.extend(
-                self.finder
-                    .of(strip(step))
-                    .map(|path| Effect::Checked(path, Check::Locked)),
-            );
+            _ => Vec::new(),
+        };
+        let is_synchronized = parent(step).is_some_and(|above| above.kind() == "synchronized_statement");
+        if !self.locks && is_synchronized && step.kind() == "parenthesized_expression" {
+            let lock = self.finder.of(strip(step));
+            found.extend(lock.map(|path| Effect::Checked(path, Check::Locked)));
         }
         if self.consumed(step) {
             found.push(self.deref(step, step, How::Other));
-            if parent(step).is_some_and(|above| above.kind() == "synchronized_statement") {
+            if is_synchronized {
                 found.push(Effect::Invalidate(Forget::Everything));
             }
         }
         found
+    }
+
+    /// What a function written here may change later: the variables and fields it captures.
+    fn captured(&mut self, function: Node<'a>) -> Vec<Effect<'a>> {
+        let captured = forget::captured(self.finder.context, function, self.finder.class);
+        let forgotten = captured.into_iter().filter_map(|captured| match captured {
+            forget::Captured::Own => Some(Forget::Own),
+            forget::Captured::Value(node) => self.finder.of(node).map(Forget::Value),
+        });
+        forgotten.map(Effect::Invalidate).collect()
+    }
+
+    fn invoked(
+        &mut self,
+        shared: &Shared<'c, 'a>,
+        step: Node<'a>,
+        (called, waiting): (&mut Vec<(usize, Call)>, &mut Vec<Handed<'a>>),
+    ) -> Vec<Effect<'a>> {
+        let resolver = self.finder.context.resolver;
+        let mut found = Vec::new();
+        let call = resolver.resolve_call(step);
+        let name = step.child_by_field_name("name").unwrap_or(step);
+        let is_static = call.as_ref().is_some_and(|call| call.method.is_static);
+        let value = step.child_by_field_name("object").filter(|_| !is_static);
+        if let Some(object) = value.filter(|object| !matches!(resolver.receiver(*object), Some(Receiver::Static(_)))) {
+            found.push(self.deref(object, name, How::Call));
+        }
+        let listed = arguments(step);
+        if let Some(call) = &call {
+            let is_required = call.declaring == "java.util.Objects" && call.method.name == "requireNonNull";
+            let first = listed.first().filter(|_| is_required);
+            if !is_required {
+                Self::passed(call, step, name, &found, waiting);
+            } else if self.mode == Mode::Dereferences {
+                found.extend(first.map(|first| self.deref(*first, name, How::Parameter)));
+            } else {
+                let path = first.and_then(|first| self.finder.of(*first));
+                found.extend(path.map(|path| Effect::Checked(path, Check::Required)));
+            }
+            if shared.marked(call) {
+                let label = Self::callee_label(shared, call);
+                self.nullable_calls.insert(step.id(), label);
+            } else {
+                called.push((step.id(), call.clone()));
+            }
+        }
+        found.extend(
+            self.changed_by(step, call.as_ref(), &listed)
+                .into_iter()
+                .map(Effect::Invalidate),
+        );
+        found
+    }
+
+    /// What the call may have changed: its receiver, the arguments it was given and static fields.
+    fn changed_by(&mut self, step: Node<'a>, call: Option<&Call>, listed: &[Node<'a>]) -> Vec<Forget> {
+        let context = self.finder.context;
+        let object = step.child_by_field_name("object");
+        let is_static = call.is_some_and(|call| call.method.is_static);
+        let mut changed = Vec::new();
+        if !forget::keeps(context, call) {
+            let is_own = match object {
+                Some(object) => {
+                    matches!(strip(object).kind(), "this" | "super")
+                        || forget::outer_this(context, object, self.finder.class)
+                }
+                None => !is_static,
+            };
+            if is_own {
+                changed.push(Forget::Own);
+            } else {
+                let path = object.filter(|_| !is_static).and_then(|object| self.finder.of(object));
+                changed.extend(path.map(Forget::Value));
+            }
+            changed.extend(listed.iter().filter_map(|argument| match strip(*argument).kind() {
+                "this" => Some(Forget::Own),
+                _ => self.finder.of(*argument).map(Forget::Value),
+            }));
+        }
+        if is_static || call.is_some_and(|call| forget::boxes(context, call, listed)) {
+            changed.push(Forget::Statics);
+        }
+        let stored = call.map_or_default(|call| forget::stores(context, call));
+        if !stored.is_empty() {
+            changed.push(Forget::Stores(stored));
+        }
+        changed
+    }
+
+    fn constructed(
+        &mut self,
+        shared: &Shared<'c, 'a>,
+        step: Node<'a>,
+        waiting: &mut Vec<Handed<'a>>,
+    ) -> Vec<Effect<'a>> {
+        if let Some((call, _)) = self.finder.context.resolver.call_formals(step) {
+            Self::passed(&call, step, step, &[], waiting);
+            if self.mode == Mode::Report && step.kind() == "object_creation_expression" {
+                let label = self.producer_label(shared, &call);
+                self.producers.insert(step.id(), label);
+            }
+        }
+        if step.kind() == "explicit_constructor_invocation" {
+            return vec![Effect::Invalidate(Forget::Own)];
+        }
+        Vec::new()
+    }
+
+    /// A variable or field that is read.
+    fn read(&mut self, step: Node<'a>) -> Vec<Effect<'a>> {
+        let object = step.child_by_field_name("object");
+        let object = object.filter(|_| step.kind() == "field_access" && self.instance_access(step));
+        let found = object.map(|object| self.deref(object, step, How::Other));
+        if let Some(path) = self.finder.of(step) {
+            self.reads.insert(step.id(), path);
+            let resource =
+                parent(step).filter(|above| above.kind() == "resource" && above.child_by_field_name("value").is_none());
+            if let Some(body) = resource.and_then(empty_try_resource) {
+                self.resource_checks.insert(step.id(), (path, body));
+            }
+        }
+        found.into_iter().collect()
+    }
+
+    fn assigned(&mut self, shared: &Shared<'c, 'a>, step: Node<'a>) -> Vec<Effect<'a>> {
+        let mut found = Vec::new();
+        let Some(left) = step.child_by_field_name("left") else {
+            return found;
+        };
+        let object = left.child_by_field_name("object");
+        if let Some(object) = object.filter(|_| left.kind() == "field_access" && self.instance_access(left)) {
+            found.push(self.deref(object, left, How::Other));
+        }
+        if let Some(to) = self.finder.of(left) {
+            let operator = step.child_by_field_name("operator");
+            let is_plain = operator.is_some_and(|operator| operator.kind() == "=");
+            let from = step.child_by_field_name("right").filter(|_| is_plain);
+            found.push(self.assign(to, from));
+            self.note_made(shared, to, from);
+        }
+        found
+    }
+
+    fn declared(&mut self, shared: &Shared<'c, 'a>, step: Node<'a>) -> Option<Effect<'a>> {
+        let name = step.child_by_field_name("name").or_else(|| {
+            let mut parts = children(step).into_iter();
+            let declarator = parts.find(|part| part.kind() == "variable_declarator");
+            declarator.and_then(|part| part.child_by_field_name("name"))
+        });
+        let name = name.filter(|name| name.kind() == "identifier")?;
+        let to = self.finder.local(self.text(name));
+        let from = step
+            .child_by_field_name("value")
+            .filter(|_| step.kind() != "enhanced_for_statement");
+        let effect = self.assign(to, from);
+        self.note_made(shared, to, from);
+        let resource = Some(step).filter(|step| step.kind() == "resource");
+        if let Some(body) = resource.and_then(empty_try_resource) {
+            self.resource_checks.insert(step.id(), (to, body));
+        }
+        Some(effect)
+    }
+
+    fn asserted(&mut self, step: Node<'a>) -> Vec<Effect<'a>> {
+        let mut implied = Vec::new();
+        if let Some(condition) = first_code_child(step) {
+            Self::implied(condition, &mut implied);
+        }
+        let mut tested = Vec::new();
+        crate::engine::source::walk(step, |part| {
+            if part.kind() == "binary_expression" && children(part).iter().any(|side| side.kind() == "null_literal") {
+                tested.extend(named_children(part));
+            }
+        });
+        let checked = tested.into_iter().filter_map(|side| {
+            let is_implied = implied.contains(&side.id());
+            let check = if is_implied { Check::Implied } else { Check::Compared };
+            self.finder.of(side).map(|path| Effect::Checked(path, check))
+        });
+        std::iter::once(Effect::Asserted).chain(checked).collect()
     }
 
     /// A `x == null` (or `null == x`) comparison inside a non-short-circuit `|` in a loop condition

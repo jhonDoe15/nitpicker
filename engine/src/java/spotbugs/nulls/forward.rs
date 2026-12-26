@@ -1,7 +1,7 @@
 //! Forward over a body: what is known about the value in each path, and where a value that may be null is
 //! dereferenced.
 use super::copies;
-use super::effects::{Check, Effect, How, Unit};
+use super::effects::{Check, Effect, How, Test, Unit};
 use super::forget::Forget;
 use super::must::{self, Bits};
 use super::paths::strip;
@@ -180,10 +180,6 @@ fn merge_values(a: State, b: State) -> State {
     }
 }
 
-fn store_tag(store: &Store, path: usize) -> u8 {
-    store[path].tag
-}
-
 fn join(target: &mut Option<Store>, from: &Store) -> bool {
     let Some(known) = target else {
         *target = Some(from.clone());
@@ -233,6 +229,73 @@ fn open_switch(file: &crate::engine::source::SourceFile, last: Option<&Node>) ->
             .any(|label| file.text_of(label).contains("default"))
     };
     !cases.iter().any(|case| case.kind() == "switch_rule") && !cases.iter().any(labels)
+}
+
+/// What a block sends along one of its ways out.
+struct Sent {
+    to: usize,
+    store: Store,
+    /// Whether the way can be taken, by what is known of the test.
+    is_taken: bool,
+    /// Whether the way comes from a branch or a `switch`.
+    is_split: bool,
+}
+
+impl Sent {
+    fn plain(to: usize, store: Store) -> Sent {
+        Sent {
+            to,
+            store,
+            is_taken: true,
+            is_split: false,
+        }
+    }
+}
+
+/// What each block last sent along each of its ways out. A block starts from all that reaches it, worked out again
+/// whenever one of them changes: a value can become less certain as well as more.
+struct Arrivals {
+    start: Store,
+    /// Per block, by the block that sent it and the number of the way out.
+    arriving: Vec<Vec<((usize, usize), Store)>>,
+    split: Vec<bool>,
+    inputs: Vec<Option<Store>>,
+    pending: VecDeque<usize>,
+}
+
+impl Arrivals {
+    /// Keeps what a block sends; the blocks for which that changes something.
+    fn receive(&mut self, from: usize, sent: Vec<Sent>) -> Vec<usize> {
+        let mut changed = Vec::new();
+        for (ordinal, sent) in sent.into_iter().enumerate() {
+            let key = (from, ordinal);
+            self.split[sent.to] |= sent.is_split;
+            let arriving = &mut self.arriving[sent.to];
+            let at = arriving.iter().position(|(known, _)| *known == key);
+            match at {
+                None if !sent.is_taken => continue,
+                Some(at) if !sent.is_taken => drop(arriving.remove(at)),
+                Some(at) if arriving[at].1 == sent.store => continue,
+                Some(at) => arriving[at].1 = sent.store,
+                None => arriving.push((key, sent.store)),
+            }
+            changed.push(sent.to);
+        }
+        changed
+    }
+
+    /// Drops all that a block sent; the blocks it had reached.
+    fn withdraw(&mut self, from: usize) -> Vec<usize> {
+        let mut changed = Vec::new();
+        for (to, arriving) in self.arriving.iter_mut().enumerate() {
+            let before = arriving.len();
+            arriving.retain(|((sender, _), _)| *sender != from);
+            if arriving.len() != before {
+                changed.push(to);
+            }
+        }
+        changed
+    }
 }
 
 pub struct Flow<'u, 'c, 'a> {
@@ -753,8 +816,28 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
     }
 
     pub fn run_with(&mut self, null_fields: &HashSet<String>) {
+        let Some(inputs) = self.settle(null_fields) else {
+            return;
+        };
+        self.settled = true;
+        self.collecting = true;
+        let throws: Vec<usize> = match self.unit.mode {
+            super::effects::Mode::Report => {
+                let found = must::null_throws(self.unit, false).into_iter();
+                found.map(|(block, _)| block).collect()
+            }
+            _ => Vec::new(),
+        };
+        for (block, input) in inputs.into_iter().enumerate() {
+            if let Some(store) = input {
+                self.collect(block, store, throws.contains(&block));
+            }
+        }
+    }
+
+    /// What is known at the start of the body.
+    fn start(&mut self, null_fields: &HashSet<String>) -> Store {
         let unit = self.unit;
-        let blocks = &unit.cfg.blocks;
         let mut start = vec![plain(ABSENT); unit.finder.all.len()];
         for parameter in &unit.parameters {
             start[*parameter] = plain(UNKNOWN);
@@ -764,208 +847,223 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                 start[path] = State::of(NULL, self.origin(path | (1 << 52), Kind::Constant, None));
             }
         }
-        // What each block last sent along each of its ways out. A block starts from all that reaches it, worked
-        // out again whenever one of them changes: a value can become less certain as well as more.
-        let mut arriving: Vec<Vec<((usize, usize), Store)>> = vec![Vec::new(); blocks.len()];
-        let mut split = vec![false; blocks.len()];
-        let mut inputs: Vec<Option<Store>> = vec![None; blocks.len()];
-        inputs[0] = Some(start.clone());
-        let mut pending = VecDeque::from([0]);
-        let mut budget = blocks.len() * 40 + 200;
-        let throws: Vec<usize> = match unit.mode {
-            super::effects::Mode::Report => must::null_throws(unit, false)
-                .into_iter()
-                .map(|(block, _)| block)
-                .collect(),
-            _ => Vec::new(),
+        start
+    }
+
+    /// What is known at the start of each block once nothing changes any more; none when that takes too long:
+    /// better nothing than findings from a half-worked state.
+    fn settle(&mut self, null_fields: &HashSet<String>) -> Option<Vec<Option<Store>>> {
+        let unit = self.unit;
+        let count = unit.cfg.blocks.len();
+        let start = self.start(null_fields);
+        let mut arrivals = Arrivals {
+            arriving: vec![Vec::new(); count],
+            split: vec![false; count],
+            inputs: vec![None; count],
+            pending: VecDeque::from([0]),
+            start,
         };
-        while let Some(block) = pending.pop_front() {
-            let Some(mut store) = inputs[block].clone() else {
+        arrivals.inputs[0] = Some(arrivals.start.clone());
+        let mut budget = count * 40 + 200;
+        while let Some(block) = arrivals.pending.pop_front() {
+            let Some(mut store) = arrivals.inputs[block].clone() else {
                 continue;
             };
             copies::normalize(&mut store, &unit.finder.all);
             if budget == 0 {
-                // Not settled: better nothing than findings from a half-worked state.
-                return;
+                return None;
             }
             budget -= 1;
-            let thrown = self.steps(block, &mut store);
-            let ended = self.ended;
-            let mut sent: Vec<(usize, Store, bool)> = Vec::new();
-            match &blocks[block].exit {
-                _ if ended => {}
-                Exit::End => {}
-                Exit::Jump(to) => sent.push((*to, store, true)),
-                Exit::Branch(_, holds, fails) => {
-                    let nullable = unit.tests[block].as_ref().is_some_and(|test| {
-                        let state = store[test.path];
-                        let field = self
-                            .origins
-                            .get(state.origin as usize)
-                            .is_some_and(|origin| matches!(origin.kind, Kind::Field | Kind::Kept));
-                        state.tag == NULLABLE && field
-                    });
-                    self.fade(block, &mut store);
-                    let known = unit.tests[block]
-                        .as_ref()
-                        .filter(|test| store[test.path].tag == NONNULL && !unit.finder.all[test.path].volatile)
-                        .and_then(|test| test.null_holds);
-                    let (mut held, mut failed) = (store.clone(), store);
-                    if let Some(test) = &unit.tests[block] {
-                        let named = &unit.finder.all[copies::named(&held, test.path)];
-                        let (shown, full) = (&named.shown, &named.full);
-                        let kind = if test.compared {
-                            Kind::Tested
-                        } else {
-                            Kind::TestedByCall
-                        };
-                        let null = State::of(NULL, self.origin(test.node, kind, Some(shown)));
-                        if nullable {
-                            self.origins[null.origin as usize].checked_nullable = true;
-                        }
-                        let before = store_tag(&held, test.path);
-                        let created = self
-                            .origins
-                            .get(held[test.path].origin as usize)
-                            .filter(|origin| origin.kind == Kind::Created)
-                            .map(|origin| origin.value);
-                        let proved = match before {
-                            NONNULL if created.is_none() => held[test.path],
-                            _ => State::of(NONNULL, self.origin(test.node, Kind::Proved, Some(full))),
-                        };
-                        if let (NONNULL, Some(value)) = (before, created) {
-                            self.origins[proved.origin as usize].value = value;
-                        }
-                        let returned = self
-                            .origins
-                            .get(held[test.path].origin as usize)
-                            .filter(|origin| origin.kind == Kind::Returned)
-                            .and_then(|origin| origin.name.clone());
-                        let made = || {
-                            unit.made
-                                .iter()
-                                .filter(|(path, end, _)| *path == test.path && *end <= test.at)
-                                .max_by_key(|(_, end, _)| *end)
-                                .map(|(_, _, label)| label.clone())
-                        };
-                        if before != NONNULL
-                            && proved.tag == NONNULL
-                            && self.origins[proved.origin as usize].producer.is_none()
-                        {
-                            self.origins[proved.origin as usize].producer = returned.or_else(made);
-                        }
-                        let (on_hold, on_fail) = match test.null_holds {
-                            Some(true) => (null, proved),
-                            Some(false) => (proved, null),
-                            None => (proved, failed[test.path]),
-                        };
-                        copies::set(&mut held, test.path, on_hold);
-                        copies::set(&mut failed, test.path, on_fail);
-                        for (bound, accessor) in &test.binds {
-                            let full = &unit.finder.all[*bound].full;
-                            let known = State::of(NONNULL, self.origin(test.node, Kind::Proved, Some(full)));
-                            let origin = &mut self.origins[known.origin as usize];
-                            if origin.producer.is_none() {
-                                origin.producer.clone_from(accessor);
-                            }
-                            copies::set(&mut held, *bound, known);
-                        }
-                    }
-                    split[*holds] = true;
-                    split[*fails] = true;
-                    ways::mark(&mut held);
-                    ways::mark(&mut failed);
-                    sent.push((*holds, held, known != Some(true)));
-                    sent.push((*fails, failed, known != Some(false)));
-                }
-                Exit::Any(all) => {
-                    self.fade(block, &mut store);
-                    let open = open_switch(unit.finder.context.file, blocks[block].steps.last());
-                    ways::mark(&mut store);
-                    let default = ways::default_case(unit.finder.context.file, blocks[block].steps.last());
-                    for (position, to) in all.iter().enumerate() {
-                        split[*to] = true;
-                        let mut way = if open && position + 1 == all.len() {
-                            ways::unmatched(&store, quiet(&store))
-                        } else {
-                            store.clone()
-                        };
-                        if default == Some(position) {
-                            ways::unmatched_nulls(&mut way);
-                        }
-                        sent.push((*to, way, true));
-                    }
-                }
+            let sent = self.sent(block, store);
+            let changed = arrivals.receive(block, sent);
+            self.meet(&mut arrivals, changed);
+        }
+        Some(arrivals.inputs)
+    }
+
+    /// What the block sends along each of its ways out.
+    fn sent(&mut self, block: usize, mut store: Store) -> Vec<Sent> {
+        let code = &self.unit.cfg.blocks[block];
+        let thrown = self.steps(block, &mut store);
+        let mut sent = match &code.exit {
+            _ if self.ended => Vec::new(),
+            Exit::End => Vec::new(),
+            Exit::Jump(to) => vec![Sent::plain(*to, store)],
+            Exit::Branch(_, holds, fails) => self.branched(block, store, (*holds, *fails)),
+            Exit::Any(all) => self.switched(block, store, all),
+        };
+        let handled = self.handled(&thrown);
+        let handlers = code.catches.iter().flatten();
+        sent.extend(handlers.map(|handler| Sent::plain(handler.block, handled.clone())));
+        sent
+    }
+
+    fn branched(&mut self, block: usize, mut store: Store, (holds, fails): (usize, usize)) -> Vec<Sent> {
+        let unit = self.unit;
+        let test = unit.tests[block].as_ref();
+        let is_nullable = test.is_some_and(|test| {
+            let state = store[test.path];
+            let origin = self.origins.get(state.origin as usize);
+            state.tag == NULLABLE && origin.is_some_and(|origin| matches!(origin.kind, Kind::Field | Kind::Kept))
+        });
+        self.fade(block, &mut store);
+        let known = test
+            .filter(|test| store[test.path].tag == NONNULL && !unit.finder.all[test.path].volatile)
+            .and_then(|test| test.null_holds);
+        let (mut held, mut failed) = (store.clone(), store);
+        if let Some(test) = test {
+            self.learn(test, is_nullable, (&mut held, &mut failed));
+        }
+        ways::mark(&mut held);
+        ways::mark(&mut failed);
+        let way = |to, store, is_taken| Sent {
+            to,
+            store,
+            is_taken,
+            is_split: true,
+        };
+        vec![
+            way(holds, held, known != Some(true)),
+            way(fails, failed, known != Some(false)),
+        ]
+    }
+
+    /// Writes what a test says about its value into the stores of its two ways out.
+    fn learn(&mut self, test: &Test, is_nullable: bool, (held, failed): (&mut Store, &mut Store)) {
+        let unit = self.unit;
+        let shown = &unit.finder.all[copies::named(held, test.path)].shown;
+        let kind = if test.compared {
+            Kind::Tested
+        } else {
+            Kind::TestedByCall
+        };
+        let null = State::of(NULL, self.origin(test.node, kind, Some(shown)));
+        if is_nullable {
+            self.origins[null.origin as usize].checked_nullable = true;
+        }
+        let proved = self.proved(test, held);
+        let (on_hold, on_fail) = match test.null_holds {
+            Some(true) => (null, proved),
+            Some(false) => (proved, null),
+            None => (proved, failed[test.path]),
+        };
+        copies::set(held, test.path, on_hold);
+        copies::set(failed, test.path, on_fail);
+        for (bound, accessor) in &test.binds {
+            let full = &unit.finder.all[*bound].full;
+            let known = State::of(NONNULL, self.origin(test.node, Kind::Proved, Some(full)));
+            let origin = &mut self.origins[known.origin as usize];
+            if origin.producer.is_none() {
+                origin.producer.clone_from(accessor);
             }
-            let handled = self.handled(&thrown);
-            for handler in blocks[block].catches.iter().flatten() {
-                sent.push((handler.block, handled.clone(), true));
+            copies::set(held, *bound, known);
+        }
+    }
+
+    /// The tested value where the test says that it is not null.
+    fn proved(&mut self, test: &Test, store: &Store) -> State {
+        let unit = self.unit;
+        let before = store[test.path];
+        let origin = self.origins.get(before.origin as usize);
+        let created = origin
+            .filter(|origin| origin.kind == Kind::Created)
+            .map(|origin| origin.value);
+        let returned = origin.filter(|origin| origin.kind == Kind::Returned);
+        let returned = returned.and_then(|origin| origin.name.clone());
+        if before.tag == NONNULL && created.is_none() {
+            return before;
+        }
+        let full = &unit.finder.all[copies::named(store, test.path)].full;
+        let proved = State::of(NONNULL, self.origin(test.node, Kind::Proved, Some(full)));
+        let origin = &mut self.origins[proved.origin as usize];
+        match created {
+            Some(value) if before.tag == NONNULL => origin.value = value,
+            _ if origin.producer.is_none() => {
+                let made = unit
+                    .made
+                    .iter()
+                    .filter(|(path, end, _)| *path == test.path && *end <= test.at);
+                let made = made.max_by_key(|(_, end, _)| *end).map(|(_, _, label)| label.clone());
+                origin.producer = returned.or(made);
             }
-            let mut changed: Vec<usize> = Vec::new();
-            for (ordinal, (to, store, taken)) in sent.into_iter().enumerate() {
-                let key = (block, ordinal);
-                let at = arriving[to].iter().position(|(from, _)| *from == key);
-                match at {
-                    None if !taken => continue,
-                    Some(at) if !taken => drop(arriving[to].remove(at)),
-                    Some(at) if arriving[to][at].1 == store => continue,
-                    Some(at) => arriving[to][at].1 = store,
-                    None => arriving[to].push((key, store)),
-                }
-                changed.push(to);
+            _ => {}
+        }
+        proved
+    }
+
+    fn switched(&mut self, block: usize, mut store: Store, all: &[usize]) -> Vec<Sent> {
+        self.fade(block, &mut store);
+        ways::mark(&mut store);
+        let file = self.unit.finder.context.file;
+        let last = self.unit.cfg.blocks[block].steps.last();
+        let unmatched = open_switch(file, last).then_some(all.len());
+        let default = ways::default_case(file, last);
+        let ways = all.iter().enumerate().map(|(position, to)| {
+            let mut way = if unmatched == Some(position + 1) {
+                ways::unmatched(&store, quiet(&store))
+            } else {
+                store.clone()
+            };
+            if default == Some(position) {
+                ways::unmatched_nulls(&mut way);
             }
-            while let Some(to) = changed.pop() {
-                let mut input = (to == 0).then(|| start.clone());
-                let materialized = ways::materialized(unit, to);
-                for ((sender, _), store) in &arriving[to] {
-                    join(&mut input, &ways::arrived(unit, *sender, store, materialized));
-                }
-                if let Some(input) = input.as_mut().filter(|_| split[to] && arriving[to].len() == 1) {
-                    self.unnamed(to, input);
-                }
-                if input == inputs[to] {
-                    continue;
-                }
-                if input.is_none() {
-                    for (next, from) in arriving.iter_mut().enumerate() {
-                        let before = from.len();
-                        from.retain(|((sender, _), _)| *sender != to);
-                        if from.len() != before {
-                            changed.push(next);
-                        }
-                    }
-                }
-                inputs[to] = input;
-                if !pending.contains(&to) {
-                    pending.push_back(to);
-                }
+            Sent {
+                is_split: true,
+                ..Sent::plain(*to, way)
+            }
+        });
+        ways.collect()
+    }
+
+    /// Works out again what is known at the start of the blocks that something else reaches now.
+    fn meet(&mut self, arrivals: &mut Arrivals, mut changed: Vec<usize>) {
+        while let Some(to) = changed.pop() {
+            let mut input = (to == 0).then(|| arrivals.start.clone());
+            let materialized = ways::materialized(self.unit, to);
+            for ((sender, _), store) in &arrivals.arriving[to] {
+                join(&mut input, &ways::arrived(self.unit, *sender, store, materialized));
+            }
+            let is_one_way = arrivals.split[to] && arrivals.arriving[to].len() == 1;
+            if let Some(input) = input.as_mut().filter(|_| is_one_way) {
+                self.unnamed(to, input);
+            }
+            if input == arrivals.inputs[to] {
+                continue;
+            }
+            if input.is_none() {
+                changed.extend(arrivals.withdraw(to));
+            }
+            arrivals.inputs[to] = input;
+            if !arrivals.pending.contains(&to) {
+                arrivals.pending.push_back(to);
             }
         }
-        self.settled = true;
-        self.collecting = true;
-        for block in 0..blocks.len() {
-            if let Some(mut store) = inputs[block].clone() {
-                self.steps(block, &mut store);
-                if block == unit.cfg.end {
-                    self.end_store = Some(store.clone());
-                }
-                if let Exit::Branch(condition, ..) = &blocks[block].exit
-                    && throws.contains(&block)
-                {
-                    self.thrown_test(block, *condition, &store);
-                }
-                match (&blocks[block].exit, &unit.tests[block]) {
-                    (Exit::Branch(node, ..), Some(test)) if test.compared => {
-                        let tested = match store[test.path] {
-                            absent if absent.tag == ABSENT && unit.finder.all[test.path].null_constant => plain(NULL),
-                            known => known,
-                        };
-                        self.checks.push((block, *node, tested));
-                    }
-                    (Exit::Branch(node, ..), None) => self.call_checks.push((block, *node)),
-                    _ => {}
-                }
+    }
+
+    /// Goes over a block once more, now that all is settled, to note what is reported.
+    fn collect(&mut self, block: usize, mut store: Store, throws: bool) {
+        let unit = self.unit;
+        self.steps(block, &mut store);
+        if block == unit.cfg.end {
+            self.end_store = Some(store.clone());
+        }
+        let Exit::Branch(condition, ..) = &unit.cfg.blocks[block].exit else {
+            return;
+        };
+        if throws {
+            self.thrown_test(block, *condition, &store);
+        }
+        match &unit.tests[block] {
+            Some(test) if test.compared => {
+                let is_constant = unit.finder.all[test.path].null_constant;
+                let tested = match store[test.path] {
+                    absent if absent.tag == ABSENT && is_constant => plain(NULL),
+                    known => known,
+                };
+                self.checks.push((block, *condition, tested));
             }
+            Some(_) => {}
+            None => self.call_checks.push((block, *condition)),
         }
     }
 }

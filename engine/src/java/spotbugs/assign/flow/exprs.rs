@@ -23,120 +23,23 @@ impl<'a> Walk<'_, 'a> {
             "field_access" => self.read_field(node, state),
             "cast_expression" => self.cast(node, state),
             "assignment_expression" => self.assignment(node, state),
-            "update_expression" => {
-                let target = named_children(node).into_iter().next();
-                if target.is_some_and(|target| {
-                    super::convert::converts(self.type_of(target).as_ref(), Some(&Type::Primitive("int")))
-                }) {
-                    self.converting();
-                }
-                if let Some(target) =
-                    target.filter(|target| target.kind() != "identifier" || self.field(*target).is_some())
-                {
-                    let read = self.read_field(target, state);
-                    if let Some(access) = self.field(target) {
-                        if self.mode == Mode::Stack {
-                            let receiver = if let Val::Load { receiver, .. } = read {
-                                *receiver
-                            } else {
-                                self.object(target, &access, state)
-                            };
-                            self.puts.push(Put {
-                                at: node,
-                                field: access.field.clone(),
-                                qualifying: access.qualifying.clone(),
-                                receiver,
-                                value: self.numbers.fresh(),
-                            });
-                        }
-                        self.stored(&access.field);
-                    }
-                } else if let Some(target) = target {
-                    state
-                        .locals
-                        .insert(self.context.text(target).to_string(), self.numbers.fresh());
-                }
-                self.numbers.fresh()
-            }
+            "update_expression" => self.update(node, state),
             "method_invocation" => self.invocation(node, state),
             "object_creation_expression" | "explicit_constructor_invocation" => {
-                for part in named_children(node)
-                    .into_iter()
-                    .filter(|part| part.kind() != "class_body")
-                {
+                let parts = named_children(node).into_iter();
+                for part in parts.filter(|part| part.kind() != "class_body") {
                     self.expression(part, state);
                 }
                 self.invoked(vec![node]);
                 self.numbers.fresh()
             }
-            "binary_expression" => {
-                let operator = node
-                    .child_by_field_name("operator")
-                    .map(|operator| self.context.text(operator));
-                let (left, right) = (node.child_by_field_name("left"), node.child_by_field_name("right"));
-                let first = left.map(|left| self.expression(left, state));
-                if matches!(operator, Some("&&" | "||")) {
-                    let mut taken = state.clone();
-                    right.map(|right| self.expression(right, &mut taken));
-                    *state = merge(Some(state.clone()), Some(taken), &self.numbers).unwrap_or_default();
-                } else if let (Some(first), Some(second)) = (first, right.map(|right| self.expression(right, state))) {
-                    let (first, second) = self.promoted(node, first, second);
-                    self.site(node, first, second, state);
-                }
-                if self.unboxes(node) {
-                    self.converting();
-                }
-                self.numbers.fresh()
-            }
-            "ternary_expression" => {
-                let known = self.constant(node.child_by_field_name("condition"));
-                if let Some(part) =
-                    known.and_then(|taken| node.child_by_field_name(if taken { "consequence" } else { "alternative" }))
-                {
-                    return self.expression(part, state);
-                }
-                node.child_by_field_name("condition")
-                    .map(|condition| self.expression(condition, state));
-                let (mut one, mut two) = (state.clone(), state.clone());
-                let first = node
-                    .child_by_field_name("consequence")
-                    .map(|part| self.expression(part, &mut one));
-                let second = node
-                    .child_by_field_name("alternative")
-                    .map(|part| self.expression(part, &mut two));
-                *state = merge(Some(one), Some(two), &self.numbers).unwrap_or_default();
-                if first.is_some() && first == second {
-                    first.unwrap_or_else(|| self.numbers.fresh())
-                } else {
-                    self.numbers.fresh()
-                }
-            }
+            "binary_expression" => self.binary(node, state),
+            "ternary_expression" => self.ternary(node, state),
             "switch_expression" => {
                 self.switched(node, state);
                 self.numbers.fresh()
             }
-            "variable_declarator" | "resource" => {
-                let written = node
-                    .up()
-                    .and_then(|holder| holder.child_by_field_name("type"))
-                    .or_else(|| node.child_by_field_name("type"));
-                let declared = written
-                    .filter(|kind| self.context.text(*kind) != "var")
-                    .and_then(|kind| self.context.resolver.type_node(kind));
-                let value = match node.child_by_field_name("value") {
-                    Some(value) => {
-                        let kept = self.expression(value, state);
-                        let converted = self.convert(value, declared.as_ref());
-                        let kept = self.widened(kept, value, declared.as_ref());
-                        self.converted(kept, converted)
-                    }
-                    None => self.numbers.fresh(),
-                };
-                if let Some(name) = node.child_by_field_name("name") {
-                    self.hold(self.context.text(name), value, state);
-                }
-                self.numbers.fresh()
-            }
+            "variable_declarator" | "resource" => self.declared(node, state),
             "unary_expression" | "instanceof_expression" => {
                 for part in named_children(node) {
                     self.expression(part, state);
@@ -158,6 +61,106 @@ impl<'a> Walk<'_, 'a> {
                 self.numbers.fresh()
             }
         }
+    }
+
+    fn update(&mut self, node: Node<'a>, state: &mut State) -> Val {
+        let Some(target) = named_children(node).into_iter().next() else {
+            return self.numbers.fresh();
+        };
+        if super::convert::converts(self.type_of(target).as_ref(), Some(&Type::Primitive("int"))) {
+            self.converting();
+        }
+        if target.kind() == "identifier" && self.field(target).is_none() {
+            let value = self.numbers.fresh();
+            state.locals.insert(self.context.text(target).to_string(), value);
+            return self.numbers.fresh();
+        }
+        let read = self.read_field(target, state);
+        let Some(access) = self.field(target) else {
+            return self.numbers.fresh();
+        };
+        if self.mode == Mode::Stack {
+            let receiver = match read {
+                Val::Load { receiver, .. } => *receiver,
+                _ => self.object(target, &access, state),
+            };
+            self.puts.push(Put {
+                at: node,
+                field: access.field.clone(),
+                qualifying: access.qualifying.clone(),
+                receiver,
+                value: self.numbers.fresh(),
+            });
+        }
+        self.stored(&access.field);
+        self.numbers.fresh()
+    }
+
+    fn binary(&mut self, node: Node<'a>, state: &mut State) -> Val {
+        let operator = node
+            .child_by_field_name("operator")
+            .map(|operator| self.context.text(operator));
+        let (left, right) = (node.child_by_field_name("left"), node.child_by_field_name("right"));
+        let first = left.map(|left| self.expression(left, state));
+        if matches!(operator, Some("&&" | "||")) {
+            let mut taken = state.clone();
+            right.map(|right| self.expression(right, &mut taken));
+            *state = merge(Some(state.clone()), Some(taken), &self.numbers).unwrap_or_default();
+        } else if let (Some(first), Some(second)) = (first, right.map(|right| self.expression(right, state))) {
+            let (first, second) = self.promoted(node, first, second);
+            self.site(node, first, second, state);
+        }
+        if self.unboxes(node) {
+            self.converting();
+        }
+        self.numbers.fresh()
+    }
+
+    fn ternary(&mut self, node: Node<'a>, state: &mut State) -> Val {
+        let known = self.constant(node.child_by_field_name("condition"));
+        if let Some(part) =
+            known.and_then(|taken| node.child_by_field_name(if taken { "consequence" } else { "alternative" }))
+        {
+            return self.expression(part, state);
+        }
+        node.child_by_field_name("condition")
+            .map(|condition| self.expression(condition, state));
+        let (mut one, mut two) = (state.clone(), state.clone());
+        let first = node
+            .child_by_field_name("consequence")
+            .map(|part| self.expression(part, &mut one));
+        let second = node
+            .child_by_field_name("alternative")
+            .map(|part| self.expression(part, &mut two));
+        *state = merge(Some(one), Some(two), &self.numbers).unwrap_or_default();
+        if first.is_some() && first == second {
+            first.unwrap_or_else(|| self.numbers.fresh())
+        } else {
+            self.numbers.fresh()
+        }
+    }
+
+    fn declared(&mut self, node: Node<'a>, state: &mut State) -> Val {
+        let written = node
+            .up()
+            .and_then(|holder| holder.child_by_field_name("type"))
+            .or_else(|| node.child_by_field_name("type"));
+        let declared = written
+            .filter(|kind| self.context.text(*kind) != "var")
+            .and_then(|kind| self.context.resolver.type_node(kind));
+        let value = match node.child_by_field_name("value") {
+            Some(value) => {
+                let kept = self.expression(value, state);
+                let converted = self.convert(value, declared.as_ref());
+                let kept = self.widened(kept, value, declared.as_ref());
+                self.converted(kept, converted)
+            }
+            None => self.numbers.fresh(),
+        };
+        if let Some(name) = node.child_by_field_name("name") {
+            self.hold(self.context.text(name), value, state);
+        }
+        self.numbers.fresh()
     }
 
     pub(super) fn identifier(&mut self, node: Node<'a>, state: &mut State) -> Val {

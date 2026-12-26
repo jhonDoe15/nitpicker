@@ -87,165 +87,134 @@ pub fn dead_stores<'a>(context: &Context<'a>, class: Node<'a>) {
     let Some(own) = context.resolver.scope.names.get(&class.id()) else {
         return;
     };
-    let named = |fixed: bool| -> HashSet<String> {
-        let info = context.resolver.index.get(own);
-        info.map_or_default(|info| {
-            info.fields
-                .iter()
-                .filter(|field| (field.flags & flag::STATIC != 0) == fixed)
-                .map(|field| field.name.clone())
-                .collect()
-        })
+    let info = context.resolver.index.get(own);
+    let named = |is_static: bool| -> HashSet<String> {
+        let fields = info.into_iter().flat_map(|info| &info.fields);
+        let wanted = fields.filter(|field| (field.flags & flag::STATIC != 0) == is_static);
+        wanted.map(|field| field.name.clone()).collect()
     };
     let (fields, statics) = (named(false), named(true));
-    let outer = || {
-        let nest = crate::java::types::scope::enclosing_types(context.resolver.scope, class);
-        nest.get(1).filter(|_| inner(class)).cloned()
-    };
-    let mut units = Vec::new();
-    let mut fixed_blocks = Vec::new();
-    let mut init_blocks = Vec::new();
-    let mut has_constructor = false;
-    for member in body_children(class) {
-        let body = member.child_by_field_name("body");
-        let listed = parameters(member.child_by_field_name("parameters"));
-        let unit = match member.kind() {
-            "method_declaration" => {
-                let locked = super::lombok::annotated(context, member, "Synchronized");
-                Unit {
-                    listed,
-                    label: names::method(context, own, member, None),
-                    fixed: has_modifier(member, "static"),
-                    hidden: 0,
-                    compact: false,
-                    locked,
-                    runs_init: false,
-                }
-            }
-            "constructor_declaration" => {
-                has_constructor = true;
-                let hidden = if class.kind() == "enum_declaration" {
-                    2
-                } else {
-                    u16::from(inner(class))
-                };
-                let runs_init = body.is_some_and(|body| !delegates(body));
-                Unit {
-                    listed,
-                    label: names::method(context, own, member, outer().as_deref()),
-                    fixed: false,
-                    hidden,
-                    compact: false,
-                    locked: false,
-                    runs_init,
-                }
-            }
-            "compact_constructor_declaration" => {
-                has_constructor = true;
-                let listed = parameters(class.child_by_field_name("parameters"));
-                Unit {
-                    listed,
-                    label: names::method(context, own, class, None),
-                    fixed: false,
-                    hidden: 0,
-                    compact: true,
-                    locked: false,
-                    runs_init: true,
-                }
-            }
-            "static_initializer" => {
-                fixed_blocks.extend(children(member).into_iter().find(|part| part.kind() == "block"));
-                continue;
-            }
-            "block" => {
-                init_blocks.push(member);
-                continue;
-            }
-            _ => continue,
-        };
-        units.extend(body.map(|body| (vec![body], unit)));
-    }
-    if !init_blocks.is_empty() {
-        if has_constructor {
-            for (bodies, unit) in &mut units {
-                if unit.runs_init {
-                    let mut all = init_blocks.clone();
-                    all.append(bodies);
-                    *bodies = all;
-                }
-            }
-        } else {
-            let hidden = match class.kind() {
-                "enum_declaration" => 2,
-                "object_creation_expression" => context
-                    .compiled()
-                    .anonymous_constructor(context.resolver, class)
-                    .iter()
-                    .map(|ty| if slots::wide(ty.as_ref()) { 2 } else { 1 })
-                    .sum(),
-                _ => u16::from(inner(class)),
-            };
-            let label = if class.kind() == "object_creation_expression" {
-                names::anonymous(context, own, class)
-            } else {
-                names::method(context, own, class, outer().as_deref())
-            };
-            units.push((
-                init_blocks,
-                Unit {
-                    listed: Vec::new(),
-                    label,
-                    fixed: false,
-                    hidden,
-                    compact: false,
-                    locked: false,
-                    runs_init: false,
-                },
-            ));
-        }
-    }
-    if !fixed_blocks.is_empty() {
-        let owner = names::binary(context, own);
-        let simple = owner.rsplit(['.', '$']).next().unwrap_or_default().to_string();
-        let label = format!("{owner}.<static initializer for {simple}>()");
-        units.push((
-            fixed_blocks,
-            Unit {
-                listed: Vec::new(),
-                label,
-                fixed: true,
-                hidden: 0,
-                compact: false,
-                locked: false,
-                runs_init: false,
-            },
-        ));
-    }
-    for (bodies, unit) in units {
+    for (bodies, unit) in units(context, class, own) {
         let layout = slots::layout(context, &bodies, &unit.listed, unit.fixed, unit.hidden, unit.locked);
         let cfg = chained(context, &bodies);
-        let live = flow::run(context, &layout, &cfg);
-        let handlers = flow::handler_lines(context, &bodies);
-        let fields = if unit.fixed { &statics } else { &fields };
         let last = *bodies.last().unwrap_or(&class);
-        let initializer = parent(last).is_some_and(|holder| {
-            matches!(
-                holder.kind(),
-                "static_initializer" | "class_body" | "enum_body_declarations"
-            )
-        });
-        let body = if initializer || unit.locked { class } else { last };
-        let (label, compact) = (unit.label.as_str(), unit.compact);
+        let holder = parent(last).map_or("", |holder| holder.kind());
+        let is_initializer = matches!(holder, "static_initializer" | "class_body" | "enum_body_declarations");
         report::report(&report::Method {
             context,
             layout: &layout,
-            live: &live,
-            label,
-            body,
-            fields,
-            compact,
-            handlers: &handlers,
+            live: &flow::run(context, &layout, &cfg),
+            label: &unit.label,
+            body: if is_initializer || unit.locked { class } else { last },
+            fields: if unit.fixed { &statics } else { &fields },
+            compact: unit.compact,
+            handlers: &flow::handler_lines(context, &bodies),
         });
+    }
+}
+
+/// The methods the compiled class has, each with the bodies it runs: a constructor also runs the initializer blocks.
+fn units<'a>(context: &Context<'a>, class: Node<'a>, own: &str) -> Vec<(Vec<Node<'a>>, Unit<'a>)> {
+    let members = body_children(class);
+    let mut units = Vec::new();
+    for member in &members {
+        let unit = method(context, (class, own), *member);
+        let body = member.child_by_field_name("body");
+        units.extend(body.zip(unit).map(|(body, unit)| (vec![body], unit)));
+    }
+    let init_blocks: Vec<Node> = members
+        .iter()
+        .filter(|member| member.kind() == "block")
+        .copied()
+        .collect();
+    let is_constructor = |member: &Node| {
+        matches!(
+            member.kind(),
+            "constructor_declaration" | "compact_constructor_declaration"
+        )
+    };
+    let has_constructor = members.iter().any(is_constructor);
+    if has_constructor {
+        for (bodies, _) in units.iter_mut().filter(|(_, unit)| unit.runs_init) {
+            bodies.splice(0..0, init_blocks.iter().copied());
+        }
+    } else if !init_blocks.is_empty() {
+        units.push((init_blocks, default_constructor(context, class, own)));
+    }
+    let static_blocks = members.iter().filter(|member| member.kind() == "static_initializer");
+    let static_blocks =
+        static_blocks.filter_map(|member| children(*member).into_iter().find(|part| part.kind() == "block"));
+    let static_blocks: Vec<Node> = static_blocks.collect();
+    if !static_blocks.is_empty() {
+        let owner = names::binary(context, own);
+        let simple = owner.rsplit(['.', '$']).next().unwrap_or_default();
+        let unit = Unit {
+            fixed: true,
+            ..Unit::of(format!("{owner}.<static initializer for {simple}>()"))
+        };
+        units.push((static_blocks, unit));
+    }
+    units
+}
+
+fn method<'a>(context: &Context<'a>, (class, own): (Node<'a>, &str), member: Node<'a>) -> Option<Unit<'a>> {
+    let listed = |of: Node<'a>| parameters(of.child_by_field_name("parameters"));
+    let unit = match member.kind() {
+        "method_declaration" => Unit {
+            listed: listed(member),
+            fixed: has_modifier(member, "static"),
+            locked: super::lombok::annotated(context, member, "Synchronized"),
+            ..Unit::of(names::method(context, own, member, None))
+        },
+        "constructor_declaration" => {
+            let is_enum = class.kind() == "enum_declaration";
+            let body = member.child_by_field_name("body");
+            Unit {
+                listed: listed(member),
+                hidden: if is_enum { 2 } else { u16::from(inner(class)) },
+                runs_init: body.is_some_and(|body| !delegates(body)),
+                ..Unit::of(names::method(context, own, member, outer(context, class).as_deref()))
+            }
+        }
+        "compact_constructor_declaration" => Unit {
+            listed: listed(class),
+            compact: true,
+            runs_init: true,
+            ..Unit::of(names::method(context, own, class, None))
+        },
+        _ => return None,
+    };
+    Some(unit)
+}
+
+/// The class around an inner class, whose instance its constructor is given.
+fn outer(context: &Context, class: Node) -> Option<String> {
+    let nest = crate::java::types::scope::enclosing_types(context.resolver.scope, class);
+    nest.get(1).filter(|_| inner(class)).cloned()
+}
+
+/// The constructor the compiler writes for a class without one.
+fn default_constructor<'a>(context: &Context<'a>, class: Node<'a>, own: &str) -> Unit<'a> {
+    let is_anonymous = class.kind() == "object_creation_expression";
+    let hidden = match class.kind() {
+        "enum_declaration" => 2,
+        "object_creation_expression" => {
+            let given = context.compiled().anonymous_constructor(context.resolver, class);
+            given
+                .iter()
+                .map(|ty| if slots::wide(ty.as_ref()) { 2 } else { 1 })
+                .sum()
+        }
+        _ => u16::from(inner(class)),
+    };
+    let label = if is_anonymous {
+        names::anonymous(context, own, class)
+    } else {
+        names::method(context, own, class, outer(context, class).as_deref())
+    };
+    Unit {
+        hidden,
+        ..Unit::of(label)
     }
 }
 
@@ -274,6 +243,21 @@ struct Unit<'a> {
     locked: bool,
     /// A constructor that runs the class's instance initializer blocks (does not delegate with `this(...)`).
     runs_init: bool,
+}
+
+impl<'a> Unit<'a> {
+    /// An instance method without parameters.
+    fn of(label: String) -> Self {
+        Unit {
+            listed: Vec::new(),
+            label,
+            fixed: false,
+            hidden: 0,
+            compact: false,
+            locked: false,
+            runs_init: false,
+        }
+    }
 }
 
 /// The flow graph of bodies run one after the other, as the static initializer blocks of a class are.

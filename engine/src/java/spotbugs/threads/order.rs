@@ -577,53 +577,14 @@ impl<'a> Code<'_, 'a> {
             },
             "this" | "super" | "class_literal" => self.push(Op::Keep),
             "null_literal" => self.push(Op::Forget),
-            "field_access" => {
-                let key = field_key(self.context, node);
-                if let Some(object) = node.child_by_field_name("object") {
-                    let is_static = self.target(node).is_some_and(|(_, instance)| !instance);
-                    let names_class = matches!(
-                        self.context.resolver.receiver(object),
-                        Some(crate::java::types::expr::Receiver::Static(_))
-                    );
-                    if !(is_static && names_class) {
-                        self.value(object);
-                    }
-                    if is_static && !names_class {
-                        self.push(Op::Forget);
-                    }
-                }
-                match key {
-                    Some(key) => self.push(Op::Read(key)),
-                    None => self.push(
-                        if node
-                            .child_by_field_name("field")
-                            .is_some_and(|field| self.context.text(field) == "length")
-                        {
-                            Op::Forget
-                        } else {
-                            Op::Keep
-                        },
-                    ),
-                }
-            }
+            "field_access" => self.field_access(node),
             "method_invocation" => {
                 match node.child_by_field_name("object") {
-                    Some(object) => {
-                        let names_class = matches!(
-                            self.context.resolver.receiver(object),
-                            Some(crate::java::types::expr::Receiver::Static(_))
-                        );
-                        if !names_class {
-                            self.value(object);
-                        }
-                    }
+                    Some(object) if self.names_class(object) => {}
+                    Some(object) => self.value(object),
                     None => {
-                        if !self
-                            .context
-                            .resolver
-                            .resolve_call(node)
-                            .is_some_and(|call| call.method.is_static)
-                        {
+                        let call = self.context.resolver.resolve_call(node);
+                        if !call.is_some_and(|call| call.method.is_static) {
                             self.push(Op::Keep);
                         }
                     }
@@ -648,70 +609,9 @@ impl<'a> Code<'_, 'a> {
                 });
             }
             "binary_expression" => self.binary(node),
-            "unary_expression" => {
-                let operator = node.child(0).map_or("", |operator| self.context.text(operator));
-                let Some(operand) = node.child_by_field_name("operand") else {
-                    return self.push(Op::Forget);
-                };
-                let kind = stack_kind(primitive(self.kind(node).as_ref()).unwrap_or("int"));
-                match operator {
-                    "+" => self.operand(operand, kind),
-                    "-" => {
-                        self.operand(operand, kind);
-                        self.push(Op::Arith);
-                    }
-                    "~" => {
-                        self.operand(operand, kind);
-                        self.push(if kind == "int" { Op::Forget } else { Op::Keep });
-                        self.push(Op::Arith);
-                    }
-                    _ => {
-                        self.value(operand);
-                        self.push(Op::Forget);
-                    }
-                }
-            }
-            "cast_expression" => {
-                let Some(value) = node.child_by_field_name("value") else {
-                    return self.push(Op::Forget);
-                };
-                let target = node
-                    .child_by_field_name("type")
-                    .and_then(|kind| self.context.resolver.type_node(kind));
-                self.value(value);
-                let from = self.kind(value);
-                match (primitive(target.as_ref()), primitive(from.as_ref())) {
-                    (Some(to), Some(_)) => self.convert(from.as_ref(), to),
-                    (Some(to), None) => {
-                        self.push(Op::Forget);
-                        self.convert(from.as_ref(), to);
-                    }
-                    (None, Some(_)) => self.push(Op::Keep),
-                    (None, None) => {
-                        let upcast = matches!(
-                            (&target, &from),
-                            (Some(Type::Class(to, _)), Some(Type::Class(from, _)))
-                                if self.context.resolver.index.is_subtype(from, to)
-                        );
-                        if !upcast {
-                            self.push(Op::Forget);
-                        }
-                    }
-                }
-            }
-            "ternary_expression" => {
-                match super::super::folds::fixed(self.context, node.child_by_field_name("condition")) {
-                    Some(true) => self.value_of(node.child_by_field_name("consequence")),
-                    Some(false) => self.value_of(node.child_by_field_name("alternative")),
-                    None => {
-                        self.value_of(node.child_by_field_name("condition"));
-                        self.push(Op::Forget);
-                        self.value_of(node.child_by_field_name("consequence"));
-                        self.push(Op::Forget);
-                        self.value_of(node.child_by_field_name("alternative"));
-                    }
-                }
-            }
+            "unary_expression" => self.unary(node),
+            "cast_expression" => self.cast(node),
+            "ternary_expression" => self.ternary(node),
             "assignment_expression" => self.assign(node, true),
             "update_expression" => self.update(node, true),
             "switch_expression" => self.switch(node),
@@ -727,6 +627,98 @@ impl<'a> Code<'_, 'a> {
                     }
                 }
                 self.push(Op::Forget);
+            }
+        }
+    }
+
+    fn names_class(&self, object: Node) -> bool {
+        let receiver = self.context.resolver.receiver(object);
+        matches!(receiver, Some(crate::java::types::expr::Receiver::Static(_)))
+    }
+
+    fn field_access(&mut self, node: Node<'a>) {
+        let key = field_key(self.context, node);
+        if let Some(object) = node.child_by_field_name("object") {
+            let is_static = self.target(node).is_some_and(|(_, instance)| !instance);
+            let names_class = self.names_class(object);
+            if !(is_static && names_class) {
+                self.value(object);
+            }
+            if is_static && !names_class {
+                self.push(Op::Forget);
+            }
+        }
+        let name = node.child_by_field_name("field");
+        self.push(match key {
+            Some(key) => Op::Read(key),
+            None if name.is_some_and(|name| self.context.text(name) == "length") => Op::Forget,
+            None => Op::Keep,
+        });
+    }
+
+    fn unary(&mut self, node: Node<'a>) {
+        let operator = node.child(0).map_or("", |operator| self.context.text(operator));
+        let Some(operand) = node.child_by_field_name("operand") else {
+            return self.push(Op::Forget);
+        };
+        let kind = stack_kind(primitive(self.kind(node).as_ref()).unwrap_or("int"));
+        match operator {
+            "+" => self.operand(operand, kind),
+            "-" => {
+                self.operand(operand, kind);
+                self.push(Op::Arith);
+            }
+            "~" => {
+                self.operand(operand, kind);
+                self.push(if kind == "int" { Op::Forget } else { Op::Keep });
+                self.push(Op::Arith);
+            }
+            _ => {
+                self.value(operand);
+                self.push(Op::Forget);
+            }
+        }
+    }
+
+    fn cast(&mut self, node: Node<'a>) {
+        let Some(value) = node.child_by_field_name("value") else {
+            return self.push(Op::Forget);
+        };
+        let target = node
+            .child_by_field_name("type")
+            .and_then(|kind| self.context.resolver.type_node(kind));
+        self.value(value);
+        let from = self.kind(value);
+        match (primitive(target.as_ref()), primitive(from.as_ref())) {
+            (Some(to), Some(_)) => self.convert(from.as_ref(), to),
+            (Some(to), None) => {
+                self.push(Op::Forget);
+                self.convert(from.as_ref(), to);
+            }
+            (None, Some(_)) => self.push(Op::Keep),
+            (None, None) => {
+                let upcast = matches!(
+                    (&target, &from),
+                    (Some(Type::Class(to, _)), Some(Type::Class(from, _)))
+                        if self.context.resolver.index.is_subtype(from, to)
+                );
+                if !upcast {
+                    self.push(Op::Forget);
+                }
+            }
+        }
+    }
+
+    fn ternary(&mut self, node: Node<'a>) {
+        match super::super::folds::fixed(self.context, node.child_by_field_name("condition")) {
+            Some(true) => self.value_of(node.child_by_field_name("consequence")),
+            Some(false) => self.value_of(node.child_by_field_name("alternative")),
+            None => {
+                self.value_of(node.child_by_field_name("condition"));
+                self.push(Op::Forget);
+                self.value_of(node.child_by_field_name("consequence"));
+                self.push(Op::Forget);
+                self.value_of(node.child_by_field_name("alternative"));
             }
         }
     }

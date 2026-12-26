@@ -463,21 +463,40 @@ pub fn returns(context: &Context, effects: &Effects) {
     if context.wants(&[boxes::PATTERN]) {
         boxes::boxes(context);
     }
-    let bad = context.wants(&[BAD_PRACTICE]);
-    let side = context.wants(&[NO_SIDE_EFFECT]);
-    if side || context.wants(checked::PATTERNS) {
+    let is_bad_wanted = context.wants(&[BAD_PRACTICE]);
+    let is_side_wanted = context.wants(&[NO_SIDE_EFFECT]);
+    if is_side_wanted || context.wants(checked::PATTERNS) {
         effects.refer(settle::referenced(context));
     }
-    if side {
+    if is_side_wanted {
         effects.note(effects::summaries(context, false));
     }
-    if !bad && !side && !context.wants(checked::PATTERNS) {
+    if !is_bad_wanted && !is_side_wanted && !context.wants(checked::PATTERNS) {
         return;
     }
-    let package = context.resolver.scope.package.clone();
-    let mut seen = HashSet::new();
-    let mut waiting = Vec::new();
-    let all = dropped_calls(context);
+    let all = reached(context, dropped_calls(context));
+    let mut reporter = Reporter {
+        context,
+        seen: HashSet::new(),
+        waiting: Vec::new(),
+    };
+    checked::checked(context, &all, &mut reporter.waiting);
+    for dropped in all.iter().filter(|_| is_bad_wanted || is_side_wanted) {
+        let callee = Callee::of(context, dropped);
+        for label in &dropped.labels {
+            if is_bad_wanted {
+                reporter.bad_practice(dropped, &callee, label);
+            }
+            if is_side_wanted {
+                reporter.no_side_effect(dropped, &callee, label);
+            }
+        }
+    }
+    effects.wait(reporter.waiting);
+}
+
+/// The dropped calls of each class up to the first clone of an array, at which SpotBugs gives the class up.
+fn reached<'a>(context: &Context<'a>, all: Vec<Dropped<'a>>) -> Vec<Dropped<'a>> {
     let mut crashes: std::collections::HashMap<usize, (u8, usize, usize)> = std::collections::HashMap::new();
     for dropped in all.iter().filter(|dropped| array_clone(context, dropped)) {
         if let Some((class, order)) = written_at(dropped.node) {
@@ -485,125 +504,134 @@ pub fn returns(context: &Context, effects: &Effects) {
             *first = (*first).min(order);
         }
     }
-    let all: Vec<Dropped> = all
-        .into_iter()
-        .filter(|dropped| {
-            written_at(dropped.node)
-                .is_none_or(|(class, order)| crashes.get(&class).is_none_or(|crash| order <= *crash))
-        })
-        .collect();
-    checked::checked(context, &all, &mut waiting);
-    if !bad && !side {
-        effects.wait(waiting);
-        return;
-    }
-    for dropped in &all {
-        let call = &dropped.call;
-        let on = made_on(context, call);
-        let from_source = context.resolver.index.from_source(&on);
-        let lookup = if from_source {
-            call.declaring.clone()
-        } else {
-            on.clone()
+    let is_reached = |dropped: &Dropped| {
+        let Some((class, order)) = written_at(dropped.node) else {
+            return true;
         };
-        let parameters = jdk::parameters(&call.method.parameters);
-        let object = call.declaring == "java.lang.Object" && call.method.name == "<init>";
-        let known = if object {
+        crashes.get(&class).is_none_or(|crash| order <= *crash)
+    };
+    all.into_iter().filter(is_reached).collect()
+}
+
+/// The method a dropped call calls, as SpotBugs sees it.
+struct Callee {
+    known: Option<jdk::Known>,
+    /// The class SpotBugs looks the method up in.
+    lookup: String,
+    /// The method with its full class name, and as the message shows it.
+    full: String,
+    shown: String,
+    is_covered: bool,
+    is_through_interface: bool,
+}
+
+impl Callee {
+    fn of(context: &Context, dropped: &Dropped) -> Callee {
+        let (call, index) = (&dropped.call, context.resolver.index);
+        let on = made_on(context, call);
+        let is_own = index.from_source(&on);
+        let lookup = if is_own { call.declaring.clone() } else { on };
+        let known = if call.declaring == "java.lang.Object" && call.method.name == "<init>" {
             Some(jdk::Known {
                 ignored: true,
                 pure: true,
                 ..jdk::Known::default()
             })
-        } else if context.resolver.index.from_source(&call.declaring) {
+        } else if index.from_source(&call.declaring) {
             None
         } else {
-            jdk::known(&lookup, &call.method.name, &parameters)
+            jdk::known(&lookup, &call.method.name, &jdk::parameters(&call.method.parameters))
         };
         let caller = crate::java::types::scope::enclosing_types(context.resolver.scope, dropped.node)
             .first()
             .map_or_default(|own| names::binary(context, own));
-        let named_class = known.and_then(|known| known.named).map_or_else(
-            || {
-                if known.is_some() {
-                    lookup.clone()
-                } else {
-                    call.declaring.clone()
-                }
-            },
-            str::to_string,
-        );
-        let (full, shown) = named(context, call, &named_class, &caller, dropped.node);
-        let covered = covered(context, dropped.node);
-        let through_interface = from_source
-            && context
-                .resolver
-                .index
-                .get(&call.declaring)
-                .is_some_and(|info| info.is_interface);
-        for label in &dropped.labels {
-            if bad
-                && !covered
-                && !through_interface
-                && known.is_some_and(|known| known.checked)
-                && seen.insert((BAD_PRACTICE, label.clone(), full.clone(), 2))
-            {
-                let message = format!("Exceptional return value of {full} ignored in {label}");
-                let place = format!("function:{full}|{package}@{full}");
-                context.report_listed(
-                    BAD_PRACTICE,
-                    dropped.node,
-                    dropped.line,
-                    message,
-                    place,
-                    2,
-                    vec![full.clone(), label.clone()],
-                );
-            }
-            if !side
-                || ignorable(context, call)
-                || boxes_into_varargs(context, dropped.node, call)
-                || checked::takes(context, call)
-            {
-                continue;
-            }
-            let priority = if lost_return(context, dropped.node, call) { 1 } else { 2 } + u8::from(covered);
-            if priority > 2 || !seen.insert((NO_SIDE_EFFECT, label.clone(), full.clone(), priority)) {
-                continue;
-            }
-            let listed = if known.is_some() { shown.clone() } else { full.clone() };
-            let message = format!("Return value of {shown} ignored, but method has no side effect");
-            let place = format!(
-                "function:{}|{package}@{shown}",
-                listed.strip_prefix("java.lang.").unwrap_or(&listed)
-            );
-            let Some(finding) = context.finding_listed(
-                NO_SIDE_EFFECT,
-                dropped.node,
-                dropped.line,
-                message,
-                place,
-                vec![shown.clone()],
-            ) else {
-                continue;
-            };
-            let finding = crate::engine::finding::Finding {
-                priority: Some(priority),
-                ..finding
-            };
-            match known {
-                Some(known) if known.ignored => match known.named {
-                    Some(named) if named != lookup => {
-                        waiting.push((settle::Wait::Referenced(named.to_string()), finding));
-                    }
-                    _ => context.push(finding),
-                },
-                Some(_) => {}
-                None if context.resolver.index.from_source(&call.declaring) => {
-                    waiting.push((settle::Wait::Run(effects::key_of(call)), finding));
-                }
-                None => {}
-            }
+        let class = match &known {
+            Some(known) => known.named.unwrap_or(&lookup),
+            None => &call.declaring,
+        };
+        let (full, shown) = named(context, call, class, &caller, dropped.node);
+        let declaring = index.get(&call.declaring);
+        Callee {
+            known,
+            full,
+            shown,
+            is_covered: covered(context, dropped.node),
+            is_through_interface: is_own && declaring.is_some_and(|info| info.is_interface),
+            lookup,
         }
     }
-    effects.wait(waiting);
+}
+
+struct Reporter<'r, 'a> {
+    context: &'r Context<'a>,
+    seen: HashSet<(&'static str, String, String, u8)>,
+    /// Findings that only hold once other files have been read.
+    waiting: Vec<(settle::Wait, crate::engine::finding::Finding)>,
+}
+
+impl Reporter<'_, '_> {
+    fn is_new(&mut self, pattern: &'static str, (label, full): (&str, &str), priority: u8) -> bool {
+        self.seen
+            .insert((pattern, label.to_string(), full.to_string(), priority))
+    }
+
+    fn bad_practice(&mut self, dropped: &Dropped, callee: &Callee, label: &str) {
+        let full = &callee.full;
+        let is_checked = callee.known.is_some_and(|known| known.checked);
+        if callee.is_covered || callee.is_through_interface || !is_checked {
+            return;
+        }
+        if self.is_new(BAD_PRACTICE, (label, full), 2) {
+            let package = &self.context.resolver.scope.package;
+            let message = format!("Exceptional return value of {full} ignored in {label}");
+            let place = format!("function:{full}|{package}@{full}");
+            let listed = vec![full.clone(), label.to_string()];
+            self.context
+                .report_listed(BAD_PRACTICE, dropped.node, dropped.line, message, place, 2, listed);
+        }
+    }
+
+    fn no_side_effect(&mut self, dropped: &Dropped, callee: &Callee, label: &str) {
+        let (context, call) = (self.context, &dropped.call);
+        if ignorable(context, call) || boxes_into_varargs(context, dropped.node, call) || checked::takes(context, call)
+        {
+            return;
+        }
+        let is_lost = lost_return(context, dropped.node, call);
+        let priority = if is_lost { 1 } else { 2 } + u8::from(callee.is_covered);
+        if priority > 2 || !self.is_new(NO_SIDE_EFFECT, (label, &callee.full), priority) {
+            return;
+        }
+        let shown = &callee.shown;
+        let listed = if callee.known.is_some() { shown } else { &callee.full };
+        let place = format!(
+            "function:{}|{}@{shown}",
+            listed.strip_prefix("java.lang.").unwrap_or(listed),
+            context.resolver.scope.package
+        );
+        let message = format!("Return value of {shown} ignored, but method has no side effect");
+        let found = context.finding_listed(
+            NO_SIDE_EFFECT,
+            dropped.node,
+            dropped.line,
+            message,
+            place,
+            vec![shown.clone()],
+        );
+        let Some(mut finding) = found else { return };
+        finding.priority = Some(priority);
+        match callee.known {
+            Some(known) if known.ignored => match known.named {
+                Some(named) if named != callee.lookup => {
+                    self.waiting
+                        .push((settle::Wait::Referenced(named.to_string()), finding));
+                }
+                _ => context.push(finding),
+            },
+            None if context.resolver.index.from_source(&call.declaring) => {
+                self.waiting.push((settle::Wait::Run(effects::key_of(call)), finding));
+            }
+            _ => {}
+        }
+    }
 }

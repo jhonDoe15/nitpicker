@@ -13,7 +13,7 @@
 //! only when it is so on every way out.
 use super::super::Context;
 use super::effects::Unit;
-use super::forward::{Flow, Kind, NONNULL, NULL};
+use super::forward::{Flow, Kind, NONNULL, NULL, State};
 use super::{copies, paths};
 use crate::engine::source::parent;
 use crate::java::flow::cfg::{Cfg, Exit};
@@ -304,183 +304,193 @@ fn calls<'a>(context: &Context<'a>, unit: &Unit<'_, 'a>, flow: &Flow<'_, '_, 'a>
 
 pub fn report<'a>(context: &Context<'a>, unit: &Unit<'_, 'a>, flow: &Flow<'_, '_, 'a>, label: &str) {
     calls(context, unit, flow, label);
-    let cfg = &unit.cfg;
-    let mut seen = HashSet::new();
-    let mut found: HashMap<u32, (u32, Candidate<'a>)> = HashMap::new();
-    // A test in a `finally` body is compiled once per way out: it is redundant only if it is in every copy.
-    let mut copies: HashMap<usize, Vec<u8>> = HashMap::new();
-    for (_, node, state) in &flow.checks {
-        copies.entry(node.id()).or_default().push(state.tag);
-    }
-    for (block, node, state) in &flow.checks {
-        if copies[&node.id()].iter().any(|tag| *tag != state.tag) {
-            continue;
+    let report = Report {
+        context,
+        unit,
+        flow,
+        label,
+    };
+    report.tests();
+    report.resources();
+    report.loads();
+}
+
+/// One body with what the flow found in it.
+struct Report<'r, 'c, 'u, 'f, 'a> {
+    context: &'r Context<'a>,
+    unit: &'r Unit<'u, 'a>,
+    flow: &'r Flow<'f, 'c, 'a>,
+    label: &'r str,
+}
+
+impl<'a> Report<'_, '_, '_, '_, 'a> {
+    /// Tests of a value that is known. A test in a `finally` body is compiled once per way out: it is redundant only
+    /// if it is in every copy.
+    fn tests(&self) {
+        let mut copies: HashMap<usize, Vec<u8>> = HashMap::new();
+        for (_, node, state) in &self.flow.checks {
+            copies.entry(node.id()).or_default().push(state.tag);
         }
-        let Some(test) = unit.tests[*block].as_ref() else {
-            continue;
-        };
-        let Exit::Branch(_, holds, fails) = cfg.blocks[*block].exit else {
-            continue;
-        };
-        if !seen.insert(node.id()) || !matches!(state.tag, NONNULL | NULL) {
-            continue;
-        }
-        let Some(null_holds) = test.null_holds else {
-            continue;
-        };
-        let null_dead = state.tag == NONNULL;
-        let dead = if null_holds == null_dead { holds } else { fails };
-        let way = way(cfg, dead);
-        let named = &unit.finder.all[if state.same == copies::NONE {
-            test.path
-        } else {
-            state.same as usize
-        }];
-        let (name, full) = (&named.shown, &named.full);
-        let line = load_line(context, *node);
-        if state.tag == NULL {
-            if way == Way::Own {
-                context.report_listed(
-                    NULL_CHECK,
-                    *node,
-                    line,
-                    format!("Redundant nullcheck of {full} which is known to be null in {label}"),
-                    place_of(label, named),
-                    2,
-                    vec![full.clone(), label.to_string()],
-                );
+        let mut seen = HashSet::new();
+        let mut found: HashMap<u32, (u32, Candidate<'a>)> = HashMap::new();
+        for (block, node, state) in &self.flow.checks {
+            let is_known =
+                matches!(state.tag, NONNULL | NULL) && copies[&node.id()].iter().all(|tag| *tag == state.tag);
+            if !is_known || !seen.insert(node.id()) {
+                continue;
             }
-            continue;
+            let Some((path, way)) = self.ruled_out(*block, state) else {
+                continue;
+            };
+            let named = self.named(path, state);
+            if state.tag == NULL {
+                if way == Way::Own {
+                    self.null_check(*node, load_line(self.context, *node), named);
+                }
+                continue;
+            }
+            let Some((value, candidate)) = self.candidate(*node, state, (named, &way)) else {
+                continue;
+            };
+            let known = found
+                .get(&value)
+                .map(|(_, known)| (known.rank, known.node.start_byte()));
+            if known.is_none_or(|known| (candidate.rank, node.start_byte()) < known) {
+                found.insert(value, (state.origin, candidate));
+            }
         }
-        let Some(origin) = flow.origins.get(state.origin as usize) else {
-            continue;
+        let mut chosen: Vec<_> = found.into_values().collect();
+        chosen.sort_by_key(|(_, candidate)| candidate.node.start_byte());
+        for (origin, candidate) in chosen {
+            self.nonnull_check(origin, candidate);
+        }
+    }
+
+    /// The tested path, and the way out that the known value rules out.
+    fn ruled_out(&self, block: usize, state: &State) -> Option<(usize, Way)> {
+        let cfg = &self.unit.cfg;
+        let test = self.unit.tests[block].as_ref()?;
+        let Exit::Branch(_, holds, fails) = cfg.blocks[block].exit else {
+            return None;
         };
-        let fresh_static = origin.kind == Kind::Created && named.static_field;
-        let Some(rank) = priority(origin.kind, &way).filter(|_| !fresh_static) else {
-            continue;
+        let is_null_ruled_out = state.tag == NONNULL;
+        let dead = if test.null_holds? == is_null_ruled_out {
+            holds
+        } else {
+            fails
         };
+        Some((test.path, way(cfg, dead)))
+    }
+
+    /// The variable or field that a message names for the value in a path.
+    fn named(&self, path: usize, state: &State) -> &paths::Path {
+        let is_copy = state.same != copies::NONE;
+        &self.unit.finder.all[if is_copy { state.same as usize } else { path }]
+    }
+
+    /// The finding for a test of a value that is not null, with the origin whose value that is.
+    fn candidate(
+        &self,
+        node: Node<'a>,
+        state: &State,
+        (named, way): (&paths::Path, &Way),
+    ) -> Option<(u32, Candidate<'a>)> {
+        let origins = &self.flow.origins;
+        let origin = origins.get(state.origin as usize)?;
+        if origin.kind == Kind::Created && named.static_field {
+            return None;
+        }
+        let rank = priority(origin.kind, way)?;
+        let made = origins
+            .get(origin.value as usize)
+            .and_then(|made| made.producer.as_deref());
+        let producer = made.or(origin.producer.as_deref());
         let candidate = Candidate {
             rank,
-            place: place_made_by(
-                context,
-                unit,
-                label,
-                named,
-                flow.origins
-                    .get(origin.value as usize)
-                    .and_then(|made| made.producer.as_deref())
-                    .or(origin.producer.as_deref()),
-            ),
-            node: *node,
-            line,
-            name: name.clone(),
-            full: full.clone(),
+            place: place_made_by(self.context, self.unit, self.label, named, producer),
+            node,
+            line: load_line(self.context, node),
+            name: named.shown.clone(),
+            full: named.full.clone(),
         };
-        if found
-            .get(&origin.value)
-            .is_none_or(|(_, known)| (rank, node.start_byte()) < (known.rank, known.node.start_byte()))
-        {
-            found.insert(origin.value, (state.origin, candidate));
-        }
+        Some((origin.value, candidate))
     }
-    let mut chosen: Vec<_> = found.into_values().collect();
-    chosen.sort_by_key(|(_, candidate)| candidate.node.start_byte());
-    for (
-        key,
-        Candidate {
+
+    fn null_check(&self, node: Node<'a>, line: usize, named: &paths::Path) {
+        let (full, label) = (&named.full, self.label);
+        let message = format!("Redundant nullcheck of {full} which is known to be null in {label}");
+        let listed = vec![full.clone(), label.to_string()];
+        self.context
+            .report_listed(NULL_CHECK, node, line, message, place_of(label, named), 2, listed);
+    }
+
+    fn nonnull_check(&self, origin: u32, found: Candidate<'a>) {
+        let Candidate {
+            rank,
+            place,
             node,
             line,
             name,
             full,
-            rank,
-            place,
-        },
-    ) in chosen
-    {
-        let origin = &flow.origins[key as usize];
-        if origin.kind == Kind::Dereferenced {
-            let at = flow.dereferenced.get(&key).copied().unwrap_or(node);
+        } = found;
+        let label = self.label;
+        if self.flow.origins[origin as usize].kind == Kind::Dereferenced {
+            let at = self.flow.dereferenced.get(&origin).copied().unwrap_or(node);
             let message = format!("Nullcheck of {name} at line {line} of value previously dereferenced in {label}");
             let listed = vec![name, format!("line {line}"), label.to_string()];
-            context.report_listed(WOULD_THROW, at, context.line(at), message, place, rank, listed);
-        } else {
-            let message = format!("Redundant nullcheck of {full}, which is known to be non-null in {label}");
-            context.report_listed(
-                NONNULL_CHECK,
-                node,
-                line,
-                message,
-                place,
-                rank,
-                vec![full, label.to_string()],
-            );
+            let line = self.context.line(at);
+            self.context
+                .report_listed(WOULD_THROW, at, line, message, place, rank, listed);
+            return;
+        }
+        let message = format!("Redundant nullcheck of {full}, which is known to be non-null in {label}");
+        let listed = vec![full, label.to_string()];
+        self.context
+            .report_listed(NONNULL_CHECK, node, line, message, place, rank, listed);
+    }
+
+    /// Resources known to be null, which an empty try-with-resources still tests.
+    fn resources(&self) {
+        let checks = &self.flow.resource_checks;
+        let not_null = checks.iter().filter(|(.., state)| state.tag != NULL);
+        let not_null: HashSet<usize> = not_null.map(|(node, ..)| node.id()).collect();
+        let mut seen = HashSet::new();
+        for (node, path, body, state) in checks {
+            if !not_null.contains(&node.id()) && seen.insert(node.id()) {
+                let line = self.context.line_at(body.end_byte().saturating_sub(1));
+                self.null_check(*node, line, self.named(*path, state));
+            }
         }
     }
-    let mut resource_copies: HashMap<usize, Vec<u8>> = HashMap::new();
-    for (node, _, _, state) in &flow.resource_checks {
-        resource_copies.entry(node.id()).or_default().push(state.tag);
-    }
-    let mut seen_resources = HashSet::new();
-    for (node, path, try_body, state) in &flow.resource_checks {
-        if state.tag != NULL
-            || resource_copies[&node.id()].iter().any(|tag| *tag != NULL)
-            || !seen_resources.insert(node.id())
-        {
-            continue;
-        }
-        let named = &unit.finder.all[if state.same == copies::NONE {
-            *path
-        } else {
-            state.same as usize
-        }];
-        let line = context.line_at(try_body.end_byte().saturating_sub(1));
-        context.report_listed(
-            NULL_CHECK,
-            *node,
-            line,
-            format!(
-                "Redundant nullcheck of {} which is known to be null in {label}",
-                named.full
-            ),
-            place_of(label, named),
-            2,
-            vec![named.full.clone(), label.to_string()],
-        );
-    }
-    let everywhere = |node: &Node| {
-        flow.read_counts
-            .get(&node.id())
-            .is_some_and(|(read, known)| read == known)
-    };
-    let mut loads: Vec<&(usize, Node)> = flow
-        .loads
-        .iter()
-        .filter(|(_, node)| everywhere(node) && !returned(*node))
-        .collect();
-    loads.sort_by_key(|(_, node)| node.start_byte());
-    let mut named = HashSet::new();
-    let mut placed = HashSet::new();
-    for (origin, node) in loads {
-        if !named.insert(*origin) {
-            continue;
-        }
-        // SpotBugs names the tested variable, even where the load reads a copy of it, and keeps one finding per line
-        // and place.
-        let place = match flow.origins[*origin].name.as_deref() {
-            Some(name) => super::super::place::variable(label, name),
-            None => super::super::place::value(context, label, *node),
+
+    /// The first read of each null that a comparison made known. SpotBugs names the tested variable, even where the
+    /// load reads a copy of it, and keeps one finding per line and place.
+    fn loads(&self) {
+        let (context, label) = (self.context, self.label);
+        let is_everywhere = |node: &Node| {
+            let counts = self.flow.read_counts.get(&node.id());
+            counts.is_some_and(|(read, known)| read == known)
         };
-        let line = load_line(context, *node);
-        if placed.insert((line, place.clone())) {
-            context.report_listed(
-                KNOWN_NULL,
-                *node,
-                line,
-                format!("Load of known null value in {label}"),
-                place,
-                2,
-                vec![label.to_string()],
-            );
+        let loads = self.flow.loads.iter();
+        let mut loads: Vec<_> = loads
+            .filter(|(_, node)| is_everywhere(node) && !returned(*node))
+            .collect();
+        loads.sort_by_key(|(_, node)| node.start_byte());
+        let mut named = HashSet::new();
+        let mut placed = HashSet::new();
+        for (origin, node) in loads {
+            if !named.insert(*origin) {
+                continue;
+            }
+            let place = match self.flow.origins[*origin].name.as_deref() {
+                Some(name) => super::super::place::variable(label, name),
+                None => super::super::place::value(context, label, *node),
+            };
+            let line = load_line(context, *node);
+            if placed.insert((line, place.clone())) {
+                let message = format!("Load of known null value in {label}");
+                context.report_listed(KNOWN_NULL, *node, line, message, place, 2, vec![label.to_string()]);
+            }
         }
     }
 }

@@ -132,78 +132,30 @@ impl<'c, 't> Stream<'c, 't> {
                     self.walk(part, condition);
                 }
             }
-            "if_statement" => {
-                node.child_by_field_name("condition")
-                    .into_iter()
-                    .for_each(|test| self.operand(test, true));
-                let consequence = node.child_by_field_name("consequence");
-                if let Some(then) = consequence {
-                    self.walk(then, false);
-                }
-                if let Some(alternative) = node.child_by_field_name("alternative") {
-                    if !consequence.is_some_and(ends_abruptly) {
-                        self.reset();
-                    }
-                    self.walk(alternative, false);
-                }
-            }
+            "if_statement" => self.if_statement(node),
             "while_statement" | "for_statement" => {
-                let mut cursor = node.walk();
-                let starts: Vec<Node> = node.children_by_field_name("init", &mut cursor).collect();
-                for start in starts {
-                    self.walk(start, false);
-                }
-                node.child_by_field_name("condition")
-                    .into_iter()
-                    .for_each(|test| self.operand(test, true));
-                node.child_by_field_name("body")
-                    .into_iter()
-                    .for_each(|body| self.walk(body, false));
-                let mut cursor = node.walk();
-                let updates: Vec<Node> = node.children_by_field_name("update", &mut cursor).collect();
-                for update in updates {
-                    self.walk(update, false);
-                }
+                self.walk_field(node, "init");
+                self.test(node);
+                self.walk_field(node, "body");
+                self.walk_field(node, "update");
                 self.reset();
             }
-            "enhanced_for_statement" => {
-                let iterated = node.child_by_field_name("value");
-                if let Some(value) = iterated {
-                    self.walk(value, false);
-                }
-                if iterated.is_some_and(|value| matches!(context.resolver.type_of(value), Some(Type::Array(_)))) {
-                    self.open.array = true;
-                } else {
-                    self.open.call = true;
-                    self.close(true);
-                    self.open.call = true;
-                }
-                node.child_by_field_name("body")
-                    .into_iter()
-                    .for_each(|body| self.walk(body, false));
-                self.reset();
-            }
+            "enhanced_for_statement" => self.each(node),
             "do_statement" => {
-                node.child_by_field_name("body")
-                    .into_iter()
-                    .for_each(|body| self.walk(body, false));
-                node.child_by_field_name("condition")
-                    .into_iter()
-                    .for_each(|test| self.operand(test, true));
+                self.walk_field(node, "body");
+                self.test(node);
             }
             "assert_statement" => {
-                if let Some(test) = named_children(node).into_iter().next() {
+                let mut parts = named_children(node).into_iter();
+                if let Some(test) = parts.next() {
                     self.operand(test, true);
                 }
-                named_children(node)
-                    .into_iter()
-                    .skip(1)
-                    .for_each(|part| self.walk(part, false));
+                parts.for_each(|part| self.walk(part, false));
             }
             "switch_expression" if constant_switch(context, node) => {
-                node.child_by_field_name("condition")
-                    .into_iter()
-                    .for_each(|value| self.operand(value, false));
+                if let Some(value) = node.child_by_field_name("condition") {
+                    self.operand(value, false);
+                }
                 self.close(false);
             }
             kind if RESETS.contains(&kind) => {
@@ -216,30 +168,7 @@ impl<'c, 't> Stream<'c, 't> {
                 }
                 self.reset();
             }
-            "ternary_expression" => {
-                node.child_by_field_name("condition")
-                    .into_iter()
-                    .for_each(|test| self.operand(test, true));
-                let consequence = node.child_by_field_name("consequence");
-                if let Some(value) = consequence {
-                    self.walk(value, condition);
-                }
-                let constant = consequence.is_some_and(|value| constant_branch(context, value));
-                if !constant {
-                    self.reset();
-                }
-                let materialized = consequence.is_some_and(|value| matches!(context.text(unwrap(value)), "1" | "true"))
-                    && (node
-                        .child_by_field_name("alternative")
-                        .is_some_and(|value| matches!(context.text(unwrap(value)), "0" | "false"))
-                        || null_test(context, node.child_by_field_name("condition")));
-                node.child_by_field_name("alternative")
-                    .into_iter()
-                    .for_each(|value| self.walk(value, condition));
-                if materialized && !condition {
-                    self.close(false);
-                }
-            }
+            "ternary_expression" => self.ternary(node, condition),
             "unary_expression" if operator(context, node) == "!" => {
                 for part in named_children(node) {
                     self.operand(part, true);
@@ -250,30 +179,27 @@ impl<'c, 't> Stream<'c, 't> {
             }
             "binary_expression" => self.binary(node, condition),
             "assignment_expression" => {
-                let (left, right) = (node.child_by_field_name("left"), node.child_by_field_name("right"));
-                left.filter(|left| left.kind() != "identifier")
-                    .into_iter()
-                    .for_each(|left| self.walk_target(left));
-                if let Some(right) = right {
-                    self.walk(right, false);
+                let left = node.child_by_field_name("left");
+                if let Some(target) = left.filter(|left| left.kind() != "identifier") {
+                    self.walk_target(target);
                 }
+                self.walk_field(node, "right");
                 if operator(context, node) == "&=" && left.is_some_and(|left| boolean(context, left)) {
                     self.reached(node);
                 }
             }
             "instanceof_expression" => {
-                named_children(node)
-                    .into_iter()
-                    .take(1)
-                    .for_each(|part| self.walk(part, false));
+                if let Some(value) = named_children(node).first() {
+                    self.walk(*value, false);
+                }
             }
             "method_invocation" | "object_creation_expression" | "explicit_constructor_invocation" => {
-                for part in named_children(node) {
-                    if part.kind() != "class_body"
-                        && !(node.kind() == "method_invocation" && Some(part) == node.child_by_field_name("name"))
-                    {
-                        self.walk(part, false);
-                    }
+                let name = node
+                    .child_by_field_name("name")
+                    .filter(|_| node.kind() == "method_invocation");
+                let parts = named_children(node).into_iter();
+                for part in parts.filter(|part| part.kind() != "class_body" && Some(*part) != name) {
+                    self.walk(part, false);
                 }
                 self.invoked(node);
             }
@@ -288,6 +214,71 @@ impl<'c, 't> Stream<'c, 't> {
                     self.walk(part, false);
                 }
             }
+        }
+    }
+
+    /// The condition of a statement or of `?:`.
+    fn test(&mut self, node: Node<'t>) {
+        if let Some(condition) = node.child_by_field_name("condition") {
+            self.operand(condition, true);
+        }
+    }
+
+    fn walk_field(&mut self, node: Node<'t>, field: &str) {
+        let mut cursor = node.walk();
+        let parts: Vec<Node> = node.children_by_field_name(field, &mut cursor).collect();
+        for part in parts {
+            self.walk(part, false);
+        }
+    }
+
+    fn if_statement(&mut self, node: Node<'t>) {
+        self.test(node);
+        self.walk_field(node, "consequence");
+        if let Some(alternative) = node.child_by_field_name("alternative") {
+            if !node.child_by_field_name("consequence").is_some_and(ends_abruptly) {
+                self.reset();
+            }
+            self.walk(alternative, false);
+        }
+    }
+
+    fn each(&mut self, node: Node<'t>) {
+        self.walk_field(node, "value");
+        let iterated = node.child_by_field_name("value");
+        let iterated = iterated.and_then(|value| self.context.resolver.type_of(value));
+        if matches!(iterated, Some(Type::Array(_))) {
+            self.open.array = true;
+        } else {
+            self.open.call = true;
+            self.close(true);
+            self.open.call = true;
+        }
+        self.walk_field(node, "body");
+        self.reset();
+    }
+
+    fn ternary(&mut self, node: Node<'t>, condition: bool) {
+        let context = self.context;
+        self.test(node);
+        let part = |field: &str| node.child_by_field_name(field);
+        let is_one_of = |value: Option<Node>, texts: [&str; 2]| {
+            value.is_some_and(|value| texts.contains(&context.text(unwrap(value))))
+        };
+        let (consequence, alternative) = (part("consequence"), part("alternative"));
+        if let Some(value) = consequence {
+            self.walk(value, condition);
+        }
+        if !consequence.is_some_and(|value| constant_branch(context, value)) {
+            self.reset();
+        }
+        if let Some(value) = alternative {
+            self.walk(value, condition);
+        }
+        let is_materialized = is_one_of(consequence, ["1", "true"])
+            && (is_one_of(alternative, ["0", "false"]) || null_test(context, part("condition")));
+        if is_materialized && !condition {
+            self.close(false);
         }
     }
 
