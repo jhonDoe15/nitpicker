@@ -66,8 +66,9 @@ a quarter of it. Running things in parallel only helps in the windows where core
 
 ## CPU by kind of work
 
-CPU-s, measured. The split of the Spring Boot build into the project's own part and what nitpicker's checks add
-and of the Kafka build uses the plain builds above, measured in separate runs (Spring Boot's on an earlier day), so it is estimated.
+CPU-s, measured. The split of the Spring Boot and Kafka builds into the project's own part and what nitpicker's
+checks add uses the plain builds above, measured in separate runs (Spring Boot's on an earlier day), so it is
+estimated.
 
 | Project     |    Project's build | Added to the build by our checks | Engine | Our Node | Outside checkers | git | Other |
 | ----------- | -----------------: | -------------------------------: | -----: | -------: | ---------------: | --: | ----: |
