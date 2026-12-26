@@ -1,5 +1,5 @@
-//! `input-dependence.mts`: whether a value can come from a caller, followed through local variables, loop
-//! sources and the receivers of callbacks.
+//! Whether a value can come from a caller, followed through local variables, loop sources and the receivers of
+//! callbacks.
 use super::syntax::string_value;
 use crate::typescript::rules::support::nodes::callback_receiver;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-pipe-dropping-errors.mts';
 
 const tester = typescriptRuleTester();
 const FS =
@@ -10,7 +9,7 @@ function invalid(code: string) {
   return { code, errors: [{ messageId: 'dropsErrors' as const }] };
 }
 
-tester.run('no-pipe-dropping-errors', rule, {
+tester.run('no-pipe-dropping-errors', {
   valid: [
     `${FS} export function run(a, b) { fs.createReadStream(a).pipe(fs.createWriteStream(b)); }`,
     `${FS} export function run(a, b) { pipeline(fs.createReadStream(a), fs.createWriteStream(b), done); }`,
@@ -66,7 +65,7 @@ tester.run('no-pipe-dropping-errors', rule, {
 
 const run = (body: string) => `${FS} export function run(a, res) { ${body} }`;
 
-tester.run('no-pipe-dropping-errors with unusual stream expressions', rule, {
+tester.run('no-pipe-dropping-errors with unusual stream expressions', {
   valid: [
     run('const mid = fs.createReadStream(a).pipe(); mid.pipe(res).on("finish", done);'),
     run('const input = new (pick())(a); input.pipe(res).on("finish", done);'),

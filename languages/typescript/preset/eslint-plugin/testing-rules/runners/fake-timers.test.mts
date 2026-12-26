@@ -1,4 +1,3 @@
-import { rule as noWaitFor } from '../../rules/test-runtime/assertions/no-wait-for-with-fake-timers.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const ruleTester = typescriptRuleTester();
@@ -7,7 +6,7 @@ const nodeMock = "import { mock } from 'node:test';";
 const sinonImport = "import sinon from 'sinon';";
 const lines = (...parts: string[]) => parts.join('\n');
 
-ruleTester.run('no-wait-for-with-fake-timers across runners', noWaitFor, {
+ruleTester.run('no-wait-for-with-fake-timers across runners', {
   valid: [
     lines(waitFor, "it('real', async () => { await waitFor(check); });"),
     lines(

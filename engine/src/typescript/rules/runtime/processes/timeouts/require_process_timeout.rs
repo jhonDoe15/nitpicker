@@ -1,5 +1,4 @@
-//! `require-process-timeout`: a process that production code waits for, started without a deadline. Ported from
-//! `require-process-timeout.mts`.
+//! `require-process-timeout`: a process that production code waits for, started without a deadline.
 use super::completion::{is_awaited, waits_for_child_end};
 use super::deadline::{lacks_deadline, options_argument};
 use crate::typescript::rules::Context;

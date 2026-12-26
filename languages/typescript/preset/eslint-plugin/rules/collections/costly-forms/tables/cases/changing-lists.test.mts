@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../../../test-support/rule-tester.mts';
-import { rule } from '../../no-costly-collection-form.mts';
 import { reported, silent } from '../../forms/test-support/marked-cases.mts';
 
 const FOLLOWED = 20;
@@ -20,7 +19,7 @@ function handedAlong(steps: number, table: string): string {
   ].join('\n');
 }
 
-typescriptRuleTester().run('no-costly-collection-form: lists that change between the items', rule, {
+typescriptRuleTester().run('no-costly-collection-form: lists that change between the items', {
   valid: [
     silent(
       'an imported list grows in the loop',

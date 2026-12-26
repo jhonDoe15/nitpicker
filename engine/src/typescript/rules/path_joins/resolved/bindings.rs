@@ -1,5 +1,5 @@
-//! `resolved-bindings.mts`: the variable that holds a realpath result and the statement that sets it: a `const`, or a
-//! `let` that a `try` sets last and whose `catch` leaves.
+//! The variable that holds a realpath result and the statement that sets it: a `const`, or a `let` that a `try` sets
+//! last and whose `catch` leaves.
 use super::Scope;
 use crate::typescript::rules::path_joins::containment::EXITS;
 use crate::typescript::rules::path_joins::references::references_of;

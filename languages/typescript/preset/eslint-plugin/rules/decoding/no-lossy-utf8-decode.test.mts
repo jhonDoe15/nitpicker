@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-lossy-utf8-decode.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function flagged(code: string, messageId: 'decoder' | 'file') {
   return { code, errors: [{ messageId }] };
 }
 
-tester.run('no-lossy-utf8-decode', rule, {
+tester.run('no-lossy-utf8-decode', {
   valid: [
     ...[
       'export const v = JSON.parse(new TextDecoder("utf-8", opts).decode(bytes));',

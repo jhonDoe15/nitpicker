@@ -1,4 +1,4 @@
-//! `async-contexts.mts`, the other half: the function a call runs in, worker branches and start-up code.
+//! The function a call runs in, worker branches and start-up code.
 use super::families::SYNCHRONOUS_CALLBACK_METHODS;
 use super::followed::typed::{FrameworkTypes, is_typed_handler};
 use super::handlers::is_nest_handler;

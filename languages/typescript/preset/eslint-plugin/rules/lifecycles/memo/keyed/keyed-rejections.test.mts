@@ -8,7 +8,6 @@ import {
   inFactory,
   inClass,
 } from '../../../../test-support/promises/kept-promise-cases.mts';
-import { rule } from '../no-cached-rejection.mts';
 
 const { tester, typed } = namedErrorProject('nitpicker-keyed-rejection-', 'keptPerKey');
 
@@ -185,7 +184,7 @@ const DOUBLED_PATHS = [
   inModule(`${HIT} ${STORES} ${STORE}`),
 ];
 
-tester.run('no-cached-rejection with one promise per key', rule, {
+tester.run('no-cached-rejection with one promise per key', {
   valid: [
     ...FORGOTTEN_ON_FAILURE,
     ...SETTLED_VALUES,

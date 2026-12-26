@@ -1,4 +1,4 @@
-//! `time-values.mts`: whether a text is made from the clock alone, followed through constants.
+//! Whether a text is made from the clock alone, followed through constants.
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};

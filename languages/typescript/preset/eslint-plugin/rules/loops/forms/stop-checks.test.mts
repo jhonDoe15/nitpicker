@@ -1,9 +1,8 @@
-import { rule as ioInLoop } from '../no-io-in-loop.mts';
 import { loopCases } from '../../../test-support/queries/loop-cases.mts';
 
 const { tester, silent, reported } = loopCases('stop-checks');
 
-tester.run('no-io-in-loop reads a stop check in the body of a worker loop', ioInLoop, {
+tester.run('no-io-in-loop reads a stop check in the body of a worker loop', {
   valid: [
     silent(
       'the abort check returns',

@@ -8,7 +8,6 @@ import {
   PRELUDE,
   STORE,
 } from '../../../../../test-support/promises/kept-promise-cases.mts';
-import { rule } from '../../no-cached-rejection.mts';
 
 const { tester, typed } = namedErrorProject('nitpicker-lasting-owners-', 'keptPerKey');
 
@@ -157,7 +156,7 @@ const HANDED_BY_A_CALL = inModule(
 const UNDECLARED =
   'export function load(id) { if (!known.has(id)) { known.set(id, fetchPage(id)); } return known.get(id); }';
 
-tester.run('no-cached-rejection: how long the owner of a map lasts', rule, {
+tester.run('no-cached-rejection: how long the owner of a map lasts', {
   valid: [
     ...[
       ...ONE_OPERATION,

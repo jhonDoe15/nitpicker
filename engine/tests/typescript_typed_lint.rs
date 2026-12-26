@@ -1,6 +1,6 @@
-//! Runs the engine's typed lint rules on a fixture project against a real TypeScript 7 compiler when one is
-//! installed, and compares with what the ESLint-plugin rules reported for the same files with the JavaScript
-//! compiler. A file outside the program gets a `!types` row and stays with the plugin rules.
+//! Runs the engine's typed lint rules on a fixture project against a real TypeScript 7 compiler when one is installed,
+//! and compares with what the ESLint version of the rules reported for the same files with the JavaScript compiler. A
+//! file outside the program gets a `!types` row.
 mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;

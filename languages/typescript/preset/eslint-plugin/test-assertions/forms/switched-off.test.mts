@@ -1,7 +1,6 @@
-import { rule } from '../no-switched-off-tests.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
-typescriptRuleTester().run('no-switched-off-tests with computed, quoted and private names', rule, {
+typescriptRuleTester().run('no-switched-off-tests with computed, quoted and private names', {
   valid: [
     "test('x', ({ [a + b]: skip }) => { skip(); });",
     "test('x', { [a + b]: true }, () => {});",

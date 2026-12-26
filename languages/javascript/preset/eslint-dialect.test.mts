@@ -217,15 +217,16 @@ describe('applyJavascriptDialect', () => {
 });
 
 describe('the dialect applied to files', () => {
-  const restrictedSyntax = strictPresetConfig(defaultResolvedLayout, {}).filter(
-    (entry) => entry.rules?.['no-restricted-syntax'] !== undefined,
-  );
+  const restrictedSyntax = strictPresetConfig(defaultResolvedLayout, {}).flatMap((entry) => {
+    const setting = entry.rules?.['no-restricted-syntax'];
+    return setting === undefined ? [] : [{ ...entry, rules: { 'no-restricted-syntax': setting } }];
+  });
   const linter = new Linter({ configType: 'flat' });
-  const config = applyJavascriptDialect(restrictedSyntax, javascript);
+  const config = applyJavascriptDialect(restrictedSyntax, javascript).filter(isLinterConfig);
 
   function messages(filename: string, code: string) {
     return linter
-      .verify(code, config.filter(isLinterConfig), { filename })
+      .verify(code, config, { filename })
       .filter(({ ruleId }) => ruleId === 'no-restricted-syntax')
       .map(({ message }) => message);
   }

@@ -1,6 +1,5 @@
 import path from 'node:path';
 import type { RuleTester } from 'eslint';
-import { rule } from '../../rules/test-runtime/environment/no-unused-dom-environment.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { createProject, docblock, lines, logic } from '../test-support/environment-project.mts';
 
@@ -15,7 +14,7 @@ const report = (
   data: Readonly<Record<string, string>>,
 ): RuleTester.TestCaseError[] => [{ messageId, data, line: 1 }];
 
-ruleTester.run('no-unused-dom-environment under Jest', rule, {
+ruleTester.run('no-unused-dom-environment under Jest', {
   valid: [
     "jest.mock('@testing-library/dom');",
     "jest.requireActual('@testing-library/dom');",
@@ -55,7 +54,7 @@ ruleTester.run('no-unused-dom-environment under Jest', rule, {
   ],
 });
 
-ruleTester.run('no-unused-dom-environment with node:test mocks', rule, {
+ruleTester.run('no-unused-dom-environment with node:test mocks', {
   valid: [
     "import { mock } from 'node:test'; mock.module('@testing-library/dom');",
     "import test from 'node:test'; test.mock.module('@testing-library/dom');",
@@ -90,7 +89,7 @@ const nodeDom = {
   globalDom: '@happy-dom/global-registrator/register',
 };
 
-ruleTester.run('no-unused-dom-environment under a DOM that Mocha or node:test registers', rule, {
+ruleTester.run('no-unused-dom-environment under a DOM that Mocha or node:test registers', {
   valid: [
     { filename, code: lines('document.body.append("x");', logic), options: [mochaDom] },
     { filename, code: lines("import 'global-jsdom/register';", 'document.title;') },
@@ -154,7 +153,7 @@ ruleTester.run('no-unused-dom-environment under a DOM that Mocha or node:test re
   ],
 });
 
-ruleTester.run('no-unused-dom-environment names the global DOM registrar', rule, {
+ruleTester.run('no-unused-dom-environment names the global DOM registrar', {
   valid: [],
   invalid: [
     {

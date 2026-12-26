@@ -1,6 +1,5 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
-import { rule } from './no-unisolated-job-loop.mts';
 
 const nest = "import { Cron, Interval, Timeout } from '@nestjs/schedule';\n";
 const bull = "import { Processor, Process } from '@nestjs/bull';\n";
@@ -13,7 +12,7 @@ function invalid(code: string) {
   return { code, errors: [{ messageId: 'unisolated' }] };
 }
 
-typescriptRuleTester().run('no-unisolated-job-loop', rule, {
+typescriptRuleTester().run('no-unisolated-job-loop', {
   valid: [
     `${nest}class J { @Cron("* * * * *") async run() { const workspaces = await this.repo.find(); for (const workspace of workspaces) { try { await this.workspaceRepository.update(workspace.id, {}); } catch (error) { this.logger.error(error); } } } }`,
     `${nest}class J { @Cron("* * * * *") async run(workspaces) { for (const workspace of workspaces) { await this.queue.add("sync", workspace); } } }`,
@@ -96,7 +95,7 @@ function run(loop: string) {
   );
 }
 
-tester.run('no-unisolated-job-loop with types', rule, {
+tester.run('no-unisolated-job-loop with types', {
   valid: [
     run(
       'for (const id of ids) { try { await syncWorkspace(id); } catch (error) { console.error(error); } }',

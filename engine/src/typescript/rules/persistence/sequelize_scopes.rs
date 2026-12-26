@@ -1,4 +1,4 @@
-//! `sequelize-scopes.mts`: the default scope of a Sequelize model and the include it joins into every query.
+//! The default scope of a Sequelize model and the include it joins into every query.
 use super::orm_bindings::{Orm, imported_name, imports_orm, object_of, properties_of, static_key_name};
 use crate::typescript::rules::signatures::is_function;
 use crate::typescript::rules::support::scope::Scopes;

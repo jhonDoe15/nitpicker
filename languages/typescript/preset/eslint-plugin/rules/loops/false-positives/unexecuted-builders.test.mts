@@ -1,10 +1,9 @@
 import { cases, typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule as ioInLoop } from '../no-io-in-loop.mts';
 import { inLoop, onceFor } from './test-support/loop-cases.mts';
 
 const ruleTester = typescriptRuleTester();
 
-ruleTester.run('no-io-in-loop unexecuted builders', ioInLoop, {
+ruleTester.run('no-io-in-loop unexecuted builders', {
   valid: cases([
     inLoop("parts.push(knex.raw('?? = ?', [column, id]));"),
     inLoop("query.select(db.raw('? as ??', [expression, id]));"),

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-unstripped-remote-text.mts';
 
 const tester = typescriptRuleTester();
 const HEAD = 'import { stripVTControlCharacters } from "node:util";\n';
@@ -15,7 +14,7 @@ function allowed(code: string) {
   return { code: HEAD + code };
 }
 
-tester.run('no-unstripped-remote-text', rule, {
+tester.run('no-unstripped-remote-text', {
   valid: [
     allowed('const res = await fetch(u); getStream().write(await res.text());'),
     allowed('const res = await fetch(u); const body = await res.json(); console.log(body);'),
@@ -67,7 +66,7 @@ tester.run('no-unstripped-remote-text', rule, {
 
 const socket = (event: string, handler: string) => `ws.on(${event}, ${handler});`;
 
-tester.run('no-unstripped-remote-text sources', rule, {
+tester.run('no-unstripped-remote-text sources', {
   valid: [
     allowed('console[how](await (await fetch(u)).text());'),
     allowed('console.log((await load())());'),
@@ -94,7 +93,7 @@ tester.run('no-unstripped-remote-text sources', rule, {
   ],
 });
 
-tester.run('no-unstripped-remote-text: a list pattern', rule, {
+tester.run('no-unstripped-remote-text: a list pattern', {
   valid: [allowed('const [first] = await fetch(u); console.log(first);')],
   invalid: [],
 });

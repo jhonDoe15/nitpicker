@@ -2,7 +2,6 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { typedCaseProject } from '../../test-support/projects/typed-ts-project.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './exhaustive-union-predicate.mts';
 
 type Errors = ReturnType<typeof partial>;
 
@@ -36,7 +35,7 @@ function partial(union: string) {
   return [{ messageId: 'partialUnionTest', data: { union } }];
 }
 
-tester.run('exhaustive-union-predicate', rule, {
+tester.run('exhaustive-union-predicate', {
   valid: [
     `${kind}export const f = (k: Kind) => k === 'a' || k === 'b' || k === 'c' || k === 'd';`,
     `${kind}export const f = (k: Kind) => k !== 'a' && k !== 'b' && k !== 'c' && k !== 'd';`,
@@ -205,7 +204,7 @@ tester.run('exhaustive-union-predicate', rule, {
   ],
 });
 
-typescriptRuleTester().run('exhaustive-union-predicate without type information', rule, {
+typescriptRuleTester().run('exhaustive-union-predicate without type information', {
   valid: [`${kind}export const f = (k: Kind) => k === 'a' || k === 'b' || k === 'c';`],
   invalid: [],
 });

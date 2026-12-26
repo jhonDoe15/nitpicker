@@ -1,4 +1,4 @@
-//! `batch-values.mts`: what is wrong with a value a batch function returns.
+//! What is wrong with a value a batch function returns.
 use crate::engine::nodes::breadth_first;
 use crate::typescript::rules::security_values::{is_function_node, resolve_constant};
 use crate::typescript::rules::support::nodes::{called_method, name_of};

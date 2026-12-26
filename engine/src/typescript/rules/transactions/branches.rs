@@ -1,5 +1,5 @@
-//! `exclusive-branches.mts`: two nodes that cannot both run, in different branches of one `if`, `?:`, `switch` or
-//! `try`, or after a branch that returns or throws.
+//! Two nodes that cannot both run, in different branches of one `if`, `?:`, `switch` or `try`, or after a branch that
+//! returns or throws.
 use crate::typescript::rules::support::view::Node;
 
 /// `endsInExit`.

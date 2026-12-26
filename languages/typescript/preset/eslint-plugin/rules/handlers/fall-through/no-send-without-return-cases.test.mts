@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-send-without-return.mts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../../../../..');
 const SHARED = path.join(ROOT, 'engine/tests/send_without_return');
@@ -57,7 +56,7 @@ const tester = typescriptRuleTester();
 for (const file of CASE_FILES) {
   const text = readFileSync(path.join(SHARED, 'cases', `${file}.txt`), 'utf8');
   const cases = text.split(/^=== /mu).slice(1).map(caseOf);
-  tester.run(`no-send-without-return: ${file}`, rule, {
+  tester.run(`no-send-without-return: ${file}`, {
     valid: cases
       .filter(({ errors }) => errors.length === 0)
       .map(({ name, code }) => ({ name, code })),

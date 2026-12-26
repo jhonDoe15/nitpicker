@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
-import { rule as ioInLoop } from '../../no-io-in-loop.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function reported(messageId = 'query') {
   return (code: string) => ({ code, errors: [{ messageId }] });
 }
 
-ruleTester.run('no-io-in-loop: parts of a list', ioInLoop, {
+ruleTester.run('no-io-in-loop: parts of a list', {
   valid: cases([
     'while (rest.length) { await db.query("d", [rest.slice(0, 500)]).then(use); rest = rest.slice(500); }',
     'while (this.rest.length) { await prisma.$transaction([this.rest.slice(0, 500)]).then(use); this.rest = this.rest.slice(500); }',
@@ -84,7 +83,7 @@ ruleTester.run('no-io-in-loop: parts of a list', ioInLoop, {
   ],
 });
 
-ruleTester.run('no-io-in-loop: numbered pages', ioInLoop, {
+ruleTester.run('no-io-in-loop: numbered pages', {
   valid: cases([
     'for (let page = 1; ; page++) { const rows = await repo.find({ skip: (page - 1) * size, take: size }); if (rows.length < size) break; }',
     'for (let page = 0; ; page = page + 1) { const skip = page * size; const rows = await repo.find({ skip, take: size }); if (rows.length < size) { return; } }',
@@ -116,7 +115,7 @@ ruleTester.run('no-io-in-loop: numbered pages', ioInLoop, {
   ].map(reported()),
 });
 
-ruleTester.run('no-io-in-loop: worker loops', ioInLoop, {
+ruleTester.run('no-io-in-loop: worker loops', {
   valid: cases([
     'while (this.running) { await repo.query("claim"); }',
     'while (this.running && !signal?.aborted) { await repo.query("claim"); }',

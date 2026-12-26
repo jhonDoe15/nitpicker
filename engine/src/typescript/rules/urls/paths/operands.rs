@@ -1,5 +1,5 @@
-//! `path-operands.mts`: whether a compared value is a file system path or a URI authority, how sure the name makes
-//! that, and whether it was case folded.
+//! Whether a compared value is a file system path or a URI authority, how sure the name makes that, and whether it
+//! was case folded.
 use super::{PATH_CALLS, PATH_OBJECTS};
 use crate::typescript::rules::naming::forms::CONSTANT_NAME;
 use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, name_or_empty, unwrap};

@@ -1,5 +1,5 @@
 //! `no-release-outside-finally`: a pooled connection, query runner, session or lock released after code that can
-//! throw or return early. Ported from `no-release-outside-finally.mts`.
+//! throw or return early.
 use super::{acquired_name, can_fail_before, escapes, own_nodes, release_of, releases_in_recovery};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;

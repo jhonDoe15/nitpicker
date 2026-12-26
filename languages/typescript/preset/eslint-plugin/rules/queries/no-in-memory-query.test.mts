@@ -1,7 +1,6 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
 import { ORM_PACKAGES } from '../../test-support/projects/orm/orm-stubs.mts';
-import { rule } from './no-in-memory-query.mts';
 
 const TYPEORM = 'import { Repository } from "typeorm";';
 const SEQUELIZE = 'import { Model } from "sequelize";';
@@ -15,7 +14,7 @@ const errors = (messageId: string) => [{ messageId }];
 
 const tester = typescriptRuleTester();
 
-tester.run('no-in-memory-query', rule, {
+tester.run('no-in-memory-query', {
   valid: [
     inService(TYPEORM, 'return repo.count({ where: { status: "open" } });'),
     inService(TYPEORM, 'const rows = await load(); return rows.length;'),
@@ -361,7 +360,7 @@ function typed(body: string, messageId?: string) {
   return messageId === undefined ? file : { ...file, errors: errors(messageId) };
 }
 
-typedTester.run('no-in-memory-query with types', rule, {
+typedTester.run('no-in-memory-query with types', {
   valid: [
     typed('return (await repo.find()).filter((row) => row.fullName === name);'),
     typed('return (await repo.find()).sort((a, b) => a.fullName.localeCompare(b.fullName));'),
@@ -375,7 +374,7 @@ typedTester.run('no-in-memory-query with types', rule, {
   ],
 });
 
-tester.run('no-in-memory-query rows the rule cannot follow to one shape', rule, {
+tester.run('no-in-memory-query rows the rule cannot follow to one shape', {
   valid: [
     inService(TYPEORM, 'const rows = await pending; return rows.length;'),
     inService(TYPEORM, 'const rows = await repo.find(); for (const row of rows) { use(row); }'),
@@ -407,7 +406,7 @@ tester.run('no-in-memory-query rows the rule cannot follow to one shape', rule, 
 const filtered = (callback: string) =>
   inService(TYPEORM, `return (await repo.find()).filter(${callback});`);
 
-tester.run('no-in-memory-query filter callbacks', rule, {
+tester.run('no-in-memory-query filter callbacks', {
   valid: [
     '(row) => isOpen(row.status)',
     '(row) => new Date(row.at) > id',
@@ -427,7 +426,7 @@ tester.run('no-in-memory-query filter callbacks', rule, {
   ].map((callback) => ({ code: filtered(callback), errors: errors('filter') })),
 });
 
-tester.run('no-in-memory-query predicates that depend on the rows themselves', rule, {
+tester.run('no-in-memory-query predicates that depend on the rows themselves', {
   valid: ['(row) => rows.includes(row.id)', 'isOpen', '(row) => make().includes(row.id)'].map(
     (callback) =>
       inService(TYPEORM, `const rows = await repo.find(); return rows.filter(${callback});`),
@@ -438,7 +437,7 @@ tester.run('no-in-memory-query predicates that depend on the rows themselves', r
   })),
 });
 
-tester.run('no-in-memory-query: callbacks that read something else', rule, {
+tester.run('no-in-memory-query: callbacks that read something else', {
   valid: [
     inService(TYPEORM, 'return (await repo.find()).filter(({ status }) => status.length === 3);'),
     inService(TYPEORM, 'return (await repo.find()).filter((row) => ids.status === "a");'),

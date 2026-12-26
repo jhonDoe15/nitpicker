@@ -1,4 +1,4 @@
-//! `moduleCallee` (`module-callee.mts`): a called function a module exports, read from the module or imported by name.
+//! A called function a module exports, read from the module or imported by name.
 use crate::typescript::rules::patterns::syntax::string_value;
 use crate::typescript::rules::support::nodes::{is_identifier, name_of};
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};

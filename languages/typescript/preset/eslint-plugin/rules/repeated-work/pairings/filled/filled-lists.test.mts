@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
-import { rule } from '../no-filtered-positional-pairing.mts';
 
 const PAIR = 'return sources.map((source, at) => `${names[at]}${source}`);';
 const FILTERED = "const names = text.split('\\n').filter((line) => line !== '');";
@@ -208,7 +207,7 @@ const REPORTED: readonly (readonly [string, string?])[] = [
   ],
 ];
 
-typescriptRuleTester().run('no-filtered-positional-pairing on lists a loop fills', rule, {
+typescriptRuleTester().run('no-filtered-positional-pairing on lists a loop fills', {
   valid: [...SILENT, compared(SAME_COUNT, 'row === page.rows[at]')],
   invalid: REPORTED.map(([code, list = 'sources']) => ({
     code,

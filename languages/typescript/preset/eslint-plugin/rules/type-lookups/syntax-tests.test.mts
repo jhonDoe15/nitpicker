@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-type-lookup-per-node.mts';
 
 const ruleTester = typescriptRuleTester();
 const TS =
@@ -23,7 +22,7 @@ function beforeTest(codes: readonly string[]) {
   return codes.map((code) => ({ code, errors: [{ messageId: 'beforeTest' as const }] }));
 }
 
-ruleTester.run('no-type-lookup-per-node syntax-only tests', rule, {
+ruleTester.run('no-type-lookup-per-node syntax-only tests', {
   valid: cases([
     early('delete node.seen'),
     early('isWanted(...node.args)'),

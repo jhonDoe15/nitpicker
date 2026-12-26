@@ -1,5 +1,5 @@
-//! `filter-tests.mts`: whether a filter callback compares the row's own columns, rather than testing membership in
-//! a collection built from the same rows, a length or a type predicate.
+//! Whether a filter callback compares the row's own columns, rather than testing membership in a collection built
+//! from the same rows, a length or a type predicate.
 use crate::typescript::rules::database::modules::root_name;
 use crate::typescript::rules::queries::js_patterns::member_name;
 use crate::typescript::rules::security_values::unwrapped;

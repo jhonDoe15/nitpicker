@@ -1,5 +1,5 @@
-//! `require-test-process-timeout`: a synchronous child process call in a test with no positive timeout. Ported from
-//! `require-test-process-timeout.mts`; the timeout its suggestion adds is the `timeout` setting.
+//! `require-test-process-timeout`: a synchronous child process call in a test with no positive timeout. The timeout
+//! its suggestion adds is the `timeout` setting.
 use super::process_fix::process_timeout_fix;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;

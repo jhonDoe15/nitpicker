@@ -1,4 +1,3 @@
-import { rule } from '../shared-mocks/no-uncleared-shared-mock.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const IMPORTS = "import { describe, expect, it, vi, beforeEach } from 'vitest';";
@@ -16,7 +15,7 @@ function shared(code: string, tests = '2', form = 'toHaveBeenCalledTimes') {
   };
 }
 
-typescriptRuleTester().run('no-uncleared-shared-mock declarations and clears', rule, {
+typescriptRuleTester().run('no-uncleared-shared-mock declarations and clears', {
   valid: [
     lines('const { send } = vi.hoisted(() => { return { send: vi.fn() }; });', TESTS),
     lines('const { send } = vi.hoisted(factory);', TESTS),

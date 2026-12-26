@@ -1,4 +1,4 @@
-//! `no-nan-only-check`: `isNaN` alone on a parsed or computed number. Ported from `no-nan-only-check.mts`.
+//! `no-nan-only-check`: `isNaN` alone on a parsed or computed number.
 use super::guard::{escape_text, fill, node_text, regex_test, sole_initializer, text_of, unwrap};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::nodes::is_function;

@@ -1,11 +1,12 @@
-//! The fixes that one array step needs the item types for: `findBooleanFix` (`find-boolean-fix.mts`), `mapFlatFix`
-//! (`map-flat-fix.mts`) and `lengthCheckFix` (`length-check-fix.mts`).
+//! The fixes that one array step needs the item types for: `findBooleanFix`, `mapFlatFix` and `lengthCheckFix`.
 use super::copies::starts_from_sized_array;
 use super::{is_global_name, token_after};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::{member_chain, outer_of, unwrapped};
 use crate::typescript::rules::support::fixes::Edit;
-use crate::typescript::rules::support::fixes::edits::{has_comment_in, text_of, token_char_after, token_char_before};
+use crate::typescript::rules::support::fixes::edits::{
+    has_comment_in, is_closed_after, text_of, token_char_after, token_char_before,
+};
 use crate::typescript::rules::support::view::{Node, Value};
 
 const EQUALITY: &[&str] = &["===", "!==", "==", "!="];
@@ -105,7 +106,7 @@ pub fn map_flat_fix(context: &Context, flat: Node, map: Node) -> Option<Vec<Edit
         && matches!(arguments.len(), 1 | 2)
         && !arguments.iter().any(|argument| argument.is("SpreadElement"));
     let dotted = matches!(token_char_after(context, map.end()), Some((_, '.')));
-    if !plain || !dotted || has_comment_in(context, map.end(), flat.end()) {
+    if !plain || !dotted || is_closed_after(context, outer) || has_comment_in(context, map.end(), flat.end()) {
         return None;
     }
     let (property, receiver) = (inner.node("property")?, inner.node("object")?);

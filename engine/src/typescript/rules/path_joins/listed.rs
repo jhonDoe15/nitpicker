@@ -1,5 +1,4 @@
-//! `listed-entries.mts`: a path segment that is an entry of a directory listing joined back onto that directory,
-//! which cannot leave it.
+//! A path segment that is an entry of a directory listing joined back onto that directory, which cannot leave it.
 mod helpers;
 
 use super::Scope;

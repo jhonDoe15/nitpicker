@@ -1,7 +1,6 @@
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
 import { IO_PACKAGES } from '../../../test-support/projects/io-packages.mts';
 import { cases, typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule as underLock } from '../../effects/no-remote-call-under-lock.mts';
 
 function held(body: string) {
   return `await mutex.runExclusive(async () => { ${body} });`;
@@ -11,7 +10,7 @@ function reported(codes: readonly string[]) {
   return codes.map((code) => ({ code, errors: [{ messageId: 'lock' }] }));
 }
 
-typescriptRuleTester().run('no-remote-call-under-lock fill-once and lock owners', underLock, {
+typescriptRuleTester().run('no-remote-call-under-lock fill-once and lock owners', {
   valid: cases([
     held('if (state.ready) return; state.ready = await fetch(url);'),
     held('if (token) { throw new Error("cached"); } token = await fetch(url);'),
@@ -44,7 +43,7 @@ function program(declaration: string, body: string) {
 
 const WORK = 'async () => { await fetch(url); }';
 
-tester.run('no-remote-call-under-lock with typed lock owners', underLock, {
+tester.run('no-remote-call-under-lock with typed lock owners', {
   valid: [program("import { pool } from 'generic-pool';", `await pool.acquire(${WORK});`)],
   invalid: [
     {

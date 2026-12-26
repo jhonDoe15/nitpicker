@@ -1,9 +1,3 @@
-import type { TSESLint } from '@typescript-eslint/utils';
-import type { SourceCode } from '../../eslint-plugin/rules/typed/node-views.mts';
-
-export type { SourceCode };
-export type Definition = TSESLint.Scope.Definition;
-
 export type LibraryIds = { readonly validation: string[]; readonly logger: string[] };
 export type ManifestLibraries = {
   readonly production: LibraryIds;
@@ -49,13 +43,6 @@ export type ValidationBehavior = {
   readonly call: string;
   readonly example: string;
   readonly accepted: readonly ValidationLibrary[];
-};
-
-export type LibraryBinding = { readonly source: unknown; readonly name: string | undefined };
-
-export type SchemaContext = {
-  readonly sourceCode: SourceCode;
-  readonly services: SourceCode['parserServices'];
 };
 
 export type FileLibraryContext = { readonly filename?: string; readonly cwd?: string };

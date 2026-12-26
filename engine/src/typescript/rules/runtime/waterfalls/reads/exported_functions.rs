@@ -1,4 +1,4 @@
-//! `project-reads/exported-functions.mts`: the function a file exports under a name, or the import it forwards to.
+//! The function a file exports under a name, or the import it forwards to.
 use crate::typescript::rules::security_values::is_function_node;
 use crate::typescript::rules::support::view::Node;
 use std::borrow::Cow;

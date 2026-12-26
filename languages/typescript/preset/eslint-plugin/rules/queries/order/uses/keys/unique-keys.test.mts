@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../../../test-support/rule-tester.mts';
-import { rule } from '../../no-unordered-query.mts';
 import { importedQueries, on, query } from './test-support/one-row-queries.mts';
 
 const IMPORTS = `import { alias, index, integer, pgTable, primaryKey, text, unique, uniqueIndex } from 'drizzle-orm/pg-core';
@@ -17,7 +16,7 @@ const page = (form: string) => [{ messageId: 'page', data: { form } }];
 const invite = (filter: string) => query(TABLES, on('invites', filter));
 const many = (filter: string) => ({ code: invite(filter), errors: page('limit(1)') });
 
-typescriptRuleTester().run('no-unordered-query: one row by a unique key', rule, {
+typescriptRuleTester().run('no-unordered-query: one row by a unique key', {
   valid: [
     invite('eq(invites.code, id)'),
     invite('eq(id, invites.code)'),
@@ -87,7 +86,7 @@ const imports = pgTable('imports', { id: text('id'), source: text('source').prim
 const notes = pgTable('notes', { id: idColumn(), slug: text('slug').unique() });
 const files = pgTable('files', { id: text('id').unique(), path: text('path').primaryKey() });`;
 
-typescriptRuleTester().run('no-unordered-query: an id that is or is not the key', rule, {
+typescriptRuleTester().run('no-unordered-query: an id that is or is not the key', {
   valid: [
     query(KEPT, on('versions', 'and(eq(versions.id, id), eq(versions.version, n))')),
     query(KEPT, on('notes', 'eq(notes.id, id)')),
@@ -106,7 +105,7 @@ const table = (config: string, filter: string) =>
   query(`${IMPORTS}\nconst seats = pgTable('seats', ${columns}, ${config});`, on('seats', filter));
 const PAIR = 'and(eq(seats.team, id), eq(seats.slot, n))';
 
-typescriptRuleTester().run('no-unordered-query: the ways to declare a unique key', rule, {
+typescriptRuleTester().run('no-unordered-query: the ways to declare a unique key', {
   valid: [
     table('(t) => ({ pair: unique("pair").on(t.team, t.slot) })', PAIR),
     table('({ team, slot }) => [unique().on(team, slot)]', PAIR),
@@ -168,7 +167,7 @@ const partial = (condition: string, filter: string) =>
   );
 const REST = 'eq(seats.slot, n)';
 
-typescriptRuleTester().run('no-unordered-query: a unique index over some of the rows', rule, {
+typescriptRuleTester().run('no-unordered-query: a unique index over some of the rows', {
   valid: [
     partial('isNull(t.deletedAt)', 'isNull(seats.deletedAt)'),
     partial('sql`${t.deletedAt} IS NULL`', 'isNull(seats.deletedAt)'),
@@ -226,7 +225,7 @@ typescriptRuleTester().run('no-unordered-query: a unique index over some of the 
 const joined = (joins: string, filter: string) =>
   query(TABLES, `db.select().from(invites)${joins}.where(${filter}).limit(1)`);
 
-typescriptRuleTester().run('no-unordered-query: one row through joins', rule, {
+typescriptRuleTester().run('no-unordered-query: one row through joins', {
   valid: [
     joined('.innerJoin(teams, eq(teams.id, invites.teamId))', 'eq(invites.code, id)'),
     joined('.leftJoin(teams, eq(teams.slug, invites.email))', 'eq(invites.code, id)'),
@@ -270,7 +269,7 @@ import * as schema from './schema';
 import { invites, places, teams } from './schema';
 import own from './tables';
 import { missing } from './not-there';`;
-typescriptRuleTester().run('no-unordered-query: a table of another file', rule, {
+typescriptRuleTester().run('no-unordered-query: a table of another file', {
   valid: importedQueries(HEAD, [
     on('invites', 'eq(invites.code, id)'),
     on('invites', 'and(eq(invites.teamId, id), eq(invites.slot, n))'),
@@ -295,7 +294,7 @@ const spots = pgTable('spots', { org: text('org'), gone: integer('gone') }, (t) 
 const schema = { invites, places: slots, made: pgTable('made', { code: text('code').unique() }) } as const;
 const more = { ...schema, invites, ...other };`;
 
-typescriptRuleTester().run('no-unordered-query: null keys, larger limits, listed tables', rule, {
+typescriptRuleTester().run('no-unordered-query: null keys, larger limits, listed tables', {
   valid: [
     on('slots', 'and(eq(slots.org, id), eq(slots.slug, n), isNull(slots.gone))'),
     on('slots', 'and(eq(slots.org, id), eq(slots.slug, n), eq(slots.gone, 1))'),
@@ -325,7 +324,7 @@ const LISTING = `import { eq } from 'drizzle-orm';
 import { listing } from './listing';
 import { invites } from './tables';`;
 
-typescriptRuleTester().run('no-unordered-query: a table in an object of another file', rule, {
+typescriptRuleTester().run('no-unordered-query: a table in an object of another file', {
   valid: importedQueries(LISTING, [
     on('listing.invites', 'eq(listing.invites.code, id)'),
     on('listing.invites', 'eq(invites.code, id)'),

@@ -1,4 +1,4 @@
-//! `dollar-guards.mts`: a replacement inside the branch of a test that its text holds no `$`.
+//! A replacement inside the branch of a test that its text holds no `$`.
 use crate::typescript::rules::patterns::syntax::string_value;
 use crate::typescript::rules::support::nodes::callee_name;
 use crate::typescript::rules::support::view::Node;

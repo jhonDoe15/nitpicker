@@ -1,6 +1,5 @@
 import path from 'node:path';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-misplaced-middleware.mts';
 
 const EXPRESS = "import express from 'express';\nconst app = express();\n";
 const PARSER = 'app.use(express.json());\n';
@@ -32,7 +31,7 @@ function early(name: string, code: string) {
   return reported(name, 'earlyHandler', code);
 }
 
-typescriptRuleTester().run('no-misplaced-middleware: how an app is created and shared', rule, {
+typescriptRuleTester().run('no-misplaced-middleware: how an app is created and shared', {
   valid: [
     valid('no express at all', `const app = create();\n${READER}app.use(json());`),
     valid(
@@ -73,7 +72,7 @@ typescriptRuleTester().run('no-misplaced-middleware: how an app is created and s
   ],
 });
 
-typescriptRuleTester().run('no-misplaced-middleware: what runs before the parser', rule, {
+typescriptRuleTester().run('no-misplaced-middleware: what runs before the parser', {
   valid: [
     valid(
       'an unknown module may parse',
@@ -108,7 +107,7 @@ typescriptRuleTester().run('no-misplaced-middleware: what runs before the parser
   ],
 });
 
-typescriptRuleTester().run('no-misplaced-middleware: which error handlers are early', rule, {
+typescriptRuleTester().run('no-misplaced-middleware: which error handlers are early', {
   valid: [
     valid(
       'the handler before may raise from its module',

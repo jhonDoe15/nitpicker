@@ -1,5 +1,4 @@
-//! `closed/written-constants.mts`: what `typeof NAME` says about a constant: its written value, or the type it is
-//! stated with.
+//! What `typeof NAME` says about a constant: its written value, or the type it is stated with.
 use super::super::{Declared, Module, annotation_of, constant_value, declaration_of};
 use crate::typescript::rules::signatures::name_of;
 use crate::typescript::rules::support::nodes::unparenthesized_type;

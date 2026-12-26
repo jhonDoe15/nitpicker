@@ -1,4 +1,4 @@
-//! `aligned-lists.mts`: a list mapped from the one it is paired with, and two sequences compared item by item.
+//! A list mapped from the one it is paired with, and two sequences compared item by item.
 use crate::typescript::rules::repeated_runs::{called_member, is_function, member_name};
 use crate::typescript::rules::repeated_work::{first_def, is_const_declarator, plain, text_of};
 use crate::typescript::rules::support::scope::Scopes;

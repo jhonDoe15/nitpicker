@@ -1,10 +1,9 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './preserve-error-cause.mts';
 
 const tester = typescriptRuleTester();
 const caught = (body: string) => `try { run(); } catch (error) { ${body} }`;
 
-tester.run('preserve-error-cause on unusual constructors and option keys', rule, {
+tester.run('preserve-error-cause on unusual constructors and option keys', {
   valid: [
     caught("throw new Error('failed', { 'cause': error });"),
     caught("throw new (pickError())('failed');"),

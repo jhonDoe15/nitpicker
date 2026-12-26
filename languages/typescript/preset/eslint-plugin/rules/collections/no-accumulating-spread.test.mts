@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-accumulating-spread.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/main/features/billing/adapters/ledger.ts';
@@ -8,7 +7,7 @@ function at(messageId: string, line: number, column: number, endColumn: number) 
   return { messageId, line, column, endLine: line, endColumn };
 }
 
-tester.run('no-accumulating-spread', rule, {
+tester.run('no-accumulating-spread', {
   valid: [
     'export const byId = (xs: readonly Row[]) => Object.fromEntries(xs.map((x) => [x.id, x]));',
     'export const all = (xs: readonly (readonly number[])[]) => xs.flatMap((x) => x);',
@@ -138,7 +137,7 @@ tester.run('no-accumulating-spread', rule, {
 
 const domain = '/repo/src/main/features/billing/domain/totals.ts';
 
-tester.run('no-accumulating-spread in domain/', rule, {
+tester.run('no-accumulating-spread in domain/', {
   valid: [{ filename: domain, code: 'xs.reduce((acc, x) => [...acc, x].slice(-3), [])' }],
   invalid: [
     {

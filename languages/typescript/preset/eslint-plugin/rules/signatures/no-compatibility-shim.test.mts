@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-compatibility-shim.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function alias(code: string, aliasName: string, target: string) {
   return { code, errors: [{ messageId: 'aliasExport', data: { alias: aliasName, target } }] };
 }
 
-tester.run('no-compatibility-shim', rule, {
+tester.run('no-compatibility-shim', {
   valid: [
     'export function fetchUser() { return 1; }',
     '/** The user id. */\nexport function fetchUser() { return 1; }',

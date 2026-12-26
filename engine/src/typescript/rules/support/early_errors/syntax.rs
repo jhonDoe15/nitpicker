@@ -2,7 +2,9 @@
 //! TypeScript scanner's legacy octal and decimal forms, and `await` or `yield` read as a name before `in`,
 //! `instanceof` or `**`, where TypeScript reads an operator, decorators on exports that are not classes, `let` or
 //! `await` as a `for...in` target, a reserved word naming a type predicate, and the `await` forms in parameters that
-//! TypeScript reads as a name. A file with any of them is `!parse`, as ESLint cannot lint it either.
+//! TypeScript reads as a name. A file with any of them is `!parse`, as ESLint cannot lint it either. The octal and
+//! decimal forms are refused in TypeScript and `.mjs` files only: a `.js`, `.cjs` or `.jsx` script may use them, and
+//! oxc itself refuses them where such a file is a module or strict.
 use oxc_ast::ast::{
     AccessorProperty, ArrowFunctionExpression, AwaitExpression, BinaryExpression, BinaryOperator, BindingPattern,
     Class, Decorator, Expression, ForInStatement, ForOfStatement, ForStatementLeft, FormalParameter,
@@ -30,6 +32,7 @@ pub fn verdict(program: &Program, text: &str, path: &str) -> Verdict {
     let mut check = Check {
         text,
         module,
+        script: script_source(path),
         refused: false,
         awaited: false,
         declarations: Vec::new(),
@@ -58,9 +61,18 @@ pub fn verdict(program: &Program, text: &str, path: &str) -> Verdict {
     }
 }
 
+fn script_source(path: &str) -> bool {
+    let path = path.to_ascii_lowercase();
+    [".js", ".cjs", ".jsx"]
+        .iter()
+        .any(|extension| path.ends_with(extension))
+}
+
 struct Check<'t> {
     text: &'t str,
     module: bool,
+    /// Whether the file may be a sloppy-mode script, which may write legacy octals.
+    script: bool,
     refused: bool,
     /// `await` written as a name at the top level of a module.
     awaited: bool,
@@ -433,10 +445,11 @@ impl<'a> Visit<'a> for Check<'_> {
     }
 
     fn visit_numeric_literal(&mut self, it: &NumericLiteral<'a>) {
-        self.refused |= leading_zero(it.span.source_text(self.text));
+        self.refused |= !self.script && leading_zero(it.span.source_text(self.text));
     }
 
     fn visit_string_literal(&mut self, it: &StringLiteral<'a>) {
-        self.refused |= !self.skipped.contains(&it.span.start) && octal_escape(it.span.source_text(self.text));
+        self.refused |=
+            !self.script && !self.skipped.contains(&it.span.start) && octal_escape(it.span.source_text(self.text));
     }
 }

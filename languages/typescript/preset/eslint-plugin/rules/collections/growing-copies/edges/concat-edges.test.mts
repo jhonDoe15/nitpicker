@@ -1,9 +1,8 @@
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
-import { rule } from '../../no-accumulator-concat.mts';
 
 const tester = typescriptRuleTester();
 
-tester.run('no-accumulator-concat: edge forms', rule, {
+tester.run('no-accumulator-concat: edge forms', {
   valid: [
     {
       name: 'own method that starts over',
@@ -89,7 +88,7 @@ tester.run('no-accumulator-concat: edge forms', rule, {
   ],
 });
 
-tester.run('no-accumulator-concat: a join that keeps nothing', rule, {
+tester.run('no-accumulator-concat: a join that keeps nothing', {
   valid: [
     `let acc = Buffer.alloc(0); s.on('data', (chunk) => { acc = Buffer.concat([chunk, other]); });`,
     `let acc = Buffer.alloc(0); s.on('data', (chunk) => { acc = Buffer.concat([, chunk]); });`,
@@ -97,7 +96,7 @@ tester.run('no-accumulator-concat: a join that keeps nothing', rule, {
   invalid: [],
 });
 
-tester.run('no-accumulator-concat: a fold over a written out list', rule, {
+tester.run('no-accumulator-concat: a fold over a written out list', {
   valid: [`const all = ['a', 'b'].reduce((acc, x) => acc.concat(x), []);`],
   invalid: [],
 });

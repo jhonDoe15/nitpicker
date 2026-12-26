@@ -1,9 +1,8 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import type { JSONSchema } from '@typescript-eslint/utils';
 import { ancestorDirectories } from '../../../../../../shared/filesystem.mts';
 import { posixRelative } from '../../../../../../shared/project-files/tree-walk.mts';
-import { DEFAULT_TEST_RUNNER, TEST_RUNNERS } from '../../../test-runner/runners.mts';
+import { DEFAULT_TEST_RUNNER } from '../../../test-runner/runners.mts';
 import {
   recordedTestRunner,
   runnerVocabulary,
@@ -22,14 +21,6 @@ type RunnerContext = {
   readonly cwd: string;
 };
 type FileMatcher = (file: string) => boolean;
-
-export const RUNNER_OPTION_PROPERTY: Readonly<Record<string, JSONSchema.JSONSchema4>> = {
-  runner: { type: 'string', enum: [...TEST_RUNNERS] },
-};
-
-export const RUNNER_OPTION_SCHEMA: JSONSchema.JSONSchema4[] = [
-  { type: 'object', properties: { ...RUNNER_OPTION_PROPERTY }, additionalProperties: false },
-];
 
 function projectRunner(): string {
   return recordedTestRunner(readHeadPolicy()) ?? DEFAULT_TEST_RUNNER;

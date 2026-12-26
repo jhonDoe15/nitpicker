@@ -1,5 +1,4 @@
-//! `joinStrategyFix` (`fixes/queries/joins/join-strategy-fix.mts`): the option that loads the joined collections in
-//! queries of their own.
+//! The option that loads the joined collections in queries of their own.
 mod associations;
 mod mikro_orm;
 mod options;

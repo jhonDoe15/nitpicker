@@ -2,14 +2,13 @@ import {
   reported,
   silent,
 } from '../../collections/costly-forms/forms/test-support/marked-cases.mts';
-import { rule } from '../stores/react-no-unstable-selector-result.mts';
 import { createReactRuleTester, filename } from '../test-support/tester.mts';
 
 const tester = createReactRuleTester();
 const REDUX = `import { connect, useSelector } from 'react-redux';
 `;
 
-tester.run('react-no-unstable-selector-result: which fallbacks are read', rule, {
+tester.run('react-no-unstable-selector-result: which fallbacks are read', {
   valid: [
     silent(
       'the fallback follows a selector function',
@@ -106,7 +105,7 @@ export default connect(mapState)(View);`;
 const flagged = (code: string) => ({ code, filename, errors: 1 });
 const quiet = (code: string) => ({ code, filename });
 
-tester.run('react-no-unstable-selector-result: how a key and a picked prop are written', rule, {
+tester.run('react-no-unstable-selector-result: how a key and a picked prop are written', {
   valid: [
     quiet(selector('state[`fixed`] ?? []')),
     quiet(selector('globalThing || []')),
@@ -134,21 +133,17 @@ export const useIt = () => useSelector((state) => state[KEY] ?? []);`),
   ],
 });
 
-tester.run('react-no-unstable-selector-result: a key held in a local constant', rule, {
+tester.run('react-no-unstable-selector-result: a key held in a local constant', {
   valid: [quiet(selector("{ const key = 'a'; return state[key] ?? []; }"))],
   invalid: [],
 });
 
-tester.run(
-  'react-no-unstable-selector-result: a picked prop read from a destructured constant',
-  rule,
-  {
-    valid: [quiet(local('const { rows } = state; return { rows };'))],
-    invalid: [],
-  },
-);
+tester.run('react-no-unstable-selector-result: a picked prop read from a destructured constant', {
+  valid: [quiet(local('const { rows } = state; return { rows };'))],
+  invalid: [],
+});
 
-tester.run('react-no-unstable-selector-result: a picked prop read from a changing name', rule, {
+tester.run('react-no-unstable-selector-result: a picked prop read from a changing name', {
   valid: [quiet(local('let rows = []; return { rows };'))],
   invalid: [],
 });

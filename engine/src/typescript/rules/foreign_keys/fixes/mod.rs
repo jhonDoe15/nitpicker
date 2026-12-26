@@ -1,4 +1,4 @@
-//! `indexFix` (`fixes/foreign-keys/index-fix.mts`): `@Index()` on a TypeORM relation, `index: true` on a MikroORM one.
+//! `@Index()` on a TypeORM relation, `index: true` on a MikroORM one.
 mod migration_signals;
 
 use super::schema::Store;

@@ -72,13 +72,11 @@ function caseFor(javascript: boolean, extension: Extension, banned: string, allo
 
 describeEngineParity({
   title: 'decided conditions',
-  itTitle:
-    'reports each decided condition on both engines, through the type-aware fallback on oxlint',
+  itTitle: 'reports each decided condition',
   rule: 'nitpicker/no-decided-condition',
   prefix: 'nitpicker-decided-condition-',
   policy: 'logic',
   environment: process.env,
-  typeAwareFallback: true,
   cases: [
     caseFor(false, 'ts', BANNED, ALLOWED),
     caseFor(true, 'mjs', BANNED_JAVASCRIPT, ALLOWED_JAVASCRIPT),

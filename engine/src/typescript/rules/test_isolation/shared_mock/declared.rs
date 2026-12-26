@@ -1,4 +1,4 @@
-//! `declared-mocks.mts`: the mocks a file or a suite body declares for its tests to share.
+//! The mocks a file or a suite body declares for its tests to share.
 use super::sites::is_mock_creation;
 use crate::typescript::rules::loop_repeats::names::pattern_identifiers;
 use crate::typescript::rules::support::scope::Scopes;

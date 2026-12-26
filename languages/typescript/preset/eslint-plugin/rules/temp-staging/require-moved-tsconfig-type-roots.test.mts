@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './require-moved-tsconfig-type-roots.mts';
 
 const tester = typescriptRuleTester();
 
@@ -16,7 +15,7 @@ function deepTarget(): string {
   );
 }
 
-tester.run('require-moved-tsconfig-type-roots', rule, {
+tester.run('require-moved-tsconfig-type-roots', {
   valid: [
     `const folder = mkdtempSync(path.join(tmpdir(), 'x-'));
      writeFileSync(path.join(folder, 'tsconfig.json'), JSON.stringify({

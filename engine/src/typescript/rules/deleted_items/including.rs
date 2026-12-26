@@ -1,6 +1,5 @@
-//! `including-deleted.mts`: collections named as holding deleted items on purpose (`itemsIncludingDeleted`,
-//! `withDeleted`), followed through `const` initializers and chains, and parameters that every call fills with
-//! such a collection.
+//! Collections named as holding deleted items on purpose (`itemsIncludingDeleted`, `withDeleted`), followed through
+//! `const` initializers and chains, and parameters that every call fills with such a collection.
 use crate::typescript::rules::effects::flow::is_function_like;
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::program_index::nodes::{callee_name, without_parentheses};

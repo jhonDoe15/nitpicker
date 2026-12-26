@@ -1,5 +1,5 @@
-//! `url-values.mts` of the ESLint plugin: the names an expression ends in, which values are plain enough to put in a
-//! URL as they are, and the text of a template's parts.
+//! The names an expression ends in, which values are plain enough to put in a URL as they are, and the text of a
+//! template's parts.
 use crate::typescript::rules::naming::forms::CONSTANT_NAME;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::writes::syntax::unwrapped;

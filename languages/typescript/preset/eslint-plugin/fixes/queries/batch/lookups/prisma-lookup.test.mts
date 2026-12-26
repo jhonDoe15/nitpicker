@@ -1,4 +1,3 @@
-import { rule as ioInLoop } from '../../../../rules/loops/no-io-in-loop.mts';
 import { ormProject } from '../../../../test-support/projects/orm-project.mts';
 import { PRISMA_HEAD, prismaCases } from '../../../../test-support/queries/batch-cases.mts';
 
@@ -38,7 +37,7 @@ const REWRITTEN = [
 `,
 ];
 
-project.tester.run('no-io-in-loop: prisma lookups', ioInLoop, {
+project.tester.run('no-io-in-loop: prisma lookups', {
   valid: REWRITTEN.map((code) => clean(code)),
   invalid: [
     pair(

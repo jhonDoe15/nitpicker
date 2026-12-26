@@ -21,7 +21,6 @@ const STATEMENT_KINDS = new Set([
 ]);
 
 const COMPARISONS = new Set<string | undefined>(['<', '<=', '>', '>=']);
-const JUMPS = new Set(['return', 'throw', 'break', 'continue']);
 
 export function term(kind: string, value?: string, children: Term[] = []): Term {
   return { kind, value, children, range: undefined };
@@ -29,10 +28,6 @@ export function term(kind: string, value?: string, children: Term[] = []): Term 
 
 export function withRange(node: Term, range: Range | undefined): Term {
   return { ...node, range };
-}
-
-export function rangeKey(range: Range): string {
-  return `${String(range[0])}:${String(range[1])}`;
 }
 
 export function literal(value: string, range: Range | undefined): Term {
@@ -53,12 +48,6 @@ export function logical(
 
 export function sameAnswer(first: Term, second: Term): Term {
   return logical('||', [logical('&&', [first, second]), logical('&&', [not(first), not(second)])]);
-}
-
-export function withChildren(node: Term, children: Term[]): Term {
-  return children.every((child, index) => child === node.children[index])
-    ? node
-    : { ...node, children };
 }
 
 export function foldTerm<Result>(
@@ -91,10 +80,6 @@ export function isEquality(node: Term | undefined): boolean {
   return node?.kind === 'binary' && node.value !== undefined && EQUALITY_FLIPS.has(node.value);
 }
 
-export function flippedEquality(operator: string | undefined): string | undefined {
-  return operator === undefined ? undefined : EQUALITY_FLIPS.get(operator);
-}
-
 export function isBooleanLiteral(node: Term | undefined, value?: string): boolean {
   return (
     node?.kind === 'literal' &&
@@ -123,9 +108,4 @@ export function isBooleanValued(root: Term): boolean {
     }
     return node.kind === 'conditional' && children[1] === true && children[2] === true;
   });
-}
-
-export function endsInJump(block: Term): boolean {
-  const last = block.children.at(-1);
-  return last !== undefined && JUMPS.has(last.kind);
 }

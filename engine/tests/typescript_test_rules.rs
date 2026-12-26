@@ -1,8 +1,8 @@
-//! The test-quality and test-assertion rules on the engine against what their ESLint-plugin rules report for the same
-//! files. The expected rows come from `parity/typescript-lint-expected.mts <list> <out> <rules>`, run from the folder of
-//! `no-test-helpers-in-source` for that rule, so the paths it sees are the file names, and with the files of
-//! `no-interval-polling-in-tests` read from a copy outside any `tests/fixtures` folder, which that rule skips. The files
-//! of `integration-test-uses-approved-harness` are read from a copy under `test/integration/`, where that rule looks.
+//! The test-quality and test-assertion rules on the engine against what the ESLint version of the rules reported for
+//! the same files. `no-test-helpers-in-source` runs from its own folder, so the paths it sees are the file names, and
+//! the files of `no-interval-polling-in-tests` are read from a copy outside any `tests/fixtures` folder, which that
+//! rule skips. The files of `integration-test-uses-approved-harness` are read from a copy under `test/integration/`,
+//! where that rule looks.
 mod lint_rows;
 use std::path::Path;
 use std::process::Command;

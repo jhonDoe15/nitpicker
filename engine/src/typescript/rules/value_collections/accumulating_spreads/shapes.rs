@@ -1,4 +1,4 @@
-//! `spread-shapes.mts`: the spreads that copy a bounded amount.
+//! The spreads that copy a bounded amount.
 use crate::typescript::rules::support::view::{Node, Value};
 
 pub const LOOPS: &[&str] = &[

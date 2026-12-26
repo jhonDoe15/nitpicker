@@ -1,6 +1,5 @@
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-known-value-widening.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -8,7 +7,7 @@ function nameIn(code: string | undefined): string {
   return /const (\w+)/u.exec(code ?? '')?.[1] ?? '';
 }
 
-ruleTester.run('no-known-value-widening without types', rule, {
+ruleTester.run('no-known-value-widening without types', {
   valid: cases([
     'const handlers = { start: startHandler };',
     'const handlers = { start: startHandler } satisfies Record<string, Handler>;',
@@ -70,7 +69,7 @@ ruleTester.run('no-known-value-widening without types', rule, {
 
 const { tester, typed } = typedIoProject('known-value-widening', 'export const none = 0;');
 
-tester.run('no-known-value-widening with types', rule, {
+tester.run('no-known-value-widening with types', {
   valid: [
     'export function a(text: string) { const value: unknown = JSON.parse(text); return value; }',
     'export function b(input: unknown) { const value: unknown = input; return value; }',
@@ -152,7 +151,7 @@ tester.run('no-known-value-widening with types', rule, {
   ],
 });
 
-tester.run('no-known-value-widening where the annotation is needed', rule, {
+tester.run('no-known-value-widening where the annotation is needed', {
   valid: [
     [
       "type Row = { readonly severity: 'error' | 'warn' };",

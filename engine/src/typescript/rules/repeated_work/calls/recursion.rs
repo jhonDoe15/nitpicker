@@ -1,4 +1,4 @@
-//! `repeated-recursion.mts`: a recursive function that calls itself twice with the same arguments on one path.
+//! A recursive function that calls itself twice with the same arguments on one path.
 use super::{Tokens, is_settled, is_verb};
 use crate::typescript::rules::repeated_runs::{is_function, outer_of, some_node};
 use crate::typescript::rules::repeated_work::{code_nodes, first_def, plain, reads_memo};

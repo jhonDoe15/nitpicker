@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './require-go-collector-setting.mts';
 
 const tester = typescriptRuleTester();
 const CP = "import { spawn, execFile } from 'node:child_process';";
@@ -8,7 +7,7 @@ function invalid(code: string) {
   return { code: `${CP} ${code}`, errors: [{ messageId: 'noCollectorSetting' }] };
 }
 
-tester.run('require-go-collector-setting', rule, {
+tester.run('require-go-collector-setting', {
   valid: [
     `${CP} spawn('tsgo', ['--api'], { env: { ...process.env, GOGC: '50' } });`,
     `${CP} spawn(tsgolintPath, ['run'], { env: { ...process.env, GOMEMLIMIT: '2GiB' } });`,

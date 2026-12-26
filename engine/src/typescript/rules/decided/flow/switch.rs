@@ -1,5 +1,5 @@
-//! `flow/switch.mts`: the arms of a `switch` over a plain variable or member, each with what its entry tells,
-//! and the `case` labels the facts before the `switch` decide.
+//! The arms of a `switch` over a plain variable or member, each with what its entry tells, and the `case` labels the
+//! facts before the `switch` decide.
 use crate::solver::facts::solve_facts;
 use crate::typescript::rules::decided::built::{Built, to_built};
 use crate::typescript::rules::decided::facts::{

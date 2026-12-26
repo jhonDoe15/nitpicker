@@ -5,7 +5,6 @@ import type { Linter } from 'eslint';
 import { applyJavascriptDialect } from '../../../../../../javascript/preset/eslint-dialect.mts';
 import { strictPresetConfig } from '../../../../eslint-config/strict.mts';
 import { defaultResolvedLayout } from '../../../../layout.mts';
-import { rule } from '../no-unvalidated-schema-field.mts';
 
 const typescript = configuredRuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'module', parser: tseslint.parser },
@@ -23,7 +22,7 @@ const field = { messageId: 'unvalidatedField' };
 const loose = { messageId: 'looseObject' };
 const ajv = "import Ajv from 'ajv'; const ajv = new Ajv();";
 
-typescript.run('no-unvalidated-schema-field ajv', rule, {
+typescript.run('no-unvalidated-schema-field ajv', {
   valid: [
     `${ajv} const check = ajv.compile({ type: 'object', properties: { a: { type: 'string' } }, additionalProperties: false });`,
     `${ajv} const check = ajv.compile({ type: 'object', properties: { a: { type: 'string', minLength: 1 } } });`,
@@ -50,7 +49,7 @@ typescript.run('no-unvalidated-schema-field ajv', rule, {
   ],
 });
 
-typescript.run('no-unvalidated-schema-field class-validator', rule, {
+typescript.run('no-unvalidated-schema-field class-validator', {
   valid: [
     "import { IsOptional, IsString } from 'class-validator'; class Dto { @IsOptional() @IsString() name?: string; }",
     "import { IsOptional } from 'class-validator'; import { IsSlug } from './validators'; class Dto { @IsOptional() @IsSlug() slug?: string; }",
@@ -78,7 +77,7 @@ typescript.run('no-unvalidated-schema-field class-validator', rule, {
   ],
 });
 
-typescript.run('no-unvalidated-schema-field typia', rule, {
+typescript.run('no-unvalidated-schema-field typia', {
   valid: [
     "import typia from 'typia'; const user = typia.assert<{ name: string }>(input);",
     "import typia from 'typia'; const text = typia.json.stringify<{ meta: unknown }>(value);",
@@ -100,7 +99,7 @@ typescript.run('no-unvalidated-schema-field typia', rule, {
   ],
 });
 
-javascript.run('no-unvalidated-schema-field in JavaScript', rule, {
+javascript.run('no-unvalidated-schema-field in JavaScript', {
   valid: [
     "import { z } from 'zod'; export const schema = z.object({ name: z.string().min(1) });",
     "import * as v from 'valibot'; export const schema = v.object({ name: v.string() });",
@@ -121,7 +120,7 @@ javascript.run('no-unvalidated-schema-field in JavaScript', rule, {
   ],
 });
 
-commonJs.run('no-unvalidated-schema-field with require', rule, {
+commonJs.run('no-unvalidated-schema-field with require', {
   valid: ["const Joi = require('joi'); module.exports = Joi.object({ a: Joi.string() });"],
   invalid: [
     {

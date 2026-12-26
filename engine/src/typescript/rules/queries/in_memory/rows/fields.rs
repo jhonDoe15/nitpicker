@@ -1,5 +1,4 @@
-//! `field-visitor.mts`: the row fields an expression reads, through the row parameters and the names destructured
-//! from them.
+//! The row fields an expression reads, through the row parameters and the names destructured from them.
 use crate::typescript::rules::queries::js_patterns::member_name;
 use crate::typescript::rules::security_values::unwrapped;
 use crate::typescript::rules::support::view::Node;

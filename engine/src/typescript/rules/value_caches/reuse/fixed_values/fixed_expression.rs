@@ -1,4 +1,4 @@
-//! `fixed-values/fixed-expression.mts`: whether a schema reads only parts that never change.
+//! Whether a schema reads only parts that never change.
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashSet;

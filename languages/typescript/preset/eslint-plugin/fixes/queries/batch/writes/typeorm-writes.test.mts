@@ -1,10 +1,9 @@
-import { rule as ioInLoop } from '../../../../rules/loops/no-io-in-loop.mts';
 import { ormProject } from '../../../../test-support/projects/orm-project.mts';
 import { WRITE_HEAD_WITH_IN, writeCases } from '../../../../test-support/queries/write-cases.mts';
 
 const { project, pair, fixes, clean } = writeCases(ormProject('typeorm-writes'));
 
-project.tester.run('no-io-in-loop: typeorm deletes and updates per item', ioInLoop, {
+project.tester.run('no-io-in-loop: typeorm deletes and updates per item', {
   valid: [
     clean(`export async function run() {
   for (const id of ids) {

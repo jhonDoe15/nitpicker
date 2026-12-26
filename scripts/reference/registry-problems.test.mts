@@ -4,7 +4,6 @@ import {
   temporaryProjectMaker,
   temporaryRootMaker,
 } from '../../core/test-support/temporary-roots.mts';
-import { eslintPluginRules, eslintRegistrySources } from './eslint-registry.mjs';
 import { main, referenceModuleFile, reportStale } from './gen-rules.mjs';
 import { prepareReference } from './global-setup.mts';
 import { kotlinScanModules, kotlinScanRegistrySource } from './kotlin-scan-registry.mjs';
@@ -14,33 +13,16 @@ import { byCodePoint, readRegistryFile } from './registry-files.mjs';
 const project = temporaryProjectMaker('registry-problems-');
 const temporaryRoot = temporaryRootMaker('registry-empty-');
 
-const PLUGIN = 'languages/typescript/preset/eslint-plugin';
 const KOTLIN = 'languages/java/adapters/kotlin';
-const RULE = 'export const rule = {};\n';
 const SCAN = 'export const kotlinSourceRules = [];\n';
 const RULESETS = 'languages/java/gradle/rulesets';
 
 describe('the rule registries', () => {
-  it('refuse two rules with one name and a name that is not kebab-case', () => {
-    const root = project({
-      [`${PLUGIN}/a/twice.mts`]: RULE,
-      [`${PLUGIN}/b/twice.mts`]: RULE,
-      [`${PLUGIN}/NotKebab.mts`]: RULE,
-    });
-
-    expect(() => eslintPluginRules(root)).toThrow(
-      /twice is defined twice.*NotKebab\.mts is not kebab-case/u,
-    );
-  });
-
   it('format with the Prettier defaults where the repository configures none', async () => {
-    const root = project({ [`${PLUGIN}/one.mts`]: RULE, [`${KOTLIN}/one.mts`]: SCAN });
+    const root = project({ [`${KOTLIN}/one.mts`]: SCAN });
 
-    const eslint = await eslintRegistrySources(root);
     const kotlin = await kotlinScanRegistrySource(root);
 
-    const eager = eslint.get(`${PLUGIN}/registry/eager/eager-1.generated.mts`);
-    expect(eager?.split('\n')[0]).toBe('import { rule as ruleOne } from "../../one.mts";');
     expect(kotlin.split('\n')[0]).toBe(
       'import { kotlinSourceRules as rulesOne } from "../../one.mts";',
     );

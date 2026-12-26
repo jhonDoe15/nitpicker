@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-accumulating-group-spread.mts';
 
 const tester = typescriptRuleTester();
 const cases = (block: string) => block.trim().split('\n\n');
@@ -17,7 +16,7 @@ const EXPECTED = [
   [COPIED('groups', 'x.k')],
 ];
 
-tester.run('no-accumulating-group-spread', rule, {
+tester.run('no-accumulating-group-spread', {
   valid: cases(`
 export function f(xs: Row[], groups: Map<string, Row[]>) { for (const x of xs) { const group = groups.get(x.k);
   if (group) group.push(x); else groups.set(x.k, [x]); } }
@@ -86,7 +85,7 @@ export function f(xs: Row[], groups: Map<string, Row[]>) { let i = 0; while (i <
 const MERGE = 'out.set(name, [...(out.get(name) ?? []), ...rows]);';
 const READ = 'type Index = Map<string, Row[]>; const read: (root: string) => Index = load;';
 
-tester.run('no-accumulating-group-spread once for each key of a Map', rule, {
+tester.run('no-accumulating-group-spread once for each key of a Map', {
   valid: [
     `function read(): Map<string, Row[]> { return load(); } export function f(out: Map<string, Row[]>) { for (const [name, rows] of read()) { ${MERGE} } }`,
     `const read = (): Map<string, Row[]> => load(); export function f(out: Map<string, Row[]>) { for (const [name, rows] of read()) { ${MERGE} } }`,

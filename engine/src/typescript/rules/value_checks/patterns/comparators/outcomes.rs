@@ -1,4 +1,4 @@
-//! `comparator-outcomes.mts`: the values a sort comparator returns and the branches it chooses between.
+//! The values a sort comparator returns and the branches it chooses between.
 use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, is_function, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
 

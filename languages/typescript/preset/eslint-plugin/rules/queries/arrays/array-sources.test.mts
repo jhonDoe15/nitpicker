@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-unbounded-query-array.mts';
 
 const DRIZZLE =
   "import { eq, inArray } from 'drizzle-orm';\nimport { customers, db, orders } from './db.ts';";
@@ -9,7 +8,7 @@ const SQLITE = "import Database from 'better-sqlite3';\nconst db = new Database(
 const TYPEORM = "import type { Repository } from 'typeorm';";
 const inList = (name: string) => [{ messageId: 'inList', data: { name } }];
 
-typescriptRuleTester().run('no-unbounded-query-array by where the array comes from', rule, {
+typescriptRuleTester().run('no-unbounded-query-array by where the array comes from', {
   valid: [
     {
       name: 'ids of a query with a limit',

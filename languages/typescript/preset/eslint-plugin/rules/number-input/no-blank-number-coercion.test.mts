@@ -1,7 +1,6 @@
 import { afterAll } from 'vitest';
 import { typedCases } from '../../test-support/typed-cases.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-blank-number-coercion.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-blank-number-', { types: [] });
 afterAll(cleanup);
@@ -14,7 +13,7 @@ function found(value: string) {
   return [{ messageId: 'blankNumber', data: { value } }];
 }
 
-tester.run('no-blank-number-coercion', rule, {
+tester.run('no-blank-number-coercion', {
   valid: [
     'export function f() { const raw = process.env.DAYS?.trim(); const value = raw ? Number(raw) : NaN; return ' +
       'Number.isFinite(value) ? value : 0; }',
@@ -91,7 +90,7 @@ tester.run('no-blank-number-coercion', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-blank-number-coercion without types', rule, {
+typescriptRuleTester().run('no-blank-number-coercion without types', {
   valid: [{ code: 'export const n = Number(input.value);' }],
   invalid: [],
 });
@@ -100,7 +99,7 @@ function parsed(before: string, after = 'return Number.isNaN(n);'): string {
   return `${HEADER}export function f(text: string, other: number) { ${before} const n = Number(text); ${after} }`;
 }
 
-tester.run('no-blank-number-coercion blank tests and bounds', rule, {
+tester.run('no-blank-number-coercion blank tests and bounds', {
   valid: [
     parsed('if (text) { other += 1; }'),
     parsed('const shown = text ? 1 : 2;'),
@@ -122,7 +121,7 @@ tester.run('no-blank-number-coercion blank tests and bounds', rule, {
   ],
 });
 
-tester.run('no-blank-number-coercion: a list pattern without a value', rule, {
+tester.run('no-blank-number-coercion: a list pattern without a value', {
   valid: [],
   invalid: [
     typed(

@@ -1,5 +1,5 @@
-//! `pattern-guards.mts`: whether a glob call really compiles on every pass: not behind a cache, not on a pass that
-//! always leaves, and not where other calls could change the pattern.
+//! Whether a glob call really compiles on every pass: not behind a cache, not on a pass that always leaves, and not
+//! where other calls could change the pattern.
 use crate::typescript::rules::repeated_runs::invariance::{Repeat, RepeatKind};
 use crate::typescript::rules::repeated_runs::{member_name, some_node};
 use crate::typescript::rules::repeated_work::{plain, reads_only_fixed};

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-btoa-on-runtime-text.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function flagged(code: string) {
   return { code, errors: [{ messageId: 'utf8First' }] };
 }
 
-tester.run('no-btoa-on-runtime-text', rule, {
+tester.run('no-btoa-on-runtime-text', {
   valid: [
     { code: 'export const a = btoa("user:pass");' },
     { code: `const user = "admin"; export const a = btoa(\`\${user}:secret\`);` },

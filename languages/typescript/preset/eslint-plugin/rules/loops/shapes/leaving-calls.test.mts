@@ -1,6 +1,5 @@
 import { cases, typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { inLoop, onceFor } from '../false-positives/test-support/loop-cases.mts';
-import { rule } from '../no-io-in-loop.mts';
 
 const query = 'const row = await repository.findById(id);';
 
@@ -16,7 +15,7 @@ function leaving(statement: string) {
   return run(inLoop(`if (id.open) { ${statement} }`));
 }
 
-typescriptRuleTester().run('no-io-in-loop in a branch that leaves the loop', rule, {
+typescriptRuleTester().run('no-io-in-loop in a branch that leaves the loop', {
   valid: cases([
     leaving(`${query} return row;`),
     leaving('return repository.findById(id);'),

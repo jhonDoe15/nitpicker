@@ -1,4 +1,4 @@
-//! `nodesInside` of `executor-sources.mts`: a walk by the visitor keys of typescript-eslint, breadth first.
+//! A walk by the visitor keys of typescript-eslint, breadth first.
 use crate::typescript::rules::support::view::{Node, Value};
 
 const EXECUTOR_KINDS: [&str; 2] = ["ArrowFunctionExpression", "FunctionExpression"];

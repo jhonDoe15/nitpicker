@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule, taggedForm } from './no-sql-string-building.mts';
+import { taggedForm } from './test-support/tagged-form.mts';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-sql-typed-')));
 writeFileSync(
@@ -53,7 +53,7 @@ const built = [
   { messageId: 'sqlBuilt', data: { kind: 'a template literal', tagged: taggedForm() } },
 ];
 
-tester.run('no-sql-string-building with types', rule, {
+tester.run('no-sql-string-building with types', {
   valid: [
     typed(
       'export const page = (limit: number) => pool.query(`SELECT * FROM users LIMIT ${limit}`);',
@@ -134,7 +134,7 @@ const builders =
 const clause = (receiver: string) =>
   `${builders}export const find = (id: string) => ${receiver}.where(\`id = \${id}\`);`;
 
-tester.run('no-sql-string-building on typed lists and builders', rule, {
+tester.run('no-sql-string-building on typed lists and builders', {
   valid: [
     typed(clause('users')),
     typed(clause('loose')),

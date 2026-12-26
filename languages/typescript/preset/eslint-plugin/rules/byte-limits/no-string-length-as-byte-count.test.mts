@@ -1,7 +1,6 @@
 import { afterAll } from 'vitest';
 import { typedCases } from '../../test-support/typed-cases.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-string-length-as-byte-count.mts';
 
 const tester = typescriptRuleTester();
 
@@ -9,7 +8,7 @@ function flagged(code: string, count = 1) {
   return { code, errors: Array.from({ length: count }, () => ({ messageId: 'countBytes' })) };
 }
 
-tester.run('no-string-length-as-byte-count', rule, {
+tester.run('no-string-length-as-byte-count', {
   valid: [
     {
       code: 'export function f(id: string) { return Buffer.byteLength(id, "utf8") > MAX_IDENTIFIER_BYTES; }',
@@ -67,7 +66,7 @@ const COUNT = [{ messageId: 'countBytes' }];
 
 afterAll(cleanup);
 
-typedTester.run('no-string-length-as-byte-count with types', rule, {
+typedTester.run('no-string-length-as-byte-count with types', {
   valid: [typed('declare const size: number; export const over = size.length > MAX_BYTES;')],
   invalid: [
     typed('declare const mode: "r" | "w"; export const over = mode.length > MAX_BYTES;', COUNT),
@@ -75,7 +74,7 @@ typedTester.run('no-string-length-as-byte-count with types', rule, {
   ],
 });
 
-tester.run('no-string-length-as-byte-count: loops without a test', rule, {
+tester.run('no-string-length-as-byte-count: loops without a test', {
   valid: [
     'export function f(text: string) { for (let i = 0; ; i += CHUNK_BYTES) { if (i > text.size) break; } }',
   ],

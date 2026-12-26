@@ -7,5 +7,3 @@ export const STRONG_STATEMENT = new RegExp(`^\\s*(?:${STATEMENT_FORMS}|${CLAUSE_
 export const LOOSE_STATEMENT = new RegExp(`^\\s*(?:${STATEMENT_FORMS})`, 'iu');
 export const FRAGMENT_BEFORE_VALUE =
   /(?:\b(?:where|and|or|having|on)\s+[\w."`[\]]+\s*(?:=|<>|!=|<=|>=|<|>|\blike|\bin|\bnot\s+in)\s*(?:\(\s*)?['"%]*|\b(?:order|group)\s+by\s+|\b(?:limit|offset)\s+)$/iu;
-export const VALUE_POSITION =
-  /(?:=|<>|!=|<=|>=|<|>|\blike|\bin|\bnot\s+in|\bbetween|\band)\s*(?:\(\s*)?['"%]*$/iu;

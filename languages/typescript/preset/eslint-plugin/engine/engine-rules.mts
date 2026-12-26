@@ -16,12 +16,12 @@ import {
 import { vocabularyOf } from '../rules/runner-apis/runner-option.mts';
 import { readLayout } from '../../head-policy.mts';
 import path from 'node:path';
-import { featureOf } from '../rules/contracts/contract-infrastructure-type.mts';
+import { featureOf } from './facts/contract-feature.mts';
 import { TEST_SOURCES } from './facts/test-sources-fact.mts';
 import { joinsFact } from './facts/joins-fact.mts';
 import { hasGlobalTrimmer } from '../rules/request-text/global-trimmer.mts';
 import { projectSourceMatches } from '../rules/react/support/package-facts.mts';
-import { centralHandler } from '../rules/react/mutations/react-mutation-drops-failure.mts';
+import { centralHandler } from './react-rules/react-project-facts.mts';
 import { runnerWords, TEST_ENGINE_RULES } from './test-rules/test-rule-facts.mts';
 import { VALUE_ENGINE_RULES } from './value-rules/value-engine-rules.mts';
 import { IDIOM_ENGINE_RULES } from './idiom-rules/idiom-engine-rules.mts';

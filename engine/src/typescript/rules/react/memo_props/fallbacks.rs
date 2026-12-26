@@ -1,4 +1,4 @@
-//! `derived-values/fallbacks.mts`: which `??`, `||` and `? :` sides give a new value that the code can reach.
+//! Which `??`, `||` and `? :` sides give a new value that the code can reach.
 use crate::typescript::rules::react::stores::fresh_values::{fresh_value, plain_expression, returned_expressions};
 use crate::typescript::rules::react::variable_scope::variable_scope_block;
 use crate::typescript::rules::security_values::{defs, variable_of};

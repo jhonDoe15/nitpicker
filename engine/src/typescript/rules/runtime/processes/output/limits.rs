@@ -1,4 +1,4 @@
-//! The `maxBuffer` of a call of `no-buffered-growing-output.mts`.
+//! The `maxBuffer` of a call, for `no-buffered-growing-output`.
 use super::number_text::locale_text;
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::processes::calls::option_lookup::{OptionLookup, option_value};

@@ -4,7 +4,6 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-untrimmed-request-text.mts';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-request-text-')));
 const trimmed = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-request-text-trimmed-')));
@@ -82,7 +81,7 @@ const NEST =
   "import { Controller, Get, Query, Body, Param, Headers } from '@nestjs/common';\nimport { Like } from 'typeorm';\n";
 const DTO = "import { SearchDto } from './dto';\n";
 
-tester.run('no-untrimmed-request-text', rule, {
+tester.run('no-untrimmed-request-text', {
   valid: [
     valid(
       'export function find(req, repo) { const q = req.query.q.trim(); return repo.findByNameContaining(q); }',
@@ -193,7 +192,6 @@ tester.run('no-untrimmed-request-text', rule, {
 
 typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: trimmed }).run(
   'no-untrimmed-request-text with a global trimmer',
-  rule,
   {
     valid: [
       at(
@@ -207,7 +205,6 @@ typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: trimmed }).r
 
 typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: bare }).run(
   'no-untrimmed-request-text without a package manifest',
-  rule,
   {
     valid: [],
     invalid: [
@@ -222,7 +219,7 @@ typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: bare }).run(
   },
 );
 
-tester.run('no-untrimmed-request-text: destructured request text', rule, {
+tester.run('no-untrimmed-request-text: destructured request text', {
   valid: [
     valid(
       "export function find(req, repo) { const { q = '', filter: { name } } = req.query; return repo.findByNameContaining(q, name); }",

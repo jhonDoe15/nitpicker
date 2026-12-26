@@ -1,8 +1,5 @@
 import { GENERATED_PRISMA } from '../../../../test-support/projects/orm/generated-prisma.mts';
 import { typedIoProject } from '../../../../test-support/projects/typed-io-project.mts';
-import { rule as noDualWrite } from '../../../writes/no-dual-write.mts';
-import { rule as noIoInLoop } from '../../../loops/no-io-in-loop.mts';
-import { rule as noWholeRows } from '../../../queries/columns/no-whole-rows-for-one-value.mts';
 
 const HELPERS = { js: 'saveJs', old: 'saveOld', ts: 'saveTs' };
 
@@ -81,7 +78,7 @@ const dualWrites = Object.entries(HELPERS).flatMap(([client, helper]) => {
   ];
 });
 
-tester.run('no-dual-write with a client generated into the source', noDualWrite, {
+tester.run('no-dual-write with a client generated into the source', {
   valid: [
     run(`await labels.create({ id }); ${SEND}`),
     run(`await late.create({ id }); ${SEND}`),
@@ -93,7 +90,7 @@ tester.run('no-dual-write with a client generated into the source', noDualWrite,
   })),
 });
 
-tester.run('no-io-in-loop with a client generated into the source', noIoInLoop, {
+tester.run('no-io-in-loop with a client generated into the source', {
   valid: [run('for (const each of ids) { await labels.findUnique({ where: { id: each } }); }')],
   invalid: Object.keys(HELPERS).map((client) => ({
     ...run(
@@ -103,7 +100,7 @@ tester.run('no-io-in-loop with a client generated into the source', noIoInLoop, 
   })),
 });
 
-tester.run('no-whole-rows-for-one-value with a client generated into the source', noWholeRows, {
+tester.run('no-whole-rows-for-one-value with a client generated into the source', {
   valid: [
     run(
       'const prisma = { order: labels }; return !!(await prisma.order.findFirst({ where: { id } }));',

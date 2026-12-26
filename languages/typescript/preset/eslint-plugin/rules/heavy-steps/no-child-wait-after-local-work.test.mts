@@ -1,8 +1,4 @@
-import type { TSESLint } from '@typescript-eslint/utils';
-import { describe, expect, it } from 'vitest';
-import { referencesOf } from '../analysis/constant-resolution.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-child-wait-after-local-work.mts';
 
 const tester = typescriptRuleTester();
 const CP = "import { execa } from 'execa'; import { spawnSync } from 'node:child_process';";
@@ -13,7 +9,7 @@ function invalid(code: string) {
   return { code: `${CP} ${RUNNER} ${code}`, errors: [{ messageId: 'childAfterLocalWork' }] };
 }
 
-tester.run('no-child-wait-after-local-work', rule, {
+tester.run('no-child-wait-after-local-work', {
   valid: [
     `${CP} ${RUNNER} export const run = async (o) => runTypeChecker(o);`,
     `${CP} ${RUNNER} export async function run(o) { const typed = await runTypeChecker(o); const local = analyze(o); return [...local, ...typed]; }`,
@@ -39,29 +35,4 @@ tester.run('no-child-wait-after-local-work', rule, {
       'export const run = async function (o) { const local = analyze(o); const typed = await runTypeChecker(o); return [...local, ...typed]; };',
     ),
   ],
-});
-
-describe('referencesOf', () => {
-  const found: number[] = [];
-  const probe: TSESLint.RuleModule<'none'> = {
-    meta: { type: 'problem', schema: [], messages: { none: 'none' }, defaultOptions: [] },
-    create: (context) => ({
-      CallExpression: (node) => {
-        const { sourceCode } = context;
-        found.push(
-          referencesOf({ sourceCode }, node, 'known').length,
-          referencesOf({ sourceCode }, node, 'ghost').length,
-        );
-      },
-    }),
-  };
-
-  tester.runWithoutEngine('referencesOf probe', probe, {
-    valid: ['var known = 1; use(known, known);'],
-    invalid: [],
-  });
-
-  it('lists the references of a declared name and none for an undeclared one', () => {
-    expect(found).toEqual([3, 0]);
-  });
 });

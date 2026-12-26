@@ -1,5 +1,4 @@
-//! The parts of `repeated-runs.mts` the costly-form rules use beyond `repeated_runs`: how a name is used as a
-//! receiver, the role of the code a node sits in, and the shape of a one-expression callback.
+//! How a name is used as a receiver, the role of the code a node sits in, and the shape of a one-expression callback.
 use crate::typescript::rules::repeated_runs::{
     Role as Called, callback_role, called_member, is_function, member_name, outer_of, unwrapped,
 };

@@ -1,5 +1,4 @@
-//! `loop-invariance.mts` and `plain-paths.mts`: the loop or callback a node repeats in, and whether a value stays the
-//! same on every pass of it.
+//! The loop or callback a node repeats in, and whether a value stays the same on every pass of it.
 use super::{Role, callback_role, is_function, member_chain, runs_on_one_value, some_node};
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::scope::Scopes;

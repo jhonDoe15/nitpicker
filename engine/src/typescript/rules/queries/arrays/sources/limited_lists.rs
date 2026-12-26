@@ -1,5 +1,5 @@
-//! `arrays/sources/limited-lists.mts`: whether the list gets its limit where it comes from: a query with a limit,
-//! a schema with a maximum or callers that pass one chunk.
+//! Whether the list gets its limit where it comes from: a query with a limit, a schema with a maximum or callers that
+//! pass one chunk.
 use super::super::bounds::same_size_source;
 use super::super::grown::grown_parts;
 use super::chunk_callers::{only_gets_chunks, sole_definition};

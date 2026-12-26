@@ -1,4 +1,4 @@
-//! `stores/fresh-values.mts`: which expressions are a new value on every evaluation.
+//! Which expressions are a new value on every evaluation.
 use crate::typescript::rules::react::{const_function_of, own_nodes};
 use crate::typescript::rules::security_values::{defs, variable_of};
 use crate::typescript::rules::support::nodes::unwrap;

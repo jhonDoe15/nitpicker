@@ -1,6 +1,5 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { filterEntry } from './columns.mts';
-import { rule } from './no-unfiltered-soft-delete-read.mts';
 import { softDeleteCases } from './test-support/soft-delete-cases.mts';
 
 const ORMS = ['typeorm', 'prisma', 'drizzle', 'kysely', 'knex'];
@@ -13,7 +12,7 @@ const kysely = (chain: string) =>
   `async function f(db, join, posts) { return db.${chain}.execute(); }`;
 const readAsset = kysely("selectFrom('asset').selectAll()");
 
-typescriptRuleTester().run('no-unfiltered-soft-delete-read query shapes', rule, {
+typescriptRuleTester().run('no-unfiltered-soft-delete-read query shapes', {
   valid: [
     { code: readAsset },
     valid(kysely("selectFrom('album').selectAll()"), ['asset']),

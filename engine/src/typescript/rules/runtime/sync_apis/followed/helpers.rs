@@ -1,4 +1,4 @@
-//! `request-handlers/helper-calls.mts`: a function of the file that blocks and that a request handler reaches.
+//! A function of the file that blocks and that a request handler reaches.
 use super::super::contexts::{Enclosing, HandlerFacts, bound_variable, is_callback_of, is_request_handler};
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::react::{is_function, name_of};

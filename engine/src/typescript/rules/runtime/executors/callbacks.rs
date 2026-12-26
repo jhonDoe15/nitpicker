@@ -1,4 +1,4 @@
-//! `error-callbacks.mts`: callbacks that settle a promise without reading their error.
+//! Callbacks that settle a promise without reading their error.
 use super::nodes::is_function_expression;
 use super::sources::{Kind, PromiseExecutor, Settler, member_name, parameter_references, short_text};
 use crate::typescript::rules::fan_out::resolve::Env;

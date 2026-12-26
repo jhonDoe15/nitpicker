@@ -1,4 +1,4 @@
-//! `operand-terms.mts`: the terms an operand slip compares, and whether a chain is read only for its truth.
+//! The terms an operand slip compares, and whether a chain is read only for its truth.
 use crate::typescript::rules::logic_terms::estree::to_term;
 use crate::typescript::rules::logic_terms::normalize::normalize;
 use crate::typescript::rules::logic_terms::purity::is_side_effect_free;

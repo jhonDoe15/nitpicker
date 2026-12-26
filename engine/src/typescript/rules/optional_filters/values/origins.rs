@@ -1,5 +1,5 @@
-//! `value-origins.mts`: where a filter's value comes from. A value the caller or the request gives may be missing
-//! on purpose, one the code chose to leave out is meant to be, and any other one is missing by accident.
+//! Where a filter's value comes from. A value the caller or the request gives may be missing on purpose, one the code
+//! chose to leave out is meant to be, and any other one is missing by accident.
 use super::paths::{declaration_of, is_undefined, owner_of, root_of, wrapped};
 use crate::typescript::rules::effects::views::{At, is_constant_declaration};
 use crate::typescript::rules::program_index::nodes::{callee_name, descendants, member_name};

@@ -1,5 +1,5 @@
-//! `no-unguarded-registry-delete`: a teardown that deletes a registry entry by key without checking that the entry
-//! is still its own registration. Ported from `no-unguarded-registry-delete.mts`.
+//! `no-unguarded-registry-delete`: a teardown that deletes a registry entry by key without checking that the entry is
+//! still its own registration.
 use super::entries::{compares_entry, later_registration};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::runtime::lifecycles::scopes::{callee_property, nearest_function};

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-wasted-collection-step.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/main/features/billing/domain/totals.ts';
@@ -8,7 +7,7 @@ function error(messageId: string, data?: Record<string, string>) {
   return data === undefined ? { messageId } : { messageId, data };
 }
 
-tester.run('no-wasted-collection-step', rule, {
+tester.run('no-wasted-collection-step', {
   valid: [
     'const first = items.find((item) => item.paid);',
     'const paid = items.filter((item) => item.paid); use(paid[0], paid.length);',
@@ -163,12 +162,12 @@ tester.run('no-wasted-collection-step', rule, {
   ].map((test) => ({ filename, ...test })),
 });
 
-tester.run('no-wasted-collection-step: a list with a hole', rule, {
+tester.run('no-wasted-collection-step: a list with a hole', {
   valid: ['async function f() { return Promise.all([,]); }'],
   invalid: [],
 });
 
-tester.run('no-wasted-collection-step: an awaited element of a combined list', rule, {
+tester.run('no-wasted-collection-step: an awaited element of a combined list', {
   valid: [],
   invalid: [
     {

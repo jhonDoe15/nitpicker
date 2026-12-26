@@ -1,7 +1,5 @@
-//! Runs typed rules on files a tsconfig leaves out, against a real TypeScript 7 compiler when one is
-//! installed, and compares the findings and fixes with what the ESLint-plugin rules give without types
-//! (`NITPICKER_PARITY_FIXES=1 node engine/parity/typescript-typed-rule-expected.mts - <list> <out> <rule>`, the rows
-//! of all rules in one file).
+//! Runs typed rules on files a tsconfig leaves out, against a real TypeScript 7 compiler when one is installed, and
+//! compares the findings and fixes with what the ESLint version of the rules reported without types.
 mod lint_rows;
 use std::path::Path;
 use std::process::Command;

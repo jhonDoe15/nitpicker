@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-unchecked-positional-element.mts';
 
 const tester = typescriptRuleTester();
 
@@ -11,7 +10,7 @@ function invalid(code: string) {
   return { ...script(code), errors: [{ messageId: 'uncheckedElement' as const }] };
 }
 
-tester.run('no-unchecked-positional-element', rule, {
+tester.run('no-unchecked-positional-element', {
   valid: [
     script('const f = ({ children: [first] }) => first === undefined ? 0 : first.length;'),
     script('const f = ({ children: [first] }) => first ? first.length : 0;'),

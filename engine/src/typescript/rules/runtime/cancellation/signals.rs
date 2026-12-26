@@ -1,5 +1,4 @@
-//! `signal-scope.mts`: the variables in scope whose type is an abort signal, or without types the parameters that
-//! are named like one.
+//! The variables in scope whose type is an abort signal, or without types the parameters that are named like one.
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::processes::resolve::symbol_references;
 use crate::typescript::rules::support::scope::{DefKind, Reference, Scopes};

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-repeated-parse-per-item.mts';
 
 const tester = typescriptRuleTester();
 const cases = (block: string) => block.trim().split('\n\n');
@@ -14,7 +13,7 @@ const ROUTE =
 const SAVED =
   'let count = 0;\nfunction counted(text: string) { count += 1; return text.split(","); }';
 
-tester.run('no-repeated-parse-per-item', rule, {
+tester.run('no-repeated-parse-per-item', {
   valid: [
     ...cases(`
 const isTs = (p: string) => /\\.tsx?$/u.test(p);

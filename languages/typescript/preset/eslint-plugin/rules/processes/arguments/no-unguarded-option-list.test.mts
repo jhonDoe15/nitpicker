@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-unguarded-option-list.mts';
 
 const tester = typescriptRuleTester();
 const CP = "import { spawnSync } from 'node:child_process'; import { readdirSync } from 'node:fs';";
@@ -8,7 +7,7 @@ function invalid(code: string, messageId = 'emptyOptionValue') {
   return { code, errors: [{ messageId }] };
 }
 
-tester.run('no-unguarded-option-list', rule, {
+tester.run('no-unguarded-option-list', {
   valid: [
     `${CP} export function lint(dirs) { spawnSync('linter', ['--dir', dirs.join(','), '--format', 'sarif']); }`,
     `${CP} export function lint(all) { const dirs = all.filter(exists); if (dirs.length === 0) return; spawnSync('linter', ['--dir', dirs.join(',')]); }`,
@@ -49,7 +48,7 @@ tester.run('no-unguarded-option-list', rule, {
 
 const linting = (body: string) => `${CP} export async function lint(all) { ${body} }`;
 
-tester.run('no-unguarded-option-list list origins', rule, {
+tester.run('no-unguarded-option-list list origins', {
   valid: [
     linting("spawnSync('linter', args);"),
     linting("let dirs = all.filter(exists); spawnSync('linter', ['--dir', dirs.join(',')]);"),

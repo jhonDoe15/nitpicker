@@ -1,4 +1,4 @@
-//! `scope-names.mts`: the names an expression reads and the variables they reach through what is written to them.
+//! The names an expression reads and the variables they reach through what is written to them.
 use super::writes::write_exprs;
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};

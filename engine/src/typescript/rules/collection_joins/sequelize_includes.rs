@@ -1,5 +1,5 @@
-//! `sequelize-includes.mts`: the associations a Sequelize find includes, nested includes keyed by path, and a
-//! `separate: true` include starting a query of its own.
+//! The associations a Sequelize find includes, nested includes keyed by path, and a `separate: true` include starting
+//! a query of its own.
 use super::relation_types::{
     Joined, Relation, declared_in_package, instance_of, relation_named, relations_to, result_entity,
 };

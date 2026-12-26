@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from '../../rules/database/no-orm-query-logging.mts';
 
 const TYPEORM = 'import { DataSource } from "typeorm";';
 const SEQUELIZE = 'import { Sequelize } from "sequelize";';
@@ -40,7 +39,7 @@ const prisma = (options: string) =>
 const mikro = (options: string) =>
   `${MIKRO} export default defineConfig({ dbName: "app", ${options} });`;
 
-typescriptRuleTester().run('no-orm-query-logging suggestion', rule, {
+typescriptRuleTester().run('no-orm-query-logging suggestion', {
   valid: [],
   invalid: [
     fixed(typeorm('logging: true'), typeorm("logging: ['error', 'warn']"), FORM.logging),
@@ -183,7 +182,7 @@ typescriptRuleTester().run('no-orm-query-logging suggestion', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-orm-query-logging suggestion declined', rule, {
+typescriptRuleTester().run('no-orm-query-logging suggestion declined', {
   valid: [],
   invalid: [
     declined(typeorm('logging: process.env.DB_LOG === "1"'), FORM.logging),

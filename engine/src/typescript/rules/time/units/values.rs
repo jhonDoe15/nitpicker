@@ -1,4 +1,4 @@
-//! `unit-values.mts`: the unit a value is in, read from names, clocks and arithmetic.
+//! The unit a value is in, read from names, clocks and arithmetic.
 use super::constants::{Env, const_init, constant_number};
 use super::names::{Unit, converted_unit, is_epoch_name, unit_of_call_name, unit_of_name};
 use super::nodes::{callee_text, property_name, string_literal, unwrap};

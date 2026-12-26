@@ -1,4 +1,3 @@
-//! `enclosingScope`, `isLoopCondition`, `isInLoopWithout` and `areExclusive` of `regex-bindings.mts`.
 use crate::typescript::rules::security_values::is_function_node;
 use crate::typescript::rules::support::view::Node;
 

@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-type-lookup-per-node.mts';
 
 const ruleTester = typescriptRuleTester();
 const TS = "import ts from 'typescript';\nconst wanted = new Set();\nconst calls = new Map();\n";
@@ -12,7 +11,7 @@ function visitor(body: string): string {
   return `${TS}function visit(node) { ${body} ts.forEachChild(node, visit); }`;
 }
 
-ruleTester.run('no-type-lookup-per-node', rule, {
+ruleTester.run('no-type-lookup-per-node', {
   valid: cases([
     `${TS}for (const node of everyNode(file)) {
       if (ts.isPropertyAccessExpression(node) && wantedNames.has(node.name.text)) {
@@ -128,7 +127,7 @@ ruleTester.run('no-type-lookup-per-node', rule, {
   ],
 });
 
-ruleTester.run('no-type-lookup-per-node: a lookup in a loop header', rule, {
+ruleTester.run('no-type-lookup-per-node: a lookup in a loop header', {
   valid: cases([
     visitor('for (const symbol = checker.getSymbolAtLocation(node); wanted.has(symbol); ) break;'),
   ]),

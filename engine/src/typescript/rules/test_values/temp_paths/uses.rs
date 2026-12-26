@@ -1,5 +1,5 @@
-//! `temp-path-uses.mts`: whether a path reaches a call that writes, moves or removes a file, or starts a process,
-//! through the names and the functions that carry it.
+//! Whether a path reaches a call that writes, moves or removes a file, or starts a process, through the names and the
+//! functions that carry it.
 use super::parts::{callee_name, is_join};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;

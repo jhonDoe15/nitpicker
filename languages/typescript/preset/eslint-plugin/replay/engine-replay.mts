@@ -20,6 +20,7 @@ type Report = {
   readonly offered: Offered;
 };
 type Replay = {
+  readonly own: ReadonlySet<string>;
   readonly covered: ReadonlySet<string>;
   readonly rules: ReadonlySet<string>;
   readonly typedCovered: ReadonlySet<string>;
@@ -29,6 +30,7 @@ type Replay = {
 };
 
 const NONE: Replay = {
+  own: new Set(),
   covered: new Set(),
   rules: new Set(),
   typedCovered: new Set(),
@@ -71,6 +73,7 @@ function reportFrom(row: unknown): { readonly key: string; readonly report: Repo
 function readReplay(file: string): Replay {
   const sets: Record<SetKind, Set<string>> = {
     file: new Set(),
+    ownFile: new Set(),
     rule: new Set(),
     typedFile: new Set(),
     typedRule: new Set(),
@@ -90,6 +93,7 @@ function readReplay(file: string): Replay {
     }
   }
   return {
+    own: sets.ownFile,
     covered: sets.file,
     rules: sets.rule,
     typedCovered: sets.typedFile,
@@ -148,6 +152,26 @@ function withoutConditions(conditions: Conditions): boolean {
   return conditions.length === 0;
 }
 
+function replayedReports(
+  ruleId: string,
+  context: Rule.RuleContext,
+  holds: Holds,
+): Rule.RuleListener {
+  const reports = replayOf().reports.get(reportKey(projectFile(context), ruleId)) ?? [];
+  return {
+    Program() {
+      for (const report of reports.filter((found) => holds(found.conditions, context.filename))) {
+        context.report({
+          message: report.message,
+          loc: locationOf(report),
+          ...offerOf(report.offered),
+        });
+      }
+    },
+  };
+}
+
+/** A rule of another plugin that reports the engine's findings, and runs itself on a file the engine left to it. */
 export function replayedByEngine(
   ruleId: string,
   rule: Rule.RuleModule,
@@ -156,26 +180,32 @@ export function replayedByEngine(
   const replayed: Rule.RuleModule = {
     ...rule,
     create(context) {
-      if (!engineCovers(ruleId, context)) {
-        return needsMissingProgram(ruleId, rule, context) ? {} : rule.create(context);
+      if (engineCovers(ruleId, context)) {
+        return replayedReports(ruleId, context, holds);
       }
-      const reports = replayOf().reports.get(reportKey(projectFile(context), ruleId)) ?? [];
-      return {
-        Program() {
-          for (const report of reports.filter((found) =>
-            holds(found.conditions, context.filename),
-          )) {
-            context.report({
-              message: report.message,
-              loc: locationOf(report),
-              ...offerOf(report.offered),
-            });
-          }
-        },
-      };
+      return needsMissingProgram(ruleId, rule, context) ? {} : rule.create(context);
     },
   };
   return holds === withoutConditions
     ? withReplayDecoration(replayed, () => PLAIN_REPLAY)
     : replayed;
+}
+
+/** A rule that only the engine knows. A lint run that did not ask the engine first is an error, not a clean file. */
+export function answeredByEngine(
+  ruleId: string,
+  meta: Rule.RuleMetaData,
+  holds: Holds,
+): Rule.RuleModule {
+  return {
+    meta,
+    create(context) {
+      const { own, rules } = replayOf();
+      const file = projectFile(context);
+      if (!(rules.has(ruleId) && own.has(file))) {
+        throw new Error(`${ruleId} runs on nitpicker's engine, which was not asked about ${file}`);
+      }
+      return replayedReports(ruleId, context, holds);
+    },
+  };
 }

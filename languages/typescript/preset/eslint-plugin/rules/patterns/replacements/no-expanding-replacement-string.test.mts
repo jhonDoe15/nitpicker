@@ -1,6 +1,5 @@
 import { typedRegexProject } from '../../regex/test-support/typed-project.mts';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-expanding-replacement-string.mts';
 
 const { tester, typed, typedJs } = typedRegexProject('nitpicker-expanding-replacement-');
 
@@ -11,7 +10,7 @@ function expanding(method: string, value: string) {
   return [{ messageId: 'expandingReplacement', data: { method, value } }];
 }
 
-tester.run('no-expanding-replacement-string', rule, {
+tester.run('no-expanding-replacement-string', {
   valid: [
     "export function fill(text: string) { return text.replace('{name}', 'a'); }",
     "export function fill(text: string) { return text.replace(/(\\d+)/, '$1.0'); }",
@@ -100,19 +99,19 @@ tester.run('no-expanding-replacement-string', rule, {
   ],
 });
 
-tester.run('no-expanding-replacement-string for calls of unnamed functions', rule, {
+tester.run('no-expanding-replacement-string for calls of unnamed functions', {
   valid: [
     typed('export function fill(build: () => (value: string) => string) { return build()("a"); }'),
   ],
   invalid: [],
 });
 
-typescriptRuleTester().run('no-expanding-replacement-string without types', rule, {
+typescriptRuleTester().run('no-expanding-replacement-string without types', {
   valid: [{ code: 'export function fill(text, name) { return text.replace(/a/g, name); }' }],
   invalid: [],
 });
 
-tester.run('no-expanding-replacement-string with an authored replacement', rule, {
+tester.run('no-expanding-replacement-string with an authored replacement', {
   valid: [
     'export function fill(text: string) { return text.replaceAll(/[.]/g, String.raw`\\$&`); }',
     'const RAW = String.raw`\\$&`;\nexport function fill(text: string) { return text.replaceAll(/[.]/g, RAW); }',
@@ -146,7 +145,7 @@ tester.run('no-expanding-replacement-string with an authored replacement', rule,
   ],
 });
 
-tester.run('no-expanding-replacement-string: arithmetic', rule, {
+tester.run('no-expanding-replacement-string: arithmetic', {
   valid: [
     typed(
       "export function fill(text: string, a: any, b: any) { return text.replace('{n}', a - b); }",

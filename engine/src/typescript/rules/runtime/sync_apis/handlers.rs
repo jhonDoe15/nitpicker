@@ -1,4 +1,4 @@
-//! `async-contexts.mts`, the request handler half: functions registered on a framework instance and Nest routes.
+//! Functions registered on a framework instance and Nest routes.
 use super::families::{FRAMEWORK_MODULES, NEST_DECORATORS, ROUTE_METHODS};
 use crate::typescript::rules::module_values::Bindings;
 use crate::typescript::rules::runtime::function_values::function_of;

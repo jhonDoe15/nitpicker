@@ -1,11 +1,10 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
-import { rule } from './no-retry-without-idempotency.mts';
 
 const pRetry = "import pRetry from 'p-retry';\n";
 const insert = "db.query('INSERT INTO orders (id) VALUES ($1)', [id])";
 
-typescriptRuleTester().run('no-retry-without-idempotency', rule, {
+typescriptRuleTester().run('no-retry-without-idempotency', {
   valid: cases([
     `${pRetry}await pRetry(() => db.query('INSERT INTO orders (id) VALUES ($1) ON CONFLICT DO NOTHING', [id]));`,
     `${pRetry}await pRetry(() => db.query('SELECT * FROM orders WHERE id = $1', [id]));`,
@@ -79,7 +78,7 @@ function retried(body: string) {
   );
 }
 
-tester.run('no-retry-without-idempotency with types', rule, {
+tester.run('no-retry-without-idempotency with types', {
   valid: [
     retried('await stripe.customers.create({ email: id }, { idempotencyKey: id });'),
     retried('await stripe.customers.retrieve(id);'),

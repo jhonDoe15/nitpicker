@@ -1,3 +1,3 @@
-//! Rows of a stream collected into one array. Ported from `no-collected-stream-rows.mts` and `stream-sources.mts`.
+//! Rows of a stream collected into one array.
 pub mod no_collected_stream_rows;
 pub(crate) mod sources;

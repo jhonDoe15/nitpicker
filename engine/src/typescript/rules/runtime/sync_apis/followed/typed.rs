@@ -1,4 +1,4 @@
-//! `request-handlers/typed-handlers.mts`: functions whose types come from a web framework.
+//! Functions whose types come from a web framework.
 use crate::typescript::rules::react::{is_function, name_of, string_of};
 use crate::typescript::rules::support::view::Node;
 use std::collections::HashMap;

@@ -1,5 +1,5 @@
-//! `sql-composition.mts`: the pieces a template, a concatenation or a string method puts together, and whether
-//! the text they make reads as SQL for the sink it goes to.
+//! The pieces a template, a concatenation or a string method puts together, and whether the text they make reads as
+//! SQL for the sink it goes to.
 use super::inert::{Piece, classify};
 use super::sinks::Sink;
 use super::text::{DYNAMIC, is_fragment_before_value, is_loose_statement, is_strong_statement, is_value_position};

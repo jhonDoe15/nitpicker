@@ -1,4 +1,4 @@
-//! `dropped-handles.mts`: the calls in an effect body whose result is dropped or kept in a local never used.
+//! The calls in an effect body whose result is dropped or kept in a local never used.
 use crate::typescript::rules::react::effects::declared_variables;
 use crate::typescript::rules::react::{own_nodes, references_of};
 use crate::typescript::rules::security_values::defs;

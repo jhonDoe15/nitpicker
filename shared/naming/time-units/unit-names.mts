@@ -1,4 +1,4 @@
-export type Unit = 'ns' | 'us' | 'ms' | 's' | 'min';
+type Unit = 'ns' | 'us' | 'ms' | 's' | 'min';
 
 const TIME_UNITS: Readonly<Record<Unit, { scale: number; label: string }>> = {
   ns: { scale: 1, label: 'nanoseconds' },

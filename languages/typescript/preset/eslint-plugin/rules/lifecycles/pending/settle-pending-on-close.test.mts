@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './settle-pending-on-close.mts';
 import { type Build, factory, inClass, filename } from '../../../test-support/lifecycle-cases.mts';
 
 const tester = typescriptRuleTester();
@@ -13,7 +12,7 @@ const SEND =
 const REJECT_ALL =
   'close() { for (const entry of this.pending.values()) { entry.reject(new Error("closed")); } this.pending.clear(); }';
 
-tester.run('settle-pending-on-close', rule, {
+tester.run('settle-pending-on-close', {
   valid: [
     inClass(`pending = new Map<string, any>(); ${SEND} ${REJECT_ALL}`),
     inClass(
@@ -141,7 +140,7 @@ tester.run('settle-pending-on-close', rule, {
   ],
 });
 
-tester.run('settle-pending-on-close deferred calls', rule, {
+tester.run('settle-pending-on-close deferred calls', {
   valid: [],
   invalid: [
     bad(
@@ -155,7 +154,7 @@ tester.run('settle-pending-on-close deferred calls', rule, {
   ],
 });
 
-tester.run('settle-pending-on-close: a collection declared without a value', rule, {
+tester.run('settle-pending-on-close: a collection declared without a value', {
   valid: [
     factory(
       'let pending; return { send(id, cb) { pending.set(id, cb); }, close() { pending.clear(); } };',
@@ -164,7 +163,7 @@ tester.run('settle-pending-on-close: a collection declared without a value', rul
   invalid: [],
 });
 
-tester.run('settle-pending-on-close: a typed collection filled later', rule, {
+tester.run('settle-pending-on-close: a typed collection filled later', {
   valid: [],
   invalid: [
     bad(
@@ -174,7 +173,7 @@ tester.run('settle-pending-on-close: a typed collection filled later', rule, {
   ],
 });
 
-tester.run('settle-pending-on-close in a function expression that has a name', rule, {
+tester.run('settle-pending-on-close in a function expression that has a name', {
   valid: [],
   invalid: ['function', 'function boot'].map((head) => ({
     filename: 'start.ts',

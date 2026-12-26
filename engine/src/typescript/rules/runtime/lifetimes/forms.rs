@@ -1,4 +1,4 @@
-//! How a use of a resource inside a region runs past the end of the region. Ported from `detached-forms.mts`.
+//! How a use of a resource inside a region runs past the end of the region.
 use crate::typescript::rules::runtime::catch_names::{declared_symbol, defs_of, keep_references};
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};

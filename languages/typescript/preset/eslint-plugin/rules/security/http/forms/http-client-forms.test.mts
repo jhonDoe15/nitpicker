@@ -1,5 +1,5 @@
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
-import { missing, timeoutRule as rule } from './test-support/timeout-rule.mts';
+import { missing } from './test-support/timeout-rule.mts';
 
 function importing(line: string) {
   return (name: string, ...lines: readonly string[]) => ({
@@ -15,7 +15,6 @@ const superagent = importing('import superagent from "superagent";');
 
 typescriptRuleTester().run(
   'require-http-timeout on an address that the code types as text or URL',
-  rule,
   {
     valid: [
       httpsWithOptions(
@@ -94,7 +93,7 @@ typescriptRuleTester().run(
   },
 );
 
-typescriptRuleTester().run('require-http-timeout on got limits that end before the answer', rule, {
+typescriptRuleTester().run('require-http-timeout on got limits that end before the answer', {
   valid: [
     got(
       'the whole request',
@@ -138,7 +137,6 @@ typescriptRuleTester().run('require-http-timeout on got limits that end before t
 
 typescriptRuleTester().run(
   'require-http-timeout on superagent, which waits without a limit by default',
-  rule,
   {
     valid: [
       superagent(

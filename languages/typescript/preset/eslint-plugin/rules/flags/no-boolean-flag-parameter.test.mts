@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-boolean-flag-parameter.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/main/features/orders/send-order.ts';
@@ -11,7 +10,7 @@ function flagged(name: string, owner: string) {
   };
 }
 
-tester.run('no-boolean-flag-parameter', rule, {
+tester.run('no-boolean-flag-parameter', {
   valid: [
     'register(function (urgent: boolean) { if (urgent) { run(); } });',
     'export class Mailer implements Sender { send(urgent: boolean) { if (urgent) { run(); } } }',
@@ -125,7 +124,7 @@ tester.run('no-boolean-flag-parameter', rule, {
   ].map((test) => ({ filename, ...test })),
 });
 
-tester.run('no-boolean-flag-parameter member keys and JSDoc tags', rule, {
+tester.run('no-boolean-flag-parameter member keys and JSDoc tags', {
   valid: [
     {
       filename,

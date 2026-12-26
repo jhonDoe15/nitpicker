@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-uncoerced-request-input.mts';
 import { expectedError } from './test-support/expected-error.mts';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-request-input-')));
@@ -72,7 +71,7 @@ function controller(imports: string, body: string) {
   return `${NEST}${imports}\n@Controller('items')\nexport class ItemsController {\n${body}\n}`;
 }
 
-tester.run('no-uncoerced-request-input across files', rule, {
+tester.run('no-uncoerced-request-input across files', {
   valid: [
     typed("import { z } from 'zod';\nexport const flag = z.coerce.boolean().parse(undefined);"),
     typed(

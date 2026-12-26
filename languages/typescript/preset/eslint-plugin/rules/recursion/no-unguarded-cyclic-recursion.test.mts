@@ -1,5 +1,4 @@
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
-import { rule } from './no-unguarded-cyclic-recursion.mts';
 
 const STORE = [
   'export interface Route { id: string; parent?: Route; children?: Route[]; deps: Route[] }',
@@ -13,7 +12,7 @@ function body(code: string) {
   return typed(`${HEADER}${code}`);
 }
 
-tester.run('no-unguarded-cyclic-recursion', rule, {
+tester.run('no-unguarded-cyclic-recursion', {
   valid: [
     'export function collect(error: unknown, seen = new Set<unknown>()): string[] { if (!(error instanceof Error) || seen.has(error)) return []; seen.add(error); return [error.message, ...collect(error.cause, seen)]; }',
     'export function path(route: Route, depth = 0): string[] { if (depth > 50) return []; return route.parent ? [route.id, ...path(route.parent, depth + 1)] : [route.id]; }',
@@ -44,7 +43,7 @@ tester.run('no-unguarded-cyclic-recursion', rule, {
   ].map((code) => ({ ...body(code), errors: [{ messageId: 'cyclic' as const }] })),
 });
 
-tester.run('no-unguarded-cyclic-recursion step sources', rule, {
+tester.run('no-unguarded-cyclic-recursion step sources', {
   valid: [
     'export declare function f(route: Route): number;',
     'export function f(route: Route): number { return f(route, route.parent); }',

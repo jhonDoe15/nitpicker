@@ -1,6 +1,5 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
-import { rule } from './no-unordered-query.mts';
 
 const tester = typescriptRuleTester();
 const page = (form: string) => [{ messageId: 'page', data: { form } }];
@@ -12,7 +11,7 @@ const DRIZZLE = 'import { eq } from "drizzle-orm";';
 const TYPEORM = 'import { Repository } from "typeorm";';
 const SEQUELIZE = 'import { Model } from "sequelize";';
 
-tester.run('no-unordered-query', rule, {
+tester.run('no-unordered-query', {
   valid: [
     'export const m = "Select all users, then limit to 5";',
     'export const m = "Select a rate limit for this key";',
@@ -159,7 +158,7 @@ const pagedOn = (library: string, type: string) => ({
   errors: page('limit(10)'),
 });
 
-typedTester.run('no-unordered-query with types', rule, {
+typedTester.run('no-unordered-query with types', {
   valid: [
     typed('import { Plain } from "plain"; export const f = (db: Plain) => db.with("a").limit(10);'),
     typed('export const f = (db: { with(name: string): number }) => db.with("a");'),
@@ -169,7 +168,7 @@ typedTester.run('no-unordered-query with types', rule, {
 
 const TAGGED = 'export const f = (db, client, obj, key) =>';
 
-tester.run('no-unordered-query SQL tags and chain shapes', rule, {
+tester.run('no-unordered-query SQL tags and chain shapes', {
   valid: [
     `${TAGGED} html\`select * from a limit 1\`;`,
     `${TAGGED} sql\`select '\\u' from a order by id limit 5\`;`,
@@ -220,14 +219,14 @@ tester.run('no-unordered-query SQL tags and chain shapes', rule, {
   ],
 });
 
-tester.run('no-unordered-query computed option keys', rule, {
+tester.run('no-unordered-query computed option keys', {
   valid: [
     'export const f = (prisma, key) => prisma.user.findMany({ [key + 1]: 1, take: 5, orderBy: { id: "asc" } });',
   ],
   invalid: [],
 });
 
-typedTester.run('no-unordered-query handles named only by a type alias', rule, {
+typedTester.run('no-unordered-query handles named only by a type alias', {
   valid: [],
   invalid: [
     {
@@ -241,7 +240,7 @@ typedTester.run('no-unordered-query handles named only by a type alias', rule, {
 
 const inFunction = (code: string) => `${KYSELY} export const f = (db, sort) => { ${code} };`;
 
-tester.run('no-unordered-query: other names for the database', rule, {
+tester.run('no-unordered-query: other names for the database', {
   valid: [
     inFunction(
       'const reader = db; return reader.selectFrom("asset").orderBy("id").limit(10).execute();',
@@ -264,7 +263,7 @@ tester.run('no-unordered-query: other names for the database', rule, {
   ].map((code) => ({ code, errors: page('limit(10)') })),
 });
 
-tester.run('no-unordered-query: steps behind type assertions', rule, {
+tester.run('no-unordered-query: steps behind type assertions', {
   valid: [
     inFunction('return db.selectFrom("a").limit!(1).orderBy("id");'),
     inFunction('return db.selectFrom("a").limit(1).orderBy!("id");'),
@@ -277,7 +276,7 @@ tester.run('no-unordered-query: steps behind type assertions', rule, {
   ].map((code) => ({ code, errors: page('limit(1)') })),
 });
 
-tester.run('no-unordered-query: SQL with an escape JavaScript does not know', rule, {
+tester.run('no-unordered-query: SQL with an escape JavaScript does not know', {
   valid: [`${TAGGED} sql\`select name from a where name ~ '\\xZ' order by id limit 10\`;`],
   invalid: [
     {

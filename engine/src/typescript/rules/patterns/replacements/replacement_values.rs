@@ -1,4 +1,4 @@
-//! `replacement-values.mts`: whether a replacement string can hold a `$` that `replace` would expand.
+//! Whether a replacement string can hold a `$` that `replace` would expand.
 use super::authored_values::is_authored_text;
 use crate::typescript::rules::naming::forms::ESCAPE_NAME;
 use crate::typescript::rules::patterns::syntax::{operands_of, resolve_constant, string_value, unwrapped};

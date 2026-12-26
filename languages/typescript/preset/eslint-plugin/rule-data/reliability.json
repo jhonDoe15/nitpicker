@@ -1,0 +1,482 @@
+{
+  "container-pause-requires-finally-unpause": {
+    "type": "problem",
+    "fixable": "code",
+    "schema": [],
+    "messages": {
+      "unguardedPause": "Pause a container inside a try block with a finally unpause, or use withPausedContainer."
+    }
+  },
+  "no-all-or-nothing-batch": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow Promise.all over file inputs whose callback can fail per input"
+    },
+    "schema": [],
+    "messages": {
+      "allOrNothing": "One input that fails here rejects the whole `Promise.all` and discards the results of every other input. Decide per input: catch the failure inside the callback and return a skipped-input entry or an error result, then fail at the end if the caller needs that, or use `Promise.allSettled`."
+    }
+  },
+  "no-cache-write-in-transaction": {
+    "type": "problem",
+    "docs": {
+      "description": "Do not write a cache inside a database transaction"
+    },
+    "schema": [],
+    "messages": {
+      "cacheWrite": "This writes the cache with `{{write}}` inside the transaction opened by `{{opener}}`: a rollback undoes the database change but not the cache write, so other requests and nodes keep reading a value or an eviction that never happened until it expires. Move the cache write after the transaction commits: after `await {{opener}}` returns (a TypeORM `afterTransactionCommit` subscriber also runs after the commit).",
+      "localWrite": "This stores a value written by `{{written}}` in the in-memory `{{write}}` inside the transaction opened by `{{opener}}`: a rollback undoes the database change but not the cache write, so the map keeps a row or generated id that was never committed. Fill the map after the transaction commits (after `await {{opener}}` returns) from the returned value."
+    }
+  },
+  "no-cleanup-skipped-on-failure": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow cleanup that stops at the first failed release, so later releases and the state reset are skipped"
+    },
+    "schema": [],
+    "messages": {
+      "sequential": "{{release}} can reject, so {{skipped}} never run. Release with Promise.allSettled and rethrow the first failure, or reset state in try { ... } finally { ... }. An exception fits only when a failed release should abort the remaining ones.",
+      "parallel": "Promise.all over releases rejects at the first failure and the other releases are no longer awaited, so their errors are lost. Use Promise.allSettled and rethrow the first failure. An exception fits only when a failed release should abort the remaining ones."
+    }
+  },
+  "no-dual-write": {
+    "type": "problem",
+    "docs": {
+      "description": "Do not write to the database and publish a message in the same function",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "dualWrite": "This publishes {{message}} in the same function that writes {{write}}: if the write rolls back after the publish, consumers act on a change that never happened, and if the write commits and the process stops before the publish, the message is lost. Write the message to an outbox table in the same transaction and let a relay publish it (or use change data capture or a database-backed queue); a relay loop that reads rows from the database, publishes each and then updates that row is fine. An exception fits only when a lost or phantom message is acceptable.",
+      "afterCommit": "This publishes {{message}} after the transaction that writes {{write}} commits: a rolled-back change is no longer published, but a crash between the commit and the publish loses the message. Write the message to an outbox table in the same transaction and let a relay publish it (or use change data capture or a database-backed queue); a relay loop that reads rows from the database, publishes each and then updates that row is fine. An exception fits only when a lost message is acceptable.",
+      "insideTransaction": "This publishes {{message}} inside the open transaction that writes {{write}}: a consumer that starts before the commit does not find the change, and after a rollback it acts on one that never happened. Write the message to an outbox table in the same transaction and let a relay publish it (or use change data capture or a database-backed queue); a relay loop that reads rows from the database, publishes each and then updates that row is fine. Where a lost message is acceptable, publish after the transaction commits."
+    }
+  },
+  "no-nested-client-retry": {
+    "type": "problem",
+    "docs": {
+      "description": "Do not retry a client call that the client already retries"
+    },
+    "schema": [],
+    "messages": {
+      "nested": "`{{call}}` already retries rate limits, server errors and lost connections by default ({{attempts}}), and {{outer}} repeats failures that are left after those, so a service that is failing gets several times the requests. Let one layer retry: remove the outer retry and set `{{option}}` on the client, which also honours the wait the service asks for, or build the client with `{{off}}` when the outer retry has to stay."
+    }
+  },
+  "no-orm-schema-sync": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow the ORM creating or changing the database schema when the application starts"
+    },
+    "schema": [],
+    "messages": {
+      "schemaSync": "`{{form}}` lets the ORM create, alter or drop tables when the application starts: a deploy can drop columns and their data, instances race to change the schema, and the schema drifts from what the migrations record. A value guarded by an environment check still changes the schema in every other environment. Change the schema with migrations instead (TypeORM migrations with `migrationsRun` or `typeorm migration:run`, `sequelize-cli db:migrate`, MikroORM `orm.migrator.up()`, `prisma migrate deploy`). An exception fits only for a local script outside the application, such as a seed or a dev tool."
+    }
+  },
+  "no-pipe-dropping-errors": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow .pipe() chains that drop the errors of the earlier streams"
+    },
+    "schema": [],
+    "messages": {
+      "dropsErrors": "`.pipe()` does not forward errors or destroy the other streams, so a failure of the source or of a middle stream is never reported, the awaiting code never settles and descriptors stay open. Use `pipeline(a, b, c)` from 'node:stream/promises' (or 'node:stream' with a callback), or listen for 'error' on every stream before the last. An exception fits only a CLI entry point where the default crash is intended."
+    }
+  },
+  "no-remote-call-in-transaction": {
+    "type": "problem",
+    "docs": {
+      "description": "Do not make a remote call while a database transaction is open",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "transaction": "This calls {{callee}} inside the transaction of `{{scope}}`, so a database connection stays held for the remote call's latency and the pool runs dry under load. Make the remote call before the transaction starts or after it commits; when its side effect must match the transaction's outcome, write an outbox row inside the transaction and send it from a worker. An exception fits only when the remote call must see uncommitted state and has a short timeout."
+    }
+  },
+  "no-remote-call-under-lock": {
+    "type": "problem",
+    "docs": {
+      "description": "Do not make a remote call while holding a lock",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "lock": "This calls {{callee}} while `{{scope}}` holds a lock, so every waiter queues behind the remote call's latency (lock exhaustion under load). Make the remote call before taking the lock or after releasing it, and keep only the shared-state change under the lock; when the remote side effect must match it, record it in an outbox row and send it from a worker. A fill-once block stays allowed: the call under an `if` that tests the state the block then sets (a token refresh, a cached download), so callers wait for one request instead of each sending their own. An exception fits only when the lock exists to serialize that remote call."
+    }
+  },
+  "no-retry-without-idempotency": {
+    "type": "problem",
+    "docs": {
+      "description": "Do not retry a write that has no idempotency contract",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "retry": "This retries {{callee}} inside {{scope}}: when a timeout hits after the server accepted the write, the retry runs it twice. Give the write a stable idempotency key derived from the request (Stripe `{ idempotencyKey }`), a provider deduplication id (SQS or SNS FIFO `MessageDeduplicationId`, BullMQ `jobId`), an upsert (`ON CONFLICT`), or retry only the read. An exception fits only when running the write twice is harmless."
+    }
+  },
+  "no-self-recursion": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow a function that calls itself, directly or through another function"
+    },
+    "schema": [],
+    "messages": {
+      "recursion": "'{{name}}' calls itself. Retry or poll: loop with for...of over attempt numbers. Tree walk (directories, AST, JSON): for...of over a worklist, pushing each node's children onto it (for (const node of pending) { pending.push(...children) }). Flat data: map, filter, flatMap or Object.fromEntries. A component that renders itself in JSX is not reported. An exception fits only when the recursion is bounded and deliberate.",
+      "domainRecursion": "'{{name}}' calls itself. domain/ has no loops and no recursion, so a walk over data of unknown depth (a tree) belongs in adapters/: for...of over a worklist, pushing each node's children onto it. Pass domain/ the flat result; flat data uses map, filter, flatMap or Object.fromEntries. An exception fits only when the recursion is bounded and deliberate.",
+      "mutualRecursion": "'{{name}}' and '{{other}}' call each other. Replace the cycle with a for...of loop over a worklist, or merge them into one function that loops. An exception fits only when the recursion is bounded and deliberate."
+    }
+  },
+  "no-silent-catch": {
+    "type": "problem",
+    "docs": {
+      "description": "Require a catch clause to throw, return a failure result or answer with an error, not only log or discard the failure"
+    },
+    "schema": [],
+    "messages": {
+      "silent": "This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended."
+    }
+  },
+  "no-unatomic-writes": {
+    "type": "problem",
+    "docs": {
+      "description": "Run related database writes in one transaction and write through the open one"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "orms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "opensTransactions": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "escaped": "This writes through `{{client}}` inside the transaction opened by `{{opener}}`, so the write runs outside that transaction and is not rolled back with the others. Write through the callback parameter (or pass it down), not a client or repository from outside. An exception fits only when the write must survive a rollback.",
+      "separate": "This function awaits writes to `{{first}}` and `{{second}}` with no transaction, so a crash or a concurrent request between them leaves half-written state. Run the writes in one transaction and pass its manager down, or use one atomic statement (`upsert`, `insert ... on conflict`). An exception fits only when the writes are independent (an audit log, a best-effort cleanup)."
+    }
+  },
+  "no-unclosed-file-descriptor": {
+    "type": "problem",
+    "docs": {
+      "description": "Require a file descriptor or FileHandle from open to be closed"
+    },
+    "schema": [],
+    "messages": {
+      "discarded": "The descriptor returned by this open call is dropped, so it stays open until the process exits and each call leaks one. To create or empty a file use writeFileSync(path, '') or await writeFile(path, ''); otherwise keep the descriptor and close it in finally. An exception fits only a descriptor that must stay open for the life of the process.",
+      "neverClosed": "`{{name}}` is opened here and never closed in this function, so every call leaks a descriptor (and a descriptor handed to spawn as stdio stays open in the parent too). Close it in try { ... } finally { closeSync({{name}}); } (or await {{name}}.close()), or use await using for a FileHandle. An exception fits only a descriptor that must stay open for the life of the process."
+    }
+  },
+  "no-unhandled-url-parse": {
+    "type": "problem",
+    "docs": {
+      "description": "Require new URL(text) and decodeURI(Component)(text) on runtime text to be checked, parsed without throwing, or wrapped in a try"
+    },
+    "schema": [],
+    "messages": {
+      "unhandledDecode": "Handle the failure of this decode: `decodeURIComponent(text)` and `decodeURI(text)` throw `URIError: URI malformed` on a `%` that does not start a valid escape (`100%.png`, a stray `%` in a cookie, query value or path), so one odd request or file crashes the middleware or fails the build. Wrap the call in a `try` with a `catch` that keeps the raw text or answers 400, or call a helper that does (`safeDecode`, `tryDecode`). Constant text and text built by `encodeURIComponent` in the same call are fine.",
+      "unhandledUrlParse": "Parse this text with `URL.parse(text)` (null when it is not a URL), check `URL.canParse(text)` first, or build the URL in a `try` whose catch handles the failure. `new URL(text)` throws a TypeError on text that is not an absolute URL (no scheme, a bad host, `//` against a base), so one odd stored, user or header value turns this call into an error response. Constant text and a base are fine, and so are a `URL` value, an already parsed `.href`, `.url` or `.origin`, and `new URL(path, import.meta.url)`."
+    }
+  },
+  "no-unhandled-void-promise": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow `void` on a promise whose rejection nothing handles",
+      "requiresTypeChecking": true
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "runners": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "unhandledVoidPromise": "`void` discards this promise, so nothing handles its rejection and Node.js exits on an unhandled rejection by default. Await it, or call an async function whose whole body is a `try` with a `catch` that logs and does not rethrow: `void sendReport(id);` with `async function sendReport(id) { try { await report(id); } catch (error) { logger.error({ error }, \"report failed\"); } }`. A detached-work runner the project already has can be named in nitpicker.config.json under `conventions` as `\"typescript.detachedWorkRunners\": [\"runDetached\"]`."
+    }
+  },
+  "no-unisolated-job-loop": {
+    "type": "problem",
+    "docs": {
+      "description": "Isolate each item of a scheduled or queue job so one failing item does not stop the rest",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "unisolated": "This loop in the {{job}} awaits {{work}} for each item with no per-item `try`/`catch` or `.catch(...)`, so the first item that throws skips every item after it until the next run, and an item that keeps failing blocks the rest for good. Catch and record the failure per item (`try { ... } catch (error) { logger.error(...) }` or `.catch((error) => logger.error(error))`), enqueue one job per item, or use `Promise.allSettled` and report the failures. An exception fits only when the whole run must fail so that it is retried."
+    }
+  },
+  "no-unmapped-exception": {
+    "type": "problem",
+    "docs": {
+      "description": "Require every exception a NestJS handler can throw to map to a client status",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "unmapped": "`{{handler}}` can throw `{{error}}`{{path}}, which no exception filter in scope maps, so the client gets a 500 and the error tracker is paged. Give the class a status once: extend `HttpException` or one of its subclasses (`NotFoundException`, `ForbiddenException`, `BadRequestException`), or catch it in the shared filter with `@Catch({{error}})` registered through `APP_FILTER`. An exception fits only when this class is a server error."
+    }
+  },
+  "no-unreleased-solver": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow a z3 Solver, Optimize or Fixedpoint created per check and not released on every path"
+    },
+    "schema": [],
+    "messages": {
+      "unreleasedSolver": "This solver is created for one check in code that runs many times, and release() is not called on every path. Its native (WebAssembly) memory is freed only when the JavaScript object is garbage collected, which a small worker heap rarely does, so repeated checks pile up native memory that never shrinks. Call release() in a finally after the check."
+    }
+  },
+  "preserve-error-cause": {
+    "type": "problem",
+    "fixable": "code",
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "wrappers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "optionsIndex": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "classificationIndex": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "unclassifiedValue": {
+                  "type": "string"
+                }
+              },
+              "required": ["name", "optionsIndex"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "lostCause": "Preserve the original cause when wrapping a caught failure: `new AppError(message, { cause: error })`. An exception fits only when the original failure is deliberately dropped.",
+      "bindingLess": "This catch has no binding, so the new failure loses the original cause. Bind it and pass it on: `catch (error) { throw new AppError(message, { cause: error }); }`. An exception fits only when the original failure is deliberately dropped."
+    }
+  },
+  "promise-wait-deadline": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Report a `new Promise` that waits only on network stream or socket events with no deadline"
+    },
+    "schema": [],
+    "messages": {
+      "noDeadline": "Add a deadline to this wait, such as a timer that rejects, `AbortSignal.timeout(ms)` passed as `signal`, or the socket's `setTimeout` with a `'timeout'` listener that destroys it: the promise settles only from events on `{{receiver}}`, a network stream or socket, so a peer that stops sending keeps it pending forever. This is a design note for review and does not fail the change."
+    }
+  },
+  "react-no-dropped-effect-handle": {
+    "type": "problem",
+    "docs": {
+      "description": "Require effects to release the unsubscribe function or disposable that a subscription returns",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "dropped": "The handle returned by {{name}}(...) is dropped, so the listener stays registered after the component unmounts and every run of the effect adds another one. The effect returns no cleanup: return the handle as the cleanup (`useEffect(() => {{name}}(...), [...])`) or call it in a cleanup the effect returns. An exception fits only when the source dies with the component.",
+      "unused": "`{{handle}}` keeps the handle returned by {{name}}(...) but the effect returns no cleanup and never calls or closes it, so the listener stays registered after the component unmounts and every run of the effect adds another one. Return a cleanup that releases `{{handle}}`. An exception fits only when the source dies with the component."
+    }
+  },
+  "react-no-leaked-effect-resource": {
+    "type": "problem",
+    "docs": {
+      "description": "Require effects to close the sockets, workers, observers and loops they open"
+    },
+    "schema": [],
+    "messages": {
+      "neverClosed": "`{{resource}}` is opened in this effect and never closed: it stays open after the component unmounts and keeps calling into a component that is gone, and every further run of the effect opens another one. Keep the handle and return a cleanup that calls `{{close}}`. An exception fits only when the resource closes itself or must outlive the component.",
+      "endlessFrameLoop": "This `requestAnimationFrame` loop schedules itself again on every frame and nothing in the effect cancels it, so it keeps running after the component unmounts. Keep the frame id and return a cleanup that calls `cancelAnimationFrame(id)`."
+    }
+  },
+  "release-listeners-on-close": {
+    "type": "problem",
+    "docs": {
+      "description": "Require a close function to release the listeners and timers a long-lived scope registers"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "compositionRootPattern": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "listener": "{{target}} adds a listener to a long-lived emitter, but nothing in this scope removes it, so listeners pile up on each call and keep firing after {{closer}}(). Keep the handler in a variable and remove it with off() in {{closer}}, register it with once, or pass { signal } that {{closer}} aborts. An exception fits only when the emitter or timer dies with this scope.",
+      "timer": "{{target}} starts a timer that nothing in this scope clears, so it fires after {{closer}}() and can restart work. Keep the handle (this.timer = {{timer}}(...)) and call {{clearer}}(this.timer) in {{closer}}. An exception fits only when the emitter or timer dies with this scope."
+    }
+  },
+  "require-client-timeout": {
+    "type": "problem",
+    "docs": {
+      "description": "Require a timeout on database and AWS SDK clients"
+    },
+    "schema": [],
+    "messages": {
+      "database": "{{client}} has no statement timeout, so a stuck query holds this request and its pool connection for good. Set one where the client is built: `statement_timeout: 30_000` in the pg options, TypeORM `extra`, Sequelize `dialectOptions`, or the Knex and postgres.js `connection`. An exception fits only when this client is meant to wait without a limit, such as a migration runner, or when the database role sets the timeout.",
+      "aws": "{{client}} has no request timeout, so a call that never answers holds this code for good. Set it once for the client: `requestHandler: { connectionTimeout: 5_000, requestTimeout: 30_000, throwOnRequestTimeout: true }`. An exception fits only when this client is meant to wait without a limit.",
+      "awsLogsOnly": "{{client}} sets `requestTimeout`, but in the AWS SDK version of this project that only logs a warning, so a call that never answers still holds this code for good. Add `throwOnRequestTimeout: true` next to it. An exception fits only when this client is meant to wait without a limit."
+    }
+  },
+  "require-error-listener": {
+    "type": "problem",
+    "docs": {
+      "description": "Require an 'error' listener on streams, sockets, child processes and clients"
+    },
+    "schema": [],
+    "messages": {
+      "missingListener": "`{{name}}` emits 'error' when its connection, file or process fails, and Node.js throws an 'error' event that has no listener, which stops the process. Attach one where it is created: `{{name}}.on('error', (error) => ...)`, or hand it to `pipeline(...)` or `finished(...)` from `node:stream/promises`, to `events.once(...)`, or read it with `for await`. An exception fits only when a crash of the process is the intended outcome."
+    }
+  },
+  "require-http-timeout": {
+    "type": "problem",
+    "hasSuggestions": true,
+    "docs": {
+      "description": "Require a timeout on outbound HTTP calls"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "fetch": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": ["server-code"]
+              }
+            ]
+          },
+          "nodeFetchTimeout": {
+            "type": "boolean"
+          },
+          "projectDefaults": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["axios", "fetch"]
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "noTimeout": "{{call}} has no timeout, so a server that never answers hangs this code for good. Give it a deadline: `fetch(url, { signal: AbortSignal.timeout(10_000) })`, `axios.get(url, { timeout: 10_000 })` or `{ signal: AbortSignal.timeout(10_000) }`, `https.get(url, { timeout: 10_000 })`, `got(url, { timeout: { request: 10_000 } })`; or set it once for the client: `axios.create({ timeout: 10_000 })`, `axios.defaults.timeout = 10_000`, `got.extend({ timeout: { request: 10_000 } })`, undici `setGlobalDispatcher(new Agent({ headersTimeout: 10_000, bodyTimeout: 10_000 }))`. An exception fits only when this call is meant to wait without a limit.",
+      "addTimeout": "Add a timeout of {{ms}} ms."
+    }
+  },
+  "require-jvm-heap-goal": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Require a heap goal next to the heap ceiling of JVMs started in a loop or pool"
+    },
+    "schema": [],
+    "messages": {
+      "ceilingWithoutGoal": "This starts JVMs in a loop or pool with a heap ceiling (-Xmx or -XX:MaxRAMPercentage) but no goal that keeps the heap near its live data. A ceiling is not a size: with the default throughput goal each JVM grows its heap toward the ceiling instead of collecting, and does not give it back, so JVMs running at once together hold far more than their live data. Add -XX:GCTimeRatio=4 (or -XX:SoftMaxHeapSize with ZGC) next to the ceiling."
+    }
+  },
+  "require-process-timeout": {
+    "type": "problem",
+    "docs": {
+      "description": "Require a deadline on subprocesses that production code waits for"
+    },
+    "schema": [],
+    "messages": {
+      "missingTimeout": "Give {{method}} a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+      "missingDeadline": "Give {{method}} a deadline: { timeout: 30_000 } or { signal: AbortSignal.timeout(30_000) }. This code waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper."
+    }
+  },
+  "require-promise-reject": {
+    "type": "problem",
+    "docs": {
+      "description": "Require a rejection path in a `new Promise` executor that waits on events, streams or callbacks"
+    },
+    "schema": [],
+    "messages": {
+      "missingReject": "This promise settles only from {{source}}, but its executor never rejects, so when that event source or callback fails the promise stays pending and its caller waits forever. Take `reject` and wire the failure to it: `new Promise((resolve, reject) => { source.once('error', reject); ... })`, or a form that rejects by itself: `once` from `node:events`, `pipeline` or `finished` from `node:stream/promises`, or `util.promisify`.",
+      "ignoredError": "This callback resolves the promise without checking its error argument `{{name}}`, so a failed `{{callee}}` resolves with missing data instead of rejecting. Branch on it first: `if ({{name}}) { reject({{name}}); return; }`, or use `util.promisify`, which rejects on the error by itself.",
+      "missingErrorParameter": "This callback declares no parameters, but `{{callee}}` passes an error first, so a failure resolves the promise with missing data instead of rejecting. Take the error and branch on it: `(error, value) => { if (error) { reject(error); return; } resolve(value); }`, or use `util.promisify`, which rejects on the error by itself.",
+      "resolvesWithError": "`{{name}}` is passed to `{{callee}}` as a callback whose first argument is an error, so a failure resolves the promise with the error as its value. Pass `(error) => (error ? reject(error) : resolve())`, or use `util.promisify`, which rejects on the error by itself."
+    }
+  },
+  "settle-pending-on-close": {
+    "type": "problem",
+    "docs": {
+      "description": "Require a close function to settle the pending requests a scope keeps in a map before it clears them"
+    },
+    "schema": [],
+    "messages": {
+      "unsettled": "{{name}} keeps pending requests (callbacks or resolve and reject pairs), but {{closer}}() never settles them, so every caller still waiting hangs forever. Reject each entry with an error before clearing: `for (const entry of {{name}}.values()) { entry.reject(new Error(\"closed\")); } {{name}}.clear();`, or hand {{name}} to a helper that does. An exception fits only when the entries are settled elsewhere before the scope closes."
+    }
+  },
+  "structured-catch-logging": {
+    "type": "problem",
+    "fixable": "code",
+    "docs": {
+      "description": "Keep a caught error on the logger call in the shape the project logger reads"
+    },
+    "schema": [],
+    "messages": {
+      "caughtErrorShape": "Log a caught value as logger.<level>({ err: error, ...context }, message).",
+      "caughtValueShape": "Pass the caught value itself to the logger, for example logger.error('message', error), not its message or a template string.",
+      "caughtEitherShape": "Log a caught value as logger.<level>({ err: error, ...context }, message), or pass the caught value itself, for example logger.error('message', error)."
+    }
+  },
+  "timeout-abandons-operation": {
+    "type": "problem",
+    "docs": {
+      "description": "Require the operation raced against a timeout to receive its cancellation"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "fetch": {
+            "type": "boolean"
+          },
+          "nodeFetchTimeout": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "noSignal": "`Promise.race` with {{timeout}} does not stop `{{operation}}`: when the timeout wins, the call keeps running and repeats its side effects if the caller retries. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up.",
+      "ignoredSignal": "`Promise.race` with {{timeout}} does not stop `{{operation}}`, and this call leaves out its `{{parameter}}` parameter, so it keeps running after the timeout wins and a retry overlaps it. Create an `AbortController`, abort it from the timeout path and pass `{ signal: controller.signal }` to the operation, or pass `AbortSignal.timeout(ms)` straight to an API that accepts `signal` and drop the race. An exception fits only for background work that is meant to finish after the caller gave up."
+    }
+  }
+}

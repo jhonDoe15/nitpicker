@@ -1,7 +1,6 @@
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedCases } from '../../test-support/typed-cases.mts';
-import { rule } from './no-hand-quoted-generated-code.mts';
 
 const tester = typescriptRuleTester();
 
@@ -9,7 +8,7 @@ function flagged(code: string, count = 1) {
   return { code, errors: Array.from({ length: count }, () => ({ messageId: 'quoteValue' })) };
 }
 
-tester.run('no-hand-quoted-generated-code', rule, {
+tester.run('no-hand-quoted-generated-code', {
   valid: [
     { code: `export const a = \`import { x } from "\${FRAMEWORK_SOURCE}"\`;` },
     { code: `export const a = \`const \${local} = \${mod}[\${JSON.stringify(importedName)}]\`;` },
@@ -62,12 +61,12 @@ const WRAP = 'const wrap = (s) => JSON.stringify(s);';
 const { tester: typedTester, typed, cleanup } = typedCases('nitpicker-generated-code-');
 afterAll(cleanup);
 
-typedTester.run('no-hand-quoted-generated-code numbers by type', rule, {
+typedTester.run('no-hand-quoted-generated-code numbers by type', {
   valid: [typed(`export function f(total: number) { return \`const x = "\${total}"\`; }`)],
   invalid: [],
 });
 
-tester.run('no-hand-quoted-generated-code values the rule can or cannot prove safe', rule, {
+tester.run('no-hand-quoted-generated-code values the rule can or cannot prove safe', {
   valid: [
     { code: quoted('Number(raw)') },
     { code: quoted('parseInt(raw, 10)') },

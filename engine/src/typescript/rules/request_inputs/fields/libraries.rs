@@ -1,4 +1,4 @@
-//! `schema-libraries.mts`: calls into zod and valibot, by the import their first name comes from.
+//! Calls into zod and valibot, by the import their first name comes from.
 use super::super::bindings::{base_identifier, import_of, is_from_package};
 use super::super::tree::{T, Tree, is_pa, member_text};
 use super::Kind;

@@ -1,5 +1,5 @@
-//! `writes-in-units.mts`: the ORM writes of a function that run outside any transaction, and whether the function
-//! is a transactional unit itself (a `@Transactional()` method, or one that begins a transaction).
+//! The ORM writes of a function that run outside any transaction, and whether the function is a transactional unit
+//! itself (a `@Transactional()` method, or one that begins a transaction).
 use super::clients::{opener_callback, root_node};
 use crate::typescript::rules::held_scopes::estree_calls::calls_within;
 use crate::typescript::rules::held_scopes::scopes::{Held, ScopeKind, held_scope};

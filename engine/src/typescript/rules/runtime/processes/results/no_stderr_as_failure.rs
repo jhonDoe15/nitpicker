@@ -1,5 +1,4 @@
-//! `no-stderr-as-failure`: any text on standard error taken as a failed child process. Ported from
-//! `no-stderr-as-failure.mts`.
+//! `no-stderr-as-failure`: any text on standard error taken as a failed child process.
 use super::stderr_sources::{Sources, is_stderr_text};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;

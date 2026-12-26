@@ -1,27 +1,35 @@
-import { effects, effectsProbe } from './test-support/effects-probe.mts';
+import { LOOP_RULE, looped, naming } from './test-support/loop-effects.mts';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 
-typescriptRuleTester().runWithoutEngine('io effects without types', effectsProbe, {
+const HOISTED = /^(import [^;]+;) (.+)$/u;
+
+function run(code: string): string {
+  const [, header = '', body = code] = HOISTED.exec(code) ?? [];
+  return `${header} export async function run(ids) { ${looped(body)} }`;
+}
+
+function reports(code: string, path: string) {
+  return { code: run(code), errors: naming(path) };
+}
+
+typescriptRuleTester().runWithoutFixes(`${LOOP_RULE}: io effects without types`, {
   valid: [
     'import http from "http"; http.createServer(handler);',
     'import dns from "node:dns"; dns.setServers(list);',
     'import { Kafka } from "kafkajs"; Kafka.connect();',
     'String(value).replace("a", "b");',
     'label.render();',
-  ],
+  ].map(run),
   invalid: [
-    effects('import dns from "node:dns"; dns.resolveTxt(host);', ['remote', '`dns.resolveTxt()`']),
-    effects('import dns from "dns"; dns.lookup(host);', ['remote', '`dns.lookup()`']),
-    effects('db!.users.findAll();', ['database', '`db.users.findAll()`']),
-    effects('(await connect()).db.query(text);', ['database', '`connect().db.query()`']),
-    effects('dbs["main"].repo.save(row);', ['database,write', '`dbs.[].repo.save()`']),
-    effects('repo.save([, row]);', ['database,write', '`repo.save()`']),
-    effects('api.send(new PingCommand());', ['remote', '`api.send()`']),
-    effects('redis.clients[0].send(command);', ['database,cache', '`redis.clients.[].send()`']),
-    effects('(await db.loader)().replace("a", "b");', [
-      'database,write',
-      '`db.loader().replace()`',
-    ]),
-    effects('db["pick"]().replace("a", "b");', ['database,write', '`db.[]().replace()`']),
+    reports('import dns from "node:dns"; dns.resolveTxt(host);', '`dns.resolveTxt()`'),
+    reports('import dns from "dns"; dns.lookup(host);', '`dns.lookup()`'),
+    reports('db!.users.findAll();', '`db.users.findAll()`'),
+    reports('(await connect()).db.query(text);', '`connect().db.query()`'),
+    reports('dbs["main"].repo.save(row);', '`dbs.[].repo.save()`'),
+    reports('repo.save([, row]);', '`repo.save()`'),
+    reports('api.send(new PingCommand());', '`api.send()`'),
+    reports('redis.clients[0].send(command);', '`redis.clients.[].send()`'),
+    reports('(await db.loader)().replace("a", "b");', '`db.loader().replace()`'),
+    reports('db["pick"]().replace("a", "b");', '`db.[]().replace()`'),
   ],
 });

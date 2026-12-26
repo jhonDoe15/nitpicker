@@ -1,5 +1,4 @@
-//! `module-values/module-facts.mts` `localValue` and `calleeBinding`: what a name stands for, followed through
-//! imports and re-exports of project files.
+//! What a name stands for, followed through imports and re-exports of project files.
 use super::facts::{DEFAULT_EXPORT, Facts, ImportedName, NAMESPACE_IMPORT, Target, facts_of};
 use super::shapes::{Callee, Shape};
 use crate::typescript::resolve::Modules;

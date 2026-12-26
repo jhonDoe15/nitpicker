@@ -1,4 +1,4 @@
-//! `no-constant-lookup-in-loop` and `constant-arguments.mts`: arguments that are constants all the way down.
+//! Arguments that are constants all the way down.
 pub mod constant_lookup;
 pub mod dom;
 pub mod package_lookup_per_item;
@@ -19,7 +19,7 @@ const LEAVES: &[&str] = &[
     "UnaryExpression",
 ];
 
-/// `globalName` of `construction-kinds.mts`: an unbound name.
+/// An unbound name.
 pub fn global_name(scopes: &Scopes, node: Node, name: &str) -> bool {
     node.is("Identifier") && node.name().as_deref() == Some(name) && is_global(scopes, node)
 }

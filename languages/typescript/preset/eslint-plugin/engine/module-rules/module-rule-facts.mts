@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { isCompositionRootFile } from '../../rules/boundaries/composition/composition-root-files.mts';
+import { compositionRootFacts } from '../fact-builders.mts';
 import { exceptionHint } from '../../../../../../shared/hygiene/rules.mts';
 import { folderCasing } from '../../../../conventions/file-name-casing.mts';
 import { validationBehavior } from '../../../libraries/project-libraries.mts';
@@ -103,13 +103,6 @@ function commentFacts(_filename: string, options: readonly unknown[]): Record<st
     'suppressions-only': optionFlag(options, 'suppressionsOnly'),
     validation: validationName(),
   };
-}
-
-function compositionRootFacts(
-  filename: string,
-  options: readonly unknown[],
-): Record<string, string> {
-  return { 'composition-root': String(isCompositionRootFile({ filename, options })) };
 }
 
 function mainFolderFacts(_filename: string, options: readonly unknown[]): Record<string, string> {

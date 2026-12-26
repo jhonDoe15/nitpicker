@@ -1,5 +1,5 @@
-//! `helper-bodies.mts`: whether a function that is given an emitter takes care of its errors, itself or through the
-//! functions it passes the emitter on to.
+//! Whether a function that is given an emitter takes care of its errors, itself or through the functions it passes
+//! the emitter on to.
 use super::super::emitter_modules::{
     HANDLING_LIBRARIES, HELPER_HANDLING_NAMES, STREAM_WAITERS, is_chainable_method, is_listen_method,
 };

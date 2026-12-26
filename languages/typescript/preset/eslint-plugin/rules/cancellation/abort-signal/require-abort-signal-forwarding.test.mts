@@ -1,7 +1,6 @@
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { typedCases } from '../../../test-support/typed-cases.mts';
-import { rule } from './require-abort-signal-forwarding.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-abort-signal-', {
   lib: ['ES2022', 'DOM'],
@@ -20,7 +19,7 @@ const code = (body: string) => `${PRELUDE}\n${body}`;
 const NOT_FORWARDED = [{ messageId: 'notForwarded' }];
 const LOOP = [{ messageId: 'loopIgnoresSignal' }];
 
-tester.run('require-abort-signal-forwarding', rule, {
+tester.run('require-abort-signal-forwarding', {
   valid: [
     typed(
       code(
@@ -110,7 +109,7 @@ tester.run('require-abort-signal-forwarding', rule, {
   ],
 });
 
-typescriptRuleTester().run('require-abort-signal-forwarding without types', rule, {
+typescriptRuleTester().run('require-abort-signal-forwarding without types', {
   valid: [
     { code: 'async function f(signal) { while (true) { await run(signal); } }' },
     { code: 'async function f(signal) { while (!signal.aborted) { await run(); } }' },
@@ -129,7 +128,7 @@ typescriptRuleTester().run('require-abort-signal-forwarding without types', rule
   ],
 });
 
-tester.run('require-abort-signal-forwarding call and loop shapes', rule, {
+tester.run('require-abort-signal-forwarding call and loop shapes', {
   valid: [
     typed(code('async function f(signal: AbortSignal, job: Promise<string>) { await job; }')),
     typed(code('async function f(signal: AbortSignal) { await sleep(10, { "signal": signal }); }')),

@@ -1,5 +1,5 @@
-//! `race-operations.mts`: the operations a `Promise.race` list holds, through chains, conditionals, executors and
-//! `Promise.resolve` wrappers.
+//! The operations a `Promise.race` list holds, through chains, conditionals, executors and `Promise.resolve`
+//! wrappers.
 use super::syntax::{global_member_call, is_promise_construction, own_nodes_in};
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::handlers::walk::chain_of;

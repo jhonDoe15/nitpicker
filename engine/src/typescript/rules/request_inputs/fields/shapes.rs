@@ -1,4 +1,4 @@
-//! `schema-shapes.mts`: the fields of a zod or valibot object schema, through `pick`, `omit`, `extend` and `merge`.
+//! The fields of a zod or valibot object schema, through `pick`, `omit`, `extend` and `merge`.
 use super::super::bindings::resolved_expression;
 use super::super::tree::{T, Tree, key_name, member_text, name_of};
 use super::libraries::{library_call, listed, method_call};

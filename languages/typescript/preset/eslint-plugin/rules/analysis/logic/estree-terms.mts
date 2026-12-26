@@ -1,23 +1,11 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { lastOf } from '../../../../../../../shared/lists/lists.mts';
-import { never } from '../../../../../../../shared/values/no-ops/no-ops.mts';
-import { isNode, type SourceCode } from '../../typed/node-views.mts';
-import {
-  fieldsOf,
-  isStatementComposite,
-  type Composite,
-  type StatementComposite,
-} from './term-fields.mts';
+import type { SourceCode } from '../../typed/node-views.mts';
 import type { Term } from '../../../../../../../shared/logic/typed/term-types.mts';
 import { foldTree } from '../../../../../../../shared/traversal.mts';
 import { term, withRange } from '../../../../../../../shared/logic/terms.mts';
 
 export type { Term } from '../../../../../../../shared/logic/typed/term-types.mts';
-
-export type TermOptions = {
-  readonly isBoolean?: (node: TSESTree.Node) => boolean;
-  readonly isInteger?: (node: TSESTree.Node) => boolean;
-};
 
 type Transparent =
   | TSESTree.TSAsExpression
@@ -27,7 +15,8 @@ type Transparent =
   | TSESTree.TSInstantiationExpression;
 
 type Operator = TSESTree.UnaryExpression | TSESTree.BinaryExpression | TSESTree.LogicalExpression;
-type Made = { readonly sourceCode: Pick<SourceCode, 'getText'> } & Required<TermOptions>;
+type Composite =
+  Operator | TSESTree.ConditionalExpression | TSESTree.MemberExpression | TSESTree.CallExpression;
 
 const OPAQUE = 'opaque';
 const LOOSE = new Set<string>([
@@ -49,11 +38,6 @@ const COMPOSITES = new Set<string>([
   AST_NODE_TYPES.ConditionalExpression,
   AST_NODE_TYPES.MemberExpression,
   AST_NODE_TYPES.CallExpression,
-  AST_NODE_TYPES.BlockStatement,
-  AST_NODE_TYPES.IfStatement,
-  AST_NODE_TYPES.ReturnStatement,
-  AST_NODE_TYPES.ThrowStatement,
-  AST_NODE_TYPES.ExpressionStatement,
 ]);
 
 function isTransparent(node: TSESTree.Node): node is Transparent {
@@ -100,8 +84,25 @@ function compositeOf(node: TSESTree.Node): Composite | undefined {
   return isCompositeType(node) && isModeled(node) ? node : undefined;
 }
 
-export function isTermPart(node: TSESTree.Node): boolean {
-  return isTransparent(node) || compositeOf(node) !== undefined;
+function fieldsOf(node: Composite): readonly TSESTree.Node[] {
+  switch (node.type) {
+    case AST_NODE_TYPES.UnaryExpression: {
+      return [node.argument];
+    }
+    case AST_NODE_TYPES.BinaryExpression:
+    case AST_NODE_TYPES.LogicalExpression: {
+      return [node.left, node.right];
+    }
+    case AST_NODE_TYPES.ConditionalExpression: {
+      return [node.test, node.consequent, node.alternate];
+    }
+    case AST_NODE_TYPES.MemberExpression: {
+      return node.computed ? [node.object, node.property] : [node.object];
+    }
+    case AST_NODE_TYPES.CallExpression: {
+      return [node.callee, ...node.arguments];
+    }
+  }
 }
 
 function parts(node: TSESTree.Node): TSESTree.Node[] {
@@ -109,7 +110,7 @@ function parts(node: TSESTree.Node): TSESTree.Node[] {
     return [node.expression];
   }
   const composite = compositeOf(node);
-  return composite === undefined ? [] : fieldsOf(composite).filter(isNode);
+  return composite === undefined ? [] : [...fieldsOf(composite)];
 }
 
 function literalValue(node: TSESTree.Literal): string {
@@ -124,17 +125,6 @@ function literalValue(node: TSESTree.Literal): string {
   }
   const isNull = node.value === null && !('regex' in node) && !('bigint' in node);
   return isNull ? 'null' : node.raw;
-}
-
-function asBlock(statement: Term): Term {
-  return statement.kind === 'block'
-    ? statement
-    : withRange(term('block', undefined, [statement]), statement.range);
-}
-
-function jumpTerm(node: TSESTree.BreakStatement | TSESTree.ContinueStatement): Term {
-  const kind = node.type === AST_NODE_TYPES.BreakStatement ? 'break' : 'continue';
-  return term(kind, node.label?.name);
 }
 
 function leaf(node: TSESTree.Node, sourceCode: Pick<SourceCode, 'getText'>): Term {
@@ -153,22 +143,10 @@ function leaf(node: TSESTree.Node, sourceCode: Pick<SourceCode, 'getText'>): Ter
   if (node.type === AST_NODE_TYPES.ThisExpression) {
     return term('this');
   }
-  if (
-    node.type === AST_NODE_TYPES.BreakStatement ||
-    node.type === AST_NODE_TYPES.ContinueStatement
-  ) {
-    return jumpTerm(node);
-  }
   return opaque(node, sourceCode.getText(node));
 }
 
 function opaque(node: TSESTree.Node, text: string): Term {
-  if (node.type.endsWith('Declaration')) {
-    return term('declaration', text);
-  }
-  if (node.type.endsWith('Statement')) {
-    return term('statement', text);
-  }
   if (node.type === AST_NODE_TYPES.ArrowFunctionExpression) {
     return { ...term(OPAQUE, text), loose: true, assignment: true };
   }
@@ -194,36 +172,9 @@ function memberTerm(node: TSESTree.MemberExpression, children: Term[]): Term {
   return term('member', name, children);
 }
 
-function statementTerm(node: StatementComposite, children: Term[]): Term {
-  switch (node.type) {
-    case AST_NODE_TYPES.ReturnStatement: {
-      return term('return', undefined, children);
-    }
-    case AST_NODE_TYPES.ThrowStatement: {
-      return term('throw', undefined, children);
-    }
-    case AST_NODE_TYPES.ExpressionStatement: {
-      return term('expression', undefined, children);
-    }
-    case AST_NODE_TYPES.IfStatement: {
-      return term(
-        'if',
-        undefined,
-        children.map((child, index) => (index === 0 ? child : asBlock(child))),
-      );
-    }
-    case AST_NODE_TYPES.BlockStatement: {
-      return term('block', undefined, children);
-    }
-  }
-}
-
 function composite(node: Composite, children: Term[]): Term {
   if (isOperator(node)) {
     return term(OPERATORS[node.type], node.operator, children);
-  }
-  if (isStatementComposite(node)) {
-    return statementTerm(node, children);
   }
   switch (node.type) {
     case AST_NODE_TYPES.ConditionalExpression: {
@@ -238,29 +189,21 @@ function composite(node: Composite, children: Term[]): Term {
   }
 }
 
-function made(node: TSESTree.Node, children: Term[], options: Made): Term {
-  const { sourceCode, isBoolean, isInteger } = options;
+type SourceText = Pick<SourceCode, 'getText'>;
+
+function made(node: TSESTree.Node, children: Term[], sourceCode: SourceText): Term {
   if (isTransparent(node)) {
     return lastOf(children, term(OPAQUE));
   }
   const modeled = compositeOf(node);
   const shape = modeled === undefined ? leaf(node, sourceCode) : composite(modeled, children);
-  const placed = withRange(shape, node.range);
-  return {
-    ...placed,
-    ...(isBoolean(node) ? { boolean: true } : {}),
-    ...(isInteger(node) ? { integer: true } : {}),
-  };
+  return withRange(shape, node.range);
 }
 
-export function toTerm(
-  root: TSESTree.Node,
-  sourceCode: Pick<SourceCode, 'getText'>,
-  { isBoolean = never, isInteger = never }: TermOptions = {},
-): Term {
-  const options = { sourceCode, isBoolean, isInteger };
+/** The term of an expression. */
+export function toTerm(root: TSESTree.Node, sourceCode: SourceText): Term {
   return foldTree<TSESTree.Node, undefined, Term>(root, undefined, {
     expand: (node) => parts(node).map((child) => [child, undefined]),
-    combine: (node, _context, children) => made(node, children, options),
+    combine: (node, _context, children) => made(node, children, sourceCode),
   });
 }

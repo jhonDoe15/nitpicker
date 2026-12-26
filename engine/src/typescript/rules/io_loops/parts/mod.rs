@@ -1,4 +1,4 @@
-//! `chunked-loops.mts`: a call that takes a whole part of the list, itself or in an earlier step of its chain.
+//! A call that takes a whole part of the list, itself or in an earlier step of its chain.
 mod bounds;
 mod indexed;
 pub mod lists;

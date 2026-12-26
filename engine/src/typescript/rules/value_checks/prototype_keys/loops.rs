@@ -1,4 +1,4 @@
-//! The loops that visit every key of an input object. Ported from `loop-keys.mts`.
+//! The loops that visit every key of an input object.
 use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, is_function, unwrap};
 use crate::typescript::rules::support::view::Node;
 use std::borrow::Cow;

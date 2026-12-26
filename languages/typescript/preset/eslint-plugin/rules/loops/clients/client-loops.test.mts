@@ -1,4 +1,3 @@
-import { rule as ioInLoop } from '../no-io-in-loop.mts';
 import { IO_PACKAGES } from '../../../test-support/projects/io-packages.mts';
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
 
@@ -169,7 +168,7 @@ const REPORTED = [
   ['queries that an async callback runs', 'ids.map(async (id) => db("users").where({ id }));'],
 ];
 
-tester.run('no-io-in-loop with loops around a client', ioInLoop, {
+tester.run('no-io-in-loop with loops around a client', {
   valid: SILENT.map(([name = '', code = '']) => ({ name, ...typed(scripted(code)) })),
   invalid: REPORTED.map(([name = '', code = '', messageId = 'query']) => ({
     name,

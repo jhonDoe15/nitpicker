@@ -1,11 +1,9 @@
 import { namedErrorProject } from '../../test-support/projects/typed-ts-project.mts';
-import { ruleModule, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-falsy-default.mts';
-import { withoutFixes } from '../../../eslint-config/rule-hints.mts';
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const { tester, typed } = namedErrorProject('nitpicker-falsy-default-', 'falsyDefault');
 
-tester.run('no-falsy-default', withoutFixes(ruleModule(rule)), {
+tester.runWithoutFixes('no-falsy-default', {
   valid: [
     'export function pick(limit?: number) { return limit ?? 10; }',
     'export function pick(limit = 10) { return limit || 20; }',
@@ -150,16 +148,12 @@ tester.run('no-falsy-default', withoutFixes(ruleModule(rule)), {
   ],
 });
 
-typescriptRuleTester().run(
-  'no-falsy-default without type information',
-  withoutFixes(ruleModule(rule)),
-  {
-    valid: ['export function pick(limit?: number) { return limit || 10; }'],
-    invalid: [],
-  },
-);
+typescriptRuleTester().runWithoutFixes('no-falsy-default without type information', {
+  valid: ['export function pick(limit?: number) { return limit || 10; }'],
+  invalid: [],
+});
 
-tester.run('no-falsy-default: template literals', withoutFixes(ruleModule(rule)), {
+tester.runWithoutFixes('no-falsy-default: template literals', {
   valid: [typed('export function pick(name?: string) { return name || ``; }')],
   invalid: [
     typed('export function pick(limit?: number) { return limit || ``; }', 'limit'),

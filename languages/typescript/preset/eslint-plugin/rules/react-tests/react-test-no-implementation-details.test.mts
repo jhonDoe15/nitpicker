@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './react-test-no-implementation-details.mts';
 
 const tester = typescriptRuleTester();
 const testFilename = '/repo/test/ui/panel.test.tsx';
@@ -15,7 +14,7 @@ function fiberInternalsError(name: string) {
   return { messageId: 'fiberInternals', data: { name } };
 }
 
-tester.run('react-test-no-implementation-details', rule, {
+tester.run('react-test-no-implementation-details', {
   valid: [
     'let wrapper; wrapper = other(); wrapper.state();',
     "import R = Testing.React; vi.spyOn(R, 'useState');",

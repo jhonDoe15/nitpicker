@@ -22,7 +22,9 @@ impl<'v> Receivers<'_, 'v, '_> {
         let packages = &library.packages;
         has(&library.any_receiver, Some(method))
             || (has(&library.derived_receiver, Some(method))
-                && (self.is_derived(Some(receiver), packages) || self.looks_like_schema(receiver)))
+                && (self.is_derived(Some(receiver), packages)
+                    || self.looks_like_schema(receiver)
+                    || self.has_library_type(receiver, packages)))
             || (has(&library.namespace, Some(method)) && self.is_namespace_receiver(receiver, packages))
     }
 

@@ -1,5 +1,5 @@
-//! `file-calls.mts`: existence checks and file reads of the `fs` family, and whether a checked path comes from
-//! configuration or an iteration, where a directory of that name can turn up.
+//! Existence checks and file reads of the `fs` family, and whether a checked path comes from configuration or an
+//! iteration, where a directory of that name can turn up.
 use crate::typescript::rules::security_values::{defs, resolve_constant};
 use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};

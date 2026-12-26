@@ -1,5 +1,4 @@
-//! Pooled connections, query runners, sessions and locks released after code that can fail. Ported from
-//! `release-facts.mts`.
+//! Pooled connections, query runners, sessions and locks released after code that can fail.
 pub mod outside_finally;
 
 use super::walk::{name_of, walk, without_nested};

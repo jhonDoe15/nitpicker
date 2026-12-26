@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { pathInside } from '../../../../../shared/filesystem.mts';
 import { escapeRegExp } from '../../../../../shared/paths/glob.mts';
 import BROWSER_FRAMEWORKS from '../../../../../shared/library-behaviours/browser-frameworks.json' with { type: 'json' };
-import { SQL_LIBRARIES } from '../../eslint-plugin/rules/security/sql/no-sql-string-building.mts';
+import { SQL_LIBRARIES } from '../../eslint-plugin/rules/security/sql/sql-libraries.mts';
 import { codeExtensions } from '../../layout.mts';
 import { nonProductionFolders } from '../../structure/reuse/reuse-paths.mts';
 import { packageMajorOf, readDependencyNames, storyGlobs } from '../scope-support.mts';

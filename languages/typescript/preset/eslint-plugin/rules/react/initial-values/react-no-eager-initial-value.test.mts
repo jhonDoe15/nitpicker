@@ -1,5 +1,4 @@
 import { createReactRuleTester, filename } from '../test-support/tester.mts';
-import { rule } from './react-no-eager-initial-value.mts';
 
 const tester = createReactRuleTester();
 
@@ -20,7 +19,7 @@ function invalid(
   return { filename, code: inPanel(body), errors: [{ messageId, data }] };
 }
 
-tester.run('react-no-eager-initial-value', rule, {
+tester.run('react-no-eager-initial-value', {
   valid: [
     'const [times, setTimes] = useState(() => getTimes(range, now));',
     'const [runner] = useState(() => new AlertingQueryRunner());',
@@ -107,7 +106,7 @@ tester.run('react-no-eager-initial-value', rule, {
   ],
 });
 
-tester.run('react-no-eager-initial-value server components', rule, {
+tester.run('react-no-eager-initial-value server components', {
   valid: [
     {
       filename,
@@ -121,7 +120,7 @@ tester.run('react-no-eager-initial-value server components', rule, {
   invalid: [],
 });
 
-tester.run('react-no-eager-initial-value with unnamed callees', rule, {
+tester.run('react-no-eager-initial-value with unnamed callees', {
   valid: [
     valid('const [value] = useState(factories[0]());'),
     valid('const [value] = useState(build()());'),

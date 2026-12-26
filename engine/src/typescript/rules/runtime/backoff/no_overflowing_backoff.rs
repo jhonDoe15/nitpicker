@@ -1,5 +1,4 @@
-//! `no-overflowing-backoff`: an exponential delay that wraps around or grows without limit for a large attempt
-//! count. Ported from `no-overflowing-backoff.mts`.
+//! `no-overflowing-backoff`: an exponential delay that wraps around or grows without limit for a large attempt count.
 use super::text_forms::{bounds_exponent, min_with_word};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};

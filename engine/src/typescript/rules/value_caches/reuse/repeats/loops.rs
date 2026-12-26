@@ -1,4 +1,4 @@
-//! `repeats/loops.mts`: the loop, list callback or comparator that runs a place once per element.
+//! The loop, list callback or comparator that runs a place once per element.
 use super::short_lists::{is_short_count, is_short_list};
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::react::is_function;

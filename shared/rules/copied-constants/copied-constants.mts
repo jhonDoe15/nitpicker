@@ -42,11 +42,11 @@ function shown(literal: ShownLiteral): string {
   return literal.kind === 'number' ? String(literal.value) : JSON.stringify(literal.value);
 }
 
-export function copiedConstantTemplate(kind: TemplateKind, pin: string): string {
+function copiedConstantTemplate(kind: TemplateKind, pin: string): string {
   return TEMPLATES[kind].replace('{pin}', () => pin);
 }
 
-export function copiedConstantData({
+function copiedConstantData({
   names,
   owner,
   literal,

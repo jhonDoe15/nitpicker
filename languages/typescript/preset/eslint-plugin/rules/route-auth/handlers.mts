@@ -1,11 +1,10 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { rootIdentifier } from '../lifecycles/scope/close-owners.mts';
+import { rootIdentifier } from './root-identifier.mts';
 import { importedBindings } from '../security/imported-names.mts';
 import { nameOf, type VisitorKeys } from '../typed/node-views.mts';
 import { isCallback } from '../typed/syntax-views.mts';
 import { middlewareIn } from './middleware-names.mts';
-import { type MemberCall } from '../events/emitter-creations.mts';
-import { walk, type Bindings, type Facts, type MaybeNode } from './nest-facts.mts';
+import { walk, type Bindings, type Facts, type MaybeNode, type MemberCall } from './nest-facts.mts';
 import { isAuthName } from './shapes.mts';
 
 export { nestFacts } from './nest-facts.mts';

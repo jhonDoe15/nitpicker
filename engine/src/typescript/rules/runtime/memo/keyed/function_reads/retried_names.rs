@@ -1,4 +1,4 @@
-//! Ported from `keyed/entries/retried-names.mts`: a read that is dropped when its promise turns out to have failed.
+//! A read that is dropped when its promise turns out to have failed.
 use super::super::makers::{own_nodes, static_method};
 use super::{is_nothing, value_of};
 use crate::typescript::rules::support::nodes::{name_of, unwrap_expression};

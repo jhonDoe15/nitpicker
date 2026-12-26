@@ -1,4 +1,4 @@
-//! `filled-keys.mts`: whether a lookup searches a collection this file fills, and never with a joined key.
+//! Whether a lookup searches a collection this file fills, and never with a joined key.
 use super::key_shapes::composite_parts;
 use crate::typescript::rules::security_values::{defs, is_function_node, member_name, resolve_constant, variable_of};
 use crate::typescript::rules::support::changed_uses::is_handed_on;

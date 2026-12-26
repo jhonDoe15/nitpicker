@@ -1,7 +1,6 @@
 import path from 'node:path';
 import { useTemporaryProjects } from '../../../../test-support/temporary-projects.mts';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../no-sequential-independent-reads.mts';
 
 const ORMS = [{ orms: ['prisma'], opensTransactions: false }];
 const projects = useTemporaryProjects('nitpicker-project-reads-', { keepForFile: true });
@@ -122,7 +121,7 @@ function invalid(body: string, names: string, head = IMPORTS) {
   };
 }
 
-typescriptRuleTester().run('no-sequential-independent-reads (project functions)', rule, {
+typescriptRuleTester().run('no-sequential-independent-reads (project functions)', {
   valid: [
     inPage(
       'const a = await readUser(id); const b = await listOrders(id);',

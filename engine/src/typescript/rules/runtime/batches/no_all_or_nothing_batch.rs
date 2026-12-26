@@ -1,5 +1,4 @@
-//! `no-all-or-nothing-batch`: `Promise.all` over file inputs whose callback can fail per input. Ported from
-//! `no-all-or-nothing-batch.mts`.
+//! `no-all-or-nothing-batch`: `Promise.all` over file inputs whose callback can fail per input.
 use super::failing::unhandled_failing_call;
 use super::inputs::is_independent_inputs;
 use crate::typescript::rules::Context;

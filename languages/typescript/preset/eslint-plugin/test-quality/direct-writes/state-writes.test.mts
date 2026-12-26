@@ -1,4 +1,3 @@
-import { rule } from '../fake-timers-require-restore.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const tester = typescriptRuleTester();
@@ -8,7 +7,7 @@ const directory = { messageId: 'unrestoredDirectoryChange' };
 const global = { messageId: 'unrestoredGlobalWrite' };
 const env = { messageId: 'unrestoredEnvWrite' };
 
-tester.run('fake-timers-require-restore storage, cookies and the working directory', rule, {
+tester.run('fake-timers-require-restore storage, cookies and the working directory', {
   valid: [
     "afterEach(() => { localStorage.clear(); }); it('a', () => { localStorage.setItem('k', '1'); });",
     "beforeEach(() => { window.sessionStorage.clear(); }); it('a', () => { sessionStorage.setItem('k', '1'); });",

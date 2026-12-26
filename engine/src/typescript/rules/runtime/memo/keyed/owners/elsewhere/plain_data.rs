@@ -1,4 +1,4 @@
-//! Ported from `elsewhere/types/plain-data.mts`: what the type of a value says about what the value can hold.
+//! What the type of a value says about what the value can hold.
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::typed::types::{Types, is_declaration_file};
 use crate::typescript::types::nodes::parse_handle;

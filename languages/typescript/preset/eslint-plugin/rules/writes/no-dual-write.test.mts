@@ -1,10 +1,9 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
-import { rule } from './no-dual-write.mts';
 
 const kafka = "import { send } from 'kafkajs';\n";
 
-typescriptRuleTester().run('no-dual-write', rule, {
+typescriptRuleTester().run('no-dual-write', {
   valid: cases([
     `${kafka}export async function run(order) { await send({ topic: 'o', messages: [order] }); }`,
     'export async function run(order) { await orderRepository.save(order); await httpClient.post(order); }',
@@ -52,7 +51,7 @@ const quiet = typedIoProject(
   "import { Pool } from 'pg';\nexport const pool = new Pool();",
 );
 
-quiet.tester.run('no-dual-write in a project that imports no message broker', rule, {
+quiet.tester.run('no-dual-write in a project that imports no message broker', {
   valid: [
     quiet.typed(
       "import { pool } from './store';\nexport async function run(producer: any) { await pool.query('insert into a values (1)'); await producer.send({ topic: 'a', messages: [] }); }",
@@ -75,7 +74,7 @@ const send = "await producer.send({ topic: 'o', messages: [id] });";
 const relaySend = "await producer.send({ topic: 'o', messages: [row.id] });";
 const mark = 'await prisma.order.update({ where: { id: row.id }, data: {} });';
 
-tester.run('no-dual-write with types', rule, {
+tester.run('no-dual-write with types', {
   valid: [
     typed('export async function run(id: string) { return id; }'),
     run('await saveAndPublish(id);'),
@@ -243,7 +242,7 @@ function reported(messageId: 'dualWrite' | 'insideTransaction' | 'afterCommit', 
   return { errors: [{ messageId, data: { message: '`queue.add()`', write } }] };
 }
 
-jobs.tester.run('no-dual-write with jobs of a queue', rule, {
+jobs.tester.run('no-dual-write with jobs of a queue', {
   valid: [
     withJobs('./own-client', inTransaction),
     withJobs('./own-client', throughHelper),
@@ -347,7 +346,7 @@ jobs.tester.run('no-dual-write with jobs of a queue', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-dual-write: relay loops over other sources', rule, {
+typescriptRuleTester().run('no-dual-write: relay loops over other sources', {
   valid: cases([
     `${kafka}import { sql } from 'kysely'; export async function run() { const rows = await orderRepository.find(); for (const row of rows) { await send(row); await sql\`update o set sent = \${row.id}\`.execute(db); } }`,
   ]),

@@ -1,14 +1,12 @@
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import * as prettier from 'prettier';
-import { eslintPluginRules } from '../eslint-registry.mjs';
 import {
   type Reference,
   encodedText,
 } from '../../../languages/typescript/preset/eslint-config/registry/data/rule-data.mts';
 import { pickField } from '../../../languages/typescript/preset/eslint-config/registry/lazy-loading.mts';
 import {
-  NITPICKER,
   PARSER_PACKAGES,
   PLUGIN_PACKAGES,
   parserSource,
@@ -17,11 +15,9 @@ import {
 import { fieldOf, fieldsOf } from '../../../shared/values/readers.mts';
 
 type Fields = Readonly<Record<string, unknown>>;
-type PluginRule = { readonly id: string; readonly file: string };
 
 const REGISTRY = 'languages/typescript/preset/eslint-config/registry';
 export const RULE_META_FILE = `${REGISTRY}/data/rule-meta.generated.json`;
-const PLUGIN_FOLDER = 'languages/typescript/preset/eslint-plugin';
 const RULE_FIELDS_LEFT_OUT: ReadonlySet<string> = new Set(['meta', 'create']);
 const SHARED_CONFIGS: Readonly<Record<string, readonly [string, string]>> = {
   'typescript-eslint/strictTypeChecked': ['typescript-eslint', 'strictTypeChecked'],
@@ -38,43 +34,20 @@ function plainFields(value: unknown, omitted: ReadonlySet<string> = new Set()): 
   );
 }
 
-function ruleEntry(rule: unknown, file: string | undefined): Fields {
+function ruleEntry(rule: unknown): Fields {
   const fields = plainFields(rule, RULE_FIELDS_LEFT_OUT);
   const meta = fieldOf(rule, 'meta');
-  const entry = { file, meta, fields: Object.keys(fields).length === 0 ? undefined : fields };
+  const entry = { meta, fields: Object.keys(fields).length === 0 ? undefined : fields };
   return Object.fromEntries(Object.entries(entry).filter(([, value]) => value !== undefined));
 }
 
-function sortedRules(rules: unknown, fileOf: (name: string) => string | undefined): Fields {
+function sortedRules(rules: unknown): Fields {
   const table = fieldsOf(rules);
   return Object.fromEntries(
     Object.keys(table)
       .toSorted()
-      .map((name) => [name, ruleEntry(table[name], fileOf(name))]),
+      .map((name) => [name, ruleEntry(table[name])]),
   );
-}
-
-function packagedFile(file: string): string {
-  return file.replace(/^\.\//u, '').replace(/\.mts$/u, '.mjs');
-}
-
-async function ruleModule(repositoryRoot: string, file: string): Promise<unknown> {
-  const loaded: unknown = await import(
-    pathToFileURL(path.join(repositoryRoot, PLUGIN_FOLDER, file)).href
-  );
-  return fieldOf(loaded, 'rule');
-}
-
-async function nitpickerPlugin(repositoryRoot: string): Promise<Fields> {
-  const rules: readonly PluginRule[] = eslintPluginRules(repositoryRoot);
-  const modules = await Promise.all(
-    rules.map(async ({ id, file }) => [id, await ruleModule(repositoryRoot, file)] as const),
-  );
-  const files = new Map(rules.map(({ id, file }) => [id, packagedFile(file)]));
-  return {
-    meta: { name: NITPICKER, version: '0.1.0' },
-    rules: sortedRules(Object.fromEntries(modules), (id) => files.get(id)),
-  };
 }
 
 type Collected = {
@@ -91,7 +64,7 @@ async function packagePlugin(key: string, collected: Collected): Promise<Fields>
   const meta = fieldOf(plugin, 'meta');
   return {
     ...(meta === undefined ? {} : { meta }),
-    rules: sortedRules(fieldOf(plugin, 'rules'), () => undefined),
+    rules: sortedRules(fieldOf(plugin, 'rules')),
   };
 }
 
@@ -139,13 +112,12 @@ export function withoutRoots(text: string, roots: readonly string[]): string {
 
 async function ruleMetaText(repositoryRoot: string): Promise<string> {
   const collected: Collected = { references: new Map(), modules: new Map() };
-  const packages = await eachSorted(Object.keys(PLUGIN_PACKAGES), (key) =>
+  const plugins = await eachSorted(Object.keys(PLUGIN_PACKAGES), (key) =>
     packagePlugin(key, collected),
   );
   const parsers = await eachSorted(Object.keys(PARSER_PACKAGES), (key) =>
     packageParser(key, collected),
   );
-  const plugins = { [NITPICKER]: await nitpickerPlugin(repositoryRoot), ...packages };
   const configs = sharedConfigs(collected.modules);
   return withoutRoots(encodedText({ plugins, parsers, configs }, collected.references), [
     repositoryRoot,

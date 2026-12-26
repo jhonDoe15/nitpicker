@@ -1,7 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { typedTsProject } from '../../test-support/projects/typed-ts-project.mts';
-import { noDroppedLogArgumentsRule } from './no-dropped-log-arguments.mts';
 
 const PACKAGES: Record<string, string> = {
   pino: [
@@ -59,11 +58,8 @@ const OWNER = [
   '',
 ].join('\n');
 
-const bothLibraries = noDroppedLogArgumentsRule({ validation: [], logger: ['pino', 'winston'] });
-
 project.tester.run(
   'no-dropped-log-arguments with types',
-  bothLibraries,
   {
     valid: [
       "pinoLog.info({ config }, 'loaded config');",
@@ -114,7 +110,6 @@ project.tester.run(
 
 project.tester.run(
   'no-dropped-log-arguments with a typed winston logger',
-  bothLibraries,
   {
     valid: [
       `${OWNER}winstonLog.info('loaded %s', text);`,

@@ -1,5 +1,5 @@
-//! What the rules about work repeated per item share: `repeated-runs.mts` of the ESLint plugin (member chains, the
-//! role of a callback, a walk over the code under a node) and the loop invariance of `loop-invariance.mts`.
+//! What the rules about work repeated per item share: member chains, the role of a callback, a walk over the code
+//! under a node, and loop invariance.
 pub mod copy_forms;
 pub mod group_spread;
 pub mod invariance;

@@ -1,5 +1,5 @@
-//! `secret-nodes.mts`: the dotted names of expressions, the keys of members and properties, the string parts an
-//! expression is built from, and the environment variable a value reads.
+//! The dotted names of expressions, the keys of members and properties, the string parts an expression is built from,
+//! and the environment variable a value reads.
 use crate::typescript::rules::support::nodes::{name_of, unwrap};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::string_value;

@@ -1,4 +1,3 @@
-import { rule as ioInLoop } from '../../no-io-in-loop.mts';
 import { IO_PACKAGES } from '../../../../test-support/projects/io-packages.mts';
 import { typedIoProject } from '../../../../test-support/projects/typed-io-project.mts';
 
@@ -77,7 +76,7 @@ function cased([name = '', statements = '']: readonly string[]) {
   return { name, ...typed(`${HEADER}export async function run() { ${statements} }`) };
 }
 
-tester.run('no-io-in-loop asks the types what a part is', ioInLoop, {
+tester.run('no-io-in-loop asks the types what a part is', {
   valid: SILENT.map(cased),
   invalid: REPORTED.map((row) => ({ ...cased(row), errors: [{ messageId: row[2] ?? 'query' }] })),
 });

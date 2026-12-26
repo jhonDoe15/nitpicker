@@ -1,4 +1,4 @@
-//! `key in table` on a plain object literal. Ported from `in-lookups.mts`.
+//! `key in table` on a plain object literal.
 use crate::typescript::rules::patterns::syntax::resolve_constant;
 use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unparenthesized_type, unwrap};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};

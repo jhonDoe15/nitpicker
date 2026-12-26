@@ -1,4 +1,4 @@
-//! `nest-handlers.mts`: NestJS handler parameters bound to the query string, path, headers or a multipart form.
+//! NestJS handler parameters bound to the query string, path, headers or a multipart form.
 use super::Located;
 use super::bindings::{decorator_call, decorators_of, import_of, is_from_package, parameters};
 use super::fields::dto::class_problems;

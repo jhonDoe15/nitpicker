@@ -1,5 +1,4 @@
-//! `no-unguarded-option-list`: an option built from a list that can be empty. Ported from
-//! `no-unguarded-option-list.mts`.
+//! `no-unguarded-option-list`: an option built from a list that can be empty.
 use super::list_sources::{joined_list, resolved_value};
 use super::possibly_empty::possibly_empty_list;
 use crate::typescript::rules::Context;

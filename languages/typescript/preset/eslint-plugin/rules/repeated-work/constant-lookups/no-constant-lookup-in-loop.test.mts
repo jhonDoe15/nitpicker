@@ -1,12 +1,11 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-constant-lookup-in-loop.mts';
 
 const tester = typescriptRuleTester();
 
 const DOM = (call: string) => ({ messageId: 'domLookup', data: { call } });
 const URL_PARSE = (argument: string) => ({ messageId: 'urlParse', data: { argument } });
 
-tester.run('no-constant-lookup-in-loop', rule, {
+tester.run('no-constant-lookup-in-loop', {
   valid: [
     'export function f(els: HTMLElement[]) { for (const el of els) { el.classList.add("sel"); console.log(document.querySelectorAll(".sel").length); } }',
     'export function f(els: HTMLElement[]) { els.forEach((el) => { el.className = "sel"; console.log(document.querySelectorAll(".sel")); }); }',

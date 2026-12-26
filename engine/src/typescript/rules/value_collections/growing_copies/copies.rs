@@ -1,4 +1,4 @@
-//! `growing-copies/copy-sites.mts`: a map, set or byte buffer copied again on every pass to add one entry.
+//! A map, set or byte buffer copied again on every pass to add one entry.
 use super::kept::{is_foreign_buffer, reads_until_enough};
 use super::{assigned_from, grows_every_pass, repeated_region};
 use crate::typescript::rules::repeated_runs::member_name;

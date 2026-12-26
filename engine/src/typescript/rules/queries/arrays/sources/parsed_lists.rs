@@ -1,4 +1,4 @@
-//! `arrays/sources/parsed-lists.mts`: a value parsed with a zod schema of the file that limits its array.
+//! A value parsed with a zod schema of the file that limits its array.
 use super::super::bounds::same_size_source;
 use crate::typescript::rules::queries::chains::{Step, chain_steps};
 use crate::typescript::rules::queries::in_memory::rows::returned_expression;

@@ -1,5 +1,5 @@
 //! `no-truncating-pair-split`: a key and a value read from two parts of a split on `:` or `=`, which drops the text
-//! after the second separator. Ported from `no-truncating-pair-split.mts`.
+//! after the second separator.
 use super::{SplitCall, constant_text, is_number, source, split_call_of};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::is_function_node;

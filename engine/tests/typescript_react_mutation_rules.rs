@@ -1,7 +1,6 @@
-//! Runs the engine's react-mutation-drops-failure rule on fixtures and compares the findings with what the ESLint-plugin rule
-//! reported for the same files. The expected file comes from
-//! `parity/typescript-lint-expected.mts <list> <out> react-mutation-drops-failure`. The engine leaves the project-wide
-//! `MutationCache` exemption to its caller, so every row carries that condition as its eighth element.
+//! Runs the engine's react-mutation-drops-failure rule on fixtures and compares the findings with what the ESLint
+//! version of the rule reported for the same files. The engine leaves the project-wide `MutationCache` exemption to
+//! its caller, so every row carries that condition as its eighth element.
 mod lint_rows;
 use std::path::Path;
 use std::process::Command;

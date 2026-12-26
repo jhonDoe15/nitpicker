@@ -1,4 +1,4 @@
-//! `keyed-loop.mts`: whether a loop over a `Map` reaches each group once, under the `Map`'s own key.
+//! Whether a loop over a `Map` reaches each group once, under the `Map`'s own key.
 use super::invariance::{Repeat, open_repeat};
 use crate::typescript::rules::security_values::{defs, variable_of};
 use crate::typescript::rules::support::scope::Scopes;

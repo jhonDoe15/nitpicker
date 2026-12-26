@@ -1,4 +1,4 @@
-//! `query-key-inputs.mts`: the inputs a `queryFn` reads that its `queryKey` leaves out.
+//! The inputs a `queryFn` reads that its `queryKey` leaves out.
 use super::scope_names::{identifiers_in, is_auth_name, is_callee_use, reached_variables, within_function};
 use crate::typescript::rules::security_values::{static_key, variable_of};
 use crate::typescript::rules::support::nodes::{is_called, is_function};

@@ -1,5 +1,4 @@
-//! `subprocess-calls.mts` and `subprocessBindings`: which calls start a process, with the command and the arguments
-//! the source spells out.
+//! Which calls start a process, with the command and the arguments the source spells out.
 use crate::typescript::rules::security_values::{resolve_constant, string_value};
 use crate::typescript::rules::support::nodes::cooked_or_empty;
 use crate::typescript::rules::support::scope::Scopes;

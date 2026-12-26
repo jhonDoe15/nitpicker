@@ -1,4 +1,4 @@
-//! `memo-key-inputs.mts`: the calls on a cache, and whether the cache outlives the function that fills it.
+//! The calls on a cache, and whether the cache outlives the function that fills it.
 use super::scope_names::within_function;
 use super::writes::write_exprs;
 use crate::typescript::rules::runtime::globals::{arguments_owner, is_built_in};

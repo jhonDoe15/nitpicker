@@ -1,12 +1,7 @@
-import { expect, it } from 'vitest';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { batchForm, GENERIC_FORM } from './batch-forms.mts';
-import { rule as ioInLoop } from '../no-io-in-loop.mts';
+import { GENERIC_FORM, KNEX_FORM, PRISMA_FORM } from '../test-support/batch-form-texts.mts';
 
 const ruleTester = typescriptRuleTester();
-
-const PRISMA_FORM = batchForm('prisma.user.findUnique()', undefined);
-const KNEX_FORM = batchForm('knex().where()', undefined);
 
 function inLoop(statement: string, loopHead = 'const id of ids') {
   return `for (${loopHead}) { ${statement} }`;
@@ -16,9 +11,7 @@ function reported(messageId: string, data?: Record<string, string>) {
   return (code: string) => ({ code, errors: [{ messageId, ...(data ? { data } : {}) }] });
 }
 
-const DRIZZLE_FORM = batchForm('db.select()', 'drizzle-orm/node-postgres');
-
-ruleTester.run('no-io-in-loop advice', ioInLoop, {
+ruleTester.run('no-io-in-loop advice', {
   valid: [
     inLoop('await repo.findByIds(ids.slice(start, start + 100));'),
     inLoop('await prisma.$queryRaw`select ${ids.slice(start, start + 100)}`;'),
@@ -79,10 +72,4 @@ ruleTester.run('no-io-in-loop advice', ioInLoop, {
       'for (let i = 0; i < n; i++, await client.send(ids[i])) {}',
     ].map(reported('request')),
   ],
-});
-
-it('names the set condition of the drizzle subpackage a query comes from', () => {
-  expect(DRIZZLE_FORM).toEqual(
-    '`inArray(column, ids)` in the `where`, or `insert(table).values(rows)`',
-  );
 });

@@ -3,7 +3,6 @@ import {
   OLD_TYPEORM_PACKAGES,
   ORM_PACKAGES,
 } from '../../../test-support/projects/orm/orm-stubs.mts';
-import { rule } from '../../../rules/queries/columns/no-whole-rows-for-one-value.mts';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 
 const STORE = [
@@ -44,7 +43,7 @@ const select = (body: string, output: string, field = 'id') =>
   repaired(current, body, output, selects(field));
 const exist = (body: string, output: string) => repaired(current, body, output);
 
-current.tester.run('no-whole-rows-for-one-value Prisma select suggestion', rule, {
+current.tester.run('no-whole-rows-for-one-value Prisma select suggestion', {
   valid: [],
   invalid: [
     select(
@@ -104,7 +103,7 @@ current.tester.run('no-whole-rows-for-one-value Prisma select suggestion', rule,
   ],
 });
 
-current.tester.run('no-whole-rows-for-one-value Prisma select declined', rule, {
+current.tester.run('no-whole-rows-for-one-value Prisma select declined', {
   valid: [],
   invalid: [
     declined(
@@ -136,7 +135,7 @@ current.tester.run('no-whole-rows-for-one-value Prisma select declined', rule, {
   ],
 });
 
-current.tester.run('no-whole-rows-for-one-value TypeORM exists suggestion', rule, {
+current.tester.run('no-whole-rows-for-one-value TypeORM exists suggestion', {
   valid: [],
   invalid: [
     exist(
@@ -222,7 +221,7 @@ current.tester.run('no-whole-rows-for-one-value TypeORM exists suggestion', rule
   ],
 });
 
-current.tester.run('no-whole-rows-for-one-value TypeORM count suggestion', rule, {
+current.tester.run('no-whole-rows-for-one-value TypeORM count suggestion', {
   valid: [],
   invalid: [
     exist(
@@ -269,7 +268,7 @@ current.tester.run('no-whole-rows-for-one-value TypeORM count suggestion', rule,
   ],
 });
 
-current.tester.run('no-whole-rows-for-one-value TypeORM exists declined', rule, {
+current.tester.run('no-whole-rows-for-one-value TypeORM exists declined', {
   valid: [],
   invalid: [
     declined(current, 'return !!(await orderRepo.findOne({ where, relations: ["x"] }));'),
@@ -299,7 +298,7 @@ current.tester.run('no-whole-rows-for-one-value TypeORM exists declined', rule, 
   ],
 });
 
-old.tester.run('no-whole-rows-for-one-value TypeORM without exists', rule, {
+old.tester.run('no-whole-rows-for-one-value TypeORM without exists', {
   valid: [],
   invalid: [
     declined(old, 'return !!(await orderRepo.findOneBy(where));'),
@@ -308,7 +307,7 @@ old.tester.run('no-whole-rows-for-one-value TypeORM without exists', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-whole-rows-for-one-value without type information', rule, {
+typescriptRuleTester().run('no-whole-rows-for-one-value without type information', {
   valid: [],
   invalid: [
     {

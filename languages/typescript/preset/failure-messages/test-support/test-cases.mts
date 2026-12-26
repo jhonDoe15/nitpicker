@@ -1,3 +1,4 @@
+import { OWNED_CONSTANT } from './fixture-root.mts';
 import type { FailureMessageCase } from './typed/case-types.mts';
 import * as typescriptParser from '@typescript-eslint/parser';
 import { nitpickerRules } from '../../eslint-plugin/index.mts';
@@ -72,9 +73,8 @@ export const testFailureMessageCases: FailureMessageCase[] = [
   }),
   testCase({
     name: 'copied production constant names using the constant',
-    banned:
-      "import { JAVASCRIPT_PRESET_FILE } from '../../languages/typescript/preset/checks/policy-files.mjs';\nit('x', () => { expect(read()).toBe('languages/javascript/preset/javascript-preset.mjs'); });",
-    allowed: 'Use JAVASCRIPT_PRESET_FILE',
+    banned: `import { ${OWNED_CONSTANT.name} } from '../src/report-file';\nit('x', () => { expect(read()).toBe('${OWNED_CONSTANT.value}'); });`,
+    allowed: `Use ${OWNED_CONSTANT.name}`,
   }),
   testCase({
     name: 'first-test-charged setup names beforeAll and the exception path',

@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../require-atomic-updates.mts';
 
 const VALUE = 'nonAtomicUpdate';
 const OBJECT = 'nonAtomicObjectUpdate';
@@ -19,7 +18,7 @@ function reports(messageId: string, statements: readonly string[]) {
   }));
 }
 
-typescriptRuleTester().run('require-atomic-updates', rule, {
+typescriptRuleTester().run('require-atomic-updates', {
   valid: bodies([
     'total = (await x) + total;',
     'cfg.a = cfg.b + await x;',

@@ -1,4 +1,4 @@
-//! Ported from `keyed/entries/function-reads.mts`: the entries one function asks for, in one walk of its body.
+//! The entries one function asks for, in one walk of its body.
 mod retried_names;
 use super::makers::{own_nodes, returned_from, static_method};
 use crate::typescript::rules::runtime::lifecycles::scopes::source_of;

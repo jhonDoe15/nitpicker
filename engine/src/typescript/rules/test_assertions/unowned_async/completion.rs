@@ -1,5 +1,5 @@
-//! `completion.mts`: a host inside a promise executor whose promise the test awaits or returns, or inside a
-//! scheduler's `run` callback, is owned by the test.
+//! A host inside a promise executor whose promise the test awaits or returns, or inside a scheduler's `run` callback,
+//! is owned by the test.
 use super::nodes::{property_name, uses_of};
 use crate::typescript::rules::security_values::is_function_node;
 use crate::typescript::rules::support::nodes::name_of;

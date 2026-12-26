@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-release-outside-finally.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function invalid(code: string, resource: string, method: string) {
   return { code, errors: [{ messageId: 'outsideFinally' as const, data: { resource, method } }] };
 }
 
-tester.run('no-release-outside-finally', rule, {
+tester.run('no-release-outside-finally', {
   valid: [
     'async function run(pool) { const { client } = await pool.connect(); client.release(); }',
     'async function run(pool) { let client; client = await pool.connect(); client.release(); }',

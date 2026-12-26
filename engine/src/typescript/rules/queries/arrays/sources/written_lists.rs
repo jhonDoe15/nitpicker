@@ -1,5 +1,5 @@
-//! `arrays/sources/written-lists.mts`: lists written out as the placeholders of an `IN (...)` text, and the
-//! `:...name` parameters TypeORM writes out itself.
+//! Lists written out as the placeholders of an `IN (...)` text, and the `:...name` parameters TypeORM writes out
+//! itself.
 use crate::typescript::rules::queries::chains::next_step;
 use crate::typescript::rules::queries::in_memory::result_uses::outer_of;
 use crate::typescript::rules::queries::in_memory::rows::returned_expression;

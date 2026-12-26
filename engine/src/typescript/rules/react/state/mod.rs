@@ -1,5 +1,5 @@
 //! The state rules: `react-no-stale-state-update` and `react-pure-state-updater`, with the `useState` and
-//! `useReducer` pairs of `support/state-pairs.mts` they share.
+//! `useReducer` pairs they share.
 pub mod collections;
 pub mod pure_updater;
 pub mod stale_update;

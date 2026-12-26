@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-production-console.mts';
 
 const tester = typescriptRuleTester();
 const root = '/repo/src/main/composition-root.ts';
@@ -8,7 +7,7 @@ const stream = (name: string) => [{ messageId: 'streamOutsideRoot', data: { stre
 const consoleUse = (reference: string) => [{ messageId: 'consoleCall', data: { reference } }];
 const entry = [{ allowStandardStreams: true }];
 
-tester.run('no-production-console', rule, {
+tester.run('no-production-console', {
   valid: [
     { code: 'logger.info("x");' },
     { code: 'out.write("x"); process.stdin.write("x");' },

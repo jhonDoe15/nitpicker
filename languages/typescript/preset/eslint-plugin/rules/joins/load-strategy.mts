@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { firstFileIn } from '../../../../../../shared/filesystem.mts';
-import { behaviourBesideDeclaration } from '../../../dependency-versions/library-behaviour.mts';
 import { nearestManifest, type Manifest } from '../dependencies/package-manifest.mts';
 import { decodedText } from '../../../../../../shared/source-text/encoding/marked-text.mts';
 
@@ -84,11 +83,4 @@ export function configuredStrategy(fileDirectory: string): LoadStrategy {
   return settings.every(({ groups }) => JOINED.test(groups?.['value'] ?? ''))
     ? 'joined'
     : 'not-joined';
-}
-
-export function findJoinsByDefault(fileDirectory: string, declaringFile: string): boolean {
-  const strategy = configuredStrategy(fileDirectory);
-  return strategy === VERSION_DEFAULT
-    ? behaviourBesideDeclaration('mikro-orm/find-joins-collections', declaringFile) === 'holds'
-    : strategy === 'joined';
 }

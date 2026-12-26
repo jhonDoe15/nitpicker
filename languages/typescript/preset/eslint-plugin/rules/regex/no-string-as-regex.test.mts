@@ -1,5 +1,4 @@
-import { ruleModule, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-string-as-regex.mts';
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedRegexProject } from './test-support/typed-project.mts';
 
 const { tester, typed, typedJs } = typedRegexProject('nitpicker-string-regex-');
@@ -12,7 +11,7 @@ function unescaped(value: string) {
   return [{ messageId: 'unescapedValue', data: { value } }];
 }
 
-tester.run('no-string-as-regex', rule, {
+tester.run('no-string-as-regex', {
   valid: [
     'export function has(text: string) { return text.match(/a.b/); }',
     'export function has(text: string, pattern: RegExp) { return text.search(pattern); }',
@@ -138,7 +137,7 @@ tester.run('no-string-as-regex', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-string-as-regex without types', ruleModule(rule), {
+typescriptRuleTester().run('no-string-as-regex without types', {
   valid: ['export function has(text) { return text.match("a.b"); }'],
   invalid: [],
 });

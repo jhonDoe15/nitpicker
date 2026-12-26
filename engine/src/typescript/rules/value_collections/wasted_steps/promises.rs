@@ -1,4 +1,3 @@
-//! `promiseSteps` of `promise-methods.mts`.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::{called_member, member_name, unwrapped};
 use crate::typescript::rules::support::fixes::Fixes;

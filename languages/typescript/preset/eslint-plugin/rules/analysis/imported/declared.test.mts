@@ -1,15 +1,16 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import * as parser from '@typescript-eslint/parser';
-import { Linter } from 'eslint';
+import { Linter, type Rule } from 'eslint';
 import { expect, it } from 'vitest';
 import {
   temporaryRootMaker,
   writeFiles,
 } from '../../../../../../../core/test-support/temporary-roots.mts';
-import { ruleModule } from '../../../test-support/rule-tester.mts';
-import { rule as errorCheck } from '../../tree-sitter/require-tree-sitter-error-check.mts';
-import { rule as partialOutput } from '../../test-runtime/assertions/no-partial-output-assertion.mts';
+import { askedRule } from '../../../test-support/engine-cases/asked-rule.mts';
+
+const errorCheck = askedRule('require-tree-sitter-error-check');
+const partialOutput = askedRule('no-partial-output-assertion');
 
 const temporary = temporaryRootMaker('nitpicker-declared-');
 const FIXTURES = path.resolve(
@@ -17,7 +18,7 @@ const FIXTURES = path.resolve(
   '../../../../../../../engine/tests/fixtures/typescript-misfires/declared',
 );
 
-function reportedLines(rule: unknown, file: string, folder = FIXTURES): string[] {
+function reportedLines(rule: Rule.RuleModule, file: string, folder = FIXTURES): string[] {
   const filename = path.join(folder, file);
   const text = readFileSync(filename, 'utf8');
   const lines = text.split('\n');
@@ -27,7 +28,7 @@ function reportedLines(rule: unknown, file: string, folder = FIXTURES): string[]
       {
         files: ['**/*.{js,ts}'],
         languageOptions: { parser },
-        plugins: { own: { rules: { checked: ruleModule(rule) } } },
+        plugins: { own: { rules: { checked: rule } } },
         rules: { 'own/checked': 'error' },
       },
       filename,

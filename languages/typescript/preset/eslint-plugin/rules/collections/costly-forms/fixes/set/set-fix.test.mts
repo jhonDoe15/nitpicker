@@ -1,7 +1,6 @@
 import { afterAll } from 'vitest';
 import { typedCases } from '../../../../../test-support/typed-cases.mts';
 import { typescriptRuleTester } from '../../../../../test-support/rule-tester.mts';
-import { rule } from '../../no-costly-collection-form.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-set-fix-');
 afterAll(cleanup);
@@ -33,9 +32,18 @@ function asSet(body: string): string {
   return `export function f(rows: string[]) { const seen = new Set<string>(); for (const r of rows) { ${body} } return [...seen]; }`;
 }
 
-tester.run('no-costly-collection-form set suggestion', rule, {
+tester.run('no-costly-collection-form set suggestion', {
   valid: [],
   invalid: [
+    declines(
+      'export function f(rows: App[]) { const ids: string[] = ([]); for (const row of rows) { if (!ids.includes(row.c)) ids.push(row.c); } return ids; }',
+    ),
+    declines(
+      'export function f(rows: App[]) { const ids: string[] = []; for (const row of rows) { if (!ids.includes(row.c)) ids["push"](row.c); } return ids; }',
+    ),
+    declines(
+      'export function f(rows: App[]) { const ids: string[] = []; for (const row of rows) { if (!ids.includes(row.c)) ids.push(row.c); } return ids["length"]; }',
+    ),
     fixes(
       'export function f(apps: App[]) { const seen: string[] = []; for (const a of apps) { if (!seen.includes(a.c)) { seen.push(a.c); } } return seen; }',
       'export function f(apps: App[]) { const seen = new Set<string>(); for (const a of apps) { if (!seen.has(a.c)) { seen.add(a.c); } } return [...seen]; }',
@@ -247,7 +255,7 @@ tester.run('no-costly-collection-form set suggestion', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-costly-collection-form set suggestion without types', rule, {
+typescriptRuleTester().run('no-costly-collection-form set suggestion without types', {
   valid: [],
   invalid: [
     {

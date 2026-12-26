@@ -1,15 +1,11 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule as noTestRetry } from '../../test-assertions/no-test-retry.mts';
-import { rule as noRaisedTestTimeout } from '../../rules/test-runtime/assertions/no-raised-test-timeout.mts';
-import { rule as fakeTimersRequireRestore } from '../../test-quality/fake-timers-require-restore.mts';
-import { rule as testTsconfigPins } from '../../rules/test-runtime/types/test-tsconfig-pins-lib-and-types.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/tests/unit/service.test.ts';
 const retry = [{ messageId: 'retry' }];
 const lines = (...parts: string[]) => parts.join('\n');
 
-tester.run('no-test-retry fixes', noTestRetry, {
+tester.run('no-test-retry fixes', {
   valid: [],
   invalid: [
     {
@@ -74,7 +70,7 @@ const dropped = (output: string) => [
   { messageId: 'raisedTimeout', suggestions: [{ messageId: 'dropTimeout', output }] },
 ];
 
-tester.run('no-raised-test-timeout suggestions', noRaisedTestTimeout, {
+tester.run('no-raised-test-timeout suggestions', {
   valid: [],
   invalid: [
     {
@@ -110,7 +106,7 @@ tester.run('no-raised-test-timeout suggestions', noRaisedTestTimeout, {
   ],
 });
 
-tester.run('fake-timers-require-restore fixes', fakeTimersRequireRestore, {
+tester.run('fake-timers-require-restore fixes', {
   valid: [],
   invalid: [
     {
@@ -200,7 +196,7 @@ tester.run('fake-timers-require-restore fixes', fakeTimersRequireRestore, {
 
 const unpinned = [{ messageId: 'unpinnedTsconfig' }];
 
-tester.run('test-tsconfig-pins-lib-and-types fixes', testTsconfigPins, {
+tester.run('test-tsconfig-pins-lib-and-types fixes', {
   valid: [],
   invalid: [
     {

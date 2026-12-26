@@ -1,4 +1,4 @@
-//! `keys/filter-facts.mts`: the columns that the conditions of a filter compare with values.
+//! The columns that the conditions of a filter compare with values.
 use super::branches::chosen;
 use super::helper::read_helper;
 use super::sql::{sql_facts, text_facts};

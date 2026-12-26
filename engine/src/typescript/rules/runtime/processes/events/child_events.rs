@@ -1,4 +1,4 @@
-//! `child-events.mts`: the listeners of a child process and what their handlers do.
+//! The listeners of a child process and what their handlers do.
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::walk::walk;
 use crate::typescript::rules::support::nodes::{is_function, name_of};
@@ -33,7 +33,7 @@ fn descendants(root: Node) -> Vec<Node> {
     walk(root, |_| false)
 }
 
-/// `unwrapped` of `stream-sources.mts`: under awaits, optional chains and type assertions.
+/// Under awaits, optional chains and type assertions.
 fn unwrapped(node: Node) -> Node {
     let mut current = node;
     loop {

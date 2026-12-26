@@ -1,7 +1,6 @@
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedCases } from '../../test-support/typed-cases.mts';
-import { rule } from './no-surrogate-splitting-cut.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-surrogate-');
 afterAll(cleanup);
@@ -12,7 +11,7 @@ function wrap(code: string) {
   return `export function cut(s: string, text: string, max: number, items: string[], hex: string) {\n${code}\n}`;
 }
 
-tester.run('no-surrogate-splitting-cut (typed)', rule, {
+tester.run('no-surrogate-splitting-cut (typed)', {
   valid: [
     wrap('return s.length > max ? Array.from(s).slice(0, max).join("") : s;'),
     wrap('return s.slice(0, max);'),
@@ -47,7 +46,7 @@ tester.run('no-surrogate-splitting-cut (typed)', rule, {
   ].map((code) => typed(code, ERROR)),
 });
 
-untyped.run('no-surrogate-splitting-cut (untyped)', rule, {
+untyped.run('no-surrogate-splitting-cut (untyped)', {
   valid: [
     'export const a = items.length > max ? items.slice(0, max) : items;',
     'export const b = s.length > max ? s.slice(0, max) : s;',

@@ -2,7 +2,6 @@ import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, expect, it } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-unindexed-foreign-key.mts';
 import { schemaProject } from './test-support/schema-projects.mts';
 
 function manifest(dependencies: string[]) {
@@ -118,7 +117,7 @@ const RELATION = '@ManyToOne(() => Customer) customer: Customer;';
 
 const tester = typescriptRuleTester();
 
-tester.run('no-unindexed-foreign-key', rule, {
+tester.run('no-unindexed-foreign-key', {
   valid: [
     at(postgres, extra('(t) => [primaryKey(t.orderId)]')),
     at(postgres, extra('(t) => [, index().on(t.orderId)]')),
@@ -405,7 +404,7 @@ it('refuses to write a fixture file outside the project', () => {
   );
 });
 
-tester.run('no-unindexed-foreign-key: a relation named with several words', rule, {
+tester.run('no-unindexed-foreign-key: a relation named with several words', {
   valid: [
     at(
       postgres,

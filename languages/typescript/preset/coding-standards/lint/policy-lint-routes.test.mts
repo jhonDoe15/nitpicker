@@ -2,24 +2,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { removedAfterAll } from '../../../adapters/oxlint/test-support/engine-stub.mts';
 import { createProject } from '../../../adapters/oxlint/test-support/oxlint-project.mts';
-import { readHeadPolicy } from '../../head-policy.mts';
 import type { EngineLinted } from './engine-lint.mts';
 import { lintPolicy } from './policy-lint.mts';
-
-type Route = { eslint?: { engine: string }; linted?: EngineLinted };
-
-function routesOf(route: Route) {
-  return {
-    engine: () => Promise.resolve(route.linted),
-    headPolicy: () => {
-      const policy = readHeadPolicy();
-      return {
-        ...policy,
-        tools: { ...policy.tools, eslint: { ...policy.tools.eslint, ...route.eslint } },
-      };
-    },
-  };
-}
 
 const policyRoot = path.resolve(import.meta.dirname, '../../../../..');
 const root = createProject('coding-standards-routes-', {
@@ -28,89 +12,44 @@ const root = createProject('coding-standards-routes-', {
 });
 removedAfterAll(root);
 const files = ['src/a.ts', 'src/b.ts'].map((file) => path.join(root, file));
-const engineResult = { filePath: files[1] ?? '', messages: [] };
+const [broken = '', sound = ''] = files;
+const soundResult = { filePath: sound, messages: [] };
 
-async function linted(route: Route): Promise<readonly [string, boolean][]> {
+async function fatalMessages(answer: EngineLinted): Promise<readonly [string, string[]][]> {
   const results = await lintPolicy({
     root,
     policyRoot,
     files,
     environment: {},
-    routes: routesOf(route),
+    engine: () => Promise.resolve(answer),
   });
   return results.map(({ filePath, messages }) => [
     path.relative(root, filePath),
-    messages.some((message) => message.fatal === true),
+    messages.filter(({ fatal }) => fatal === true).map(({ message }) => message),
   ]);
 }
 
-describe('the route a coding-standards lint takes', () => {
-  it('lints with ESLint when the head policy asks for it', async () => {
-    const route = {
-      eslint: { engine: 'eslint' },
-      linted: { results: [engineResult], unparsed: [] },
-    };
+describe('what a coding-standards lint makes of the answer of the engine', () => {
+  it("reports the parser's own error for a file that does not parse", async () => {
+    const unparsed = [{ file: broken, reason: 'Unexpected token' }];
 
-    expect(await linted(route)).toEqual([
-      ['src/a.ts', true],
-      ['src/b.ts', false],
+    expect(await fatalMessages({ results: [soundResult], unparsed })).toEqual([
+      ['src/a.ts', ['Parsing error: Variable declaration expected.']],
+      ['src/b.ts', []],
     ]);
   });
 
-  it('keeps the engine results and marks the files the engine could not parse as unparsed', async () => {
-    const route = { linted: { results: [engineResult], unparsed: [files[0] ?? ''] } };
+  it('reports a file that only the engine refuses as unread, never as clean', async () => {
+    const unparsed = [{ file: sound, reason: 'cannot read the file' }];
 
-    expect(await linted(route)).toEqual([
-      ['src/a.ts', true],
-      ['src/b.ts', false],
+    expect(await fatalMessages({ results: [], unparsed })).toEqual([
+      ['src/b.ts', ["nitpicker's engine cannot read this file: cannot read the file"]],
     ]);
   });
 
-  it("reports the parser's own error for a file the engine could not parse, like ESLint does", async () => {
-    const policy = { files, environment: {}, root, policyRoot };
-    const fromEslint = await lintPolicy({
-      ...policy,
-      routes: routesOf({ eslint: { engine: 'eslint' } }),
-    });
-    const fromParser = await lintPolicy({
-      ...policy,
-      routes: routesOf({ linted: { results: [engineResult], unparsed: [files[0] ?? ''] } }),
-    });
-
-    expect(fromParser).toEqual(fromEslint);
-    expect(fromParser[0]?.messages[0]?.message).toBe(
-      'Parsing error: Variable declaration expected.',
-    );
-  });
-
-  it('lints a file with ESLint when the engine refused it but the parser accepts it', async () => {
-    const route = { linted: { results: [], unparsed: [files[1] ?? ''] } };
-
-    expect(await linted(route)).toEqual([['src/b.ts', false]]);
-  });
-
-  it('keeps the engine results alone when it parsed every file', async () => {
-    const route = { linted: { results: [engineResult], unparsed: [] } };
-
-    expect(await linted(route)).toEqual([['src/b.ts', false]]);
-  });
-
-  it('lints nothing when no file is given', async () => {
-    const results = await lintPolicy({
-      root,
-      policyRoot,
-      files: [],
-      environment: {},
-      routes: routesOf({ eslint: { engine: 'eslint' } }),
-    });
-
-    expect(results).toEqual([]);
-  });
-
-  it('lints with ESLint when a rule of the policy does not run on the engine', async () => {
-    expect(await linted({})).toEqual([
-      ['src/a.ts', true],
-      ['src/b.ts', false],
+  it('keeps the results alone when every file was read', async () => {
+    expect(await fatalMessages({ results: [soundResult], unparsed: [] })).toEqual([
+      ['src/b.ts', []],
     ]);
   });
 });

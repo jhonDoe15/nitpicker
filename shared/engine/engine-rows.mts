@@ -134,7 +134,7 @@ function fallbackLine(finding: EngineFinding, outsideAnswered: (file: string) =>
   const { file, rule, message } = finding;
   return isOutsideProject(finding) && outsideAnswered(file)
     ? `nitpicker: ${file} is not in the TypeScript project, so no rule that cannot answer without types runs on it\n`
-    : `nitpicker: ${file} falls back to ESLint (${rule}): ${message}\n`;
+    : `nitpicker: the engine has no answer for ${file} (${rule}): ${message}\n`;
 }
 
 export function fallbackLines(

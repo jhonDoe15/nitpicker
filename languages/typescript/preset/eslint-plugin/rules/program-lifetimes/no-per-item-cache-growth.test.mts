@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-per-item-cache-growth.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function invalid(code: string) {
   return { code, errors: [{ messageId: 'perItemCache' }] };
 }
 
-tester.run('no-per-item-cache-growth', rule, {
+tester.run('no-per-item-cache-growth', {
   valid: [
     'const cache = new Map(); export function f(files) { for (const file of files) { run(() => { cache.set(file.path, parse(file)); use(cache.get(file.path)); }); } }',
     'const tokensByFile = new Map(); export function lintAll(files) { for (const file of files) { tokensByFile.set(file.path, tokenize(file.text)); lint(file, tokensByFile.get(file.path)); tokensByFile.delete(file.path); } }',

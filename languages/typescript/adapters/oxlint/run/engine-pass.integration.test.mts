@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { withEngineNotices } from '../../../../../shared/engine/notices/notice-scope.mts';
 import { describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
@@ -72,9 +73,9 @@ async function reported(engine: string): Promise<string[]> {
 
 describe('plugin rules handed to the engine', () => {
   it.skipIf(process.platform === 'win32')(
-    'replays what the engine found, hands option facts over, and keeps unparsed files on the rules',
+    'replays what the engine found, hands option facts over, and fails on a file only the engine cannot read',
     async () => {
-      const lines = await reported(stub);
+      const { value: lines, failures } = await withEngineNotices(() => reported(stub));
       const silentCatch = lines.filter((line) => line.includes('nitpicker/no-silent-catch'));
       const engineArguments = readFileSync(argumentsFile, 'utf8').split(' ');
 
@@ -94,7 +95,9 @@ describe('plugin rules handed to the engine', () => {
       expect(engineArguments).not.toContain('--testing-library-scope');
       expect(silentCatch).toEqual([
         `first.ts | 2 | 3 | nitpicker/no-silent-catch | ${STUB_MESSAGE}`,
-        expect.stringMatching(/^second\.ts \| 4 \| 5 \| nitpicker\/no-silent-catch \| /u),
+      ]);
+      expect(failures.map(({ message }) => message)).toEqual([
+        "Nitpicker's own lint rules did not run: the engine cannot read src/second.ts (). Rewrite what the engine cannot read as standard JavaScript or TypeScript, or exclude the files.",
       ]);
       expect(lines.filter((line) => line.includes('Unused eslint-disable directive'))).toHaveLength(
         2,
@@ -103,15 +106,17 @@ describe('plugin rules handed to the engine', () => {
   );
 
   it.skipIf(findEngine(process.env) === undefined)(
-    'gets the same report from the engine as from the rules themselves',
+    'reports what the engine found on every file',
     async () => {
-      const [fromEngine, fromRules] = await Promise.all([
-        reported(String(findEngine(process.env))),
-        reported('off'),
-      ]);
+      const lines = await reported(String(findEngine(process.env)));
 
-      expect(fromEngine).toEqual(fromRules);
-      expect(fromEngine.filter((line) => line.includes('no-silent-catch'))).toHaveLength(2);
+      expect(lines.map((line) => line.split(' | ').slice(0, 4).join(' '))).toEqual(
+        ['first.ts', 'second.ts'].flatMap((file) => [
+          `${file} 4 5 nitpicker/no-silent-catch`,
+          `${file} 8 1 `,
+          `${file} 9 1 nitpicker/no-production-console`,
+        ]),
+      );
     },
   );
 });
@@ -305,13 +310,11 @@ describe('fixable plugin rules handed to the engine', () => {
   it.skipIf(findEngine(process.env) === undefined)(
     'replays the findings of a rule whose engine rows carry fixes',
     async () => {
-      const [fromEngine, fromRules] = await Promise.all([
-        fixingLines(String(findEngine(process.env))),
-        fixingLines('off'),
+      expect(await fixingLines(String(findEngine(process.env)))).toEqual([
+        'noted.ts | 1 | 14 | nitpicker/no-comments',
+        'noted.ts | 2 | 12 | nitpicker/no-comments',
+        'noted.ts | 3 | 1 | nitpicker/no-comments',
       ]);
-
-      expect(fromEngine).toEqual(fromRules);
-      expect(fromEngine).toHaveLength(3);
     },
   );
 });

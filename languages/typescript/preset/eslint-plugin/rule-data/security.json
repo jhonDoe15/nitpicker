@@ -1,0 +1,197 @@
+{
+  "no-disabled-tls-verification": {
+    "type": "problem",
+    "hasSuggestions": true,
+    "docs": {
+      "description": "Disallow turning off TLS certificate verification"
+    },
+    "schema": [],
+    "messages": {
+      "tlsVerificationOff": "Turning off TLS certificate verification lets anyone on the network pose as the server, and turning it off by environment ships the switch to production. Keep verification on in every environment and trust the certificate authority instead: `new https.Agent({ ca: readFileSync(caPath) })`, `tlsCAFile` for MongoDB, or set NODE_EXTRA_CA_CERTS for a private CA; for browser automation against a local certificate pin it with `--ignore-certificate-errors-spki-list=<hash>`. A server that asks for optional client certificates sets `requestCert: true` and checks `socket.authorized`. An exception fits only when a contained case cannot do that.",
+      "dropOption": "Remove the option that turns verification off, so the default (on) applies."
+    }
+  },
+  "no-hardcoded-secret": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow secrets written into the source"
+    },
+    "schema": [],
+    "messages": {
+      "hardcodedSecret": "Read {{ name }} from the environment or a secrets manager and inject it: this value is a hardcoded secret.",
+      "credentialLiteral": "Read it from the environment or a secrets manager: this string looks like a credential (access key, token, private key, or a password in a URL)."
+    }
+  },
+  "no-listen-on-all-interfaces": {
+    "type": "problem",
+    "docs": {
+      "description": "Report a local callback or companion server that listens without a host"
+    },
+    "schema": [],
+    "messages": {
+      "allInterfaces": "`listen` without a host binds every network interface, so this local server and what it receives (a sign-in code, a local API) is reachable from the network. Pass the loopback host: `server.listen(port, '127.0.0.1', callback)`."
+    }
+  },
+  "no-route-without-auth": {
+    "type": "problem",
+    "docs": {
+      "description": "Declare the project's auth requirement on every route handler"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "missingShape": "This route does not declare {{shape}}, the auth requirement that almost every route in this project declares, so callers it was not meant for can reach it. Add {{shape}}, or mark the route public with the marker the project uses. An exception fits a route that is open on purpose (a health check, a login, a webhook).",
+      "missingGuard": "This route has no guard at method or class level and no public marker, while other routes in this project declare one, so every caller can reach it. Add a guard (`@UseGuards(...)` or the project auth decorator), or mark the route public. An exception fits a route that is open on purpose (a health check, a login, a webhook).",
+      "missingMiddleware": "This route is registered without `{{middleware}}`, the auth middleware that almost every route in this project uses, so callers it was not meant for can reach it. Add `{{middleware}}` to the route, or to the router before it. An exception fits a route that is open on purpose (a health check, a login, a webhook)."
+    }
+  },
+  "no-secret-in-log": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow secrets passed to a log call or an error message"
+    },
+    "schema": [],
+    "messages": {
+      "secretInLog": "Log that {{ name }} is set, or a masked tail, instead of the secret itself."
+    }
+  },
+  "no-shell-string-command": {
+    "type": "problem",
+    "hasSuggestions": true,
+    "docs": {
+      "description": "Disallow running a shell command built from a string"
+    },
+    "schema": [],
+    "messages": {
+      "shellString": "A shell command built from a variable or template is a command injection risk. Run the program with `execFile(program, [args])` or `spawn(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+      "shellProgram": "`{{program}} {{flag}}` runs a command built from a variable or template through a shell, a command injection risk like `exec`. Run the program itself with `execFile(program, [args])`, one argument per array entry. If the command is fixed and trusted, write it as a plain string literal.",
+      "useExecFile": "Run the program with its arguments as an array, without a shell.",
+      "dropShell": "Remove the `shell` option so each argument reaches the program as it is."
+    }
+  },
+  "no-slash-only-redirect-guard": {
+    "type": "problem",
+    "docs": {
+      "description": "Report a redirect target accepted as same-site only because it starts with a slash"
+    },
+    "schema": [],
+    "messages": {
+      "slashOnly": "A target that starts with `/` can still be `//host` or `/\\host`, which browsers treat as another site. Resolve it against a fixed origin and compare the origin back (`new URL(value, base).origin === base`), or allow only exact paths.",
+      "pathname": "A same-origin pathname can still be `//host`, so redirecting to `pathname + search` can leave the site. Reject a pathname that starts with `//` or a backslash, or redirect to the resolved `URL` after comparing its origin."
+    }
+  },
+  "no-sql-string-building": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow SQL text built from runtime values"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "sqlLibrary": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "sqlBuilt": "SQL text built by {{kind}} lets a runtime value change the statement (SQL injection). Use {{tagged}}bind parameters: `pool.query(\"SELECT * FROM users WHERE id = $1\", [id])` (pg), `?` with an array (mysql2, sqlite, knex.raw, knex.whereRaw), `:name` (sequelize, typeorm `.where(\"user.id = :id\", { id })`). Placeholder lists are built from placeholders alone: `ids.map(() => \"?\").join(\",\")`, rows as `rows.map(() => \"(?, ?)\").join(\", \")`, `$${i + 1}`, and optional filters as `conditions.push(\"name = ?\")` joined with `\" AND \"`. A table or column name comes from a fixed lookup (`const COLUMNS = { name: \"name\" } as const; COLUMNS[key]`) or a value typed as a union of literal names (`table: \"users\" | \"orders\"`). An exception fits only when the value is trusted and cannot be written that way."
+    }
+  },
+  "no-unchecked-url-sink": {
+    "type": "problem",
+    "docs": {
+      "description": "Require a runtime URL used as a link, frame source or navigation target to be checked for an http(s) scheme"
+    },
+    "schema": [],
+    "messages": {
+      "unchecked": "Check the scheme before this runtime URL becomes a link, frame source or navigation target: a `javascript:` or `data:` value runs script when clicked. Use one helper that parses with `URL.parse` and returns the URL only for `http:` and `https:`."
+    }
+  },
+  "no-unsafe-deserialization": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow rebuilding code or objects from untrusted data"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "yamlMajor": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "rebuildsCode": "`{{name}}` rebuilds functions from the data it reads, so a crafted payload runs code. Read the data as JSON, `JSON.parse(text)`, and check it against a schema (zod, valibot) into a typed value. An exception fits only when this process alone writes and reads the data.",
+      "v8Clone": "`v8.deserialize(v8.serialize(value))` copies a value through the structured-clone bytes. Copy it with `structuredClone(value)`, which keeps `Map`, `Set`, `Date` and cycles and parses no bytes. An exception fits only when you need the v8 wire format here.",
+      "yamlLegacyLoad": "`yaml.{{name}}` in js-yaml 3 loads with `DEFAULT_FULL_SCHEMA`, so `!!js/function` tags build functions from the text. Use `yaml.safeLoad(text)` (or pass `{ schema: yaml.JSON_SCHEMA }`), or upgrade to js-yaml 4 where `load` is safe, and check the result against a schema. An exception fits only when you need custom tags.",
+      "v8Deserialize": "`v8.{{name}}` trusts its bytes as a structured clone of the writer. Read untrusted input as JSON, `JSON.parse(text)`, and check it against a schema (zod, valibot). An exception fits only when this process alone writes and reads the bytes.",
+      "runsText": "`{{name}}` runs text as code, and a vm context is not a security boundary. Do not execute data: look the behavior up in a table keyed by name, or read the data as JSON and check it against a schema. A fixed string literal is allowed. An exception fits only when the text is trusted and cannot be a literal.",
+      "yamlFullSchema": "`{{name}}` lets YAML tags build arbitrary objects and call functions. Load YAML with the default safe schema, `yaml.load(text)` in js-yaml 4 (`JSON_SCHEMA` or `CORE_SCHEMA` for plain data), and check the result against a schema. An exception fits only when you need custom tags.",
+      "bsonFunctions": "`{{name}}: true` compiles functions stored in the document, so a crafted document runs code. Leave it off and store plain data. An exception fits only when you must read stored functions.",
+      "entityExpansion": "`noent: true` expands external XML entities, so a crafted document can read local files (XXE). Leave it off, which is the default, and parse the XML as data. An exception fits only when the XML is produced by this process."
+    }
+  },
+  "no-unsafe-path-join": {
+    "type": "problem",
+    "docs": {
+      "description": "Require a containment check when a file path is built from a parameter"
+    },
+    "schema": [],
+    "messages": {
+      "unsafePath": "A path built from a parameter can leave the base directory with `../`. Resolve it into a variable and check containment on that variable in an `if` that returns or throws: `const full = path.resolve(base, name); if (!full.startsWith(base + path.sep)) { return { kind: 'outside-base' }; }`. An exception fits only when the parameter is a fixed file name."
+    }
+  },
+  "no-unscoped-record-access": {
+    "type": "problem",
+    "docs": {
+      "description": "Scope a record read or change by a request id with the owner field the project's other queries use",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "unscoped": "This query on `{{model}}` takes `{{id}}` from the request but its filter has no `{{fields}}`, which {{share}}% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose."
+    }
+  },
+  "no-unvalidated-schema-field": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow unchecked fields (z.unknown(), v.any(), Joi.any(), Type.Unknown() and the like) and objects that keep unknown keys in the schemas of every validation library the preset knows"
+    },
+    "schema": [],
+    "messages": {
+      "unvalidatedField": "{{factory}} lets any value of this field through unchecked. Validate the field in the schema, e.g. {{example}}. An exception fits only when the field is genuinely opaque.",
+      "customWithoutValidator": "z.custom() without a check function is a cast, not a validator. Pass the check, z.custom<T>((value) => ...), or build the schema from validating parts. An exception fits only when the value is genuinely opaque.",
+      "looseObject": "{{form}} lets unknown keys through unvalidated. Use {{allowed}}. An exception fits only when the extra keys are genuinely opaque."
+    }
+  },
+  "no-weak-hash": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow MD5 and SHA-1 hashing"
+    },
+    "schema": [],
+    "messages": {
+      "weakHash": "{{algorithm}} is a broken hash: collisions are cheap and brute force is fast. Hash with `createHash(\"sha256\")` (or sha384, sha512, sha3-256), sign with `createHmac(\"sha256\", key)`, and hash passwords with `scrypt` from node:crypto, argon2 or bcrypt. An exception fits only when a protocol you do not control requires it (a legacy signature header, an ETag, a git object id).",
+      "weakHmac": "HMAC with {{algorithm}} rests on MD5, which is broken and no longer approved for message authentication. Sign with `createHmac(\"sha256\", key)`; HMAC-SHA1 is accepted where a protocol fixes it (TOTP, OAuth 1.0a). An exception fits only when a protocol you do not control requires HMAC-MD5.",
+      "weakPackage": "`{{name}}` only computes MD5 or SHA-1, which are broken hashes. Use `createHash(\"sha256\")` from node:crypto (or sha384, sha512, sha3-256), and hash passwords with `scrypt`, argon2 or bcrypt. An exception fits only when a protocol you do not control requires it."
+    }
+  }
+}

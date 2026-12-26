@@ -1,4 +1,4 @@
-//! `executor-sources.mts`: the event sources, pipes and callbacks a `new Promise` executor settles from.
+//! The event sources, pipes and callbacks a `new Promise` executor settles from.
 pub mod child_close;
 
 use super::nodes::{any_inside, is_function_expression, is_promise_construction, nodes_inside};

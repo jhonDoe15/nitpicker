@@ -1,9 +1,8 @@
-import { rule as ioInLoop } from '../no-io-in-loop.mts';
 import { loopCases } from '../../../test-support/queries/loop-cases.mts';
 
 const { tester, silent, reported } = loopCases('indexed-parts');
 
-tester.run('no-io-in-loop leaves parts picked from their list alone', ioInLoop, {
+tester.run('no-io-in-loop leaves parts picked from their list alone', {
   valid: [
     silent(
       'a part picked by the index of a loop over the parts',

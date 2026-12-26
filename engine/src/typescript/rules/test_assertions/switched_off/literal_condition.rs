@@ -1,5 +1,5 @@
-//! `literal-condition.mts`: whether a condition folds to a value without running the code, with JavaScript's
-//! own conversions, so that `skipIf(1 + 1 === 2)` counts as fixed.
+//! Whether a condition folds to a value without running the code, with JavaScript's own conversions, so that
+//! `skipIf(1 + 1 === 2)` counts as fixed.
 use crate::typescript::rules::support::static_value::coerce::radix_number;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::strings::is_space;

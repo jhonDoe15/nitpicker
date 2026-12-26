@@ -1,5 +1,5 @@
-//! `iterations.mts`: callback iterations, `for...of` loops and indexed `for` loops over arrays whose element type
-//! has a deleted or visibility flag, and whether each skips the flagged elements.
+//! Callback iterations, `for...of` loops and indexed `for` loops over arrays whose element type has a deleted or
+//! visibility flag, and whether each skips the flagged elements.
 use super::flags::{Flag, assigns_flag, flag_of, mentions_flag};
 use super::including::{Slot, includes_deleted, inner_receiver, parameter_slot};
 use crate::typescript::rules::effects::views::At;

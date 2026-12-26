@@ -44,9 +44,11 @@ describe('the output blocks of the documentation', () => {
   it('quotes the real message in the README example', () => {
     const message =
       /This runs (?:\{\{callee\}\}|`database\.findCustomer\(\)`) once per item of a loop(?=\n|, one query)/g;
-    const rule = read('languages/typescript/preset/eslint-plugin/rules/loops/advice/messages.mts');
+    const rule = read('engine/src/typescript/rules/io_loops/advice.rs');
 
-    expect(rule.match(message)).toEqual(['This runs {{callee}} once per item of a loop']);
+    expect(new Set(rule.match(message))).toEqual(
+      new Set(['This runs {{callee}} once per item of a loop']),
+    );
     expect(read('README.md').match(message)).toEqual([
       'This runs `database.findCustomer()` once per item of a loop',
     ]);

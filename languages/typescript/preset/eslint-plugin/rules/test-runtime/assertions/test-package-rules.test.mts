@@ -4,7 +4,6 @@ import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HEAD_POLICY_ENV } from '../../../../../../../shared/head-policy.mts';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule as approvedHarness } from '../processes/integration-test-uses-approved-harness.mts';
 import { isExemptPath } from './test-must-use-production-runtime.mts';
 
 const folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-test-package-')));
@@ -50,17 +49,13 @@ describe('a project with production code', () => {
   });
 });
 
-typescriptRuleTester().run(
-  'integration-test-uses-approved-harness: in a test package',
-  approvedHarness,
-  {
-    valid: [{ code: "import { x } from './x';", filename: path.join(project, 'unit/a.test.ts') }],
-    invalid: [
-      {
-        code: "import { x } from './x';",
-        filename: path.join(project, 'integration/a.test.ts'),
-        errors: [{ messageId: 'missingHarness' }],
-      },
-    ],
-  },
-);
+typescriptRuleTester().run('integration-test-uses-approved-harness: in a test package', {
+  valid: [{ code: "import { x } from './x';", filename: path.join(project, 'unit/a.test.ts') }],
+  invalid: [
+    {
+      code: "import { x } from './x';",
+      filename: path.join(project, 'integration/a.test.ts'),
+      errors: [{ messageId: 'missingHarness' }],
+    },
+  ],
+});

@@ -1,4 +1,4 @@
-//! `changed-columns.mts`: whether an update changes a column that the filter of a query reads.
+//! Whether an update changes a column that the filter of a query reads.
 use super::named;
 use crate::typescript::rules::database::modules::ModuleScope;
 use crate::typescript::rules::naming::forms::WORD;

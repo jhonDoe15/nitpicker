@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { createReactRuleTester } from '../test-support/tester.mts';
-import { rule } from './react-no-unstable-hook-dependency.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-hook-values-'));
 const hooks = path.join(root, 'src/hooks');
@@ -66,7 +65,7 @@ function reported(imported: string, hook: string, kind = 'object') {
   };
 }
 
-createReactRuleTester().run('react-no-unstable-hook-dependency across files', rule, {
+createReactRuleTester().run('react-no-unstable-hook-dependency across files', {
   valid: [
     { filename, code: panel("import { useGone } from '../hooks';", 'useGone') },
     { filename, code: panel("import { useFilters } from '../missing';", 'useFilters') },

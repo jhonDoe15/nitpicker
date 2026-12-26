@@ -1,4 +1,4 @@
-//! `no-status-only-spawn-check`: a result judged by its exit status alone. Ported from `no-status-only-spawn-check.mts`.
+//! `no-status-only-spawn-check`: a result judged by its exit status alone.
 use super::result_fields::{FieldUse, result_field_uses};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;

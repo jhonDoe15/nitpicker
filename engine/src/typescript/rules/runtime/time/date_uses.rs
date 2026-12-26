@@ -1,4 +1,4 @@
-//! `date-uses.mts`: how the value of a node is used as a calendar date a person sees or enters.
+//! How the value of a node is used as a calendar date a person sees or enters.
 use crate::typescript::rules::react::effects::callee_name;
 use crate::typescript::rules::runtime::processes::resolve::wrapped_expression;
 use crate::typescript::rules::support::nodes::plain_callee_name;

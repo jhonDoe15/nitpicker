@@ -1,6 +1,5 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { typedRegexProject } from '../../regex/test-support/typed-project.mts';
-import { rule } from './no-unescaped-html-interpolation.mts';
 
 const tester = typescriptRuleTester();
 const TOO_DEEP = "'a' || ('b' || ('c' || ('d' || ('e' || ('f' || ('g' || 'h'))))))";
@@ -12,7 +11,7 @@ function flagged(code: string, ...values: string[]) {
   };
 }
 
-tester.run('no-unescaped-html-interpolation', rule, {
+tester.run('no-unescaped-html-interpolation', {
   valid: [
     `export const a = (names: string) => \`usage: [--preset <\${names}>] [--label <label>]...\`;`,
     `export const a = (p: string) => \`did you mean to visit <a href="\${escapeHtml(p)}">\${escapeHtml(p)}</a>?\`;`,
@@ -96,7 +95,7 @@ tester.run('no-unescaped-html-interpolation', rule, {
 
 const { tester: typedTester, typed } = typedRegexProject('nitpicker-html-');
 
-typedTester.run('no-unescaped-html-interpolation with types', rule, {
+typedTester.run('no-unescaped-html-interpolation with types', {
   valid: [
     typed(`export const a = (n: number) => \`<td>\${n}</td>\`;`),
     typed(`export const a = (n: boolean) => \`<td>\${n}</td>\`;`),
@@ -115,7 +114,7 @@ typedTester.run('no-unescaped-html-interpolation with types', rule, {
 
 const page = (value: string) => `export const a = (n: string) => \`<p>\${${value}}</p>\`;`;
 
-tester.run('no-unescaped-html-interpolation with other value shapes', rule, {
+tester.run('no-unescaped-html-interpolation with other value shapes', {
   valid: [
     'export const a = (name: string) => raw`\\u <p>${name}</p>`;',
     'export const a = async (t: string) => `<p>${(await getEscaper()).run(t)}</p>`;',
@@ -138,7 +137,7 @@ tester.run('no-unescaped-html-interpolation with other value shapes', rule, {
   ],
 });
 
-tester.run('no-unescaped-html-interpolation: a value changed by an update', rule, {
+tester.run('no-unescaped-html-interpolation: a value changed by an update', {
   valid: [],
   invalid: [
     flagged(

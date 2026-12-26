@@ -3,10 +3,11 @@ import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
 import { importSpecifier } from '../imports/retarget.mts';
 import { moduleReferences } from '../model/module-references.mts';
-import { withProject } from '../model/project-model.mts';
+import { layoutOf, withProject } from '../model/project-model.mts';
 import { removalEdit } from '../reuse/declarations.mts';
 import type {
   FixContext,
+  FixLayout,
   Planned,
   Project,
   ProjectEdit,
@@ -15,11 +16,9 @@ import type {
 } from '../typed/project-types.mts';
 import { declined } from '../edits/text-edits.mts';
 import { verifyEdits } from '../edits/verify-edits.mts';
-import { fullLayoutOf } from '../typed/reuse-views.mts';
 import { existingRoots } from '../../../preset/layout.mts';
 import { pathBelowRoot } from '../../../preset/layout/source-root/root-paths.mts';
 import { loadPackages } from '../../../preset/unused-api/workspace/packages.mts';
-import type { FullLayout } from '../typed/reuse-views.mts';
 import { repointImport } from './repoint-import.mts';
 import {
   CODE_FILE,
@@ -67,7 +66,7 @@ function judge(
     name,
     nameNode,
     layout,
-  }: { readonly name: string; readonly nameNode: TypeScript.Node; readonly layout: FullLayout },
+  }: { readonly name: string; readonly nameNode: TypeScript.Node; readonly layout: FixLayout },
 ): { readonly testOnly: boolean; readonly local: boolean } {
   const refs = (project.service.findReferences(project.absolute(name), nameNode.getStart()) ?? [])
     .flatMap(({ references }) => references)
@@ -85,7 +84,7 @@ function judge(
 }
 
 function supportPath(context: FixContext, name: string): string {
-  const layout = fullLayoutOf(context.inputs);
+  const layout = layoutOf(context.inputs);
   if (layout.colocatedTests) {
     return path.posix.join(path.posix.dirname(name), 'test-support', path.posix.basename(name));
   }
@@ -200,7 +199,7 @@ function planModule(
 }
 
 function packagesOf(context: FixContext): ReturnType<typeof loadPackages> {
-  return loadPackages(context.projectRoot, fullLayoutOf(context.inputs));
+  return loadPackages(context.projectRoot, layoutOf(context.inputs));
 }
 
 export const testOnlyExportRecipe: ProjectRecipe = {
@@ -210,7 +209,7 @@ export const testOnlyExportRecipe: ProjectRecipe = {
   scope: 'project',
   safety: 'review',
   plan(context) {
-    const layout = fullLayoutOf(context.inputs);
+    const layout = layoutOf(context.inputs);
     const packages = packagesOf(context);
     const candidates = context.files
       .map(({ path: name }) => name)

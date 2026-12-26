@@ -1,4 +1,4 @@
-//! `module-values/module-facts.mts`: what a value expression looks like, as far as the store and memo rules ask.
+//! What a value expression looks like, as far as the store and memo rules ask.
 use oxc_ast::ast::{Argument, CallExpression, ChainElement, Expression, StaticMemberExpression};
 
 /// A callee: a name, `owner.name`, or a call of one of those.

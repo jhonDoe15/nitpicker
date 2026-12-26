@@ -1,4 +1,4 @@
-//! `isSafeAsyncSite` (`async-site.mts`): a pause at the call changes nothing the code around it relies on.
+//! A pause at the call changes nothing the code around it relies on.
 pub mod await_text;
 pub mod descriptor;
 mod stampede;

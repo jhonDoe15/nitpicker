@@ -1,4 +1,4 @@
-//! `list-sources.mts`: whether a value is a file listing or a glob result, and the lists joined into one string.
+//! Whether a value is a file listing or a glob result, and the lists joined into one string.
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::processes::resolve::wrapped_expression;
 use crate::typescript::rules::runtime::walk::name_of;

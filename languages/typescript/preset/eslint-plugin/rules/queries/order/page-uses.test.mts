@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-unordered-query.mts';
 
 const DRIZZLE =
   "import { and, eq, or } from 'drizzle-orm';\nimport { db, sessions } from './db.ts';";
@@ -9,7 +8,7 @@ const MONGOOSE = `import { model, Schema } from 'mongoose';
 const User = model('User', new Schema({ name: String }));`;
 const page = (form: string) => [{ messageId: 'page', data: { form } }];
 
-typescriptRuleTester().run('no-unordered-query by what the rows are used for', rule, {
+typescriptRuleTester().run('no-unordered-query by what the rows are used for', {
   valid: [
     {
       name: 'rows that are only counted',

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-uncoerced-request-input.mts';
 import { expectedError } from './test-support/expected-error.mts';
 
 const tester = typescriptRuleTester();
@@ -22,7 +21,7 @@ function invalid(code: string, errors: ExpectedError[]) {
   return { code, errors: errors.map(([messageId, data]) => expectedError(messageId, data)) };
 }
 
-tester.run('no-uncoerced-request-input on NestJS handlers', rule, {
+tester.run('no-uncoerced-request-input on NestJS handlers', {
   valid: [
     controller(
       "@Get() list(@Query('limit', new pipes.ParseIntPipe()) limit: number) { return limit; }",
@@ -208,7 +207,7 @@ tester.run('no-uncoerced-request-input on NestJS handlers', rule, {
   ],
 });
 
-tester.run('no-uncoerced-request-input: types written in other ways', rule, {
+tester.run('no-uncoerced-request-input: types written in other ways', {
   valid: [
     controller("@Get() list(@Query('page') page: (string | undefined)) { return page; }"),
     `${ZOD}const Schema = z.object({})();\nclass ListDto extends createZodDto(Schema) {}\n${controller('@Get() list(@Query() query: ListDto) { return query; }')}`,

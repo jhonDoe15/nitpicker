@@ -107,6 +107,12 @@ impl<'v> Receivers<'_, 'v, '_> {
         SCHEMA_NAME.is_match(&self.text[receiver.start() as usize..receiver.end() as usize])
     }
 
+    /// `hasLibraryType`: whether the type of the value is declared in one of the packages.
+    pub fn has_library_type(&self, receiver: Node, packages: &[String]) -> bool {
+        self.scopes
+            .ask(|types| types.is_declared_in_package(receiver, packages))
+    }
+
     pub fn is_namespace_receiver(&self, receiver: Node<'v>, packages: &[String]) -> bool {
         receiver.is("Identifier") && self.library_binding(receiver, packages).is_some()
     }

@@ -3,7 +3,6 @@ import {
   reported,
   silent,
 } from '../../collections/costly-forms/forms/test-support/marked-cases.mts';
-import { rule } from '../reusable-object-per-call.mts';
 
 const tester = typescriptRuleTester();
 const perItem = (method: string, formatter: string) => ({
@@ -14,7 +13,7 @@ const number = perItem('toLocaleString', 'Intl.NumberFormat');
 const date = perItem('toLocaleDateString', 'Intl.DateTimeFormat');
 const compare = perItem('localeCompare', 'Intl.Collator');
 
-tester.run('reusable-object-per-call: locale methods with options, for every element', rule, {
+tester.run('reusable-object-per-call: locale methods with options, for every element', {
   valid: [
     silent(
       'one value, not one for every element',

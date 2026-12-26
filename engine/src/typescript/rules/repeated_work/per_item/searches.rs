@@ -1,5 +1,4 @@
-//! `subtree-searches.mts` and `parent-steps.mts`: the name a loop climbs towards the root with, and the searches of
-//! every child or the whole subtree of that name.
+//! The name a loop climbs towards the root with, and the searches of every child or the whole subtree of that name.
 use crate::typescript::rules::repeated_runs::member_name;
 use crate::typescript::rules::repeated_work::{code_nodes, plain};
 use crate::typescript::rules::support::view::Node;

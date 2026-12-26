@@ -1,5 +1,5 @@
-//! `path-keys.mts`: a key that adds one step to the path kept in a property (`` `${owner.key}.${field}` `` kept as
-//! `key` again) in a collection whose keys the file splits on the same delimiter.
+//! A key that adds one step to the path kept in a property (`` `${owner.key}.${field}` `` kept as `key` again) in a
+//! collection whose keys the file splits on the same delimiter.
 use crate::typescript::rules::security_values::{defs, is_text, resolve_constant, variable_of};
 use crate::typescript::rules::support::nodes::{function_binding, name_of};
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};

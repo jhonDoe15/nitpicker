@@ -5,6 +5,11 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { lintWithOxlint } from '../../../adapters/oxlint/oxlint-runner.mts';
 import { oxlintOptions } from '../../../adapters/oxlint/test-support/oxlint-runs.mts';
+import tseslint from 'typescript-eslint';
+import { nitpickerRules } from '../../eslint-plugin/index.mts';
+import { linterConfigs } from '../typed/config-types.mts';
+import { testRunnerLintConfig } from './runner-rules.mts';
+import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked-lint.mts';
 
 const RUNNERS = ['vitest', 'jest', 'node', 'mocha'];
 
@@ -32,6 +37,21 @@ export default [
   ...${JSON.stringify(RUNNERS)}.map(blockFor),
 ];
 `;
+
+function blockFor(runner: string) {
+  const { plugins, settings, globals, rules } = testRunnerLintConfig(runner);
+  return {
+    files: [`src/${runner}/**/*.test.mjs`],
+    plugins: { ...plugins, nitpicker: nitpickerRules },
+    settings,
+    languageOptions: { globals },
+    rules: {
+      ...rules,
+      'nitpicker/no-fixed-sleep-synchronization': ['error', { runner }],
+      'nitpicker/no-interval-polling-in-tests': ['error', { runner }],
+    },
+  };
+}
 
 const NODE_HEAD = ["import test from 'node:test';", "import assert from 'node:assert';"];
 
@@ -143,8 +163,22 @@ beforeAll(() => {
 });
 
 beforeAll(async () => {
-  const eslint = new ESLint({ cwd: root, overrideConfigFile: path.join(root, 'policy.mjs') });
-  eslintFindings = located(await eslint.lintFiles(['src/**/*.test.mjs']));
+  const eslint = new ESLint({
+    cwd: root,
+    overrideConfigFile: true,
+    overrideConfig: linterConfigs([
+      { languageOptions: { parser: tseslint.parser } },
+      ...RUNNERS.map((runner) => blockFor(runner)),
+    ]),
+  });
+  const results = [];
+  for (const [name, lines] of Object.entries(FILES)) {
+    const filePath = path.join(root, 'src', name);
+    const code = `${lines.join('\n')}\n`;
+    const messages = await lintTextOnEngine(eslint, { cwd: root, code, filename: filePath });
+    results.push({ filePath, messages });
+  }
+  eslintFindings = located(results);
 });
 
 beforeAll(async () => {

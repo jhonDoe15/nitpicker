@@ -1,5 +1,5 @@
-//! `isStoredText` of `rules/parsing/stored-text-sources.mts`: text read from a file, web storage, a response body or a
-//! message, which a truncated write or an older value can leave unparsable.
+//! Text read from a file, web storage, a response body or a message, which a truncated write or an older value can
+//! leave unparsable.
 use crate::typescript::rules::patterns::syntax::resolve_constant;
 use crate::typescript::rules::security_values::defs;
 use crate::typescript::rules::signatures::is_function;

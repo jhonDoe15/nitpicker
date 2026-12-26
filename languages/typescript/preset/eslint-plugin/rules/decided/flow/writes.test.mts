@@ -1,4 +1,3 @@
-import { rule } from '../no-decided-condition.mts';
 import { decidedTester } from '../test-support/decided-tester.mts';
 
 const { tester, typed, error } = decidedTester();
@@ -7,7 +6,7 @@ const ALWAYS_TRUE = 'alwaysTrue';
 const ASSERT = 'import assert from "node:assert"; ';
 const STRICT = 'import assert from "node:assert"; export function f(n: number, m: number) { ';
 
-tester.run('no-decided-condition writes that undo a guard', rule, {
+tester.run('no-decided-condition writes that undo a guard', {
   valid: [
     'export function f(n: number) { let x = n; if (x > 0) return 0; x++; return x > 0 ? 1 : 2; }',
     'declare function g(): void; export function f(n: number) { let x = n; if (x > 0) return 0; try { g(); } catch { x = 5; } return x > 0 ? 1 : 2; }',
@@ -17,7 +16,7 @@ tester.run('no-decided-condition writes that undo a guard', rule, {
   invalid: [],
 });
 
-tester.run('no-decided-condition calls that assert nothing', rule, {
+tester.run('no-decided-condition calls that assert nothing', {
   valid: [
     'export function f(n: number) { assert(n > 0); return n <= 0 ? 1 : 2; }',
     'export function f(x: { assert(c: boolean): void }, n: number) { [x][0].assert(n > 0); return n <= 0 ? 1 : 2; }',
@@ -31,7 +30,7 @@ tester.run('no-decided-condition calls that assert nothing', rule, {
   ],
 });
 
-tester.run('no-decided-condition assigned constants', rule, {
+tester.run('no-decided-condition assigned constants', {
   valid: ['export function f(y: number) { const x = -y; return x === -5 ? 1 : 2; }'].map((code) =>
     typed(code),
   ),
@@ -52,7 +51,7 @@ tester.run('no-decided-condition assigned constants', rule, {
   ],
 });
 
-tester.run('no-decided-condition facts carried into a closure', rule, {
+tester.run('no-decided-condition facts carried into a closure', {
   valid: [
     'declare function g(): number; export function f(n: number) { if (n > 1) return; return () => { const n = g(); return n > 1 ? 1 : 2; }; }',
     'export function f(n: number) { if (n > 1) return; return () => { function n() {} return (n as unknown as number) > 1 ? 1 : 2; }; }',
@@ -66,7 +65,7 @@ tester.run('no-decided-condition facts carried into a closure', rule, {
   ],
 });
 
-tester.run('no-decided-condition statement shapes', rule, {
+tester.run('no-decided-condition statement shapes', {
   valid: [
     'export function f(n: number) { if (n > 1) return 1; else return 2; }',
     'export function f(n: number) { if (n > 1) {} return n > 1 ? 1 : 2; }',
@@ -105,7 +104,7 @@ tester.run('no-decided-condition statement shapes', rule, {
   ],
 });
 
-tester.run('no-decided-condition switch subjects', rule, {
+tester.run('no-decided-condition switch subjects', {
   valid: [
     'declare function g(): number; export function f(n: number) { if (n !== 1) return 0; switch (g()) { case 2: return 1; } return 2; }',
     'export function f(n: number, m: number) { switch (n) { case m: return n === m ? 1 : 2; } return 0; }',

@@ -1,5 +1,5 @@
-//! `part-slices.mts`: a slice that moves along a list from pass to pass, or cuts the list down, and holds more than
-//! one item. A slice of the text of one item is none.
+//! A slice that moves along a list from pass to pass, or cuts the list down, and holds more than one item. A slice of
+//! the text of one item is none.
 use super::bounds::{is_range, measures_item};
 use super::has_array_type;
 use crate::typescript::rules::collections::loops::Site;

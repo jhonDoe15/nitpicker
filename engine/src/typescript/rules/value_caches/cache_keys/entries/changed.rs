@@ -1,4 +1,4 @@
-//! `changed-entry.mts`: whether a stored value is the entry that was read, combined with the inputs the key leaves out.
+//! Whether a stored value is the entry that was read, combined with the inputs the key leaves out.
 use super::super::scope_names::{identifiers_in, reached_variables};
 use super::super::writes::write_exprs;
 use super::stores::{Store, method_name};

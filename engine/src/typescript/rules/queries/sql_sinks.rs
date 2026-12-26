@@ -1,5 +1,5 @@
-//! `sql/sql-sinks.mts`: whether an expression is consumed as SQL text, by a query call, a raw fragment or a
-//! query builder clause, directly or through the variable it is assigned to.
+//! Whether an expression is consumed as SQL text, by a query call, a raw fragment or a query builder clause, directly
+//! or through the variable it is assigned to.
 
 use crate::typescript::rules::database::modules::SEQUELIZE_TEXT;
 use crate::typescript::rules::security_values::leaves::leaf_values;

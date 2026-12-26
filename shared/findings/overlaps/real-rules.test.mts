@@ -5,6 +5,7 @@ import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 import { normalizeEslintResults } from '../../../languages/typescript/adapters/eslint/normalize.mts';
 import { makeTemporaryRoot } from '../../../languages/typescript/adapters/eslint/test-support/finding-for.mts';
+import { verifyOnEngine } from '../../../languages/typescript/preset/eslint-plugin/test-support/engine-cases/asked-lint.mts';
 import { nitpickerRules } from '../../../languages/typescript/preset/eslint-plugin/index.mts';
 import { withoutCrossToolOverlaps } from './cross-tool.mts';
 
@@ -45,9 +46,9 @@ function lintMessages({ unused, parser }: Preset, file: string) {
     sourceType: 'module',
     ...(parser === undefined ? {} : { parser }),
   };
-  const messages = new Linter().verify(
-    CODE,
-    [
+  return verifyOnEngine(new Linter(), {
+    code: CODE,
+    config: [
       {
         files: ['**/*.ts', '**/*.js'],
         languageOptions,
@@ -59,9 +60,8 @@ function lintMessages({ unused, parser }: Preset, file: string) {
         },
       },
     ],
-    { filename: file },
-  );
-  return messages;
+    filename: file,
+  });
 }
 
 function reportedRules(preset: Preset): Record<number, string[]> {

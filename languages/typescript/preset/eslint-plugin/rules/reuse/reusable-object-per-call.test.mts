@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './reusable-object-per-call.mts';
 
 const tester = typescriptRuleTester();
 
@@ -26,7 +25,7 @@ function cached(code: string) {
 
 const AJV = 'import Ajv from "ajv";\n';
 
-tester.run('reusable-object-per-call', rule, {
+tester.run('reusable-object-per-call', {
   valid: [
     'export const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });',
     'const OPTIONS = { dateStyle: "short" } as const; const day = new Intl.DateTimeFormat("en-GB", OPTIONS); export function show(date: Date) { return day.format(date); }',
@@ -146,7 +145,7 @@ tester.run('reusable-object-per-call', rule, {
 
 const show = (body: string) => `export function show(value: number) { ${body} }`;
 
-tester.run('reusable-object-per-call argument and binding shapes', rule, {
+tester.run('reusable-object-per-call argument and binding shapes', {
   valid: [
     show('return new Intl.NumberFormat("en-US", { ...shared }).format(value);'),
     show('return new Intl.NumberFormat(["en-US", , "de-DE"]).format(value);'),

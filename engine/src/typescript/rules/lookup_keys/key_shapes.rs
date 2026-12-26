@@ -1,5 +1,4 @@
-//! `key-shapes.mts`: the runtime parts of a key joined with a short delimiter, in a template, an array `join` or
-//! a `+` chain.
+//! The runtime parts of a key joined with a short delimiter, in a template, an array `join` or a `+` chain.
 use crate::typescript::rules::patterns::syntax::operands_of;
 use crate::typescript::rules::security_values::{member_name, resolve_constant, string_value};
 use crate::typescript::rules::support::nodes::cooked_or_empty;

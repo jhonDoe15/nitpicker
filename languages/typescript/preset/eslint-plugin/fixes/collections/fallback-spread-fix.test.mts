@@ -1,7 +1,6 @@
 import { afterAll } from 'vitest';
 import { typedCases } from '../../test-support/typed-cases.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from '../../rules/collections/pipelines/no-wasted-collection-step.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-fallback-spread-');
 afterAll(cleanup);
@@ -73,7 +72,7 @@ const rejected = [
   "'a' | undefined",
 ];
 
-tester.run('no-wasted-collection-step: fallback spread fix', rule, {
+tester.run('no-wasted-collection-step: fallback spread fix', {
   valid: [],
   invalid: [
     ...spreadable.flatMap((type) => [
@@ -136,7 +135,7 @@ const [genericFix, genericDecline, constrainedDecline, constrainedFix] = [
   `export {}; export function f<T extends { a: 1 } | undefined>(x: T) { return { ...(x ?? {}) }; }`,
 ];
 
-tester.run('no-wasted-collection-step: fallback spread fix on type parameters', rule, {
+tester.run('no-wasted-collection-step: fallback spread fix on type parameters', {
   valid: [],
   invalid: [
     {
@@ -152,7 +151,7 @@ tester.run('no-wasted-collection-step: fallback spread fix on type parameters', 
   ],
 });
 
-untyped.run('no-wasted-collection-step: fallback spread fix without types', rule, {
+untyped.run('no-wasted-collection-step: fallback spread fix without types', {
   valid: [
     'export const a = [...(x ?? [])];',
     'export const a = { ...(x ?? { y: 1 }) };',

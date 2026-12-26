@@ -1,4 +1,4 @@
-//! `tested-then-used.mts`: a costly call tested in a condition and made again to use its result.
+//! A costly call tested in a condition and made again to use its result.
 use super::{Tokens, is_costly_pure_looking, is_fs_call, is_settled};
 use crate::engine::nodes::highest;
 use crate::typescript::rules::repeated_work::plain;

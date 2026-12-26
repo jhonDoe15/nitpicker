@@ -2,8 +2,7 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { temporaryRootMaker } from '../../../core/test-support/temporary-roots.mts';
-import { ESLINT_REGISTRY_PART_FOLDERS } from '../eslint-registry.mjs';
-import { removeStaleParts, replaceFile, writeGenerated } from './write-generated.mjs';
+import { replaceFile, writeGenerated } from './write-generated.mjs';
 
 const temporaryRoot = temporaryRootMaker('write-generated-');
 
@@ -51,21 +50,5 @@ describe('writing generated files', () => {
     expect(() => {
       replaceFile(path.join(root, 'new.tmp'), path.join(root, 'gone'), held);
     }).toThrow('held');
-  });
-
-  it('removes the registry parts that are no longer generated', () => {
-    const root = temporaryRoot();
-    const [folder = ''] = ESLINT_REGISTRY_PART_FOLDERS;
-    writeGenerated(
-      root,
-      new Map([
-        [`${folder}/kept.mts`, ''],
-        [`${folder}/stale.mts`, ''],
-      ]),
-    );
-
-    removeStaleParts(root, new Map([[`${folder}/kept.mts`, '']]));
-
-    expect(readdirSync(path.join(root, folder))).toEqual(['kept.mts']);
   });
 });

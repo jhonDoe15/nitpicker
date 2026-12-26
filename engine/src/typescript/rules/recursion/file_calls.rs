@@ -1,5 +1,4 @@
-//! `recursion/graph/file-calls.mts`: the module-level functions and class members of a file, keyed by owner and
-//! name, and the key a call reaches.
+//! The module-level functions and class members of a file, keyed by owner and name, and the key a call reaches.
 use crate::typescript::rules::support::view::Node;
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};

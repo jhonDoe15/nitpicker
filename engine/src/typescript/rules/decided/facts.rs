@@ -109,7 +109,7 @@ pub fn verdict_of(facts: &[Fact], query: &Built) -> Option<bool> {
     decided(solved(&terms, &query.term()))
 }
 
-/// `decidingFact`: the reason a value model gives, or the latest of the last 6 facts that decides alone.
+/// `decidingFactWithin`: the reason a value model gives, or the latest of the last 6 facts that decides alone.
 pub fn deciding_fact(facts: &[Fact], query: &Built, verdict: bool) -> (Option<String>, Option<Fact>) {
     let wanted = if verdict { Verdict::True } else { Verdict::False };
     let term = query.term();

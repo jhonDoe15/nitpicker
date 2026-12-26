@@ -1,5 +1,5 @@
-//! `frame-loops.mts`: a function declared in the effect that schedules itself with `requestAnimationFrame` on every
-//! run and never stops, started by the effect, with no `cancelAnimationFrame` anywhere in the effect.
+//! A function declared in the effect that schedules itself with `requestAnimationFrame` on every run and never stops,
+//! started by the effect, with no `cancelAnimationFrame` anywhere in the effect.
 use super::global_name;
 use crate::typescript::rules::react::effects::argument;
 use crate::typescript::rules::react::{const_function_of, own_nodes};

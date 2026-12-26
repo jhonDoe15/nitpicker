@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './release-listeners-on-close.mts';
 import { type Build, factory, inClass } from '../../../test-support/lifecycle-cases.mts';
 
 const tester = typescriptRuleTester();
@@ -10,7 +9,7 @@ const bad = (build: Build, body: string, messageId: string) => ({
 
 const LISTEN = 'start() { this.socket.on("data", this.onData); }';
 
-tester.run('release-listeners-on-close', rule, {
+tester.run('release-listeners-on-close', {
   valid: [
     { filename: '/repo/src/main/composition-root.ts', code: `class Client { ${LISTEN} }` },
     inClass('start() { process.on("SIGTERM", this.h); } close() {}'),

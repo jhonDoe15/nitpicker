@@ -1,4 +1,4 @@
-//! `process-timeout-options.mts`: the options argument of a process call and whether they give it a deadline.
+//! The options argument of a process call and whether they give it a deadline.
 use super::keys::{is_null_literal, property_key_name};
 use super::mutations::options_may_change;
 use crate::typescript::rules::fan_out::resolve::{Env, is_function_node};

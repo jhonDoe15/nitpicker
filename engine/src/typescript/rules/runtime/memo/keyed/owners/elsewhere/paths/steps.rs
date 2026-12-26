@@ -1,4 +1,4 @@
-//! Ported from `elsewhere/paths/steps.mts`: where a value can go next, and the walk that keeps count of it.
+//! Where a value can go next, and the walk that keeps count of it.
 use super::super::local_names::{LocalNames, bound_names};
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::typed::types::Types;

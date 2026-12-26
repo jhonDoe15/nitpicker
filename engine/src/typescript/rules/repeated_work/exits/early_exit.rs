@@ -1,5 +1,4 @@
 //! `no-work-before-early-exit`: a value worked out right before an early exit that leaves without reading it.
-//! Ported from `no-work-before-early-exit.mts`.
 use super::guards::{is_early_exit, is_guard_test, is_settled_across_await, is_type_query};
 use super::pure_work::{is_costly, is_pure_work};
 use crate::typescript::rules::Context;

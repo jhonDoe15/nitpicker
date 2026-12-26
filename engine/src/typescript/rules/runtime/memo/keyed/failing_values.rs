@@ -1,4 +1,4 @@
-//! Ported from `keyed/failing-values.mts`: whether a stored value is a promise that can reject.
+//! Whether a stored value is a promise that can reject.
 use super::makers::{NESTED, own_nodes, returned_from, static_method};
 use crate::typescript::rules::lifecycles::close_scopes::function_name;
 use crate::typescript::rules::promises::callees::cannot_reject;

@@ -1,4 +1,4 @@
-//! `stable/stable-key.mts`: a digest that only derives a cache, shard or stable id is not a security use.
+//! A digest that only derives a cache, shard or stable id is not a security use.
 use crate::typescript::rules::naming::forms::WORD;
 use crate::typescript::rules::security_values::is_function_node;
 use crate::typescript::rules::support::view::Node;

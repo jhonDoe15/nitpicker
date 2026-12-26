@@ -1,6 +1,5 @@
-//! `query-advice.mts`, `batch-forms.mts` and `messages.mts`: which message a per-item call gets (a plain query,
-//! one that already takes a set of keys, one keyed by a foreign key the loop holds, one that depends on the
-//! previous pass) and the batch form of its package.
+//! Which message a per-item call gets (a plain query, one that already takes a set of keys, one keyed by a foreign
+//! key the loop holds, one that depends on the previous pass) and the batch form of its package.
 use crate::typescript::rules::collections::loops::Site;
 use crate::typescript::rules::effects::tags::words_of;
 use crate::typescript::rules::held_scopes::estree_calls::call_view;

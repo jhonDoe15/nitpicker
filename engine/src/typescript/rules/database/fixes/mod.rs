@@ -1,5 +1,5 @@
-//! `query-logging-fix.mts`: the `quiet` suggestion of `no-orm-query-logging`, which turns query logging off in the
-//! options of an ORM the file imports, or adds `logging: false` to a Sequelize set-up that logs by default.
+//! The `quiet` suggestion of `no-orm-query-logging`, which turns query logging off in the options of an ORM the file
+//! imports, or adds `logging: false` to a Sequelize set-up that logs by default.
 pub mod values;
 
 use super::modules::{Family, ModuleScope, orm_family_of, root_name};

@@ -1,4 +1,4 @@
-//! `guards/list-lengths.mts`: what is known of how long a list is.
+//! What is known of how long a list is.
 use super::facts::{FALSY, Fact, facts_at};
 use super::unchanged::may_change;
 use crate::typescript::rules::repeated_runs::member_name;

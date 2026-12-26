@@ -1,5 +1,5 @@
 //! `require-atomic-updates`: ESLint's core rule of 10.9.1 as it runs on the code path analysis, then our filter on
-//! its reports (`rules/wrapped/require-atomic-updates.mts`), and no report for restoring a saved value.
+//! its reports, and no report for restoring a saved value.
 mod filter;
 mod globals;
 pub(crate) mod patterns;

@@ -1,4 +1,4 @@
-//! `keys/column-facts.mts`: what the conditions of a query, or of a partial index, say about single columns.
+//! What the conditions of a query, or of a partial index, say about single columns.
 mod branches;
 mod drizzle;
 mod filter;

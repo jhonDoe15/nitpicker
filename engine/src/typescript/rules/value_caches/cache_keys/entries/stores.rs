@@ -1,4 +1,4 @@
-//! `cache-calls.mts`: the calls that store a value under a key, and the calls that read it back.
+//! The calls that store a value under a key, and the calls that read it back.
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;

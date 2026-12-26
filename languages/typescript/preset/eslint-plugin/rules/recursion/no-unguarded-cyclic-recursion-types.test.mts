@@ -1,7 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { typedTsProject } from '../../test-support/projects/typed-ts-project.mts';
-import { rule } from './no-unguarded-cyclic-recursion.mts';
 
 const DECLARATIONS = [
   'export interface Type { flags: number; types?: Type[]; target?: Type }',
@@ -27,7 +26,7 @@ function typed(body: string) {
   return { filename: project.write(code, 'ts'), code };
 }
 
-project.tester.run('no-unguarded-cyclic-recursion over the TypeScript API', rule, {
+project.tester.run('no-unguarded-cyclic-recursion over the TypeScript API', {
   valid: [
     'export function f(node: Node): number { return node.parent ? f(node.parent) : 0; }',
     'export function f(type: Type, seen = new Set<Type>()): boolean { if (seen.has(type)) return false; seen.add(type); return (type.types ?? []).some((t) => f(t, seen)); }',

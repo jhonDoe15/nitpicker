@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../reusable-object-per-call.mts';
 
 const tester = typescriptRuleTester();
 const ZOD = "import { z } from 'zod';";
@@ -12,7 +11,7 @@ const RENDER = `(body: unknown) => <b>{${PARSE}.id}</b>`;
 const MARKDOWN = "import MarkdownIt from 'markdown-it';";
 const parser = (body: string) => `${MARKDOWN}\nexport function html(text: string) { ${body} }`;
 
-tester.run('reusable-object-per-call: components, hooks and wrappers', rule, {
+tester.run('reusable-object-per-call: components, hooks and wrappers', {
   valid: [
     at(component(`export const order = wrap(${RENDER});`)),
     at(component(`export const Order = wrap(${RENDER});`)),
@@ -28,7 +27,7 @@ tester.run('reusable-object-per-call: components, hooks and wrappers', rule, {
   ],
 });
 
-tester.run('reusable-object-per-call: how a schema or a parser is used', rule, {
+tester.run('reusable-object-per-call: how a schema or a parser is used', {
   valid: [
     `${ZOD}\nexport const read = (all: unknown[]) => all.map((body) => z[kind]({ a: 1 }).parse(body));`,
     `${ZOD}\nexport const read = (all: unknown[]) => all.map((body) => ${SCHEMA}[method](body));`,
@@ -70,7 +69,7 @@ tester.run('reusable-object-per-call: how a schema or a parser is used', rule, {
   ],
 });
 
-tester.run('reusable-object-per-call: parts of a schema', rule, {
+tester.run('reusable-object-per-call: parts of a schema', {
   valid: [
     `${ZOD}\nexport const read = (all: unknown[]) => all.map((b) => z.object({ a: make().x() }).parse(b));`,
     `${ZOD}\nlet base = z.string();\nexport const read = (all: unknown[]) => all.map((b) => z.object({ a: base.min(1) }).parse(b));`,
@@ -104,7 +103,7 @@ export const read = (all: unknown[]) =>
   ],
 });
 
-tester.run('reusable-object-per-call: a type assertion inside a schema', rule, {
+tester.run('reusable-object-per-call: a type assertion inside a schema', {
   valid: [],
   invalid: [
     {

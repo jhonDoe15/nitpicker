@@ -1,5 +1,5 @@
-//! `row-callbacks.mts`: a synchronous callback over one or two rows (and an accumulator) whose returned expression
-//! reads nothing but the rows' fields. A field whose type says it is a getter or a method is no column.
+//! A synchronous callback over one or two rows (and an accumulator) whose returned expression reads nothing but the
+//! rows' fields. A field whose type says it is a getter or a method is no column.
 pub mod fields;
 
 use crate::typescript::rules::queries::js_patterns::member_name;

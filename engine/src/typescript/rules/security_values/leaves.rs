@@ -1,5 +1,5 @@
-//! `leafValues` of `security-values.mts` and `member-values.mts`: the values an expression can end up as,
-//! through conditionals, `const` and written variables, object and enum members and class fields.
+//! The values an expression can end up as, through conditionals, `const` and written variables, object and enum
+//! members and class fields.
 use super::{defs, flattened_properties, member_name, property_named, resolve_constant, resolved_value, unwrapped};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};
@@ -310,7 +310,7 @@ pub fn assigned_writes(identifier: Node) -> Vec<Node> {
     writes
 }
 
-/// `writtenValues` of `member-values.mts`: the defaults of every definition and the `writeExpr` of every write.
+/// The defaults of every definition and the `writeExpr` of every write.
 pub fn written_values<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Vec<Node<'s>> {
     writes_of(scopes, identifier, true)
 }

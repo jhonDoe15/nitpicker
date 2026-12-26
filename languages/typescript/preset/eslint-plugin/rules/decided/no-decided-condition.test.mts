@@ -1,12 +1,11 @@
 import { decidedTester } from './test-support/decided-tester.mts';
-import { rule } from './no-decided-condition.mts';
 
 const { tester, typed, error } = decidedTester();
 
 const declarations =
   'declare const user: { active: boolean } | undefined; declare function load(): void;\n';
 
-tester.run('no-decided-condition', rule, {
+tester.run('no-decided-condition', {
   valid: [
     'export function f(count: number) { if (count > 10) return "many"; if (count > 5) return "some"; return "few"; }',
     'export function f(count: number) { if (count > 10) return 1; count = count * 2; if (count > 20) return 2; return 0; }',

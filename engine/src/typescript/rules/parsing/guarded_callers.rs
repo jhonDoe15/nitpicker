@@ -1,5 +1,4 @@
-//! `guarded-callers.mts`: a parse that a wrapper runs inside its `try`, or in a function of the file that is only
-//! called inside one.
+//! A parse that a wrapper runs inside its `try`, or in a function of the file that is only called inside one.
 use super::wrappers::guards_argument;
 use crate::typescript::rules::security_values::{defs, is_function_node, variable_of};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};

@@ -1,4 +1,4 @@
-import { type LintSettings, lintRule } from '../model/lint-rule.mts';
+import { lintRule } from '../model/lint-rule.mts';
 import type {
   FixContext,
   FixInputs,
@@ -8,7 +8,7 @@ import type {
   ProjectFix,
   ProjectRecipe,
 } from '../typed/project-types.mts';
-import { withProject } from '../model/project-model.mts';
+import { layoutOf, withProject } from '../model/project-model.mts';
 
 export type PlanRequest = {
   readonly context: FixContext;
@@ -34,7 +34,8 @@ type FixRequest = {
   readonly project: Project;
   readonly name: string;
   readonly planMessage: LintRecipeSettings['planMessage'];
-  readonly lint: LintSettings;
+  readonly ruleId: string;
+  readonly messages: readonly LintMessage[];
 };
 
 function isLifted(inputs: FixInputs | undefined, ruleId: string, name: string): boolean {
@@ -42,19 +43,19 @@ function isLifted(inputs: FixInputs | undefined, ruleId: string, name: string): 
   return isExcepted?.(ruleId, name) === true || isExcepted?.(`nitpicker/${ruleId}`, name) === true;
 }
 
-function fixesFor({ rule, context, project, name, planMessage, lint }: FixRequest): {
+function fixesFor({ rule, context, project, name, planMessage, ruleId, messages }: FixRequest): {
   fixes: ProjectFix[];
   notes: string[];
 } {
   const fixes: ProjectFix[] = [];
   const notes: string[] = [];
-  for (const message of lintRule(project, name, lint)) {
+  for (const message of messages) {
     const planned = planMessage({ context, project, name, message });
     const line = project.lineOf(name, message.start);
     if (planned?.edits !== undefined) {
       fixes.push({ finding: { tool: 'eslint', rule, path: name, line }, edits: planned.edits });
     } else if (planned !== undefined) {
-      notes.push(`--fix left ${name}:${String(line)} ${lint.ruleId}: ${planned.declined}`);
+      notes.push(`--fix left ${name}:${String(line)} ${ruleId}: ${planned.declined}`);
     }
   }
   return { fixes, notes };
@@ -93,12 +94,18 @@ export function lintRecipe({
     safety,
     plan(context: FixContext) {
       const inScope = scopeOf(context);
-      const lint = { ruleId, typed, options: optionsOf?.(context) ?? [] };
-      const names = context.files.map(({ path: name }) => name);
+      const lint = {
+        ruleId,
+        options: optionsOf?.(context) ?? [],
+        typesFor: typed === true ? layoutOf(context.inputs) : undefined,
+      };
+      const names = context.files
+        .map(({ path: name }) => name)
+        .filter((name) => inScope(name) && !isLifted(context.inputs, ruleId, name));
       return withProject(context, (project) => {
-        const found = names
-          .filter((name) => inScope(name) && !isLifted(context.inputs, ruleId, name))
-          .map((name) => fixesFor({ rule, context, project, name, planMessage, lint }));
+        const found = [...lintRule(project, names, lint)].map(([name, messages]) =>
+          fixesFor({ rule, context, project, name, planMessage, ruleId, messages }),
+        );
         const fixes = found.flatMap((each) => each.fixes);
         return {
           fixes: exclusive === true ? onePerFile(fixes) : fixes,

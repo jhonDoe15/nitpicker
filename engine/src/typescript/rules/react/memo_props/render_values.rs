@@ -1,5 +1,4 @@
-//! `memo-props/render-values.mts`: the functions a JSX element renders in, and which values in them are new on
-//! every render.
+//! The functions a JSX element renders in, and which values in them are new on every render.
 use super::fallbacks::prop_branches;
 use crate::typescript::rules::react::is_function;
 use crate::typescript::rules::react::names::{function_label, is_component_name};

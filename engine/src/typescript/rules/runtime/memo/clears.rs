@@ -1,4 +1,4 @@
-//! `cache-bindings.mts` (second half): the writes that clear a cached target when the attempt rejects.
+//! The writes that clear a cached target when the attempt rejects.
 use super::bindings::{CacheBinding, is_binding};
 use crate::typescript::rules::runtime::lifecycles::close::function_name;
 use crate::typescript::rules::runtime::lifecycles::scopes::is_function;

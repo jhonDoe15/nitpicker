@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { Linter, type Rule } from 'eslint';
 import * as parser from '@typescript-eslint/parser';
 import { describe, expect, it } from 'vitest';
-import { constantInitializer, outermostWrapper } from '../ancestry/ancestry.mts';
+import { outermostWrapper } from '../ancestry/ancestry.mts';
 import { typedSourceCode } from '../../../test-support/linted-program.mts';
 
 type Read = (node: TSESTree.Identifier, sourceCode: Readonly<TSESLint.SourceCode>) => string;
@@ -47,24 +47,5 @@ describe('ancestry helpers', () => {
         return `${outer.type}:${code.slice(...outer.range)}`;
       }),
     ).toEqual(['TSAsExpression:target! as string', 'Identifier:target', 'Identifier:target']);
-  });
-
-  it('resolves a constant to its initializer and nothing else to undefined', () => {
-    const code = [
-      'const one = 1;',
-      'declare const two: number;',
-      'let three = 3;',
-      'one;',
-      'two;',
-      'three;',
-      'missing;',
-    ].join('\n');
-
-    expect(
-      probed(code, 'ExpressionStatement > Identifier', (node, sourceCode) => {
-        const init = constantInitializer(sourceCode, node);
-        return `${node.name}=${init === undefined ? 'none' : code.slice(...init.range)}`;
-      }),
-    ).toEqual(['one=1', 'two=none', 'three=none', 'missing=none']);
   });
 });

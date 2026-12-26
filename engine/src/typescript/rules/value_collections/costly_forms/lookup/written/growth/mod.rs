@@ -1,4 +1,4 @@
-//! `written/growth/growth.mts`: whether anything adds to a list, or sets it anew.
+//! Whether anything adds to a list, or sets it anew.
 pub mod handed_on;
 
 use super::super::super::runs::{eslint_references, method_call_on};

@@ -1,5 +1,5 @@
-//! `predicate-calls.mts`: a call of a same-file module function that only returns a side-effect-free expression
-//! is read as that expression, its parameters bound to the arguments, through at most 2 levels.
+//! A call of a same-file module function that only returns a side-effect-free expression is read as that expression,
+//! its parameters bound to the arguments, through at most 2 levels.
 use super::built::{Built, Helper, Range, any, rebuilt, to_built};
 use super::scan::{Scan, inside};
 use crate::typescript::rules::logic_terms::purity::is_side_effect_free;

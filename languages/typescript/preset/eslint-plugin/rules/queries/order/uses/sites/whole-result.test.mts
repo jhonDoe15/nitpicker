@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../../../test-support/rule-tester.mts';
-import { rule } from '../../no-unordered-query.mts';
 
 const HEAD = `import { eq } from 'drizzle-orm';
 import { db, jobs } from './db.ts';
@@ -15,7 +14,7 @@ const reported = (limit: string, rests: readonly string[]) =>
     errors: [{ messageId: 'page' as const, data: { form: `limit(${limit})` } }],
   }));
 
-typescriptRuleTester().run('no-unordered-query: fewer rows than asked for', rule, {
+typescriptRuleTester().run('no-unordered-query: fewer rows than asked for', {
   valid: [
     rows('2', 'return rows.length === 1 ? rows[0].id : null;'),
     rows('2', 'return rows.length !== 1 ? null : rows[0].id;'),

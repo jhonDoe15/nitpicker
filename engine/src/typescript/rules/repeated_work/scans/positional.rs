@@ -1,4 +1,4 @@
-//! `positional-reads.mts`: the lists a loop or callback reads by its index, and counted loops over a length.
+//! The lists a loop or callback reads by its index, and counted loops over a length.
 use super::filled::starts_empty;
 use super::filtered::is_fixed_table;
 use crate::typescript::rules::repeated_runs::invariance::is_plain_path;

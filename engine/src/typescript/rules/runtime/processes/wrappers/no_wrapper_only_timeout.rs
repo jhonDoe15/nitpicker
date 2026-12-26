@@ -1,5 +1,4 @@
-//! `no-wrapper-only-timeout`: a deadline that stops only a shell or a launcher. Ported from
-//! `no-wrapper-only-timeout.mts`.
+//! `no-wrapper-only-timeout`: a deadline that stops only a shell or a launcher.
 use super::launchers::{file_wrapper, is_compound, shell_wrapper};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;

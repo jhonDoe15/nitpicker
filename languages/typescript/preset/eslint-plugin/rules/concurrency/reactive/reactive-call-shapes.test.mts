@@ -2,8 +2,6 @@ import { afterAll } from 'vitest';
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { typedCases } from '../../../test-support/typed-cases.mts';
-import { rule as lookupRule } from './no-lookup-per-element.mts';
-import { rule as fanOutRule } from './unbounded-reactive-fan-out.mts';
 
 const RX = 'import { from, mergeMap, mergeAll, merge, concatMap, take, map } from "rxjs";\n';
 const FETCH = 'mergeMap((id) => from(fetch(id)))';
@@ -17,7 +15,7 @@ function bounded(code: string) {
 
 const fanOut = (body: string) => ({ code: `${RX}${body}`, errors: bounded(`${RX}${body}`) });
 
-typescriptRuleTester().run('unbounded-reactive-fan-out call shapes', fanOutRule, {
+typescriptRuleTester().run('unbounded-reactive-fan-out call shapes', {
   valid: [
     `import rx from "rxjs"; rx.from(ids).pipe(rx.mergeMap((id) => fetch(id)));`,
     `import * as rx from "rxjs"; rx(ids); makeOperator()();`,
@@ -48,7 +46,7 @@ afterAll(typedSources.cleanup);
 
 const from = (type: string) => `${RX}export function f(ids: ${type}) { from(ids).pipe(${FETCH}); }`;
 
-typedSources.tester.run('unbounded-reactive-fan-out typed sources', fanOutRule, {
+typedSources.tester.run('unbounded-reactive-fan-out typed sources', {
   valid: [
     from('string'),
     from('number'),
@@ -71,7 +69,7 @@ const { tester, typed } = typedIoProject('reactive-lookup-shapes', STORE);
 const lookup = (body: string) =>
   typed(`${RX}import { owners } from "./store";\ndeclare const ids: string[];\n${body}`);
 
-tester.run('no-lookup-per-element call shapes', lookupRule, {
+tester.run('no-lookup-per-element call shapes', {
   valid: [
     lookup('from(ids).pipe(mergeMap("id"));'),
     lookup('from(ids).pipe(mergeMap(owners.findOneBy));'),

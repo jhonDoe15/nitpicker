@@ -1,7 +1,6 @@
 import { rmSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-multiple-collection-joins.mts';
 import { caseIn, crossed, type JoinError } from './test-support/join-cases.mts';
 import { ormProject } from './test-support/orm-stubs.mts';
 
@@ -63,7 +62,6 @@ const invalid = (header: string, body: string, errors: JoinError[]) =>
 
 typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: root }).run(
   'no-multiple-collection-joins on less common shapes',
-  rule,
   {
     valid: [
       typed(TYPEORM, "return loose.createQueryBuilder('b').leftJoinAndSelect('b.extras', 'e');"),

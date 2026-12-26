@@ -1,12 +1,11 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-filtered-positional-pairing.mts';
 
 const tester = typescriptRuleTester();
 const cases = (block: string) => block.trim().split('\n\n');
 
 const PAIRED = (filtered: string) => ({ messageId: 'filteredPairing', data: { filtered } });
 
-tester.run('no-filtered-positional-pairing', rule, {
+tester.run('no-filtered-positional-pairing', {
   valid: cases(`
 export function f(xs: string[]) { const unique = xs.filter((x) => x.length > 0); const sizes = sizesOf(unique);
   return unique.map((spec, index) => ({ spec, size: sizes[index] })); }

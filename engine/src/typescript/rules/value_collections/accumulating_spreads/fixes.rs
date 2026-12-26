@@ -1,5 +1,4 @@
-//! The fix of a `reduce` that spreads its accumulator, and the `pushOntoArray` suggestion for a loop
-//! (`fixes/collections/loops/loop-push-fix.mts`).
+//! The fix of a `reduce` that spreads its accumulator, and the `pushOntoArray` suggestion for a loop.
 use super::messages::Kind;
 use super::{Rewritten, Site};
 use crate::typescript::rules::Context;

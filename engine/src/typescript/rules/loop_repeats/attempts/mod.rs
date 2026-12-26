@@ -1,5 +1,5 @@
-//! `attempt-loops.mts`: a loop that makes the same call again up to a limit and leaves once the answer says that it
-//! worked, for clients that return an error instead of throwing it.
+//! A loop that makes the same call again up to a limit and leaves once the answer says that it worked, for clients
+//! that return an error instead of throwing it.
 mod outcomes;
 
 use super::bounded::pass_changes::pass_nodes;

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../../../rules/async/no-sync-node-api-in-async.mts';
 import { declines, fixes, FS } from '../test-support/sync-fs-cases.mts';
 
 const READ = "fs.readFileSync('a')";
@@ -7,7 +6,7 @@ const AWAITED = "await fs.promises.readFile('a')";
 const body = (text: string) => `${FS}export async function g(n: number) { ${text} }`;
 const rewrites = (before: string, after: string) => fixes(body(before), body(after));
 
-typescriptRuleTester().run('no-sync-node-api-in-async: where a sync call sits', rule, {
+typescriptRuleTester().run('no-sync-node-api-in-async: where a sync call sits', {
   valid: [],
   invalid: [
     rewrites(`return { a: ${READ} };`, `return { a: ${AWAITED} };`),
@@ -22,7 +21,7 @@ typescriptRuleTester().run('no-sync-node-api-in-async: where a sync call sits', 
   ],
 });
 
-typescriptRuleTester().run('no-sync-node-api-in-async: shared objects around a sync call', rule, {
+typescriptRuleTester().run('no-sync-node-api-in-async: shared objects around a sync call', {
   valid: [],
   invalid: [
     declines(`${FS}const cache = {};\nexport async function g() { cache.a = ${READ}; }`),
@@ -44,7 +43,7 @@ typescriptRuleTester().run('no-sync-node-api-in-async: shared objects around a s
   ],
 });
 
-typescriptRuleTester().run('no-sync-node-api-in-async: arguments that may be descriptors', rule, {
+typescriptRuleTester().run('no-sync-node-api-in-async: arguments that may be descriptors', {
   valid: [],
   invalid: [
     declines(`${FS}export async function g() { return fs.readFileSync(make()()); }`),
@@ -60,7 +59,7 @@ typescriptRuleTester().run('no-sync-node-api-in-async: arguments that may be des
   ],
 });
 
-typescriptRuleTester().run('no-sync-node-api-in-async: modules with no promise twin', rule, {
+typescriptRuleTester().run('no-sync-node-api-in-async: modules with no promise twin', {
   valid: [],
   invalid: [
     declines("import fs from 'graceful-fs';\nexport async function g() { fs.readFileSync('a'); }"),
@@ -71,11 +70,7 @@ const handler = `${FS}const h = async () => { ${READ}; };`;
 const registered = (call: string) =>
   fixes(`${handler}\n${call}`, `${handler.replace(READ, AWAITED)}\n${call}`);
 
-typescriptRuleTester().run(
-  'no-sync-node-api-in-async: handlers of calls that are no listeners',
-  rule,
-  {
-    valid: [],
-    invalid: [registered("subscribe('exit', h);"), registered("process['on']('exit', h);")],
-  },
-);
+typescriptRuleTester().run('no-sync-node-api-in-async: handlers of calls that are no listeners', {
+  valid: [],
+  invalid: [registered("subscribe('exit', h);"), registered("process['on']('exit', h);")],
+});

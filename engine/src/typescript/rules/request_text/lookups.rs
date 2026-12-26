@@ -1,5 +1,5 @@
-//! `lookups.mts`: whether a value reaches a search, filter or lookup: a lookup call's argument, a text or filter
-//! key of a query object, or a parameter of SQL text.
+//! Whether a value reaches a search, filter or lookup: a lookup call's argument, a text or filter key of a query
+//! object, or a parameter of SQL text.
 use super::super::escaping::is_js_word;
 use super::super::request_inputs::bindings::is_function_like;
 use super::super::request_inputs::calls::callee_name;

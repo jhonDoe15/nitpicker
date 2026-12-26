@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-unescaped-filter-value.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function flagged(code: string, value: string, operator: string) {
   return { code, errors: [{ messageId: 'unescapedValue', data: { value, operator } }] };
 }
 
-tester.run('no-unescaped-filter-value', rule, {
+tester.run('no-unescaped-filter-value', {
   valid: [
     'export const a = (p: string, n: string) => prisma.dataset.findMany({ where: { projectId: p, name: { startsWith: escapeSqlLikePattern(n) + " (copy" } } });',
     'export const a = (n: string) => prisma.dataset.findMany({ where: { name: { contains: "draft" } } });',
@@ -108,7 +107,7 @@ tester.run('no-unescaped-filter-value', rule, {
   ],
 });
 
-tester.run('no-unescaped-filter-value with unnamed callees and combined values', rule, {
+tester.run('no-unescaped-filter-value with unnamed callees and combined values', {
   valid: [
     'export const a = (n: string) => client[method]({ where: { name: { contains: n } } });',
     'export const a = (n: string) => tags[0]`select 1 where name like ${n}`;',

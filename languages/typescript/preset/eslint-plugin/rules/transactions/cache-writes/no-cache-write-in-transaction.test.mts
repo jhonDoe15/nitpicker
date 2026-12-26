@@ -1,12 +1,11 @@
 import { cases, typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-cache-write-in-transaction.mts';
 
 const ioredis = "import Redis from 'ioredis';\nconst redis = new Redis();\n";
 const manager =
   "import { caching } from 'cache-manager';\nconst store = await caching('memory');\n";
 const kysely = "import { Kysely } from 'kysely';\n";
 
-typescriptRuleTester().run('no-cache-write-in-transaction', rule, {
+typescriptRuleTester().run('no-cache-write-in-transaction', {
   valid: cases([
     `${ioredis}await sequelize.transaction(async (t) => { await User.create({}, { transaction: t }); t.afterCommit(() => redis.del('u')); });`,
     `${ioredis}await dataSource.transaction(async (manager) => { await manager.save(user); manager.queryRunner.once('commit', () => redis.del('u')); });`,
@@ -37,7 +36,7 @@ typescriptRuleTester().run('no-cache-write-in-transaction', rule, {
   ].map((code) => ({ code, errors: [{ messageId: 'cacheWrite' }] })),
 });
 
-typescriptRuleTester().run('no-cache-write-in-transaction local maps', rule, {
+typescriptRuleTester().run('no-cache-write-in-transaction local maps', {
   valid: [
     'class Users { private byId; async add(data) { await prisma.$transaction(async (tx) => { const user = await tx.user.create({ data }); this.byId.set(user.id, user); }); } }',
   ],
@@ -55,7 +54,7 @@ const users = (member: string, write: string) =>
 const STORE_SAVED = 'const user = await tx.user.create({ data }); this.byId.set(user.id, user);';
 const SAVED = 'const user = await tx.user.create({ data }); ';
 
-typescriptRuleTester().run('no-cache-write-in-transaction declarations', rule, {
+typescriptRuleTester().run('no-cache-write-in-transaction declarations', {
   valid: cases([
     users('private byId = new registry.Cache();', STORE_SAVED),
     users('private byId: ns.Map<string, User>;', STORE_SAVED),

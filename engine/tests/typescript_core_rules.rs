@@ -1,9 +1,7 @@
 //! ESLint's no-dupe-args, no-octal, no-restricted-syntax and preserve-caught-error on the engine against what oxlint
 //! reports when it runs ESLint's rules as a JS plugin, as nitpicker ran them. The expected rows come from
 //! `parity/typescript-core-rules-expected.mts tests/fixtures/typescript-core-rules <out>`; the fixture's
-//! options.json gives the options, which the engine gets as one setting per rule on each file's line. A legacy octal
-//! literal is a syntax error to typescript-estree in every file, so the engine hands such a file back and oxlint's
-//! rows for it stay with the JS rules.
+//! options.json gives the options, which the engine gets as one setting per rule on each file's line.
 mod lint_rows;
 use std::path::Path;
 use std::process::Command;
@@ -67,24 +65,14 @@ fn core_rules_report_what_oxlint_reports_with_the_eslint_rules() {
         .expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
-    let (handed, found): (Vec<Row>, Vec<Row>) = lint_rows::rows(&output.stdout)
-        .into_iter()
-        .partition(|row| row[1] == "!parse");
-    let handed: Vec<&str> = handed.iter().filter_map(|row| row[0].as_str()).collect();
+    let found: Vec<Row> = lint_rows::rows(&output.stdout);
     let text = std::fs::read_to_string(root.join("expected").join("typescript-core-rules.json")).expect("expected");
     let expected: Vec<Row> = serde_json::from_str(&text).expect("json");
-    let (kept, expected): (Vec<Row>, Vec<Row>) = expected.into_iter().partition(|row| row[0] == "octal.cjs");
     let reporting: std::collections::BTreeSet<String> = expected
         .iter()
         .filter_map(|row| row[1].as_str())
         .map(str::to_string)
         .collect();
-    assert_eq!(handed, ["octal.cjs"]);
-    assert!(kept.iter().any(|row| row[1] == "no-octal"));
     assert_eq!(sorted(found), sorted(expected));
-    assert_eq!(
-        reporting.len(),
-        RULES.len() - 1,
-        "the other rules report in the fixtures"
-    );
+    assert_eq!(reporting.len(), RULES.len(), "every rule reports in the fixtures");
 }

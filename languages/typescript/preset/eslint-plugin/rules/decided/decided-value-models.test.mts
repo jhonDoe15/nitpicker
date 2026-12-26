@@ -1,11 +1,10 @@
 import { decidedTester } from './test-support/decided-tester.mts';
-import { rule } from './no-decided-condition.mts';
 
 const { tester, typed, error } = decidedTester();
 
 const NEVER_NEGATIVE = 'a size or length is a whole number, never negative';
 
-tester.run('no-decided-condition value models', rule, {
+tester.run('no-decided-condition value models', {
   valid: [
     'export function f(items: number[]) { if (items.length > 1) return 1; return items.length > 0 ? 2 : 3; }',
     'export function f(box: { length: number }) { return box.length < 0 ? 1 : 2; }',

@@ -1,4 +1,4 @@
-//! Ported from `elsewhere/creation-sites.mts`: the references in the program that go by the name of a maker.
+//! The references in the program that go by the name of a maker.
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::program_index::nodes::descendants;
 use crate::typescript::rules::program_index::{project_sources, root_of};

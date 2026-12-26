@@ -139,11 +139,3 @@ export function publicApiNode(
   }
   return EXPORT_DECLARATIONS.has(node.type) || isExportedTypeMember(node) ? node : undefined;
 }
-
-export function commentSource(sourceCode: Readonly<TSESLint.SourceCode>): CommentSource {
-  return {
-    getTokenAfter: (comment) => sourceCode.getTokenAfter(comment) ?? undefined,
-    getNodeByRangeIndex: (index) => sourceCode.getNodeByRangeIndex(index),
-    getAncestors: (node) => sourceCode.getAncestors(node),
-  };
-}

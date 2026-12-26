@@ -1,5 +1,4 @@
-//! The member-path helpers of `started-work.mts`: the dotted path of a plain member chain, and the statements that
-//! mention a path or touch the object that owns it.
+//! The dotted path of a plain member chain, and the statements that mention a path or touch the object that owns it.
 use crate::typescript::rules::runtime::walk::without_nested;
 use crate::typescript::rules::support::view::Node;
 use std::borrow::Cow;

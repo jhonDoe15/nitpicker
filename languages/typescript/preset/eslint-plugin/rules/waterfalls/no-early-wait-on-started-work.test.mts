@@ -1,5 +1,4 @@
 import { typedTsProject } from '../../test-support/projects/typed-ts-project.mts';
-import { rule } from './no-early-wait-on-started-work.mts';
 
 const { tester, write } = typedTsProject('nitpicker-early-wait-');
 const PRELUDE = `declare function startReport(files: string[]): Promise<string>;
@@ -40,7 +39,7 @@ function inFunction(body: string) {
   return { filename: write(code, 'ts'), code };
 }
 
-tester.run('no-early-wait-on-started-work', rule, {
+tester.run('no-early-wait-on-started-work', {
   valid: [
     inFunction(`${START} const report = await reportJob; return merge(report, files);`),
     inFunction(

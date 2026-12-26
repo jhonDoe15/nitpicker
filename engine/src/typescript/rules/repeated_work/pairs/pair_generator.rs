@@ -1,5 +1,5 @@
 //! `no-pair-generator-per-cell`: a generator that builds a new array or object for every cell of a nested loop, to
-//! drive a table fill or scan. Ported from `no-pair-generator-per-cell.mts`.
+//! drive a table fill or scan.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::some_node;
 use crate::typescript::rules::repeated_work::{code_nodes, plain};

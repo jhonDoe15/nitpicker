@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-collected-stream-rows.mts';
 import { typedTsProject } from '../../test-support/projects/typed-ts-project.mts';
 
 const tester = typescriptRuleTester();
@@ -7,7 +6,7 @@ const filename = '/repo/src/main/features/thumbnails/adapters/thumbnail-jobs.ts'
 
 const collected = (name: string) => ({ messageId: 'collectedStream', data: { name } });
 
-tester.run('no-collected-stream-rows', rule, {
+tester.run('no-collected-stream-rows', {
   valid: [
     'async function f(cursor) { let paths = []; for await (const row of cursor) { paths = [...paths, row.path]; } return paths; }',
     'async function f(repo) { const page = []; for await (const a of repo.streamAssets()) { page.push(a); if (page.length >= 10) break; } return page; }',
@@ -45,7 +44,7 @@ tester.run('no-collected-stream-rows', rule, {
 const loop = (before: string, body: string, after: string, source = 'repo.streamAssets()') =>
   `async function f(repo) { ${before} for await (const a of ${source}) { ${body} } ${after} }`;
 
-tester.run('no-collected-stream-rows with arrays it cannot prove are collected', rule, {
+tester.run('no-collected-stream-rows with arrays it cannot prove are collected', {
   valid: [
     loop('let all;', 'all.push(a);', 'return all;'),
     loop('const all = [];', 'all.push(a); [all] = next(a);', 'return all;'),
@@ -69,7 +68,7 @@ const project = typedTsProject('nitpicker-collected-rows-');
 const typedCode = (parameter: string) =>
   `export async function f(rows: ${parameter}) { const all: number[] = []; for await (const a of rows) { all.push(a); } return all; }`;
 
-project.tester.run('no-collected-stream-rows with types', rule, {
+project.tester.run('no-collected-stream-rows with types', {
   valid: ['number[]', '[number, number]'].map((type) => ({
     filename: project.write(typedCode(type), 'ts'),
     code: typedCode(type),

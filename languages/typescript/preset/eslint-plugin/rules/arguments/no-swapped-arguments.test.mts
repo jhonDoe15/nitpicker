@@ -1,8 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { typedTsProject } from '../../test-support/projects/typed-ts-project.mts';
-import { ruleModule, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-swapped-arguments.mts';
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const { root, tester, write } = typedTsProject('nitpicker-swapped-arguments-', {
   prepare: (projectRoot) => {
@@ -31,7 +30,7 @@ const PIPE =
   'function pipe_(docs: string[], proc: (docs: string[]) => string[], kwargs: object) {\n' +
   '  return proc(docs);\n}\n';
 
-tester.run('no-swapped-arguments', ruleModule(rule), {
+tester.run('no-swapped-arguments', {
   valid: [
     `${PIPE}export function run(docs: string[], pipe: (docs: string[]) => string[]) { return pipe_(docs, pipe, {}); }`,
     'function swap(a: number, b: number) { return [b, a]; }\nexport function run(a: number, b: number) { return swap(b, a); }',
@@ -163,7 +162,7 @@ tester.run('no-swapped-arguments', ruleModule(rule), {
 
 export { root };
 
-typescriptRuleTester().run('no-swapped-arguments without types', ruleModule(rule), {
+typescriptRuleTester().run('no-swapped-arguments without types', {
   valid: [
     'function copy(source: string, target: string) { return [source, target]; }\nexport function run(source: string, target: string) { return copy(target, source); }',
   ],

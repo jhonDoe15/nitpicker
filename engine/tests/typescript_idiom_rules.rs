@@ -1,7 +1,6 @@
-//! The readable spacing and Effect rules on fixtures, against what their ESLint-plugin rules report for the same
-//! files, fixes included. Each policy variant of `expected/typescript-idiom-rules.settings.tsv` lists every fixture
-//! with the settings the plugin computes for it (whether the file uses the `effect` library); the expected rows of
-//! each variant come from running the JavaScript rules with that variant's libraries on the fixture folder.
+//! The readable spacing and Effect rules on fixtures, against what the ESLint version of the rules reported for the
+//! same files, fixes included. Each policy variant of `expected/typescript-idiom-rules.settings.tsv` lists every
+//! fixture with the settings the caller computes for it (whether the file uses the `effect` library).
 mod lint_rows;
 use std::collections::BTreeMap;
 use std::path::Path;

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../reusable-object-per-call.mts';
 
 const tester = typescriptRuleTester();
 const OPTIONS = "{ style: 'percent' }";
@@ -13,7 +12,7 @@ const flagged = (code: string, filename = '/repo/src/main/orders.ts') => ({
   errors: 1,
 });
 
-tester.run('reusable-object-per-call: what counts as a short list', rule, {
+tester.run('reusable-object-per-call: what counts as a short list', {
   valid: [
     mapped('rows.slice(0, 2).slice()'),
     mapped('[1, 2].slice(start)'),
@@ -40,7 +39,7 @@ tester.run('reusable-object-per-call: what counts as a short list', rule, {
   ],
 });
 
-tester.run('reusable-object-per-call: what repeats a locale call', rule, {
+tester.run('reusable-object-per-call: what repeats a locale call', {
   valid: [
     inside(`return rows[pick]((x) => ${SHOW});`),
     inside(`const byName = (x: number) => ${SHOW};\nrows[pick](byName);`),
