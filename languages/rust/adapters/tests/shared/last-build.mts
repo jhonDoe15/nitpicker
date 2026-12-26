@@ -16,8 +16,13 @@ function foldersIn(folder: string): string[] {
 }
 
 function unlock(folder: string): void {
-  chmodSync(folder, OWNER_ONLY);
-  foldersIn(folder).forEach(unlock);
+  const pending = [folder];
+  for (const locked of pending) {
+    chmodSync(locked, OWNER_ONLY);
+    for (const inside of foldersIn(locked)) {
+      pending.push(inside);
+    }
+  }
 }
 
 function removeTestFiles(build: string): void {

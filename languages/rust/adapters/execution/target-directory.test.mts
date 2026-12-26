@@ -20,6 +20,12 @@ function contexts(environment: (root: string) => Record<string, string>) {
   return { a, b, top, workspace };
 }
 
+function checkoutWith(file: string, settings: string): string {
+  const root = temporaryRoot();
+  writeFiles(root, { '.git/HEAD': '', 'rust/crates/a/Cargo.toml': '', [file]: settings });
+  return path.join(root, 'rust');
+}
+
 describe('the build folder of a project', () => {
   describe.each([
     ['the cache', (root: string) => ({ XDG_CACHE_HOME: path.join(root, '.cache') })],
@@ -79,14 +85,8 @@ describe('the build folder of a project', () => {
     ['.cargo/config.toml', 'A = { value = "a", relative = true }', undefined, 'tests-base'],
     ['.cargo/config.toml', '[env]\nLIMIT = "1"\n', '[env]\nLIMIT = "1"\n', 'tests'],
   ])('for a snapshot with %s %j instead of %j is %s', (file, snapshot, live = snapshot, name) => {
-    const [liveRoot, checkout] = [live, snapshot].map((settings) => {
-      const root = temporaryRoot();
-      writeFiles(root, { '.git/HEAD': '', 'rust/crates/a/Cargo.toml': '', [file]: settings });
-      return path.join(root, 'rust');
-    });
-    if (liveRoot === undefined || checkout === undefined) {
-      throw new Error('expected two checkouts');
-    }
+    const liveRoot = checkoutWith(file, live);
+    const checkout = checkoutWith(file, snapshot);
     const context = createRustContext({
       projectRoot: path.join(checkout, 'crates/a'),
       policy: { liveRoot: path.join(liveRoot, 'crates/a'), snapshot: 'base' },
