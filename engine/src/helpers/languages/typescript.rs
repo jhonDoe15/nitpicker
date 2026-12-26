@@ -9,7 +9,7 @@ use crate::typescript::structure::reuse::definitions::{self, Declared as Top};
 use crate::typescript::structure::reuse::file_facts;
 use crate::typescript::{ParsedFile, with_tokens};
 use oxc_ast::ast::{
-    BindingPattern, ClassElement, Expression, FormalParameters, Function, Statement, TSAccessibility, TSType,
+    BindingPattern, Class, ClassElement, Expression, FormalParameters, Function, Statement, TSAccessibility, TSType,
     TSTypeName, TSTypeParameterDeclaration,
 };
 use oxc_span::GetSpan;
@@ -171,38 +171,33 @@ impl Found<'_> {
                     }
                 }
             }
-            Top::Class(class) => {
-                let holder = class.id.as_ref().map_or("default", |id| id.name.as_str());
-                for element in &class.body.body {
-                    let ClassElement::MethodDefinition(method) = element else {
-                        continue;
-                    };
-                    let Some(name) = method
-                        .key
-                        .static_name()
-                        .and_then(|name| name.as_str().map(String::from))
-                    else {
-                        continue;
-                    };
-                    let hidden = matches!(
-                        method.accessibility,
-                        Some(TSAccessibility::Private | TSAccessibility::Protected)
-                    );
-                    if method.r#static {
-                        let unit = format!("{holder}.{name}");
-                        self.function(unit, &name, &method.value, method.span.start);
-                        let decorated = !method.decorators.is_empty() || !class.decorators.is_empty();
-                        if let Some(added) = self.declared.last_mut() {
-                            added.traits.wired |= decorated;
-                        }
-                        if let Some(added) = self.declared.last_mut().filter(|_| hidden) {
-                            added.visibility = Visibility::File;
-                            added.exported_as = Vec::new();
-                        }
-                    }
-                }
-            }
+            Top::Class(class) => self.static_methods(class),
             _ => {}
+        }
+    }
+
+    fn static_methods(&mut self, class: &Class) {
+        let holder = class.id.as_ref().map_or("default", |id| id.name.as_str());
+        for element in &class.body.body {
+            let ClassElement::MethodDefinition(method) = element else {
+                continue;
+            };
+            let name = method.key.static_name();
+            let Some(name) = name.as_ref().and_then(|name| name.as_str()).filter(|_| method.r#static) else {
+                continue;
+            };
+            self.function(format!("{holder}.{name}"), name, &method.value, method.span.start);
+            let Some(added) = self.declared.last_mut() else {
+                continue;
+            };
+            added.traits.wired |= !method.decorators.is_empty() || !class.decorators.is_empty();
+            if matches!(
+                method.accessibility,
+                Some(TSAccessibility::Private | TSAccessibility::Protected)
+            ) {
+                added.visibility = Visibility::File;
+                added.exported_as = Vec::new();
+            }
         }
     }
 }

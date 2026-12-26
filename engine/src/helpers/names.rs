@@ -1,6 +1,5 @@
 use super::Source;
 use super::tokens::{Token, lex};
-use std::fmt::Write as _;
 
 const KEYWORDS: &[&str] = &[
     "return",
@@ -169,38 +168,57 @@ pub fn member(source: &Source, name: &str) -> Option<String> {
     source.members.contains(name).then(|| format!("{name}@{}", source.file))
 }
 
+/// What stands before a name.
+#[derive(Clone, Copy, PartialEq)]
+enum Joint {
+    Path,
+    Member,
+    Lifetime,
+    Other,
+}
+
+fn joint(tokens: &[Token], at: usize) -> Joint {
+    match &tokens[..at] {
+        [.., Token::Mark(":"), Token::Mark(":")] => Joint::Path,
+        [.., Token::Mark(".")] => Joint::Member,
+        [.., Token::Mark("'")] => Joint::Lifetime,
+        _ => Joint::Other,
+    }
+}
+
+/// The module that `crate`, `super` or `self` means in a module.
+fn module(scope: &str, name: &str) -> String {
+    let module = match name {
+        "crate" => scope.split("::").next().unwrap_or_default(),
+        "super" => scope.rsplit_once("::").map_or(scope, |(parent, _)| parent),
+        _ => scope,
+    };
+    module.to_string()
+}
+
+/// A name with where it comes from, or the scope it may come from when an import brings in names unseen.
+fn meant(source: &Source, scope: Option<&str>, name: &str) -> String {
+    if let Some(origin) = source.origins.get(name) {
+        return origin.clone();
+    }
+    let globbed = source.unresolved && name.starts_with(char::is_uppercase) && !builtin(source.language, name);
+    match scope.filter(|_| globbed) {
+        Some(scope) => format!("{scope}?{name}"),
+        None => name.to_string(),
+    }
+}
+
 pub fn qualified(source: &Source, scope: Option<&str>, written: &str) -> String {
-    let tokens = lex(written, source.language != "rust");
+    let rust = source.language == "rust";
+    let tokens = lex(written, !rust);
     let mut found = String::new();
     for (at, token) in tokens.iter().enumerate() {
-        let after = |mark: &str| at > 0 && matches!(tokens.get(at - 1), Some(Token::Mark(one)) if *one == mark);
-        let doubled = at > 1 && matches!(tokens.get(at - 2), Some(Token::Mark(":")));
-        let rooted = source.language == "rust" && !(after(":") && doubled);
+        let joint = joint(&tokens, at);
         match token {
-            Token::Word(name @ ("crate" | "super" | "self")) if rooted => {
-                let module = scope.unwrap_or_default();
-                found.push_str(&match *name {
-                    "crate" => module.split("::").next().unwrap_or_default().to_string(),
-                    "super" => module
-                        .rsplit_once("::")
-                        .map_or(module, |(parent, _)| parent)
-                        .to_string(),
-                    _ => module.to_string(),
-                });
+            Token::Word(name @ ("crate" | "super" | "self")) if rust && joint != Joint::Path => {
+                found.push_str(&module(scope.unwrap_or_default(), name));
             }
-            Token::Word(name) if !after(".") && !(after(":") && doubled) && !after("'") => {
-                let globbed =
-                    source.unresolved && name.starts_with(char::is_uppercase) && !builtin(source.language, name);
-                match source.origins.get(*name) {
-                    Some(origin) => found.push_str(origin),
-                    None => match scope.filter(|_| globbed) {
-                        Some(scope) => {
-                            let _ = write!(found, "{scope}?{name}");
-                        }
-                        None => found.push_str(name),
-                    },
-                }
-            }
+            Token::Word(name) if joint == Joint::Other => found.push_str(&meant(source, scope, name)),
             Token::Word(text) | Token::Quoted(text) | Token::Mark(text) => found.push_str(text),
         }
         found.push(' ');

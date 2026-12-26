@@ -82,35 +82,32 @@ impl UnitNames {
 /// run, and any other character that is not white space. A quote with no closing quote is a token of its own.
 pub fn token_count(text: &str, quotes: &[char]) -> usize {
     let characters: Vec<char> = text.chars().collect();
-    let word = |character: char| character.is_ascii_alphanumeric() || character == '_' || character == '$';
+    let word = |character: &char| character.is_ascii_alphanumeric() || *character == '_' || *character == '$';
     let (mut count, mut index) = (0, 0);
-    while index < characters.len() {
-        let character = characters[index];
-        if word(character) {
-            while index < characters.len() && word(characters[index]) {
-                index += 1;
-            }
-        } else if quotes.contains(&character) {
-            let mut end = index + 1;
-            let closed = loop {
-                match characters.get(end) {
-                    None => break false,
-                    Some('\\') => match characters.get(end + 1) {
-                        Some('\n' | '\r' | '\u{2028}' | '\u{2029}') | None => break false,
-                        Some(_) => end += 2,
-                    },
-                    Some(found) if *found == character => break true,
-                    Some(_) => end += 1,
-                }
-            };
-            index = if closed { end + 1 } else { index + 1 };
+    while let Some(character) = characters.get(index) {
+        index = if word(character) {
+            index + characters[index..].iter().take_while(|it| word(it)).count()
+        } else if quotes.contains(character) {
+            closing_quote(&characters, index).unwrap_or(index) + 1
         } else {
-            index += 1;
-            if is_space(character) {
-                continue;
-            }
-        }
-        count += 1;
+            index + 1
+        };
+        count += usize::from(word(character) || quotes.contains(character) || !is_space(*character));
     }
     count
+}
+
+/// Where the text that a quote opens ends, when it ends on its line.
+fn closing_quote(characters: &[char], open: usize) -> Option<usize> {
+    let mut at = open + 1;
+    loop {
+        match characters.get(at)? {
+            '\\' => match characters.get(at + 1)? {
+                '\n' | '\r' | '\u{2028}' | '\u{2029}' => return None,
+                _ => at += 2,
+            },
+            found if *found == characters[open] => return Some(at),
+            _ => at += 1,
+        }
+    }
 }

@@ -1,5 +1,5 @@
 use super::java::{self, Entity, Enum, File, Stored};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 pub struct Finding {
     pub file: String,
@@ -90,55 +90,56 @@ impl Project {
         matches.next().is_none().then_some(*first)
     }
 
-    fn persisted(&self) -> HashMap<(&str, &str, &str), Persisted<'_>> {
+    fn enums(&self) -> HashMap<String, Vec<&Enum>> {
         let mut enums: HashMap<String, Vec<&Enum>> = HashMap::new();
         for file in &self.files {
             for value in &file.enums {
-                enums
-                    .entry(qualified(&file.package, &value.name))
-                    .or_default()
-                    .push(value);
+                let name = qualified(&file.package, &value.name);
+                enums.entry(name).or_default().push(value);
             }
         }
-        let converted: Vec<&str> = self
+        enums
+    }
+
+    /// The names that converters turn into something else, each in every way the file can mean it.
+    fn converted(&self) -> impl Iterator<Item = String> {
+        self.files.iter().flat_map(|file| {
+            file.converted.iter().flat_map(|written| {
+                let suffix = format!(".{written}");
+                let imported = file.imports.iter().find(|import| import.ends_with(&suffix));
+                let local = qualified(&file.package, written);
+                imported.cloned().into_iter().chain([local, written.clone()])
+            })
+        })
+    }
+
+    fn persisted(&self) -> HashMap<(&str, &str, &str), Persisted<'_>> {
+        let enums = self.enums();
+        let converted: HashSet<String> = self.converted().collect();
+        let is_converted = |value: &Enum| {
+            let mut named = enums.iter();
+            let full = named.find(|(_, known)| known.iter().any(|one| std::ptr::eq(*one, value)));
+            full.is_some_and(|(name, _)| converted.contains(name))
+        };
+        let entities = self
             .files
             .iter()
-            .flat_map(|file| {
-                file.converted.iter().flat_map(|written| {
-                    let imported = file
-                        .imports
-                        .iter()
-                        .find(|import| import.ends_with(&format!(".{written}")));
-                    let local = qualified(&file.package, written);
-                    imported.cloned().into_iter().chain([local, written.clone()])
-                })
-            })
-            .filter_map(|name| enums.get_key_value(&name).map(|(known, _)| known.as_str()))
-            .collect();
+            .flat_map(|file| file.entities.iter().map(move |entity| (file, entity)));
         let mut found = HashMap::new();
-        for file in &self.files {
-            for entity in &file.entities {
-                for field in &entity.fields {
-                    let Some(value) = Self::resolve(&enums, file, entity, &field.type_name) else {
-                        continue;
-                    };
-                    let full = enums
-                        .iter()
-                        .find(|(_, known)| known.iter().any(|one| std::ptr::eq(*one, value)))
-                        .map(|(name, _)| name.as_str());
-                    if full.is_some_and(|full| converted.contains(&full)) {
-                        continue;
-                    }
-                    found.insert(
-                        (file.path.as_str(), entity.name.as_str(), field.name.as_str()),
-                        Persisted {
-                            stored: field.stored,
-                            column: &field.column,
-                            owner: entity.name.clone(),
-                            value,
-                        },
-                    );
-                }
+        for (file, entity) in entities {
+            for field in &entity.fields {
+                let value = Self::resolve(&enums, file, entity, &field.type_name);
+                let Some(value) = value.filter(|value| !is_converted(value)) else {
+                    continue;
+                };
+                let key = (file.path.as_str(), entity.name.as_str(), field.name.as_str());
+                let persisted = Persisted {
+                    stored: field.stored,
+                    column: &field.column,
+                    owner: entity.name.clone(),
+                    value,
+                };
+                found.insert(key, persisted);
             }
         }
         found

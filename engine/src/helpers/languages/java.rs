@@ -32,6 +32,44 @@ impl<'t> File<'t> {
         &self.text[node.byte_range()]
     }
 
+    /// Reads what the names of the file stand for, and gives its methods.
+    fn names<'n>(&self, root: Node<'n>, source: &mut Source) -> Vec<Node<'n>> {
+        let (mut methods, mut types) = (Vec::new(), Vec::new());
+        walk(root, |node| match node.kind() {
+            "package_declaration" => {
+                let written = named_children(node).into_iter().last().map(|part| self.of(part));
+                source.space = written.unwrap_or_default().split_whitespace().collect();
+            }
+            "import_declaration" => self.import(node, source),
+            "method_declaration" => methods.push(node),
+            kind if HOLDERS.contains(&kind) => types.push(node),
+            _ => {}
+        });
+        for declared in types {
+            let Some(simple) = declared.child_by_field_name("name").map(|found| self.of(found)) else {
+                continue;
+            };
+            let (owner, ..) = self.holder(declared);
+            let path = [source.space.as_str(), owner.as_str(), simple];
+            let full: Vec<&str> = path.into_iter().filter(|part| !part.is_empty()).collect();
+            source.origins.insert(simple.to_string(), full.join("."));
+        }
+        methods
+    }
+
+    fn import(&self, node: Node, source: &mut Source) {
+        let full = self.of(node).trim_start_matches("import").trim_end_matches(';').trim();
+        let full = full.strip_prefix("static ").unwrap_or(full).trim();
+        match full.rsplit_once('.') {
+            Some((package, "*")) => source.unresolved |= !package.starts_with("java."),
+            Some((_, simple)) => {
+                source.origins.insert(simple.to_string(), full.to_string());
+                source.imports.insert(full.to_string());
+            }
+            None => {}
+        }
+    }
+
     fn holder(&self, node: Node) -> (String, bool, bool, bool) {
         let (mut names, mut public, mut interface, mut hidden) = (Vec::new(), true, false, false);
         let mut at = crate::engine::source::parent(node);
@@ -132,42 +170,7 @@ pub fn read(_: &Listing, name: &str, text: &str) -> Result<Source, String> {
         test: test_file(name),
         ..Source::default()
     };
-    let mut methods = Vec::new();
-    let mut types = Vec::new();
-    walk(tree.root_node(), |node| match node.kind() {
-        "package_declaration" => {
-            let written = named_children(node).into_iter().last().map(|part| file.of(part));
-            source.space = written.unwrap_or_default().split_whitespace().collect();
-        }
-        "import_declaration" => {
-            let full = file.of(node).trim_start_matches("import").trim_end_matches(';').trim();
-            let full = full.strip_prefix("static ").unwrap_or(full).trim();
-            match full.rsplit_once('.') {
-                Some((package, "*")) => source.unresolved |= !package.starts_with("java."),
-                Some((_, simple)) => {
-                    source.origins.insert(simple.to_string(), full.to_string());
-                    source.imports.insert(full.to_string());
-                }
-                None => {}
-            }
-        }
-        "method_declaration" => methods.push(node),
-        kind if HOLDERS.contains(&kind) => types.push(node),
-        _ => {}
-    });
-    for declared in types {
-        let Some(simple) = declared.child_by_field_name("name").map(|found| file.of(found)) else {
-            continue;
-        };
-        let (owner, ..) = file.holder(declared);
-        let path = [source.space.as_str(), owner.as_str(), simple];
-        let full = path
-            .into_iter()
-            .filter(|part| !part.is_empty())
-            .collect::<Vec<_>>()
-            .join(".");
-        source.origins.insert(simple.to_string(), full);
-    }
+    let methods = file.names(tree.root_node(), &mut source);
     let starts: HashMap<u32, Node> = methods
         .into_iter()
         .map(|method| (method.start_position().row as u32 + 1, method))
