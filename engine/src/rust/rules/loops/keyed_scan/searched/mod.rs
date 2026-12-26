@@ -33,11 +33,18 @@ pub(super) struct Search {
     column: usize,
 }
 
+struct Kept {
+    at: usize,
+    name: String,
+    own: bool,
+}
+
 struct Call {
     target: String,
     walked: String,
     varying: Vec<usize>,
-    kept: Vec<(usize, String)>,
+    kept: Vec<Kept>,
+    owner: String,
     on_kept: bool,
     changed: Arc<Vec<Change>>,
     beside: Arc<Vec<String>>,
@@ -52,6 +59,10 @@ pub struct Found {
     searches: Vec<Search>,
     calls: Vec<Call>,
     changing: Vec<(String, Vec<Change>)>,
+}
+
+fn owner(function: &str) -> &str {
+    function.rsplit_once("::").map_or("", |(owner, _)| owner)
 }
 
 fn parameters(view: &View, function: u32) -> Vec<Option<String>> {
@@ -214,13 +225,19 @@ fn calls_in(view: &View, pass: &Pass, found: &mut Vec<Call>) {
             (Arc::new(changed(view, pass)), Arc::new(beside))
         });
         let site = Site::called(view, call);
+        let around = outer_function(view, call).and_then(|function| declared(view, function));
         found.push(Call {
             target,
             walked: pass.walked.clone(),
             varying: (0..given.len()).filter(|at| varies(&given[*at])).collect(),
             kept: same
-                .map(|(at, node)| (at, last_name(collection(view, *node)).to_string()))
+                .map(|(at, node)| {
+                    let list = collection(view, *node);
+                    let (name, own) = (last_name(list).to_string(), list.starts_with("self."));
+                    Kept { at, name, own }
+                })
                 .collect(),
+            owner: around.as_deref().map_or_default(owner).to_string(),
             on_kept: receiver(view, call).is_some_and(|on| kept(view, pass, &moved, on)),
             changed: changed.clone(),
             beside: beside.clone(),

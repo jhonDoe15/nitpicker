@@ -28,6 +28,10 @@ fn otherwise(all: &[Node], by: &Map, id: u64) -> Option<&Node> {
     let Some(found) = by.get(&id) else { return all.iter().find(|one| one.id == id); };
     Some(found)
 }
+fn elsewhere(all: &[Node], by: &Map, id: u64) -> Option<&Node> {
+    if by.get(&id).is_some_and(|one| one.off) { return None; }
+    if by.contains_key(&id) { None } else { all.iter().find(|one| one.id == id) }
+}
 fn counted(all: &[Node], by: &Map, id: u64) -> Option<&Node> {
     if let Some(limit) = by.get(\"limit\") { return None; }
     all.iter().find(|one| one.id == id)
@@ -103,6 +107,11 @@ fn a_list_that_a_called_method_changes_is_left() {
     let looped = "fn f(node: &mut Node, names: &[&str]) { for name in names { send(node.child(name)); node.grow(); } }";
     judged("scan-grow", false, &[looped]);
     judged("scan-show", true, &[&looped.replace("grow", "show")]);
+    let other = "pub struct Other { children: Vec<u8> }
+        impl Other { pub fn grow(&mut self) { self.children = load(); } }
+        fn f(node: &Node, other: &mut Other, names: &[&str]) {
+            for name in names { send(node.child(name)); other.grow(); } }";
+    judged("scan-grow-other", true, &[other]);
     let given = "pub struct All { all: Vec<Node> }\nimpl All { fn put(&mut self, id: u64) { self.all.push(of(id)); }
         fn f(&mut self, ids: &[u64]) { for id in ids { if !alive(&self.all, *id) { self.put(*id); } } } }";
     judged("scan-put", false, &[given]);
@@ -118,7 +127,8 @@ fn a_search_after_a_missed_lookup_is_left() {
     let looped = "fn f(all: &[Node], by: &Map, ids: &[u64]) { for id in ids { send(known(all, by, *id)); } }";
     let forms = ["known", "matched", "otherwise"].map(|name| looped.replace("known", name));
     judged("scan-missed", false, &forms.each_ref().map(String::as_str));
-    judged("scan-limit", true, &[&looped.replace("known", "counted")]);
+    let forms = ["counted", "elsewhere"].map(|name| looped.replace("known", name));
+    judged("scan-limit", true, &forms.each_ref().map(String::as_str));
 }
 
 #[test]

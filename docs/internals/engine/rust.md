@@ -67,7 +67,7 @@ keys, any of them may come from the item. Left alone:
   (`nodes[k].alive = false`) when the search reads that field (`changes.rs`);
 - a list reached through a value that the loop replaces, such as `node = node.child(part)` (`during.rs`);
 - a list that the search itself reorders or shortens, and a `&mut` list parameter;
-- a search that only runs when `get` or `contains_key` with the same key found nothing (`few.rs`);
+- a search that only runs when a map lookup with the same key found nothing (`if let`, `match`, `let .. else`, `or_else`) (`few.rs`);
 - a test that also compares the start or end of a text, and `all(|one| one.id == id)`, which no lookup answers.
 
 `no-http-client-per-call` still leaves a method that takes `self` by value, also when it is followed this way.

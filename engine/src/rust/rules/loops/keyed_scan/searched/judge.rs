@@ -1,4 +1,4 @@
-use super::{Call, Found, List, Search};
+use super::{Call, Found, List, Search, owner};
 use crate::engine::finding::Finding;
 use crate::rust::rules::loops::keyed_scan::changes::Change;
 use crate::rust::rules::loops::keyed_scan::few::few;
@@ -14,17 +14,24 @@ struct Changes<'f> {
 impl Changes<'_> {
     fn fits(&self, search: &Search, call: &Call) -> bool {
         let list = match &search.list {
-            List::Own(field) => Some(field).filter(|_| call.on_kept),
-            List::Given(at) => call.kept.iter().find(|(kept, _)| kept == at).map(|(_, name)| name),
+            List::Own(field) => Some((field, Some(owner(&search.function)))).filter(|_| call.on_kept),
+            List::Given(at) => call.kept.iter().find(|kept| kept.at == *at).map(|kept| {
+                let on = Some(call.owner.as_str()).filter(|_| kept.own);
+                (&kept.name, on)
+            }),
         };
-        let Some(list) = list.filter(|_| search.keys.iter().any(|key| call.varying.contains(key))) else {
+        let Some((list, on)) = list.filter(|_| search.keys.iter().any(|key| call.varying.contains(key))) else {
             return false;
         };
         let matters = |change: &Change| {
             let read = change.field.as_ref().zip(search.tested.as_ref());
             change.list == *list && read.is_none_or(|(field, tested)| tested.contains(field))
         };
-        let other = |name: &String| self.index.resolve(name).filter(|other| *other != search.function);
+        let other = |name: &String| {
+            self.index
+                .resolve(name)
+                .filter(|other| *other != search.function && Some(owner(other)) == on)
+        };
         !call.changed.iter().any(matters)
             && !call.beside.iter().filter_map(other).any(|other| {
                 self.changing
