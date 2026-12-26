@@ -11,7 +11,6 @@ use crate::engine::report::{self, Reason};
 use crate::engine::source::SourceFile;
 use crate::engine::{self, Language};
 use asked::Asked;
-pub use asked::listed_in;
 use facts::Owner;
 use rayon::prelude::*;
 use serde::Serialize;

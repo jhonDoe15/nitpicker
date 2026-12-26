@@ -35,37 +35,8 @@ const NAMING: &[&str] = &[
 pub fn value(unchecked: &Unchecked, node: Node) -> Option<&'static str> {
     let resolver = unchecked.resolver;
     match node.kind() {
-        "method_invocation" => {
-            let Some(call) = resolver.resolve_call(node) else {
-                return Some("a call the engine does not resolve");
-            };
-            let through = match node.child_by_field_name("object") {
-                Some(object) => receiver(unchecked, object)?,
-                None => false,
-            };
-            if let Some(why) = call.raw.then(|| passed::raw_call(unchecked, node, &call)).flatten() {
-                return Some(why);
-            }
-            let returned =
-                through || call.raw || unchecked.holds_raw(&call.method.generic_returns) || call.method.is_get_class();
-            if returned { result(unchecked, node) } else { None }
-        }
-        "object_creation_expression" => {
-            if let Some(object) = node.child_by_field_name("object") {
-                receiver(unchecked, object)?;
-            }
-            let Some(call) = resolver.resolve_constructor(node) else {
-                return Some("a constructor the engine does not resolve");
-            };
-            let raw = call.raw || created_raw(unchecked, node);
-            if raw && node.child_by_field_name("object").is_some() {
-                return Some("an inner class of a raw type created through an instance");
-            }
-            if let Some(why) = raw.then(|| passed::raw_call(unchecked, node, &call)).flatten() {
-                return Some(why);
-            }
-            if raw { result(unchecked, node) } else { None }
-        }
+        "method_invocation" => call_value(unchecked, node),
+        "object_creation_expression" => created(unchecked, node),
         "explicit_constructor_invocation" => {
             let call = resolver.resolve_delegation(node);
             call.is_none_or(|call| call.raw)
@@ -75,28 +46,62 @@ pub fn value(unchecked: &Unchecked, node: Node) -> Option<&'static str> {
             .resolve_enum_constant(node)
             .is_none()
             .then_some("an enum constant whose constructor the engine does not resolve"),
-        "field_access" if !is_receiver(node) => {
-            if let Some(object) = node
-                .child_by_field_name("object")
-                .filter(|object| !matches!(object.kind(), "this" | "super"))
-                && receiver(unchecked, object)?
-                && assigned_through_raw(unchecked, node)
-            {
-                return Some("an assignment to a field through a raw type");
-            }
-            if node
-                .child_by_field_name("field")
-                .is_some_and(|field| matches!(field.kind(), "this" | "class"))
-            {
-                return None;
-            }
-            result(unchecked, node)
-        }
+        "field_access" if !is_receiver(node) => field_value(unchecked, node),
         "identifier" if is_value(node) => result(unchecked, node),
         "class_literal" | "array_creation_expression" | "array_access" | "cast_expression" => result(unchecked, node),
         "method_reference" => reference(unchecked, node),
         _ => None,
     }
+}
+
+fn call_value(unchecked: &Unchecked, node: Node) -> Option<&'static str> {
+    let Some(call) = unchecked.resolver.resolve_call(node) else {
+        return Some("a call the engine does not resolve");
+    };
+    let through = match node.child_by_field_name("object") {
+        Some(object) => receiver(unchecked, object)?,
+        None => false,
+    };
+    if let Some(why) = call.raw.then(|| passed::raw_call(unchecked, node, &call)).flatten() {
+        return Some(why);
+    }
+    let returned =
+        through || call.raw || unchecked.holds_raw(&call.method.generic_returns) || call.method.is_get_class();
+    returned.then(|| result(unchecked, node)).flatten()
+}
+
+fn created(unchecked: &Unchecked, node: Node) -> Option<&'static str> {
+    let object = node.child_by_field_name("object");
+    if let Some(object) = object {
+        receiver(unchecked, object)?;
+    }
+    let Some(call) = unchecked.resolver.resolve_constructor(node) else {
+        return Some("a constructor the engine does not resolve");
+    };
+    if !call.raw && !created_raw(unchecked, node) {
+        return None;
+    }
+    if object.is_some() {
+        return Some("an inner class of a raw type created through an instance");
+    }
+    passed::raw_call(unchecked, node, &call).or_else(|| result(unchecked, node))
+}
+
+fn field_value(unchecked: &Unchecked, node: Node) -> Option<&'static str> {
+    let object = node
+        .child_by_field_name("object")
+        .filter(|object| !matches!(object.kind(), "this" | "super"));
+    if let Some(object) = object
+        && receiver(unchecked, object)?
+        && assigned_through_raw(unchecked, node)
+    {
+        return Some("an assignment to a field through a raw type");
+    }
+    let field = node.child_by_field_name("field");
+    if field.is_some_and(|field| matches!(field.kind(), "this" | "class")) {
+        return None;
+    }
+    result(unchecked, node)
 }
 
 /// The type of a value, which must be known; one that holds a raw type must be used where that is fine.

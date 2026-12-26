@@ -2,6 +2,7 @@ use crate::java::bytecode::class::{ACC_DEPRECATED, ACC_ENUM, ACC_STATIC, ClassFi
 use crate::java::index::query::View;
 use crate::java::index::summary::{Role, Symbol, Type, squashed};
 use binding::{binds, dashed, getters, understood};
+use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 pub mod binding;
@@ -16,6 +17,17 @@ const SPRING: &str = "Lorg/springframework/";
 pub struct Key {
     pub text: String,
     pub prefix: usize,
+}
+
+impl Key {
+    /// The key of a field of the type that has this key.
+    fn child(&self, field: &Field) -> Key {
+        let dot = if self.text.is_empty() { "" } else { "." };
+        Key {
+            text: format!("{}{dot}{}", self.text, dashed(&field.name)),
+            prefix: self.prefix,
+        }
+    }
 }
 
 pub struct Property {
@@ -68,6 +80,22 @@ pub fn load(found: &Type, name: &str) -> Option<ClassFile> {
         },
     )
     .ok()
+}
+
+fn keep(properties: &mut [Property], field: &Field, key: Key) {
+    let property = properties.iter_mut().find(|property| *property.field == *field.name);
+    if let Some(property) = property.filter(|found| !found.keys.contains(&key)) {
+        property.keys.push(key);
+    }
+}
+
+/// Notes that a field and its getters give a container of the parts.
+fn contain(containers: &mut BTreeMap<String, BTreeSet<Symbol>>, class: &str, field: &Field, parts: &[Symbol]) {
+    let getters = getters(&field.name).into_iter();
+    let getters = getters.map(|getter| format!("{class}#{getter}(){}", field.desc));
+    for giver in getters.chain([format!("{class}#{}:{}", field.name, field.desc)]) {
+        containers.entry(giver).or_default().extend(parts);
+    }
 }
 
 fn part_types(view: &View, field: &Field) -> (Vec<Symbol>, bool) {
@@ -161,12 +189,12 @@ impl Shapes {
     }
 
     fn keys(&mut self, view: &View, name: Symbol, above: &Key) -> Vec<(Symbol, Key)> {
-        if let std::collections::btree_map::Entry::Vacant(e) = self.types.entry(name) {
+        if let Entry::Vacant(entry) = self.types.entry(name) {
             let class = view
                 .type_of(name)
                 .and_then(|found| load(found, view.index.names.text(name)));
             let Some(class) = class else { return Vec::new() };
-            e.insert(Shape {
+            entry.insert(Shape {
                 properties: properties(&class),
                 class,
             });
@@ -175,42 +203,23 @@ impl Shapes {
             return Vec::new();
         };
         let mut nested = Vec::new();
-        for field in shape.class.fields.iter().filter(|field| field.access & ACC_STATIC == 0) {
-            if !reached(&shape.class, field) {
-                continue;
-            }
-            let dot = if above.text.is_empty() { "" } else { "." };
-            let key = Key {
-                text: format!("{}{dot}{}", above.text, dashed(&field.name)),
-                prefix: above.prefix,
-            };
+        let written = |field: &&Field| field.access & ACC_STATIC == 0 && reached(&shape.class, field);
+        for field in shape.class.fields.iter().filter(written) {
+            let key = above.child(field);
             let (parts, direct) = part_types(view, field);
             if parts.is_empty() {
-                let property = shape
-                    .properties
-                    .iter_mut()
-                    .find(|property| *property.field == *field.name);
-                if let Some(property) = property.filter(|found| !found.keys.contains(&key)) {
-                    property.keys.push(key);
-                }
+                keep(&mut shape.properties, field, key);
                 continue;
             }
-            for part in parts {
-                if !direct {
-                    for getter in getters(&field.name) {
-                        let getter = format!("{}#{getter}(){}", shape.class.name, field.desc);
-                        self.containers.entry(getter).or_default().insert(part);
-                    }
-                    let kept = format!("{}#{}:{}", shape.class.name, field.name, field.desc);
-                    self.containers.entry(kept).or_default().insert(part);
-                }
-                let text = if direct {
-                    key.text.clone()
-                } else {
-                    format!("{}[]", key.text)
-                };
-                nested.push((part, Key { text, ..key }));
+            if !direct {
+                contain(&mut self.containers, &shape.class.name, field, &parts);
             }
+            let mark = if direct { "" } else { "[]" };
+            let key = Key {
+                text: format!("{}{mark}", key.text),
+                ..key
+            };
+            nested.extend(parts.into_iter().map(|part| (part, key.clone())));
         }
         nested
     }

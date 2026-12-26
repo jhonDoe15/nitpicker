@@ -79,6 +79,51 @@ pub fn path_list(value: String) -> Vec<std::path::PathBuf> {
         .collect()
 }
 
+/// The project-relative files the list at `path` names, one on each line, with `/` between their folders.
+pub fn listed_files(path: &str) -> Vec<String> {
+    let text = read(path);
+    let written = text.lines().filter(|line| !line.trim().is_empty());
+    written.map(|line| line.replace('\\', "/")).collect()
+}
+
+/// The three flags of a command that reads a project's listed files into one output.
+#[derive(Default)]
+pub struct ProjectFlags {
+    out: Option<String>,
+    project: Option<String>,
+    files: Option<String>,
+}
+
+/// What those flags name.
+pub struct ProjectFiles {
+    pub out: String,
+    pub project: String,
+    /// The file that lists the files to read.
+    pub files: String,
+}
+
+impl ProjectFlags {
+    /// Reads the value of `argument` when it is one of the three.
+    pub fn take(&mut self, arguments: &mut Args, argument: &str) -> bool {
+        let slot = match argument {
+            "--out" => &mut self.out,
+            "--project" => &mut self.project,
+            "--files" => &mut self.files,
+            _ => return false,
+        };
+        *slot = Some(arguments.value(argument));
+        true
+    }
+
+    pub fn required(self, arguments: &Args) -> ProjectFiles {
+        ProjectFiles {
+            out: arguments.required(self.out, "--out"),
+            project: arguments.required(self.project, "--project"),
+            files: arguments.required(self.files, "--files"),
+        }
+    }
+}
+
 /// Exit status of a finished run.
 pub const DONE: i32 = 0;
 /// Exit status of `test-rules` when an example fails, and of `tree` when the file does not parse.

@@ -1,6 +1,7 @@
 mod conditions;
 mod conversions;
 
+use crate::cli::args::{ProjectFiles, ProjectFlags};
 use crate::engine::report::{self, Reason};
 use crate::engine::source::{ParentTable, SourceFile, walk};
 use crate::engine::{Language, Options};
@@ -28,6 +29,16 @@ pub struct Run {
 }
 
 impl Run {
+    fn of(units: Vec<Unit>, options: &Options) -> Run {
+        let parsed: Vec<SourceFile> = units.iter().map(|unit| unit.file.clone()).collect();
+        Run {
+            project: crate::java::types::project::build(&parsed, options),
+            declared: unshared(&units),
+            constants: constants(&units),
+            units,
+        }
+    }
+
     pub fn checked(&self) -> impl ParallelIterator<Item = &Unit> {
         self.units
             .par_iter()
@@ -99,65 +110,54 @@ fn constants(units: &[Unit]) -> HashSet<String> {
 
 pub fn run(args: &[String]) {
     let mut arguments = crate::cli::Args::new(COMMAND, args);
-    let (mut out, mut project, mut files) = (None, None, None);
+    let mut flags = ProjectFlags::default();
     let mut options = Options::default();
     while let Some(argument) = arguments.next() {
-        match argument.as_str() {
-            "--out" => out = Some(arguments.value("--out")),
-            "--project" => project = Some(arguments.value("--project")),
-            "--files" => files = Some(arguments.value("--files")),
-            _ if crate::java::settings::argument(&mut arguments, &argument, &mut options) => {}
-            _ => arguments.unknown(&argument),
+        if !flags.take(&mut arguments, &argument)
+            && !crate::java::settings::argument(&mut arguments, &argument, &mut options)
+        {
+            arguments.unknown(&argument);
         }
     }
-    let out = arguments.required(out, "--out");
-    let project = arguments.required(project, "--project");
-    let listed = crate::cli::args::read(&arguments.required(files, "--files"));
-    let mut names: Vec<String> = listed
-        .lines()
-        .filter(|line| !line.trim().is_empty())
-        .map(|line| line.replace('\\', "/"))
-        .collect();
+    let ProjectFiles { out, project, files } = flags.required(&arguments);
+    let (units, hand_backs) = read_units(Path::new(&project), &options, &java_files(&files));
+    let run = Run::of(units, &options);
+    let mut found = conditions::run(&run);
+    found.extend(conversions::run(&run));
+    found.sort();
+    let written = found.iter().map(|it| {
+        let data = Map::from_iter([("subject".to_string(), json!(it.symbol))]);
+        report::finding(&it.file, &it.rule, (it.line, it.column), None, &it.message, data)
+    });
+    let findings: Vec<Value> = written.collect();
+    let output = report::facts(COMMAND, hand_backs, json!({ "findings": findings }));
+    crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));
+}
+
+/// The listed Java files, each once and in order.
+fn java_files(list: &str) -> Vec<String> {
+    let mut names = crate::cli::args::listed_files(list);
     names.retain(|name| name.ends_with(".java"));
     names.sort();
     names.dedup();
     if let Some(outside) = names.iter().find(|name| !crate::context::command::inside(name)) {
         usage(&format!("{outside} is outside the project"));
     }
-    let root = Path::new(&project);
-    let read: Vec<Result<Unit, String>> = names
+    names
+}
+
+/// The files that parse, and a hand back for each other one.
+fn read_units(root: &Path, options: &Options, names: &[String]) -> (Vec<Unit>, Vec<Value>) {
+    let read: Vec<Option<Unit>> = names
         .par_iter()
         .map(|name| {
-            let parsed = crate::engine::guard::file(COMMAND, name, || unit(root, &options, name));
-            parsed.ok().flatten().ok_or_else(|| name.clone())
+            let parsed = crate::engine::guard::file(COMMAND, name, || unit(root, options, name));
+            parsed.ok().flatten()
         })
         .collect();
-    let (mut units, mut hand_backs) = (Vec::new(), Vec::new());
-    for result in read {
-        match result {
-            Ok(unit) => units.push(unit),
-            Err(name) => hand_backs.push(report::fact_hand_back(&name, Reason::Unparsed, None)),
-        }
-    }
-    let parsed: Vec<SourceFile> = units.iter().map(|unit| unit.file.clone()).collect();
-    let project = crate::java::types::project::build(&parsed, &options);
-    let (declared, constants) = (unshared(&units), constants(&units));
-    let run = Run {
-        project,
-        units,
-        declared,
-        constants,
-    };
-    let mut found = conditions::run(&run);
-    found.extend(conversions::run(&run));
-    found.sort();
-    let findings: Vec<Value> = found
-        .iter()
-        .map(|it| {
-            let data = Map::from_iter([("subject".to_string(), json!(it.symbol))]);
-            report::finding(&it.file, &it.rule, (it.line, it.column), None, &it.message, data)
-        })
+    let failed = names.iter().zip(&read).filter(|(_, unit)| unit.is_none());
+    let hand_backs = failed
+        .map(|(name, _)| report::fact_hand_back(name, Reason::Unparsed, None))
         .collect();
-    let output = report::facts(COMMAND, hand_backs, json!({ "findings": findings }));
-    crate::cli::args::write(&out, &format!("{}\n", serde_json::to_string(&output).expect("json")));
+    (read.into_iter().flatten().collect(), hand_backs)
 }

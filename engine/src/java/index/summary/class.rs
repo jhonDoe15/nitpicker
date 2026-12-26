@@ -139,61 +139,66 @@ impl Summary {
         }
         let name = self.names.intern(owner);
         self.bound_class(class, name);
-        let generated = source
-            .as_ref()
-            .is_some_and(|source| set.generated.iter().any(|root| source.starts_with(root)));
-        let role = if generated { Role::Generated } else { set.role };
+        let is_generated = |source: &PathBuf| set.generated.iter().any(|root| source.starts_with(root));
+        let role = if source.as_ref().is_some_and(is_generated) {
+            Role::Generated
+        } else {
+            set.role
+        };
         let nested = class.inner_classes.iter().find(|inner| *inner.name == *owner);
         let access = nested.map_or(class.access, |inner| u32::from(inner.access) | (class.access & !0x0007));
         let enclosing = nested
             .and_then(|inner| inner.outer_name.as_ref())
             .or(class.outer_class.as_ref());
         let enclosing = enclosing.map(|outer| self.names.intern(outer));
-        let supertypes = class
-            .super_name
-            .iter()
-            .chain(&class.interfaces)
-            .map(|name| self.names.intern(name))
-            .collect();
-        for supertype in class.super_name.iter().chain(&class.interfaces) {
-            self.refer(supertype, None, name, Kind::Type);
-        }
-        if let Some(signature) = &class.signature {
-            self.types_in(signature, name, Kind::Type);
-        }
+        let supertypes = self.supertypes(class, name);
         let annotations = self.annotations([&class.visible_annotations, &class.invisible_annotations], name);
         self.type_annotations(&extras.class, name);
         for component in &extras.records {
             self.type_annotations(&component.type_annotations, name);
         }
-        let mut members = Vec::new();
-        let mut bridges = Vec::new();
-        for (at, field) in class.fields.iter().enumerate() {
-            let member = self.field(owner, field);
-            self.type_annotations(extras.fields.get(at).map_or(&[][..], Vec::as_slice), name);
-            members.push(member);
-        }
-        for (at, method) in class.methods.iter().enumerate() {
-            self.type_annotations(extras.methods.get(at).map_or(&[][..], Vec::as_slice), name);
-            if method.access & ACC_BRIDGE == 0 {
-                members.push(self.method(owner, method));
-            } else {
-                bridges.extend(self.bridge(owner, method));
-            }
-        }
-        let folder = folder.clone();
+        let (members, bridges) = self.members(class, extras, name);
         self.types.push(Type {
             name,
             access,
             role,
             source,
-            folder,
+            folder: folder.clone(),
             supertypes,
             annotations,
             members,
             bridges,
             enclosing,
         });
+    }
+
+    fn supertypes(&mut self, class: &ClassFile, name: Symbol) -> Vec<Symbol> {
+        let written = || class.super_name.iter().chain(&class.interfaces);
+        let supertypes = written().map(|name| self.names.intern(name)).collect();
+        for supertype in written() {
+            self.refer(supertype, None, name, Kind::Type);
+        }
+        if let Some(signature) = &class.signature {
+            self.types_in(signature, name, Kind::Type);
+        }
+        supertypes
+    }
+
+    fn members(&mut self, class: &ClassFile, extras: &Extras, name: Symbol) -> (Vec<Member>, Vec<(Symbol, Symbol)>) {
+        let (mut members, mut bridges) = (Vec::new(), Vec::new());
+        for (at, field) in class.fields.iter().enumerate() {
+            members.push(self.field(&class.name, field));
+            self.type_annotations(extras.fields.get(at).map_or(&[][..], Vec::as_slice), name);
+        }
+        for (at, method) in class.methods.iter().enumerate() {
+            self.type_annotations(extras.methods.get(at).map_or(&[][..], Vec::as_slice), name);
+            if method.access & ACC_BRIDGE == 0 {
+                members.push(self.method(&class.name, method));
+            } else {
+                bridges.extend(self.bridge(&class.name, method));
+            }
+        }
+        (members, bridges)
     }
 
     fn field(&mut self, owner: &str, field: &Field) -> Member {

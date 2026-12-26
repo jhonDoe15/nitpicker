@@ -260,25 +260,18 @@ pub fn variables(kind: &Type) -> Vec<String> {
 
 /// The type variables declared around a node, by the methods and classes it sits in.
 pub(super) fn in_scope(unchecked: &Unchecked, node: Node) -> HashSet<String> {
-    let mut names = HashSet::new();
-    let mut current = parent(node);
-    while let Some(at) = current {
-        if let Some(parameters) = at.child_by_field_name("type_parameters") {
-            for parameter in named_children(parameters)
-                .into_iter()
-                .filter(|part| part.kind() == "type_parameter")
-            {
-                if let Some(name) = named_children(parameter)
-                    .into_iter()
-                    .find(|part| part.kind() == "type_identifier")
-                {
-                    names.insert(unchecked.lint.file.text_of(name).to_string());
-                }
-            }
-        }
-        current = parent(at);
-    }
+    let above = std::iter::successors(parent(node), |at| parent(*at));
+    let lists = above.filter_map(|at| at.child_by_field_name("type_parameters"));
+    let parameters = lists
+        .flat_map(named_children)
+        .filter(|part| part.kind() == "type_parameter");
+    let names = parameters.filter_map(|parameter| {
+        let mut parts = named_children(parameter).into_iter();
+        parts.find(|part| part.kind() == "type_identifier")
+    });
     names
+        .map(|name| unchecked.lint.file.text_of(name).to_string())
+        .collect()
 }
 
 /// Constructor calls javac makes without a node for them: `super()` of a class whose constructors write no call, the

@@ -1,5 +1,6 @@
 //! What a call of the state command asks for.
 use super::{LANGUAGES, PASS};
+use crate::cli::args::listed_files;
 use crate::engine::{Options, stop};
 use std::path::PathBuf;
 
@@ -20,14 +21,6 @@ fn usage(reason: &str) -> ! {
     stop::stop(2, &format!("nitpicker-engine {PASS}: {reason}"))
 }
 
-pub fn listed_in(file: &str) -> Vec<String> {
-    let text = crate::cli::args::read(file);
-    text.lines()
-        .filter(|line| !line.trim().is_empty())
-        .map(|line| line.replace('\\', "/"))
-        .collect()
-}
-
 impl Asked {
     pub fn read(args: &[String]) -> Asked {
         let mut arguments = crate::cli::Args::new(PASS, args);
@@ -43,8 +36,8 @@ impl Asked {
                 "--findings" => findings = true,
                 "--whole-project" => whole = true,
                 "--skipped-checks" => skipped_checks = true,
-                "--published" => published = listed_in(&arguments.value("--published")),
-                "--other" => other = listed_in(&arguments.value("--other")),
+                "--published" => published = listed_files(&arguments.value("--published")),
+                "--other" => other = listed_files(&arguments.value("--other")),
                 "--language" => language = Some(arguments.value("--language")),
                 _ if crate::java::settings::argument(&mut arguments, &argument, &mut options) => {}
                 _ => arguments.unknown(&argument),
@@ -60,7 +53,7 @@ impl Asked {
         let asked = Asked {
             out,
             project: std::path::absolute(&project).unwrap_or_else(|problem| usage(&format!("{project}: {problem}"))),
-            files: listed_in(&files),
+            files: listed_files(&files),
             language,
             published,
             other,

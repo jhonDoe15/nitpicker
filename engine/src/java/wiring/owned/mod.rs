@@ -294,7 +294,7 @@ impl FileRule for SelfBuiltClient {
                     Some(client) => (!accepted(file, body, client) && !provides(file, body, client))
                         .then_some((simple(client).to_string(), client)),
                     None => wrapper::of(project, &resolver, value)
-                        .filter(|wrapper| !consumer::replaceable(project, file, &resolver, body, value, wrapper))
+                        .filter(|wrapper| !consumer::replaceable(project, &resolver, body, value, wrapper))
                         .filter(|_| !super::beans::reports(file, project, &resolver, value))
                         .map(|wrapper| (simple(&wrapper.class).to_string(), wrapper.client)),
                 };

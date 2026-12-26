@@ -7,33 +7,29 @@ use std::sync::LazyLock;
 /// (`catch (A | @Nullable B e)`): they become spaces, and the checks read them from the real text.
 pub(super) fn blank_alternative_annotations(text: &str, code: &Code, bytes: &mut Option<Vec<u8>>) {
     static CATCH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\bcatch\b").expect("pattern"));
-    let raw = text.as_bytes();
     for found in CATCH.find_iter(text) {
-        let code = code.bytes();
-        if !code[found.start()] {
-            continue;
+        if code.bytes()[found.start()] {
+            blank_alternatives(text, code.bytes(), found.end(), bytes);
         }
-        // Whitespace and comments may stand between `catch` and its `(`.
-        let mut at = found.end();
-        while at < raw.len() && (raw[at].is_ascii_whitespace() || !code[at]) {
-            at += 1;
-        }
-        if raw.get(at) != Some(&b'(') {
-            continue;
-        }
-        at += 1;
-        let mut depth = 1usize;
-        while at < raw.len() && depth > 0 {
-            if code[at] {
-                match raw[at] {
-                    b'(' => depth += 1,
-                    b')' => depth -= 1,
-                    b'|' if depth == 1 => blank_run(text, at + 1, bytes),
-                    b'{' | b'}' | b';' if depth == 1 => break,
-                    _ => {}
-                }
-            }
-            at += 1;
+    }
+}
+
+/// Blanks the annotations after each `|` between the parentheses of the `catch` that ends at `end`.
+fn blank_alternatives(text: &str, code: &[bool], end: usize, bytes: &mut Option<Vec<u8>>) {
+    let raw = text.as_bytes();
+    // Whitespace and comments may stand between `catch` and its `(`.
+    let open = (end..raw.len()).find(|&at| !raw[at].is_ascii_whitespace() && code[at]);
+    let Some(open) = open.filter(|&at| raw[at] == b'(') else {
+        return;
+    };
+    let mut depth = 1usize;
+    for at in (open + 1..raw.len()).filter(|&at| code[at]) {
+        match raw[at] {
+            b'(' => depth += 1,
+            b')' | b'{' | b'}' | b';' if depth == 1 => return,
+            b')' => depth -= 1,
+            b'|' if depth == 1 => blank_run(text, at + 1, bytes),
+            _ => {}
         }
     }
 }

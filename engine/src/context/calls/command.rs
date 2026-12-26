@@ -1,6 +1,6 @@
+use crate::cli::args::listed_files;
 use crate::context::calls::callers::{repeated, unread};
 use crate::context::calls::{needless, unused};
-use crate::context::state::listed_in;
 use crate::engine::{Options, report};
 use crate::typescript::calls::{self, Request};
 use crate::typescript::context::Package;
@@ -39,12 +39,12 @@ fn given(args: &[String]) -> (crate::cli::Args, Given) {
             "--project" => given.project = Some(arguments.value("--project")),
             "--files" => given.files = Some(arguments.value("--files")),
             "--packages" => given.packages = Some(arguments.value("--packages")),
-            "--tests" => given.tests = listed_in(&arguments.value("--tests")),
-            "--entries" => given.entries = listed_in(&arguments.value("--entries")),
-            "--published" => given.published = listed_in(&arguments.value("--published")),
-            "--other" => given.other = listed_in(&arguments.value("--other")),
-            "--callers" => given.callers = listed_in(&arguments.value("--callers")),
-            "--library" => given.library = listed_in(&arguments.value("--library")),
+            "--tests" => given.tests = listed_files(&arguments.value("--tests")),
+            "--entries" => given.entries = listed_files(&arguments.value("--entries")),
+            "--published" => given.published = listed_files(&arguments.value("--published")),
+            "--other" => given.other = listed_files(&arguments.value("--other")),
+            "--callers" => given.callers = listed_files(&arguments.value("--callers")),
+            "--library" => given.library = listed_files(&arguments.value("--library")),
             "--language" => {
                 given.language = match arguments.value("--language").as_str() {
                     "java" => "java",
@@ -103,7 +103,7 @@ pub fn run(args: &[String]) {
     let (arguments, mut given) = given(args);
     let out = arguments.required(given.out.take(), "--out");
     let project = arguments.required(given.project.take(), "--project");
-    let files = listed_in(&arguments.required(given.files.take(), "--files"));
+    let files = listed_files(&arguments.required(given.files.take(), "--files"));
     let project = std::path::absolute(&project).unwrap_or_else(|problem| usage(&format!("{project}: {problem}")));
     let language = if given.language.is_empty() {
         "typescript"

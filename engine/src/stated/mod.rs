@@ -133,11 +133,7 @@ impl Asked {
         if let Some(unknown) = rules.iter().find(|rule| !RULES.contains(&rule.as_str())) {
             usage(&format!("unknown rule {unknown}; --rules takes {}", RULES.join(", ")));
         }
-        let mut files: Vec<String> = crate::cli::args::read(&list)
-            .lines()
-            .filter(|line| !line.trim().is_empty())
-            .map(|line| line.replace('\\', "/"))
-            .collect();
+        let mut files = crate::cli::args::listed_files(&list);
         files.sort();
         files.dedup();
         Asked {

@@ -67,14 +67,7 @@ pub fn argument_use<'t>(
     let Some(call) = parent(list) else {
         return Use::Unsure("an argument outside a call");
     };
-    let resolver = unchecked.resolver;
-    let resolved = match call.kind() {
-        "method_invocation" => resolver.resolve_call(call),
-        "object_creation_expression" => resolver.resolve_constructor(call),
-        "explicit_constructor_invocation" => resolver.resolve_delegation(call),
-        _ => None,
-    };
-    let Some(resolved) = resolved else {
+    let Some(resolved) = called(unchecked, call) else {
         return Use::Unsure("an argument of a call the engine does not resolve");
     };
     let method = &resolved.method;
@@ -91,14 +84,7 @@ pub fn argument_use<'t>(
     let inferred = own_parameters(unchecked, call, &resolved);
     let own = |part: &Type| matches!(part, Type::Variable(name) if inferred.contains(name));
     if formal.contains(&own) {
-        let alone = method
-            .generic_parameters
-            .iter()
-            .filter(|other| other.contains(&own))
-            .count()
-            == 1
-            && !method.generic_returns.contains(&own);
-        return if alone && free_variable(method, formal) {
+        return if alone(method, &own) && free_variable(method, formal) {
             Use::Fine
         } else {
             Use::Unsure("a value of a raw type passed where the parameter is inferred")
@@ -112,12 +98,8 @@ pub fn argument_use<'t>(
             "a branch of a conditional or a value in parentheses passed where the parameter has type arguments",
         );
     }
-    let formal = formal.substitute(
-        &unchecked
-            .lint
-            .index
-            .declared_map(&resolver.captured(&resolved.receiver), &resolved.declaring),
-    );
+    let receiver = unchecked.resolver.captured(&resolved.receiver);
+    let formal = formal.substitute(&unchecked.lint.index.declared_map(&receiver, &resolved.declaring));
     if !unchecked.known(&formal) || !raw_conversion(unchecked, kind, &formal) {
         return Use::Unsure("a value of a raw type passed where the parameter has type arguments");
     }
@@ -126,6 +108,22 @@ pub fn argument_use<'t>(
     }
     applied(unchecked, call, &resolved);
     Use::Converted(value)
+}
+
+fn called(unchecked: &Unchecked, call: Node) -> Option<Call> {
+    let resolver = unchecked.resolver;
+    match call.kind() {
+        "method_invocation" => resolver.resolve_call(call),
+        "object_creation_expression" => resolver.resolve_constructor(call),
+        "explicit_constructor_invocation" => resolver.resolve_delegation(call),
+        _ => None,
+    }
+}
+
+/// Whether only one parameter, and not the result, mentions the method's own type parameters.
+fn alone(method: &Method, own: &dyn Fn(&Type) -> bool) -> bool {
+    let mentions = method.generic_parameters.iter().filter(|other| other.contains(&own));
+    mentions.count() == 1 && !method.generic_returns.contains(&own)
 }
 
 /// The type parameters of the method itself: a resolved constructor can list those of its class after its own, which
