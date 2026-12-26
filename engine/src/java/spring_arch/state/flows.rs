@@ -4,11 +4,12 @@
 use super::super::super::bytecode::analysis;
 use super::super::super::bytecode::class::{ACC_ABSTRACT, ACC_NATIVE, ACC_STATIC, ClassFile, Method, Options};
 use super::super::super::bytecode::descriptor;
-use super::super::Classes;
-use super::flow::MethodFlow;
+use super::super::{Classes, beans};
+use super::dotted;
+use super::flow::{MethodFlow, Target};
 use super::interpreter::FlowInterpreter;
 use super::library::Library;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
 const PASSES: usize = 4;
@@ -31,19 +32,13 @@ pub struct Flows<'a> {
     stateful: &'a HashSet<String>,
     analyzed: HashMap<String, Option<Rc<MethodFlow>>>,
     running: HashSet<String>,
-    resolved: HashMap<String, Vec<(String, String)>>,
+    resolved: HashMap<Target, Rc<Vec<(String, String)>>>,
     superclass: HashMap<String, String>,
     subclasses: HashMap<String, Vec<String>>,
 }
 
-/// The run's classes by internal name, the classes they extend or implement among them, and their method bodies.
-fn read(
-    classes: &Classes,
-) -> (
-    Vec<(String, ClassFile)>,
-    HashMap<String, String>,
-    HashMap<String, Vec<String>>,
-) {
+/// The bodies of the run's classes by internal name.
+fn read(classes: &Classes) -> BTreeMap<String, ClassFile> {
     let mut files = Vec::new();
     for directory in &classes.main_dirs {
         super::super::web::class_files(directory, &mut files);
@@ -54,70 +49,50 @@ fn read(
     };
     let mut read = BTreeMap::new();
     for file in files {
-        let Some(class) = std::fs::read(&file)
-            .ok()
-            .and_then(|bytes| ClassFile::read(&bytes, options).ok())
-        else {
-            continue;
-        };
-        if classes.main.contains_key(&class.name.replace('/', ".")) {
+        let bytes = std::fs::read(&file).ok();
+        let class = bytes.and_then(|bytes| ClassFile::read(&bytes, options).ok());
+        if let Some(class) = class.filter(|class| classes.main.contains_key(&dotted(&class.name))) {
             read.entry(class.name.to_string()).or_insert(class);
         }
     }
-    let mut superclass = HashMap::new();
-    let mut children: HashMap<String, BTreeSet<String>> = HashMap::new();
-    for (name, class) in &classes.main {
-        let internal = name.replace('.', "/");
-        if let Some(parent) = class.superclass.as_ref().map(|parent| parent.replace('.', "/")) {
-            if classes
-                .main
-                .contains_key(class.superclass.as_deref().unwrap_or_default())
-            {
-                superclass.insert(internal.clone(), parent.clone());
-            }
-            children.entry(parent).or_default().insert(internal.clone());
-        }
-        for parent in &class.interfaces {
-            children
-                .entry(parent.replace('.', "/"))
-                .or_default()
-                .insert(internal.clone());
-        }
-    }
-    let mut subclasses = HashMap::new();
-    for name in classes.main.keys() {
-        let internal = name.replace('.', "/");
-        let (mut found, mut pending) = (BTreeSet::new(), vec![internal.clone()]);
-        while let Some(current) = pending.pop() {
-            for child in children.get(&current).into_iter().flatten() {
-                if found.insert(child.clone()) {
-                    pending.push(child.clone());
-                }
-            }
-        }
-        subclasses.insert(internal, found.into_iter().collect());
-    }
-    (read.into_iter().collect(), superclass, subclasses)
+    read
+}
+
+fn internal(name: &str) -> String {
+    name.replace('.', "/")
+}
+
+/// The superclass of each class of the run that extends another one.
+fn superclasses(classes: &Classes) -> HashMap<String, String> {
+    classes
+        .main
+        .iter()
+        .filter_map(|(name, class)| Some((name, class.superclass.as_ref()?)))
+        .filter(|(_, parent)| classes.main.contains_key(*parent))
+        .map(|(name, parent)| (internal(name), internal(parent)))
+        .collect()
+}
+
+/// The classes of the run that extend or implement each one, directly or not.
+fn all_subclasses(classes: &Classes) -> HashMap<String, Vec<String>> {
+    let children = beans::children(classes);
+    let below = |name: &str| beans::subclasses(&children, name).into_iter().map(internal).collect();
+    classes.main.keys().map(|name| (internal(name), below(name))).collect()
 }
 
 impl<'a> Flows<'a> {
     pub fn new(classes: &'a Classes, stateful: &'a HashSet<String>) -> Flows<'a> {
-        let (read, superclass, subclasses) = read(classes);
         let (mut declared, mut keys) = (HashMap::new(), Vec::new());
-        for (owner, class) in read {
-            for method in class.methods {
-                let key = format!("{owner}.{}{}", method.name, method.desc);
-                if !declared.contains_key(&key) {
-                    keys.push(key.clone());
-                }
-                declared.insert(
-                    key,
-                    Declared {
-                        owner: owner.clone(),
-                        method: Rc::new(method),
-                    },
-                );
+        let bodies = read(classes)
+            .into_iter()
+            .flat_map(|(owner, class)| class.methods.into_iter().map(move |method| (owner.clone(), method)));
+        for (owner, method) in bodies {
+            let key = format!("{owner}.{}{}", method.name, method.desc);
+            if !declared.contains_key(&key) {
+                keys.push(key.clone());
             }
+            let method = Rc::new(method);
+            declared.insert(key, Declared { owner, method });
         }
         Flows {
             classes,
@@ -128,8 +103,8 @@ impl<'a> Flows<'a> {
             analyzed: HashMap::new(),
             running: HashSet::new(),
             resolved: HashMap::new(),
-            superclass,
-            subclasses,
+            superclass: superclasses(classes),
+            subclasses: all_subclasses(classes),
         }
     }
 
@@ -149,48 +124,50 @@ impl<'a> Flows<'a> {
     }
 
     /// `targets`: the analysed methods a call can run, with the class that declares each.
-    pub fn targets(&mut self, owner: &str, name: &str, desc: &str, dispatch: bool) -> Vec<(String, Rc<MethodFlow>)> {
-        let declarations = self.declarations(owner, name, desc, dispatch);
-        declarations
-            .into_iter()
-            .filter_map(|(key, declaring)| self.of(&key).map(|flow| (declaring, flow)))
+    pub fn targets(&mut self, target: &Target) -> Vec<(String, Rc<MethodFlow>)> {
+        self.declarations(target)
+            .iter()
+            .filter_map(|(key, declaring)| self.of(key).map(|flow| (declaring.clone(), flow)))
             .collect()
     }
 
-    fn declarations(&mut self, owner: &str, name: &str, desc: &str, dispatch: bool) -> Vec<(String, String)> {
-        let cache = format!("{owner}.{name}{desc}{dispatch}");
-        if let Some(found) = self.resolved.get(&cache) {
+    /// The methods a call can run, each by its key with the class that declares it. They are worked out once.
+    fn declarations(&mut self, target: &Target) -> Rc<Vec<(String, String)>> {
+        if let Some(found) = self.resolved.get(target) {
             return found.clone();
         }
-        let mut found: Vec<(String, String)> = Vec::new();
-        let start = self.is_project_class(owner);
-        let mut current = start.then(|| owner.to_string());
-        while let Some(kind) = current {
-            let key = format!("{kind}.{name}{desc}");
-            if self.declared.contains_key(&key) {
-                found.push((key, kind));
-                break;
-            }
-            current = self.superclass.get(&kind).cloned();
-        }
-        if dispatch && start {
-            for subclass in self.subclasses.get(owner).into_iter().flatten() {
-                let key = format!("{subclass}.{name}{desc}");
-                if self.declared.contains_key(&key) && !found.iter().any(|(seen, _)| *seen == key) {
-                    found.push((key, subclass.clone()));
-                }
-            }
-        }
-        self.resolved.insert(cache, found.clone());
+        let found = Rc::new(self.resolve(target));
+        self.resolved.insert(target.clone(), found.clone());
         found
     }
 
-    pub fn superclass(&self, internal: &str) -> Option<&String> {
-        self.superclass.get(internal)
+    fn resolve(&self, target: &Target) -> Vec<(String, String)> {
+        self.versions(target, &|key, class| {
+            self.declared
+                .contains_key(key)
+                .then(|| (key.to_string(), class.to_string()))
+        })
     }
 
-    pub fn subclasses(&self, internal: &str) -> &[String] {
-        self.subclasses.get(internal).map_or(&[], Vec::as_slice)
+    /// The versions of a method a call can run, as `known` gives them for a key and a class: the one the class
+    /// declares or inherits, then those of its subclasses when the call dispatches.
+    pub fn versions<T: PartialEq>(&self, target: &Target, known: &dyn Fn(&str, &str) -> Option<T>) -> Vec<T> {
+        if !self.is_project_class(&target.owner) {
+            return Vec::new();
+        }
+        let version = |class: &str| known(&format!("{class}.{}{}", target.name, target.desc), class);
+        let own = Some(&*target.owner);
+        let mut chain = std::iter::successors(own, |class| self.superclass.get(*class).map(String::as_str));
+        let mut found: Vec<T> = chain.find_map(version).into_iter().collect();
+        if target.dispatch {
+            let below = self.subclasses.get(&*target.owner).into_iter().flatten();
+            for overriding in below.filter_map(|class| version(class)) {
+                if !found.contains(&overriding) {
+                    found.push(overriding);
+                }
+            }
+        }
+        found
     }
 
     pub fn is_stateful(&self, internal: &str) -> bool {
@@ -198,28 +175,27 @@ impl<'a> Flows<'a> {
     }
 
     pub fn is_project_class(&self, internal: &str) -> bool {
-        self.classes.main.contains_key(&internal.replace('/', "."))
+        self.classes.main.contains_key(&dotted(internal))
     }
 
     pub fn is_enum(&self, internal: &str) -> bool {
         self.classes
             .main
-            .get(&internal.replace('/', "."))
+            .get(&dotted(internal))
             .is_some_and(|class| class.access & ACC_ENUM != 0)
     }
 
     pub fn is_continuation(&self, internal: &str) -> bool {
-        self.is_project_class(internal) && self.classes.assignable(&internal.replace('/', "."), CONTINUATION)
+        self.is_project_class(internal) && self.classes.assignable(&dotted(internal), CONTINUATION)
     }
 
     fn analyze(&mut self, owner: &str, method: &Method) -> Option<MethodFlow> {
         if method.access & (ACC_ABSTRACT | ACC_NATIVE) != 0 {
             return None;
         }
-        let instance = method.access & ACC_STATIC == 0;
         let mut spilled = HashMap::new();
         for pass in 0..PASSES {
-            let flow = MethodFlow::new(owner, &method.name, &method.desc, instance, names(method));
+            let flow = MethodFlow::new(owner, method, names(method));
             let mut interpreter = FlowInterpreter::new(method, flow, self, &mut spilled);
             analysis::analyze(owner, method, &mut interpreter).ok()?;
             let (flow, grew) = interpreter.finish();

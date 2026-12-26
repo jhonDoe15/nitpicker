@@ -3,7 +3,7 @@
 //! A class the class path lacks has only its name, like ArchUnit's stub classes.
 use super::Classes;
 use super::signature::{self, JType, Parameter};
-use crate::java::types::compiled::{self, CompiledClass, CompiledField, CompiledMethod};
+use crate::java::types::compiled::{self, Annotation, CompiledClass, CompiledField, CompiledMethod, Value};
 use std::collections::HashSet;
 
 pub const ACC_STATIC: u16 = 0x0008;
@@ -205,35 +205,59 @@ pub fn methods(class: &CompiledClass) -> impl Iterator<Item = &CompiledMethod> {
     class.methods.iter().filter(|method| !method.name.starts_with('<'))
 }
 
+/// Where a type is written: the class, and the type parameters of the method it is in.
+pub struct Place<'a> {
+    pub classes: &'a Classes,
+    pub owner: &'a str,
+    pub parameters: &'a [Parameter],
+}
+
 /// ArchUnit's `getAllInvolvedRawTypes`: the class of a type, its type arguments and bounds, and an array's base class.
-pub fn involved(
-    classes: &Classes,
-    owner: &str,
-    method: &[Parameter],
-    kind: &JType,
-    out: &mut Vec<String>,
-    seen: &mut HashSet<String>,
-) {
+pub fn involved(place: &Place, kind: &JType) -> Vec<String> {
+    let mut into = Involved::default();
+    involve(place, kind, &mut into);
+    into.found
+}
+
+#[derive(Default)]
+struct Involved {
+    found: Vec<String>,
+    seen: HashSet<String>,
+}
+
+fn involve(place: &Place, kind: &JType, into: &mut Involved) {
     match kind {
         JType::Primitive(_) => {}
         JType::Class(name, arguments) => {
-            out.push(name.clone());
+            into.found.push(name.clone());
             for argument in arguments {
-                involved(classes, owner, method, argument, out, seen);
+                involve(place, argument, into);
             }
         }
-        JType::Array(component) => involved(classes, owner, method, component, out, seen),
+        JType::Array(component) => involve(place, component, into),
         JType::Wildcard(upper, lower) => {
             for bound in upper.iter().chain(lower) {
-                involved(classes, owner, method, bound, out, seen);
+                involve(place, bound, into);
             }
         }
-        JType::Variable(name) => {
-            if seen.insert(name.clone()) {
-                for bound in classes.bounds(owner, method, name) {
-                    involved(classes, owner, method, &bound, out, seen);
-                }
+        JType::Variable(name) if into.seen.insert(name.clone()) => {
+            for bound in place.classes.bounds(place.owner, place.parameters, name) {
+                involve(place, &bound, into);
             }
         }
+        JType::Variable(_) => {}
     }
+}
+
+/// The classes an annotation lists as its `value`.
+pub fn listed_classes(annotation: &Annotation) -> impl Iterator<Item = &String> {
+    let listed = annotation.elements.iter().find(|(name, _)| name == "value");
+    let values = match listed {
+        Some((_, Value::Array(values))) => values.as_slice(),
+        _ => &[],
+    };
+    values.iter().filter_map(|value| match value {
+        Value::Class(name) => Some(name),
+        _ => None,
+    })
 }

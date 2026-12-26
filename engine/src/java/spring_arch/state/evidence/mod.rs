@@ -2,6 +2,8 @@
 //! or `management` path segment is an operator's endpoint, not a user's request, so what it writes is not request
 //! data (#4224); and a map field that holds meters or throttles by key (`Map<String, Counter>`, `Map<String, Bucket>`) is
 //! shared on purpose: request data only picks the key, never the value another request reads back.
+pub mod sources;
+
 use super::super::Classes;
 use super::super::signature::{self, JType};
 use crate::java::types::compiled::{Annotation, CompiledField, CompiledMethod, Value};

@@ -3,12 +3,15 @@
 //! an advice maps and no `@ResponseStatus` marks. Nothing is reported when the project has its own exception
 //! resolver. Of two paths to one exception ArchUnit keeps the one it meets first in its call order, which follows
 //! hash sets; this port goes through calls in code order.
+mod paths;
+
 use super::super::layers::Roles;
-use super::super::{Classes, Found, add, utf16_order};
+use super::super::world::listed_classes;
+use super::super::{Classes, Report, utf16_order};
 use super::bodies::{declared_methods, full_name, raw_parameters};
-use super::code::{Access, Code, Key};
-use crate::java::types::compiled::{CompiledMethod, Value};
-use std::collections::{HashSet, VecDeque};
+use super::code::{Code, Key};
+use crate::java::types::compiled::CompiledMethod;
+use std::collections::HashSet;
 
 const RULE: &str = "spring-unmapped-exception";
 const MAPPING: &str = "org.springframework.web.bind.annotation.RequestMapping";
@@ -25,12 +28,7 @@ const CATCH_ALL: [&str; 3] = [
     "java.lang.RuntimeException",
 ];
 const THROWABLE: &str = "java.lang.Throwable";
-const CONSTRUCTOR: &str = "<init>";
-const DEPTH: usize = 4;
-const MAX_UNITS: usize = 200;
-const ACC_STATIC: u16 = 0x0008;
 const ACC_BRIDGE: u16 = 0x0040;
-const ACC_ABSTRACT: u16 = 0x0400;
 const ACC_SYNTHETIC: u16 = 0x1000;
 
 struct Unmapped<'a> {
@@ -38,41 +36,25 @@ struct Unmapped<'a> {
     code: Code,
 }
 
-pub fn check(classes: &Classes, roles: &Roles, sink: &mut Vec<Found>) {
-    if classes
-        .main
-        .keys()
-        .any(|name| RESOLVERS.iter().any(|resolver| classes.assignable(name, resolver)))
-    {
+pub fn check(roles: &Roles, report: &mut Report) {
+    let classes = report.classes;
+    let resolved = |name: &String| RESOLVERS.iter().any(|resolver| classes.assignable(name, resolver));
+    if classes.main.keys().any(resolved) {
         return;
     }
     let rule = Unmapped {
         classes,
         code: Code::read(classes),
     };
-    let mut global = HashSet::new();
-    for name in classes.main.keys().filter(|name| classes.meta_annotated(name, ADVICE)) {
-        rule.handled(name, &mut global);
-    }
-    let mut controllers: Vec<&String> = classes
-        .main
-        .keys()
-        .filter(|name| roles.is_controller(classes, name))
-        .collect();
-    controllers.sort_by(|a, b| utf16_order(a, b));
-    for controller in controllers {
-        let mut local = global.clone();
-        rule.handled(controller, &mut local);
+    let advices = classes.main.keys().filter(|name| classes.meta_annotated(name, ADVICE));
+    let global: HashSet<String> = advices.flat_map(|name| rule.handled(name)).collect();
+    for controller in roles.controllers(classes) {
+        let mut handled = rule.handled(controller);
+        handled.extend(global.iter().cloned());
         for route in rule.routes(controller) {
             for (raised, path) in rule.thrown(&route) {
-                if !rule.is_mapped(&raised, &local) {
-                    add(
-                        sink,
-                        classes,
-                        RULE,
-                        controller,
-                        &format!("{}:{}:{path}", route.1, label(&raised)),
-                    );
+                if !rule.is_mapped(&raised, &handled) {
+                    report.add(RULE, controller, &format!("{}:{}:{path}", route.1, label(&raised)));
                 }
             }
         }
@@ -126,48 +108,45 @@ impl Unmapped<'_> {
         })
     }
 
-    fn handled(&self, class: &str, sink: &mut HashSet<String>) {
+    /// The exceptions the `@ExceptionHandler` methods of a class and its supertypes handle.
+    fn handled(&self, class: &str) -> HashSet<String> {
         let mut types = self.hierarchy(class);
         self.all_interfaces(class, &mut types, 0);
+        let mut found = HashSet::new();
         for (owner, method) in types.iter().flat_map(|owner| self.methods_of(owner)) {
-            let Some(annotation) = method.annotation_values.iter().find(|found| found.name == HANDLER) else {
-                continue;
-            };
-            let mut handled: Vec<String> = match annotation.elements.iter().find(|(name, _)| name == "value") {
-                Some((_, Value::Array(values))) => values
-                    .iter()
-                    .filter_map(|value| {
-                        if let Value::Class(name) = value {
-                            Some(name.clone())
-                        } else {
-                            None
-                        }
-                    })
-                    .collect(),
-                _ => Vec::new(),
-            };
-            if handled.is_empty() {
-                handled = raw_parameters(self.classes, &method.descriptor)
-                    .into_iter()
-                    .filter(|raw| self.classes.assignable(raw, THROWABLE))
-                    .collect();
-            }
-            for name in handled {
+            for name in self.handled_by(method) {
                 if CATCH_ALL.contains(&name.as_str()) {
-                    for (_, helper) in self.methods_of(&owner) {
-                        let key = (owner.clone(), helper.name.clone(), helper.descriptor.clone());
-                        sink.extend(
-                            self.code
-                                .unit(&key)
-                                .into_iter()
-                                .flat_map(|unit| unit.instanceof.iter().cloned()),
-                        );
-                    }
+                    found.extend(self.tested_in(&owner));
                 } else {
-                    sink.insert(name);
+                    found.insert(name);
                 }
             }
         }
+        found
+    }
+
+    /// What an `@ExceptionHandler` lists, else the exceptions it takes as arguments.
+    fn handled_by(&self, method: &CompiledMethod) -> Vec<String> {
+        let Some(annotation) = method.annotation_values.iter().find(|found| found.name == HANDLER) else {
+            return Vec::new();
+        };
+        let listed: Vec<String> = listed_classes(annotation).cloned().collect();
+        if !listed.is_empty() {
+            return listed;
+        }
+        raw_parameters(self.classes, &method.descriptor)
+            .into_iter()
+            .filter(|raw| self.classes.assignable(raw, THROWABLE))
+            .collect()
+    }
+
+    /// The classes that the methods of a class ask for with `instanceof`.
+    fn tested_in(&self, owner: &str) -> Vec<String> {
+        self.methods_of(owner)
+            .into_iter()
+            .filter_map(|(owner, helper)| self.code.unit(&(owner, helper.name.clone(), helper.descriptor.clone())))
+            .flat_map(|unit| unit.instanceof.iter().cloned())
+            .collect()
     }
 
     fn routes(&self, controller: &str) -> Vec<Key> {
@@ -228,201 +207,5 @@ impl Unmapped<'_> {
                 || self.classes.meta_annotated(class, RESPONSE_STATUS)
                 || (!self.project(class) && !class.starts_with("java."))
         })
-    }
-}
-
-struct Step {
-    unit: Key,
-    path: Vec<String>,
-    depth: usize,
-}
-
-impl Unmapped<'_> {
-    fn access_of(&self, unit: &Key) -> u16 {
-        let class = self.classes.class(&unit.0);
-        class
-            .and_then(|found| {
-                found
-                    .methods
-                    .iter()
-                    .find(|method| method.name == unit.1 && method.descriptor == unit.2)
-            })
-            .map_or(0, |method| method.access)
-    }
-
-    fn into(&self, step: &Step, callee: Key) -> Step {
-        if self.access_of(&callee) & (ACC_SYNTHETIC | ACC_BRIDGE) != 0 {
-            return Step {
-                unit: callee,
-                path: step.path.clone(),
-                depth: step.depth,
-            };
-        }
-        let mut path = step.path.clone();
-        path.push(if callee.1 == CONSTRUCTOR {
-            format!("new {}", label(&callee.0))
-        } else {
-            format!("{}.{}", label(&callee.0), callee.1)
-        });
-        Step {
-            unit: callee,
-            path,
-            depth: step.depth + 1,
-        }
-    }
-
-    /// The project exceptions a route throws, each with the first call path that reaches it.
-    fn thrown(&self, route: &Key) -> Vec<(String, String)> {
-        let mut found: Vec<(String, String)> = Vec::new();
-        let mut seen = HashSet::from([route.clone()]);
-        let mut pending = VecDeque::from([Step {
-            unit: route.clone(),
-            path: Vec::new(),
-            depth: 0,
-        }]);
-        while seen.len() <= MAX_UNITS {
-            let Some(step) = pending.pop_front() else { break };
-            for raised in self.raised_in(&step.unit) {
-                if !found.iter().any(|(known, _)| *known == raised) {
-                    found.push((raised, step.path.join(",")));
-                }
-            }
-            if step.depth < DEPTH {
-                for callee in self.callees(&step.unit) {
-                    if seen.insert(callee.clone()) {
-                        pending.push_back(self.into(&step, callee));
-                    }
-                }
-            }
-        }
-        found
-    }
-
-    fn is_thrown(&self, unit: &Key, call: &Access) -> bool {
-        call.open && self.code.is_throw_site(&unit.0, &call.owner, call.line).unwrap_or(true)
-    }
-
-    fn raised_in(&self, unit: &Key) -> Vec<String> {
-        let Some(code) = self.code.unit(unit) else {
-            return Vec::new();
-        };
-        let built = code
-            .constructor_calls
-            .iter()
-            .filter(|call| self.is_thrown(unit, call))
-            .chain(&code.constructor_references);
-        built
-            .map(|call| call.owner.clone())
-            .filter(|owner| self.project(owner) && self.classes.assignable(owner, THROWABLE))
-            .collect()
-    }
-
-    fn callees(&self, unit: &Key) -> Vec<Key> {
-        let Some(code) = self.code.unit(unit) else {
-            return Vec::new();
-        };
-        let mut found = Vec::new();
-        for target in code
-            .method_calls
-            .iter()
-            .filter(|call| call.open)
-            .chain(&code.method_references)
-        {
-            found.extend(self.implementations(target));
-        }
-        for call in code.constructor_calls.iter().filter(|call| call.open) {
-            if self.project(&call.owner) && !self.classes.assignable(&call.owner, THROWABLE) {
-                let constructors = self
-                    .classes
-                    .class(&call.owner)
-                    .into_iter()
-                    .flat_map(|class| &class.methods);
-                found.extend(
-                    constructors
-                        .filter(|method| method.name == CONSTRUCTOR && method.descriptor == call.descriptor)
-                        .take(1)
-                        .map(|method| (call.owner.clone(), method.name.clone(), method.descriptor.clone())),
-                );
-            }
-        }
-        found
-    }
-
-    fn implementations(&self, target: &Access) -> Vec<Key> {
-        if !self.project(&target.owner) {
-            return Vec::new();
-        }
-        let shown = raw_parameters(self.classes, &target.descriptor);
-        let mut found: Vec<(String, &CompiledMethod)> = self
-            .resolve(&target.owner, &target.name, &target.descriptor)
-            .into_iter()
-            .collect();
-        let mut subclasses: Vec<&String> = self
-            .classes
-            .main
-            .keys()
-            .filter(|other| **other != target.owner && self.classes.assignable(other, &target.owner))
-            .collect();
-        subclasses.sort_by(|a, b| utf16_order(a, b));
-        found.extend(
-            subclasses
-                .into_iter()
-                .filter_map(|subclass| self.try_get_method(subclass, &target.name, &shown)),
-        );
-        found
-            .into_iter()
-            .filter(|(owner, method)| self.project(owner) && method.access & ACC_ABSTRACT == 0)
-            .map(|(owner, method)| (owner, method.name.clone(), method.descriptor.clone()))
-            .collect()
-    }
-
-    /// ArchUnit's `MethodCallTarget.resolveMember`: the class's own method with the name and descriptor, else the most
-    /// specific one up the superclasses and interfaces (an interface's static methods are not inherited).
-    fn resolve(&self, owner: &str, name: &str, descriptor: &str) -> Option<(String, &CompiledMethod)> {
-        let matching = |class: &str, statics: bool| -> Vec<(String, &CompiledMethod)> {
-            self.methods_of(class)
-                .into_iter()
-                .filter(|(_, method)| {
-                    method.name == name
-                        && method.descriptor == descriptor
-                        && (statics || method.access & ACC_STATIC == 0)
-                })
-                .collect()
-        };
-        let mut found = matching(owner, true);
-        if found.is_empty() {
-            self.search(owner, &matching, &mut found, 0);
-        }
-        let mut result: Option<(String, &CompiledMethod)> = None;
-        for candidate in found {
-            if result
-                .as_ref()
-                .is_none_or(|(known, _)| self.classes.assignable(&candidate.0, known))
-            {
-                result = Some(candidate);
-            }
-        }
-        result
-    }
-
-    fn search<'b>(
-        &'b self,
-        class: &str,
-        matching: &dyn Fn(&str, bool) -> Vec<(String, &'b CompiledMethod)>,
-        found: &mut Vec<(String, &'b CompiledMethod)>,
-        depth: usize,
-    ) {
-        let Some(read) = self.classes.class(class).filter(|_| depth <= 64) else {
-            return;
-        };
-        let superclass = self.classes.raw_superclass(class);
-        for (supertype, statics) in superclass
-            .iter()
-            .map(|name| (name, true))
-            .chain(read.interfaces.iter().map(|name| (name, false)))
-        {
-            found.extend(matching(supertype, statics));
-            self.search(supertype, matching, found, depth + 1);
-        }
     }
 }

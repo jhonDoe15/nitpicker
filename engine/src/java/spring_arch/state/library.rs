@@ -163,7 +163,7 @@ struct Kinds {
 }
 
 pub struct Library<'a> {
-    classes: &'a Classes,
+    pub classes: &'a Classes,
     kinds: RefCell<HashMap<String, Kinds>>,
     loadable: RefCell<HashMap<String, bool>>,
 }
