@@ -207,8 +207,8 @@ describe('running the tools', () => {
       [
         ['format-failed', 'ruff format', 'ruff format'],
         ['tests-not-run', 'coverage run', 'coverage run'],
-        ['types-failed', 'mypy', 'mypy'],
         ['rules-failed', 'python', 'python'],
+        ['types-failed', 'mypy', 'mypy'],
         ['structure-failed', `python ${structureScript}`, 'python'],
         ['dependencies-failed', 'python', 'python'],
       ].map(([rule, command, call]) => ({

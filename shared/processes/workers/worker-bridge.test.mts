@@ -16,6 +16,11 @@ function bridged(...options: Parameters<typeof workerBridge>): WorkerBridge {
   return bridge;
 }
 
+function sleepUntilAnswered(): void {
+  bridged(PROBE).ask({ mode: 'count' }, LONG_MS);
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)), 0, 0, SHORT_MS);
+}
+
 function answered(count: number, value = 'unset') {
   return { kind: 'answer', reply: { count, value } };
 }
@@ -58,6 +63,31 @@ describe('workerBridge', () => {
       expect(bridge.ask({ mode: 'count' }, LONG_MS)).toEqual(answered(1));
     },
   );
+
+  it('answers each of two requests that were begun together, in any order', () => {
+    const bridge = bridged(PROBE);
+    const first = bridge.begin({ mode: 'count' }, LONG_MS);
+    const second = bridge.begin({ mode: 'count' }, LONG_MS);
+
+    expect([second(), first()]).toEqual([answered(2), answered(1)]);
+  });
+
+  it('never takes the answer to one request for the answer to another that failed', () => {
+    const bridge = bridged(PROBE);
+    const failed = bridge.begin({ mode: 'fail' }, LONG_MS);
+    const later = bridge.begin({ mode: 'count' }, LONG_MS);
+    sleepUntilAnswered();
+
+    expect([failed(), later()]).toEqual([{ kind: 'died' }, { kind: 'died' }]);
+  });
+
+  it('gives up on every begun request once the worker is gone', () => {
+    const bridge = bridged(PROBE);
+    const first = bridge.begin({ mode: 'silent' }, SHORT_MS);
+    const second = bridge.begin({ mode: 'silent' }, LONG_MS);
+
+    expect([first(), second()]).toEqual([{ kind: 'timeout' }, { kind: 'died' }]);
+  });
 
   it('starts a new worker after a wait that failed, so no late reply answers the next request', () => {
     const bridge = bridged(PROBE);

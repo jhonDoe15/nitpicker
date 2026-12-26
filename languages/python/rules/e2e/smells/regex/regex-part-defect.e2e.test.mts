@@ -2,7 +2,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { checkRules, readRegexSites } from '../../../../adapters/analysis/python-ast-rules.mts';
+import { beginRules, readRegexSites } from '../../../../adapters/analysis/python-ast-rules.mts';
 import { toolContext } from '../../../test-support/python-rule-scripts.mts';
 import { ingestRulesReport } from '../../../../ingest/rules-report.mts';
 
@@ -22,14 +22,14 @@ function defects(code: string) {
   const projectRoot = folder('nitpicker-regex-project-');
   const reportRoot = folder('nitpicker-regex-report-');
   writeFileSync(path.join(projectRoot, 'mod.py'), `import re\n\n\n${code}\n`);
-  checkRules(
+  beginRules(
     toolContext({
       projectRoot,
       liveRoot: projectRoot,
       settings: { environment: 'path', sourceRoots: ['.'] },
       reportRoot,
     }),
-  );
+  )();
   return ingestRulesReport(readRegexSites(reportRoot)).map(
     ({ rule, location, subject }) =>
       `${rule}:${String(location?.line)} ${subject?.split(' ')[0] ?? ''}`,
