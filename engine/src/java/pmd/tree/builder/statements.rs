@@ -40,7 +40,7 @@ impl<'t> Builder<'_, 't> {
             "assert_statement" => self.with_expressions(parent, "AssertStatement", node),
             "if_statement" => self.if_statement(parent, node),
             "while_statement" | "do_statement" | "for_statement" | "enhanced_for_statement" => {
-                self.looped(parent, node)
+                self.looped(parent, node);
             }
             "break_statement" => {
                 self.labelled(parent, "BreakStatement", node);

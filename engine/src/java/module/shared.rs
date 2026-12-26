@@ -53,6 +53,12 @@ type Answer<T> = Result<T, Stop>;
 /// The rules a lens selects, and whether one of them needs the project.
 type Selected = (Vec<Box<dyn FileRule>>, bool);
 
+/// What one file gave: to each lens, at the place it has there, and to the structure.
+type Visited = (
+    Vec<(usize, usize, Answer<Option<Checked>>)>,
+    Option<(usize, Answer<Described>)>,
+);
+
 /// A file's outline, and the parsed file when it is kept.
 type Outlined = (SourceFile, Option<(PathBuf, Arc<SourceFile>)>);
 
@@ -76,82 +82,28 @@ pub fn visit(calls: &[&JavaLens], structure: Option<&structure::Call>, encoding:
     let started = Instant::now();
     crate::engine::request::cache::keep_at_least(calls.len());
     let entries = entries(calls, structure);
-    let mut lenses: Vec<Result<Selected, Stop>> = calls
-        .iter()
-        .map(|call| {
-            stop::family(|| {
-                let rules = runner::rules_of(&Java, &call.call.options, call.only.as_deref());
-                let needed = rules.iter().any(|rule| rule.needs_project());
-                (rules, needed)
-            })
-        })
-        .collect();
+    let lenses: Vec<Result<Selected, Stop>> = calls.iter().map(|call| stop::family(|| selected(call))).collect();
     let (outlined, kept) = outlines(&entries, calls, &lenses);
     let outline_ms = started.elapsed().as_secs_f64() * 1e3;
-    let mut positions: Vec<Vec<Option<usize>>> = calls.iter().map(|call| vec![None; call.files.len()]).collect();
-    for (at, entry) in entries.iter().enumerate() {
-        for (lens, position) in &entry.lenses {
-            positions[*lens][*position] = Some(at);
-        }
-    }
+    let positions = positions(&entries, calls);
     let built: Vec<Result<Lens, Stop>> = lenses
-        .drain(..)
+        .into_iter()
         .zip(calls)
         .zip(&positions)
         .map(|((made, call), positions)| {
             let (rules, needed) = made?;
-            stop::family(|| {
-                let outlines: Vec<SourceFile> = if needed {
-                    positions.iter().filter_map(|at| outlined[(*at)?].clone()).collect()
-                } else {
-                    Vec::new()
-                };
-                let mut project = Java.project(&outlines, &call.call.options, needed);
-                if let Some(project) = project.downcast_mut::<JavaProject>() {
-                    project.kept = kept.clone();
-                }
-                rules.iter().for_each(|rule| rule.prepare(project.as_ref()));
-                Lens { call, rules, project }
-            })
+            let outlines = positions.iter().filter(|_| needed);
+            let outlines: Vec<SourceFile> = outlines.filter_map(|at| outlined[(*at)?].clone()).collect();
+            stop::family(|| lens(call, (rules, needed), &outlines, &kept))
         })
         .collect();
     drop(outlined);
     let project_ms = started.elapsed().as_secs_f64() * 1e3 - outline_ms;
-    let visited: Vec<(
-        Vec<(usize, usize, Answer<Option<Checked>>)>,
-        Option<(usize, Answer<Described>)>,
-    )> = entries
+    let visited: Vec<Visited> = entries
         .par_iter()
         .map(|entry| visit_entry(entry, &built, structure, &Parses { kept: &kept, encoding }))
         .collect();
-    let mut per_lens: Vec<Vec<Answer<Option<Checked>>>> = calls
-        .iter()
-        .map(|call| (0..call.files.len()).map(|_| Ok(None)).collect())
-        .collect();
-    let mut described: Vec<Option<Answer<Described>>> =
-        structure.map_or_else(Vec::new, |call| (0..call.files.len()).map(|_| None).collect());
-    for (checked, found) in visited {
-        for (lens, position, answer) in checked {
-            per_lens[lens][position] = answer;
-        }
-        if let Some((position, answer)) = found {
-            described[position] = Some(answer);
-        }
-    }
-    let java = built
-        .into_iter()
-        .zip(per_lens)
-        .map(|(lens, checked)| {
-            let lens = lens?;
-            let checked: Vec<Checked> = checked
-                .into_iter()
-                .collect::<Result<Vec<_>, Stop>>()?
-                .into_iter()
-                .flatten()
-                .collect();
-            stop::family(|| runner::assemble(checked, &lens.rules, lens.project.as_ref(), lens.call.call.min_tokens))
-        })
-        .collect();
+    let answers = answers(visited, built, structure);
     eprintln!(
         "java-module: {} files, each outlined once and parsed once for {} lenses{}; outline {outline_ms:.0} ms, projects {project_ms:.0} ms, rules {:.0} ms",
         entries.len(),
@@ -159,11 +111,60 @@ pub fn visit(calls: &[&JavaLens], structure: Option<&structure::Call>, encoding:
         if structure.is_some() { " and the structure" } else { "" },
         started.elapsed().as_secs_f64() * 1e3 - outline_ms - project_ms
     );
-    let structure = structure.map(|_| {
-        described
-            .into_iter()
-            .map(|found| found.expect("each structure file visited"))
-            .collect()
+    answers
+}
+
+fn selected(call: &JavaLens) -> Selected {
+    let rules = runner::rules_of(&Java, &call.call.options, call.only.as_deref());
+    let needed = rules.iter().any(|rule| rule.needs_project());
+    (rules, needed)
+}
+
+/// For each lens, the entry of each of its files.
+fn positions(entries: &[Entry], calls: &[&JavaLens]) -> Vec<Vec<Option<usize>>> {
+    let mut positions: Vec<Vec<Option<usize>>> = calls.iter().map(|call| vec![None; call.files.len()]).collect();
+    for (at, entry) in entries.iter().enumerate() {
+        for (lens, position) in &entry.lenses {
+            positions[*lens][*position] = Some(at);
+        }
+    }
+    positions
+}
+
+/// A lens with its project built from the outlines of its files.
+fn lens<'c>(call: &'c JavaLens, (rules, needed): Selected, outlines: &[SourceFile], kept: &Arc<KeptFiles>) -> Lens<'c> {
+    let mut project = Java.project(outlines, &call.call.options, needed);
+    if let Some(project) = project.downcast_mut::<JavaProject>() {
+        project.kept = kept.clone();
+    }
+    for rule in &rules {
+        rule.prepare(project.as_ref());
+    }
+    Lens { call, rules, project }
+}
+
+/// Puts what each file gave back in the order of each lens's files.
+fn answers(visited: Vec<Visited>, built: Vec<Result<Lens, Stop>>, structure: Option<&structure::Call>) -> Answers {
+    let mut per_lens: Vec<Vec<(usize, Answer<Option<Checked>>)>> = built.iter().map(|_| Vec::new()).collect();
+    let mut described = Vec::new();
+    for (checked, found) in visited {
+        for (lens, position, answer) in checked {
+            per_lens[lens].push((position, answer));
+        }
+        described.extend(found);
+    }
+    let java = built.into_iter().zip(per_lens).map(|(lens, mut checked)| {
+        let lens = lens?;
+        checked.sort_by_key(|(position, _)| *position);
+        let checked = checked.into_iter().filter_map(|(_, answer)| answer.transpose());
+        let checked = checked.collect::<Result<Vec<Checked>, Stop>>()?;
+        stop::family(|| runner::assemble(checked, &lens.rules, lens.project.as_ref(), lens.call.call.min_tokens))
+    });
+    let java = java.collect();
+    described.sort_by_key(|(position, _)| *position);
+    let structure = structure.map(|call| {
+        assert_eq!(described.len(), call.files.len(), "each structure file visited");
+        described.into_iter().map(|(_, found)| found).collect()
     });
     Answers { java, structure }
 }
@@ -239,10 +240,7 @@ fn visit_entry(
     lenses: &[Result<Lens, Stop>],
     structure: Option<&structure::Call>,
     reading: &Parses,
-) -> (
-    Vec<(usize, usize, Answer<Option<Checked>>)>,
-    Option<(usize, Answer<Described>)>,
-) {
+) -> Visited {
     let shown = entry.path.to_string_lossy();
     let parsed = if entry.lenses.is_empty() {
         Ok(None)

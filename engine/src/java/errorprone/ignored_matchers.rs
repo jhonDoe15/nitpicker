@@ -75,83 +75,101 @@ fn time_allowed(method: &Method, receiver: &str) -> bool {
             && name == "checkValidValue")
 }
 
+fn is_inside(package: &str, above: &str) -> bool {
+    package
+        .strip_prefix(above)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+}
+
+/// A method of a class whose every method, or every one but those listed, is there for its result.
+fn from_class(receiver: &str, method: &Method) -> bool {
+    let name = method.name.as_str();
+    match receiver {
+        "java.util.Arrays" | "java.util.Map.Entry" if method.is_static => true,
+        "java.util.Map" if method.is_static => matches!(name, "of" | "copyOf" | "entry" | "ofEntries"),
+        "java.util.Objects" if method.is_static => !OBJECTS_ALLOWED.contains(&name),
+        "java.lang.Class" => name != if method.is_static { "forName" } else { "getMethod" },
+        _ if SAME_TYPE.contains(&receiver) => {
+            method.returns.name() == receiver && !matches!(method.returns, Type::Primitive(_))
+        }
+        _ => EXACT_ANY.contains(&receiver) || BOXES.contains(&receiver) && !parsing(method, receiver),
+    }
+}
+
+/// A public method of `java.time` or its backport, outside their own packages.
+fn from_time(receiver: &str, package: &str, method: &Method, file_package: &str) -> bool {
+    let packages = ["java.time", "org.threeten.bp"];
+    packages.iter().any(|time| package.starts_with(time))
+        && !packages.iter().any(|time| is_inside(file_package, time))
+        && method.detail.access & 1 != 0
+        && !time_allowed(method, receiver)
+}
+
+/// The instance methods of these types and of their subtypes that only answer a question.
+const QUESTIONS: [(&str, fn(&Method) -> bool); 10] = [
+    ("java.util.Collection", asks_collection),
+    ("java.lang.Iterable", |method| {
+        matches!(method.name.as_str(), "iterator" | "spliterator") && method.parameters.is_empty()
+    }),
+    ("java.util.Iterator", |method| {
+        method.name == "hasNext" && method.parameters.is_empty()
+    }),
+    ("org.joda.time.ReadableInstant", asks_millis),
+    ("org.joda.time.ReadableDuration", asks_millis),
+    ("java.util.Map.Entry", |method| {
+        matches!(method.name.as_str(), "getKey" | "getValue")
+    }),
+    ("java.util.Map", |method| match method.name.as_str() {
+        "containsKey" | "containsValue" => parameters(method, &["java.lang.Object"]),
+        name => matches!(name, "isEmpty" | "size" | "entrySet" | "keySet" | "values"),
+    }),
+    ("com.google.protobuf.MessageLite.Builder", |method| {
+        matches!(method.name.as_str(), "build" | "buildPartial")
+    }),
+    ("java.util.stream.BaseStream", |_| true),
+    ("java.lang.Throwable", |method| {
+        matches!(
+            method.name.as_str(),
+            "getCause" | "getLocalizedMessage" | "getMessage" | "getStackTrace" | "getSuppressed"
+        )
+    }),
+];
+
+fn asks_collection(method: &Method) -> bool {
+    let none = method.parameters.is_empty();
+    match method.name.as_str() {
+        "contains" => parameters(method, &["java.lang.Object"]),
+        "containsAll" => parameters(method, &["java.util.Collection"]),
+        "isEmpty" | "size" | "stream" => none,
+        "toArray" => none || parameters(method, &["java.util.function.IntFunction"]),
+        _ => false,
+    }
+}
+
+fn asks_millis(method: &Method) -> bool {
+    method.name == "getMillis" && method.parameters.is_empty()
+}
+
 /// Whether the method, called on a value of the type `receiver` and declared in a class of the package
 /// `package`, is one whose result must be used. `file_package` is the package of the file that makes the call.
 pub fn expected(index: &TypeIndex, receiver: &str, package: &str, method: &Method, file_package: &str) -> bool {
+    if package == "java.util.function"
+        || from_class(receiver, method)
+        || from_time(receiver, package, method, file_package)
+    {
+        return true;
+    }
     let name = method.name.as_str();
-    let under = |above: &str| index.is_subtype(receiver, above);
-    let simple = method.is_static;
-    let none = method.parameters.is_empty();
-    if EXACT_ANY.contains(&receiver) {
-        return true;
+    if method.is_static {
+        return name == "newBuilder" && index.is_subtype(receiver, "com.google.protobuf.MessageLite");
     }
-    match (simple, receiver) {
-        (true, "java.util.Arrays") => return true,
-        (true, "java.util.Map.Entry") => return true,
-        (true, "java.util.Map") if matches!(name, "of" | "copyOf" | "entry" | "ofEntries") => return true,
-        (true, "java.util.Objects") if !OBJECTS_ALLOWED.contains(&name) => return true,
-        _ => {}
-    }
-    if BOXES.contains(&receiver) && !parsing(method, receiver) {
-        return true;
-    }
-    if receiver == "java.lang.Class"
-        && !(method.is_static && name == "forName")
-        && (method.is_static || name != "getMethod")
-    {
-        return true;
-    }
-    if SAME_TYPE.contains(&receiver)
-        && method.returns.name() == receiver
-        && !matches!(method.returns, Type::Primitive(_))
-    {
-        return true;
-    }
-    if package == "java.util.function" {
-        return true;
-    }
-    let in_time = |name: &str| name.starts_with("java.time") || name.starts_with("org.threeten.bp");
-    let inside = |name: &str, prefix: &str| {
-        name.strip_prefix(prefix)
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+    let of_object = match name {
+        "getClass" | "hashCode" | "clone" | "toString" => method.parameters.is_empty(),
+        "equals" => parameters(method, &["java.lang.Object"]),
+        _ => false,
     };
-    if in_time(package)
-        && !(inside(file_package, "java.time") || inside(file_package, "org.threeten.bp"))
-        && method.detail.access & 1 != 0
-        && !time_allowed(method, receiver)
-    {
-        return true;
-    }
-    if simple {
-        return name == "newBuilder" && under("com.google.protobuf.MessageLite");
-    }
-    let flat = |class: &str| under(class);
-    (flat("java.util.Collection")
-        && match name {
-            "contains" => parameters(method, &["java.lang.Object"]),
-            "containsAll" => parameters(method, &["java.util.Collection"]),
-            "isEmpty" | "size" | "stream" => none,
-            "toArray" => none || parameters(method, &["java.util.function.IntFunction"]),
-            _ => false,
-        })
-        || (flat("java.lang.Iterable") && matches!(name, "iterator" | "spliterator") && none)
-        || (flat("java.util.Iterator") && name == "hasNext" && none)
-        || (flat("org.joda.time.ReadableInstant") && name == "getMillis" && none)
-        || (flat("org.joda.time.ReadableDuration") && name == "getMillis" && none)
-        || (flat("java.util.Map.Entry") && matches!(name, "getKey" | "getValue"))
-        || (flat("java.util.Map")
-            && match name {
-                "containsKey" | "containsValue" => parameters(method, &["java.lang.Object"]),
-                "isEmpty" | "size" | "entrySet" | "keySet" | "values" => true,
-                _ => false,
-            })
-        || (matches!(name, "getClass" | "hashCode" | "clone" | "toString") && none)
-        || (name == "equals" && parameters(method, &["java.lang.Object"]))
-        || (flat("com.google.protobuf.MessageLite.Builder") && matches!(name, "build" | "buildPartial"))
-        || flat("java.util.stream.BaseStream")
-        || (flat("java.lang.Throwable")
-            && matches!(
-                name,
-                "getCause" | "getLocalizedMessage" | "getMessage" | "getStackTrace" | "getSuppressed"
-            ))
+    of_object
+        || QUESTIONS
+            .iter()
+            .any(|(above, asks)| asks(method) && index.is_subtype(receiver, above))
 }

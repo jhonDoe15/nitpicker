@@ -84,11 +84,11 @@ impl<'a> Permits<'a> {
                 let operands = flow.operands(index);
                 let Some(stored) = operands.last() else { continue };
                 let sources = Origins::new(flow).identity(Some(stored)).terminals;
-                let made = sources
+                let mut made = sources
                     .items()
                     .iter()
                     .filter_map(|source| created(flow, *source as usize));
-                count = made.last().or(count);
+                count = made.next_back().or(count);
             }
         }
         self.counts.borrow_mut().insert(key, count);

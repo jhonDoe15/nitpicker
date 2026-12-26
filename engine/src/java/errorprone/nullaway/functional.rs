@@ -1,9 +1,13 @@
 //! A lambda or a method reference against the method of the functional interface it stands for: the same two
 //! rules as for an overriding method. Follows NullAway's `checkOverriding` and `checkParamOverriding`.
+use super::lookup::fits;
 use super::sites::{accepted, rows};
-use super::{Call, ClassInfo, Context, Node, Type, annotated, children, fits, flag, models};
-use crate::java::types::model::Method;
+use super::{Context, annotated, models};
+use crate::engine::source::children;
+use crate::java::types::expr::Call;
+use crate::java::types::model::{ClassInfo, Method, Type, flag};
 use crate::java::types::typemarks;
+use tree_sitter::Node;
 
 /// A type the way NullAway prints it in these messages: simple names, type arguments kept.
 fn pretty(kind: &Type) -> String {

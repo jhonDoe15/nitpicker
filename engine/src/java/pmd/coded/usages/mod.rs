@@ -194,7 +194,9 @@ impl Walk<'_, '_, '_, '_> {
         };
         self.scoped(|walk| {
             walk.declare_all(&bound);
-            right.iter().for_each(|right| walk.node(*right));
+            for right in right {
+                walk.node(*right);
+            }
         });
     }
 

@@ -1,4 +1,5 @@
 //! The tree kinds of operators and literals.
+use crate::engine::source::children;
 use tree_sitter::Node;
 
 pub fn binary_kind(operator: &str) -> &'static str {
@@ -65,4 +66,16 @@ pub fn literal_kind(node: Node, text: &str) -> Option<&'static str> {
         "null_literal" => "NULL_LITERAL",
         _ => return None,
     })
+}
+
+/// `++` or `--`, before or after its operand.
+pub fn update_kind(node: Node, text: &str) -> &'static str {
+    let first = children(node).into_iter().next();
+    let prefix = first.is_some_and(|part| matches!(part.kind(), "++" | "--"));
+    match (prefix, text.contains("++")) {
+        (true, true) => "PREFIX_INCREMENT",
+        (true, false) => "PREFIX_DECREMENT",
+        (false, true) => "POSTFIX_INCREMENT",
+        (false, false) => "POSTFIX_DECREMENT",
+    }
 }

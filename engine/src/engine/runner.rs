@@ -1,3 +1,4 @@
+mod duplicates;
 pub mod kept;
 mod outline;
 
@@ -236,72 +237,7 @@ pub fn assemble(
     }
     result.findings.sort();
     if min_tokens > 0 {
-        result.duplicates = duplicates(&token_files, min_tokens);
+        result.duplicates = duplicates::duplicates(&token_files, min_tokens);
     }
     result
-}
-
-/// Token-window duplicate detection (Rabin-Karp over token kinds), the CPD approach.
-fn duplicates(files: &[(String, Vec<super::source::Token>)], window: usize) -> Vec<Duplicate> {
-    const BASE: u64 = 1_000_003;
-    let power = (0..window - 1).fold(1u64, |acc, _| acc.wrapping_mul(BASE));
-    let hashed: Vec<Vec<(u64, u32)>> = files
-        .par_iter()
-        .map(|(_, tokens)| {
-            if tokens.len() < window {
-                return Vec::new();
-            }
-            let mut out = Vec::with_capacity(tokens.len() - window + 1);
-            let mut hash = 0u64;
-            for token in &tokens[..window] {
-                hash = hash.wrapping_mul(BASE).wrapping_add(u64::from(token.kind) + 1);
-            }
-            out.push((hash, 0u32));
-            for start in 1..=tokens.len() - window {
-                let gone = u64::from(tokens[start - 1].kind) + 1;
-                let come = u64::from(tokens[start + window - 1].kind) + 1;
-                hash = hash
-                    .wrapping_sub(gone.wrapping_mul(power))
-                    .wrapping_mul(BASE)
-                    .wrapping_add(come);
-                out.push((hash, start as u32));
-            }
-            out
-        })
-        .collect();
-    let mut seen: HashMap<u64, (u32, u32)> = HashMap::new();
-    let mut found = Vec::new();
-    let mut covered: HashMap<(u32, u32), u32> = HashMap::new();
-    for (index, hashes) in hashed.iter().enumerate() {
-        for &(hash, start) in hashes {
-            match seen.get(&hash) {
-                None => {
-                    seen.insert(hash, (index as u32, start));
-                }
-                Some(&(other, other_start)) => {
-                    if other == index as u32 && start < other_start + window as u32 {
-                        continue;
-                    }
-                    let key = (other, index as u32);
-                    let until = covered.get(&key).copied().unwrap_or(0);
-                    if start < until {
-                        covered.insert(key, start + window as u32);
-                        continue;
-                    }
-                    let (a, b) = (&files[other as usize].1, &files[index].1);
-                    let same = (0..window).all(|i| a[other_start as usize + i].kind == b[start as usize + i].kind);
-                    if !same {
-                        continue;
-                    }
-                    covered.insert(key, start + window as u32);
-                    found.push(Duplicate {
-                        tokens: window,
-                        first: (files[other as usize].0.clone(), a[other_start as usize].line),
-                        second: (files[index].0.clone(), b[start as usize].line),
-                    });
-                }
-            }
-        }
-    }
-    found
 }

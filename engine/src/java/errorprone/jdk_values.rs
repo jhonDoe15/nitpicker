@@ -2,6 +2,10 @@
 //! the answers of the JDK 21 to 27.
 use super::jdk_parse::digit;
 
+mod duration;
+
+pub use duration::duration;
+
 fn ascii_is(unit: u16, letter: u8) -> bool {
     unit == u16::from(letter) || unit == u16::from(letter.to_ascii_lowercase())
 }
@@ -10,14 +14,19 @@ fn sign(unit: Option<&u16>) -> bool {
     unit.is_some_and(|unit| *unit == u16::from(b'+') || *unit == u16::from(b'-'))
 }
 
+/// Where the digits start after an optional sign at `at`, and where they end.
+fn signed_digits(text: &[u16], at: usize) -> (usize, usize) {
+    let digits = at + usize::from(sign(text.get(at)));
+    (digits, digits + digit_count(&text[digits.min(text.len())..]))
+}
+
+fn digit_count(text: &[u16]) -> usize {
+    text.iter().take_while(|unit| digit(**unit).is_some()).count()
+}
+
 /// `[-+]?[0-9]+` followed by the letter at `at`: the number's range and the position after the letter.
 fn number(text: &[u16], at: usize, letter: u8) -> Option<(usize, usize, usize)> {
-    let digits = at + usize::from(sign(text.get(at)));
-    let end = digits
-        + text[digits.min(text.len())..]
-            .iter()
-            .take_while(|unit| digit(**unit).is_some())
-            .count();
+    let (digits, end) = signed_digits(text, at);
     (end > digits && text.get(end).is_some_and(|unit| ascii_is(*unit, letter))).then_some((at, end, end + 1))
 }
 
@@ -33,109 +42,6 @@ fn whole(text: &[u16], range: (usize, usize), max: i128) -> Option<i128> {
     }
     let value = if negative { -value } else { value };
     (value >= -max - 1 && value <= max).then_some(value)
-}
-
-const DURATION: &str = "DateTimeParseException: Text cannot be parsed to a Duration";
-
-pub fn duration(text: &[u16]) -> Option<String> {
-    let negate = text.first() == Some(&u16::from(b'-'));
-    let mut at = usize::from(sign(text.first()));
-    if !text.get(at).is_some_and(|unit| ascii_is(*unit, b'P')) {
-        return Some(DURATION.into());
-    }
-    at += 1;
-    let mut groups: [Option<(usize, usize)>; 4] = [None; 4];
-    let mut fraction = None;
-    if let Some((start, end, next)) = number(text, at, b'D') {
-        groups[0] = Some((start, end));
-        at = next;
-    }
-    if text.get(at).is_some_and(|unit| ascii_is(*unit, b'T')) {
-        let t = at;
-        at += 1;
-        for (slot, letter) in [(1, b'H'), (2, b'M')] {
-            if let Some((start, end, next)) = number(text, at, letter) {
-                groups[slot] = Some((start, end));
-                at = next;
-            }
-        }
-        let digits = at + usize::from(sign(text.get(at)));
-        let end = digits
-            + text[digits.min(text.len())..]
-                .iter()
-                .take_while(|unit| digit(**unit).is_some())
-                .count();
-        if end > digits {
-            let mut close = end;
-            let mut part = None;
-            if text
-                .get(end)
-                .is_some_and(|unit| *unit == u16::from(b'.') || *unit == u16::from(b','))
-            {
-                let count = text[end + 1..]
-                    .iter()
-                    .take_while(|unit| digit(**unit).is_some())
-                    .count();
-                if count <= 9 {
-                    close = end + 1 + count;
-                    part = Some((end + 1, close));
-                }
-            }
-            if text.get(close).is_some_and(|unit| ascii_is(*unit, b'S')) && (part.is_some() || close == end) {
-                groups[3] = Some((at, end));
-                fraction = part;
-                at = close + 1;
-            }
-        }
-        if at == t + 1 && text[t] == u16::from(b'T') {
-            return Some(DURATION.into());
-        }
-    }
-    if at != text.len() || groups.iter().all(Option::is_none) {
-        return Some(DURATION.into());
-    }
-    let labels = ["days", "hours", "minutes", "seconds"];
-    let scale: [i128; 4] = [86_400, 3600, 60, 1];
-    let long = |value: i128| value <= i128::from(i64::MAX) && value >= i128::from(i64::MIN);
-    let mut values = [0i128; 4];
-    for slot in 0..4 {
-        let Some(range) = groups[slot] else { continue };
-        match whole(text, range, i128::from(i64::MAX)).map(|value| value * scale[slot]) {
-            Some(value) if long(value) => values[slot] = value,
-            _ => return Some(format!("{DURATION}: {}", labels[slot])),
-        }
-    }
-    let mut total = values[3];
-    for slot in [2, 1, 0] {
-        total += values[slot];
-        if !long(total) {
-            return Some(format!("{DURATION}: overflow"));
-        }
-    }
-    let mut nanos: i128 = 0;
-    if let Some((start, end)) = fraction {
-        for unit in &text[start..end] {
-            nanos = nanos * 10 + i128::from(digit(*unit).unwrap_or(0));
-        }
-        for _ in end - start..9 {
-            nanos *= 10;
-        }
-        if groups[3].is_some_and(|(start, _)| text[start] == u16::from(b'-')) {
-            nanos = -nanos;
-        }
-    }
-    let mut seconds = total + nanos.div_euclid(1_000_000_000);
-    if seconds > i128::from(i64::MAX) || seconds < i128::from(i64::MIN) {
-        return Some(format!("{DURATION}: overflow"));
-    }
-    if negate {
-        let all = -(seconds * 1_000_000_000 + nanos.rem_euclid(1_000_000_000));
-        seconds = all.div_euclid(1_000_000_000);
-        if seconds > i128::from(i64::MAX) || seconds < i128::from(i64::MIN) {
-            return Some(format!("{DURATION}: overflow"));
-        }
-    }
-    None
 }
 
 const PERIOD: &str = "DateTimeParseException: Text cannot be parsed to a Period";

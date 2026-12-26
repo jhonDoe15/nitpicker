@@ -12,6 +12,33 @@ pub enum Until {
     Quote(char),
 }
 
+/// A description as far as it is read.
+struct Content {
+    out: Vec<Tree>,
+    /// Where the text that goes on here started.
+    from: Option<usize>,
+    /// The last character that is not whitespace.
+    solid: Option<usize>,
+    /// How many braces are open inside a tag.
+    depth: usize,
+}
+
+impl Content {
+    fn end_text(&mut self, at: usize) {
+        self.out.extend(self.from.take().map(|start| Tree::text(start, at)));
+    }
+
+    fn plain(&mut self, character: char, at: usize, counts_braces: bool) {
+        self.from.get_or_insert(at);
+        self.solid = Some(if character == '{' { at + 1 } else { at });
+        match character {
+            '{' if counts_braces => self.depth += 1,
+            '}' if counts_braces => self.depth -= 1,
+            _ => {}
+        }
+    }
+}
+
 pub struct Parser<'c> {
     pub text: &'c [char],
     pub at: usize,
@@ -102,96 +129,92 @@ impl<'c> Parser<'c> {
 
     /// The parts of a description, and whether its end was found.
     pub fn content(&mut self, until: Until) -> (Vec<Tree>, bool) {
-        let mut out: Vec<Tree> = Vec::new();
-        let mut from: Option<usize> = None;
-        let mut solid: Option<usize> = None;
-        let mut depth = 1usize;
+        let mut read = Content {
+            out: Vec::new(),
+            from: None,
+            solid: None,
+            depth: 1,
+        };
         let mut closed = until == Until::BlockTag;
         let mut wrapped = false;
         while let Some(character) = self.peek() {
-            let tagged = self.ahead(1) == Some('@');
-            match character {
-                '@' if wrapped && matches!(until, Until::Quote(_)) => break,
-                '\n' => {
-                    wrapped = true;
-                    self.line_start = true;
-                    from.get_or_insert(self.at);
-                    self.at += 1;
-                }
-                other if is_space(other) => {
-                    from.get_or_insert(self.at);
-                    self.at += 1;
-                }
-                '@' if self.ahead(1) == Some('@') && self.at > 0 && self.text[self.at - 1] == '{' => {
-                    out.extend(from.take().map(|start| Tree::text(start, self.at)));
-                    out.push(Tree::leaf(Kind::Escape, "@@".to_string(), self.at, self.at + 2));
-                    self.at += 2;
-                    self.skip_space();
-                }
-                '@' if self.line_start && matches!(self.ahead(1), Some('@' | '*')) => {
-                    out.extend(from.take().map(|start| Tree::text(start, self.at)));
-                    out.push(Tree::leaf(
-                        Kind::Escape,
-                        self.slice(self.at, self.at + 2),
-                        self.at,
-                        self.at + 2,
-                    ));
-                    self.at += 2;
-                    self.line_start = false;
-                }
-                '@' if self.line_start && until != Until::Brace => break,
-                '@' if self.ahead(1) == Some('/') && self.at > 0 && self.text[self.at - 1] == '*' => {
-                    out.extend(from.take().map(|start| Tree::text(start, self.at)));
-                    out.push(Tree::leaf(Kind::Escape, "@/".to_string(), self.at, self.at + 2));
-                    self.at += 2;
-                }
-                '&' => {
-                    out.extend(from.take().map(|start| Tree::text(start, self.at)));
-                    out.push(self.entity());
-                    self.line_start = false;
-                }
-                '<' if !matches!(until, Until::Quote(_)) => {
-                    out.extend(from.take().map(|start| Tree::text(start, self.at)));
-                    out.push(self.markup());
-                    self.line_start = false;
-                }
-                '{' if tagged && self.ahead(2) != Some('@') => {
-                    out.extend(from.take().map(|start| Tree::text(start, self.at)));
-                    out.push(self.inline_tag());
-                }
-                '}' if until == Until::Brace && depth == 1 => {
-                    out.extend(from.take().map(|start| Tree::text(start, self.at)));
-                    self.at += 1;
-                    self.line_start = false;
-                    closed = true;
-                    break;
-                }
-                quote if until == Until::Quote(quote) => {
-                    out.extend(from.take().map(|start| Tree::text(start, self.at)));
-                    closed = true;
-                    break;
-                }
-                other => {
-                    self.line_start = false;
-                    from.get_or_insert(self.at);
-                    solid = Some(self.at);
-                    self.at += 1;
-                    if other == '{' {
-                        depth += usize::from(until == Until::Brace);
-                        solid = Some(self.at);
-                    } else if other == '}' && until == Until::Brace {
-                        depth -= 1;
-                    }
-                }
+            if character == '@' && wrapped && matches!(until, Until::Quote(_)) {
+                break;
             }
+            if is_space(character) {
+                wrapped |= character == '\n';
+                self.line_start |= character == '\n';
+                read.from.get_or_insert(self.at);
+                self.at += 1;
+                continue;
+            }
+            let at = self.at;
+            if let Some(child) = self.child(character, until) {
+                read.end_text(at);
+                read.out.push(child);
+                continue;
+            }
+            if character == '@' && self.line_start && until != Until::Brace {
+                break;
+            }
+            let ends_tag = character == '}' && until == Until::Brace && read.depth == 1;
+            if ends_tag || until == Until::Quote(character) {
+                read.end_text(at);
+                self.at += usize::from(ends_tag);
+                self.line_start &= !ends_tag;
+                closed = true;
+                break;
+            }
+            self.line_start = false;
+            self.at += 1;
+            read.plain(character, at, until == Until::Brace);
         }
         if until == Until::BlockTag
-            && let (Some(start), Some(last)) = (from, solid)
+            && let (Some(start), Some(last)) = (read.from, read.solid)
             && last >= start
         {
-            out.push(Tree::text(start, last + 1));
+            read.out.push(Tree::text(start, last + 1));
         }
-        (out, closed)
+        (read.out, closed)
+    }
+
+    /// Reads what starts at `character` when that is more than text.
+    fn child(&mut self, character: char, until: Until) -> Option<Tree> {
+        match character {
+            '@' => self.escape(until),
+            '&' => {
+                let entity = self.entity();
+                self.line_start = false;
+                Some(entity)
+            }
+            '<' if !matches!(until, Until::Quote(_)) => {
+                let markup = self.markup();
+                self.line_start = false;
+                Some(markup)
+            }
+            '{' if self.ahead(1) == Some('@') && self.ahead(2) != Some('@') => Some(self.inline_tag()),
+            _ => None,
+        }
+    }
+
+    /// `{@@`, `@@` and `@*` where a line starts, and `*@/`.
+    fn escape(&mut self, until: Until) -> Option<Tree> {
+        let next = self.ahead(1)?;
+        let before = self.at.checked_sub(1).map(|at| self.text[at]);
+        let after_brace = next == '@' && before == Some('{');
+        let starts_line = self.line_start && matches!(next, '@' | '*');
+        let ends_comment = next == '/' && before == Some('*') && (!self.line_start || until == Until::Brace);
+        if !after_brace && !starts_line && !ends_comment {
+            return None;
+        }
+        let from = self.at;
+        self.at += 2;
+        if after_brace {
+            self.skip_space();
+        } else if starts_line {
+            self.line_start = false;
+        }
+        Some(Tree::leaf(Kind::Escape, self.slice(from, from + 2), from, from + 2))
     }
 
     /// `&name;`, `&#12;` or `&#x1f;`.

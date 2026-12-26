@@ -1,9 +1,14 @@
 //! The places NullAway reports besides a dereference: an argument, a returned value, a value stored in a field.
+use super::lookup::fits;
 use super::{
-    Binding, Call, Context, Flow, LOOPED, NULL, NULLABLE, Node, PASSED, RETURNED, SELECTED, STORED, Seen, Type,
-    UNBOXED, annotated, children, fits, flag, models, named_children, parent, strip, traced,
+    Context, Flow, LOOPED, NULL, NULLABLE, PASSED, RETURNED, SELECTED, STORED, Seen, UNBOXED, annotated, models, strip,
+    traced,
 };
 use crate::engine::nodes::java_kinds::Tag;
+use crate::engine::source::{children, named_children, parent};
+use crate::java::types::expr::{Binding, Call};
+use crate::java::types::model::{Type, flag};
+use tree_sitter::Node;
 
 /// Where javac puts a diagnostic for an expression: the operator of a binary expression or an assignment, the
 /// parenthesis of a call, the dot of a field access, else the first token.

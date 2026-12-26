@@ -263,103 +263,97 @@ impl Parser<'_> {
     }
 
     fn inline_body(&mut self, tree: &mut Tree) -> Result<(), &'static str> {
+        if matches!(tree.name.as_str(), "code" | "literal") {
+            self.at += usize::from(self.peek() == Some(' '));
+            return self.literal(tree);
+        }
+        if tree.name == "snippet" {
+            return self.snippet(tree);
+        }
+        self.skip_space();
         match tree.name.as_str() {
-            "code" | "literal" => {
-                self.at += usize::from(self.peek() == Some(' '));
-                self.literal(tree)
-            }
             "link" | "linkplain" => {
-                self.skip_space();
                 if self.closes(tree) {
                     return Ok(());
                 }
-                tree.children.push(self.reference(Form::Full)?);
-                tree.described = 1;
-                self.skip_space();
-                self.labelled(tree);
+                let reference = self.reference(Form::Full)?;
+                self.described(tree, reference);
                 Ok(())
             }
             "index" => {
-                self.skip_space();
-                let from = self.at;
-                if self.peek() == Some('"') {
-                    if !self.quoted() {
-                        return Err("dc.no.content");
-                    }
-                } else {
-                    while self
-                        .peek()
-                        .is_some_and(|character| !is_space(character) && character != '}')
-                    {
-                        self.at += 1;
-                    }
-                }
-                if self.at == from || self.peek().is_none() {
-                    return Err("dc.no.content");
-                }
-                tree.children.push(Tree::text(from, self.at));
-                tree.described = 1;
-                self.skip_space();
-                self.labelled(tree);
+                let term = self.term()?;
+                self.described(tree, term);
                 Ok(())
             }
             "summary" | "return" => {
-                self.skip_space();
                 self.labelled(tree);
                 Ok(())
             }
-            "value" => {
-                self.skip_space();
-                if self.closes(tree) {
-                    return Ok(());
-                }
-                if self.peek() == Some('%') {
-                    let from = self.at;
-                    while self
-                        .peek()
-                        .is_some_and(|character| !is_space(character) && character != '}')
-                    {
-                        self.at += 1;
-                    }
-                    tree.children.push(Tree::text(from, self.at));
-                    self.skip_space();
-                    if self.closes(tree) {
-                        return Ok(());
-                    }
-                }
-                tree.children.push(self.reference(Form::Full)?);
-                self.skip_space();
-                self.closed_or_unexpected(tree)
-            }
+            "value" => self.value(tree),
             "inheritDoc" | "docRoot" => {
-                self.skip_space();
                 if self.closes(tree) {
                     return Ok(());
                 }
-                let mut rest = Tree::text(0, 0);
-                self.literal(&mut rest)?;
+                self.literal(&mut Tree::text(0, 0))?;
                 Err("dc.unexpected.content")
             }
             "systemProperty" => {
-                self.skip_space();
                 if self.peek() == Some('}') {
                     return Err("dc.no.content");
                 }
-                while self
-                    .peek()
-                    .is_some_and(|character| java_part(character) || character == '.')
-                {
-                    self.at += 1;
-                }
+                self.skip_while(|character| java_part(character) || character == '.');
                 self.skip_space();
                 self.closed_or_unexpected(tree)
             }
-            "snippet" => self.snippet(tree),
-            _ => {
-                self.skip_space();
-                self.literal(tree)
+            _ => self.literal(tree),
+        }
+    }
+
+    fn skip_while(&mut self, is_part: impl Fn(char) -> bool) {
+        while self.peek().is_some_and(&is_part) {
+            self.at += 1;
+        }
+    }
+
+    /// Adds what a tag names, and the description after it.
+    fn described(&mut self, tree: &mut Tree, named: Tree) {
+        tree.children.push(named);
+        tree.described = 1;
+        self.skip_space();
+        self.labelled(tree);
+    }
+
+    /// The term of an `{@index}` tag: a word or a quoted text.
+    fn term(&mut self) -> Result<Tree, &'static str> {
+        let from = self.at;
+        if self.peek() != Some('"') {
+            self.skip_while(|character| !is_space(character) && character != '}');
+        } else if !self.quoted() {
+            return Err("dc.no.content");
+        }
+        if self.at == from || self.peek().is_none() {
+            return Err("dc.no.content");
+        }
+        Ok(Tree::text(from, self.at))
+    }
+
+    /// `{@value}` with an optional format and the constant it shows.
+    fn value(&mut self, tree: &mut Tree) -> Result<(), &'static str> {
+        if self.closes(tree) {
+            return Ok(());
+        }
+        if self.peek() == Some('%') {
+            let from = self.at;
+            self.skip_while(|character| !is_space(character) && character != '}');
+            tree.children.push(Tree::text(from, self.at));
+            self.skip_space();
+            if self.closes(tree) {
+                return Ok(());
             }
         }
+        tree.children.push(self.reference(Form::Full)?);
+        self.skip_space();
+        self.closed_or_unexpected(tree)
     }
 
     /// After the last part of a tag only `}` may follow; javac reads one character past anything else.
