@@ -1,0 +1,168 @@
+=== a_reviver_that_makes_nothing
+--- load.ts
+import type { Ev } from './ev';
+export const load = (text: string) =>
+  «JSON.parse(text, (key, value) => (key === '__proto__' ? undefined : value)) as Ev; //~ at:Date
+=== a_reviver_that_only_makes_dates_leaves_the_set_lost
+--- load.ts
+interface Draft { at: Date; tags: Set<string> }
+const revive = (key: string, value: unknown) => (key === 'at' ? new Date(String(value)) : value);
+export const load = (text: string) => «JSON.parse(text, revive) as Draft; //~ tags:Set
+=== revivers_that_make_or_may_make_dates_are_fine
+--- dates.ts
+import { parseISO } from 'date-fns';
+export const isoDates = (_: string, value: unknown) => (typeof value === 'string' ? parseISO(value) : value);
+--- load.ts
+import { dateReviver } from '@acme/json';
+import { isoDates } from './dates';
+import type { Ev } from './ev';
+export const one = (text: string) => JSON.parse(text, isoDates) as Ev;
+export const two = (text: string) => JSON.parse(text, dateReviver) as Ev;
+export const three = (text: string, reviver: (key: string, value: unknown) => unknown) =>
+  JSON.parse(text, reviver) as Ev;
+=== superjson_and_devalue_bring_dates_back
+--- load.ts
+import { parse } from 'devalue';
+import superjson from 'superjson';
+import type { Ev } from './ev';
+export const one = (text: string) => superjson.parse<Ev>(text);
+export const two = async (response: Response) => superjson.deserialize<Ev>(await response.json());
+export const three = (text: string) => superjson.deserialize(JSON.parse(text)) as Ev;
+export const four = (text: string): Ev => parse(text);
+=== superjson_for_another_value_of_the_file_changes_nothing
+--- load.ts
+import superjson from 'superjson';
+import type { Ev } from './ev';
+export const save = (event: Ev) => localStorage.setItem('event', superjson.stringify(event));
+export const load = async (response: Response) => «(await response.json()) as Ev; //~ at:Date
+=== one_of_two_values_is_converted
+--- load.ts
+import type { Ev } from './ev';
+export const load = (before: string, after: string) => {
+  const old = JSON.parse(before) as Ev;
+  const now = «JSON.parse(after) as Ev; //~ at:Date
+  return [{ ...old, at: new Date(old.at) }, now];
+};
+=== a_setting_with_the_name_of_the_member_converts_nothing
+--- load.ts
+import type { Ev } from './ev';
+export const load = async (query: (order: { at: string }) => string) => {
+  const response = await fetch(query({ at: 'desc' }));
+  return «(await response.json()) as Ev[]; //~ at:Date
+};
+=== a_new_date_of_something_else_converts_nothing
+--- load.ts
+import type { Ev } from './ev';
+export const load = async (since: { at: string }) => {
+  const from = new Date(since.at).getTime();
+  const response = await fetch(`/events?from=${from}`);
+  return «(await response.json()) as Ev[]; //~ at:Date
+};
+=== a_schema_that_checks_something_else_converts_nothing
+--- load.ts
+import { z } from 'zod';
+import type { Ev } from './ev';
+const params = z.object({ id: z.string() });
+export const load = async (given: unknown) => {
+  const { id } = params.parse(given);
+  const response = await fetch(`/events/${id}`);
+  return «(await response.json()) as Ev; //~ at:Date
+};
+=== a_helper_that_only_gets_another_member_converts_nothing
+--- load.ts
+import { normalizeId } from './ids';
+import type { Ev } from './ev';
+export const load = async (response: Response) => {
+  const event = «(await response.json()) as Ev; //~ at:Date
+  return { ...event, id: normalizeId(event.id) };
+};
+--- ids.ts
+export const normalizeId = (id: string) => id.trim().toLowerCase();
+=== the_result_of_the_schema_is_thrown_away
+--- load.ts
+import { z } from 'zod';
+import type { Ev } from './ev';
+const eventSchema = z.object({ id: z.string(), at: z.coerce.date() });
+export const load = async (response: Response) => {
+  const event = «(await response.json()) as Ev; //~ at:Date
+  eventSchema.parse(event);
+  return event;
+};
+=== a_set_made_of_a_copied_set_throws
+--- load.ts
+interface Filter { name: string; tags: Set<string> }
+export const copy = (filter: Filter): Filter => {
+  const raw = «JSON.parse(JSON.stringify(filter)) as Filter; //~ tags:Set
+  return { ...raw, tags: new Set(raw.tags) };
+};
+=== a_set_that_was_written_as_a_list_is_fine
+--- load.ts
+interface Filter { name: string; tags: Set<string> }
+export const copy = (filter: Filter): Filter => {
+  const raw = JSON.parse(JSON.stringify({ ...filter, tags: [...filter.tags] })) as Filter;
+  return { ...raw, tags: new Set(raw.tags) };
+};
+=== a_replacer_that_the_reader_undoes_is_fine
+--- load.ts
+import type { Ev } from './ev';
+const write = (event: Ev) => JSON.stringify({ ...event, at: event.at.getTime() });
+export const copy = (event: Ev): Ev => {
+  const raw = JSON.parse(write(event)) as Ev;
+  return { ...raw, at: new Date(raw.at) };
+};
+=== only_one_member_of_a_nested_value_is_converted
+--- load.ts
+interface Order { at: Date; customer: { born: Date } }
+export const load = (text: string): Order => {
+  const raw = «JSON.parse(text) as Order; //~ customer.born:Date
+  return { ...raw, at: new Date(raw.at) };
+};
+=== two_members_of_the_same_name_and_one_is_converted
+--- load.ts
+interface Order { createdAt: Date; customer: { createdAt: Date } }
+export const load = (text: string): Order => {
+  const raw = «JSON.parse(text) as Order; //~ customer.createdAt:Date
+  return { ...raw, createdAt: new Date(raw.createdAt) };
+};
+=== a_member_put_back_with_assign_and_a_big_number_made_again_are_fine
+--- load.ts
+import type { Ev } from './ev';
+interface Total { total: bigint; link: URL }
+export const event = (text: string) => {
+  const raw = JSON.parse(text) as Ev;
+  return Object.assign(raw, { at: new Date(raw.at) });
+};
+export const total = (text: string): Total => {
+  const raw = JSON.parse(text) as Total;
+  return { total: BigInt(raw.total), link: new URL(raw.link) };
+};
+=== a_member_converted_through_a_date_library_is_fine
+--- load.ts
+import { parseISO } from 'date-fns';
+import dayjs from 'dayjs';
+import type { Ev } from './ev';
+export const one = async (response: Response) => {
+  const event = (await response.json()) as Ev;
+  return { ...event, at: parseISO(event.at as unknown as string) };
+};
+export const two = async (response: Response) => {
+  const event = (await response.json()) as Ev;
+  event.at = dayjs(event.at).toDate();
+  return event;
+};
+=== a_member_converted_only_on_one_way_out
+--- load.ts
+import type { Ev } from './ev';
+export const load = (text: string, plain: boolean) => {
+  const event = «JSON.parse(text) as Ev; //~ at:Date
+  if (plain) return event;
+  return { ...event, at: new Date(event.at) };
+};
+=== an_early_way_out_without_a_date_is_fine
+--- load.ts
+interface Task { id: string; due?: Date }
+export const load = (text: string): Task => {
+  const task = JSON.parse(text) as Task;
+  if (!task.due) return task;
+  return { ...task, due: new Date(task.due) };
+};

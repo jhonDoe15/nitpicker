@@ -1,0 +1,86 @@
+=== a_generic_type_with_its_argument
+--- load.ts
+import type { Ev } from './ev';
+interface Page<T> { items: T[]; total: number }
+type Answer<T> = { ok: true; data: T } | { ok: false; error: string };
+export const page = (text: string) => «JSON.parse(text) as Page<Ev>; //~ items.at:Date
+export const answer = (text: string) => «JSON.parse(text) as Answer<Page<Ev>>; //~ data.items.at:Date
+=== a_generic_type_that_drops_or_holds_plain_values_is_fine
+--- load.ts
+import type { Ev } from './ev';
+interface Page<T> { items: T[]; total: number }
+interface Tagged<T> { name: string }
+export const names = (text: string) => JSON.parse(text) as Page<string>;
+export const tagged = (text: string) => JSON.parse(text) as Tagged<Ev>;
+=== a_generic_type_from_a_package_is_unknown
+--- load.ts
+import type { Wire } from '@acme/wire';
+import type { Ev } from './ev';
+export const load = (text: string) => JSON.parse(text) as Wire<Ev>;
+=== picked_and_omitted_members
+--- load.ts
+import type { Ev } from './ev';
+export const picked = (text: string) => «JSON.parse(text) as Pick<Ev, 'at'>; //~ at:Date
+export const omitted = (text: string) => «JSON.parse(text) as Omit<Ev, 'id'>; //~ at:Date
+export const id = (text: string) => JSON.parse(text) as Pick<Ev, 'id'>;
+export const rest = (text: string) => JSON.parse(text) as Omit<Ev, 'at'>;
+=== picked_members_behind_a_name_or_a_computed_key_are_unknown
+--- load.ts
+import type { Ev } from './ev';
+type Key = 'id';
+export const named = (text: string) => JSON.parse(text) as Pick<Ev, Key>;
+export const computed = (text: string) => JSON.parse(text) as Omit<Ev, Exclude<keyof Ev, 'id'>>;
+=== a_member_type_taken_out_of_another_type
+--- load.ts
+interface Row { id: string; span: { from: Date } }
+export const load = (text: string) => «JSON.parse(text) as Row['span']; //~ from:Date
+export const id = (text: string) => JSON.parse(text) as Row['id'];
+=== a_namespace_and_a_default_import
+--- types.ts
+export interface Row { made: Date }
+interface Last { seen: Date }
+export default Last;
+--- load.ts
+import type Last from './types';
+import type * as Types from './types';
+export const row = (text: string) => «JSON.parse(text) as Types.Row; //~ made:Date
+export const last = (text: string) => «JSON.parse(text) as Last; //~ seen:Date
+=== index_signatures_and_tuples
+--- load.ts
+export const days = (text: string) => «JSON.parse(text) as { days: { [day: string]: Date } }; //~ days:Date
+export const span = (text: string) => «JSON.parse(text) as { span: [Date, Date] }; //~ span:Date
+export const pair = (text: string) => JSON.parse(text) as { pair: [string, number] };
+=== a_mapped_type_that_turns_dates_into_text_is_fine
+--- load.ts
+import type { Jsonify } from 'type-fest';
+import type { Ev } from './ev';
+type Wire<T> = { [K in keyof T]: T[K] extends Date ? string : T[K] };
+type Swap<T> = T extends Date ? string : T extends object ? { [K in keyof T]: Swap<T[K]> } : T;
+export const one = (text: string) => JSON.parse(text) as Wire<Ev>;
+export const two = (text: string) => JSON.parse(text) as Swap<Ev>[];
+export const three = (text: string) => JSON.parse(text) as Jsonify<Ev>;
+=== other_types_that_json_cannot_hold
+--- load.ts
+export const big = (text: string) => «JSON.parse(text) as { total: bigint }; //~ total:bigint
+export const link = (text: string) => «JSON.parse(text) as { link: URL }; //~ link:URL
+export const pattern = (text: string) => «JSON.parse(text) as { pattern: RegExp }; //~ pattern:RegExp
+export const bytes = (text: string) => «JSON.parse(text) as { bytes: Uint8Array }; //~ bytes:Uint8Array
+export const file = (text: string) => «JSON.parse(text) as { file: Buffer }; //~ file:Buffer
+=== a_big_number_that_may_also_be_text_or_a_number_is_fine
+--- load.ts
+export const big = (text: string) => JSON.parse(text) as { total: bigint | string };
+export const number = (text: string) => JSON.parse(text) as { total: bigint | number };
+=== functions_errors_files_and_missing_values_are_left_alone
+--- load.ts
+interface Step { name: string; run?: () => void; error?: Error; upload?: File; note: string | undefined }
+export const load = (text: string) => JSON.parse(text) as Step;
+=== a_type_of_the_project_with_a_built_in_name_is_fine
+--- url.ts
+export interface URL { host: string }
+--- load.ts
+import type { URL } from './url';
+export const load = (text: string) => JSON.parse(text) as { link: URL };
+=== a_type_alias_for_a_date
+--- load.ts
+type Timestamp = Date;
+export const load = (text: string) => «JSON.parse(text) as { made: Timestamp }; //~ made:Date

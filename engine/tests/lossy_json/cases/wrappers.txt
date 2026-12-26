@@ -1,0 +1,363 @@
+=== an_own_generic_function_that_returns_json
+--- api.ts
+export async function api<T>(url: string): Promise<T> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(response.statusText);
+  return response.json();
+}
+--- load.ts
+import { api } from './api';
+import type { Ev } from './ev';
+export const load = () => «api<Ev[]>('/events'); //~ at:Date
+=== an_own_generic_function_that_casts_to_its_parameter
+--- api.ts
+export const api = async <T,>(url: string) => (await (await fetch(url)).json()) as T;
+--- load.ts
+import { api } from './api';
+import type { Ev } from './ev';
+export const load = async () => (await «api<Ev>('/event')).at.getTime(); //~ at:Date
+=== an_own_generic_function_whose_type_comes_from_the_place_it_is_used
+--- api.ts
+export async function api<T>(url: string): Promise<T> {
+  return (await fetch(url)).json();
+}
+--- load.ts
+import { api } from './api';
+import type { Ev } from './ev';
+export const load = async () => {
+  const «event: Ev = await api('/event'); //~ at:Date
+  return event;
+};
+=== a_method_that_hands_its_type_to_another_one
+--- client.ts
+class Client {
+  get<T>(path: string) { return this.request<T>('GET', path); }
+  private async request<T>(method: string, path: string): Promise<T> {
+    const response = await fetch(path, { method });
+    return (await response.json()) as T;
+  }
+}
+export const client = new Client();
+--- load.ts
+import { client } from './client';
+import type { Ev } from './ev';
+export const load = () => «client.get<Ev[]>('/events'); //~ at:Date
+=== a_function_that_returns_json_under_a_name
+--- api.ts
+export async function api<T>(url: string): Promise<{ data: T; status: number }> {
+  const response = await fetch(url);
+  return { data: (await response.json()) as T, status: response.status };
+}
+--- load.ts
+import { api } from './api';
+import type { Ev } from './ev';
+export const load = async () => {
+  const { data } = await «api<Ev[]>('/events'); //~ at:Date
+  return data;
+};
+=== the_status_beside_the_json_is_all_that_is_read
+--- api.ts
+export async function api<T>(url: string): Promise<{ data: T; status: number }> {
+  const response = await fetch(url);
+  return { data: (await response.json()) as T, status: response.status };
+}
+--- load.ts
+import { api } from './api';
+import type { Ev } from './ev';
+export const isUp = async () => (await api<Ev[]>('/events')).status === 200;
+=== an_envelope_around_the_type_parameter
+--- api.ts
+interface Envelope<T> { ok: boolean; result: T }
+export async function api<T>(url: string): Promise<T> {
+  const body = (await (await fetch(url)).json()) as Envelope<T>;
+  if (!body.ok) throw new Error('failed');
+  return body.result;
+}
+--- load.ts
+import { api } from './api';
+import type { Ev } from './ev';
+export const load = () => «api<Ev>('/event'); //~ at:Date
+=== a_storage_helper
+--- storage.ts
+export function read<T>(key: string, fallback: T): T {
+  const text = localStorage.getItem(key);
+  return text === null ? fallback : (JSON.parse(text) as T);
+}
+--- load.ts
+import { read } from './storage';
+import type { Ev } from './ev';
+export const load = () => «read<Ev[]>('events', []); //~ at:Date
+=== a_type_that_json_holds_goes_through_the_wrapper
+--- api.ts
+export async function api<T>(url: string): Promise<T> {
+  return (await fetch(url)).json();
+}
+--- load.ts
+import { api } from './api';
+import type { Ev } from './ev';
+type Wire = Omit<Ev, 'at'> & { at: string };
+export const load = async (): Promise<Ev[]> =>
+  (await api<Wire[]>('/events')).map((row) => ({ ...row, at: new Date(row.at) }));
+=== a_wrapper_with_a_reviver_is_fine
+--- api.ts
+const DATE = /^\d{4}-\d\d-\d\dT/u;
+export async function api<T>(url: string): Promise<T> {
+  const text = await (await fetch(url)).text();
+  return JSON.parse(text, (_, value) => (typeof value === 'string' && DATE.test(value) ? new Date(value) : value));
+}
+--- load.ts
+import { api } from './api';
+import type { Ev } from './ev';
+export const load = () => api<Ev[]>('/events');
+=== a_wrapper_that_checks_with_a_schema_is_fine
+--- api.ts
+import type { ZodType } from 'zod';
+export async function api<T>(url: string, schema: ZodType<T>): Promise<T> {
+  return schema.parse(await (await fetch(url)).json());
+}
+--- load.ts
+import { api } from './api';
+import { eventSchema } from './schema';
+import type { Ev } from './ev';
+export const load = () => api<Ev>('/event', eventSchema);
+--- schema.ts
+import { z } from 'zod';
+export const eventSchema = z.object({ id: z.string(), at: z.coerce.date() });
+=== a_wrapper_that_the_caller_gives_a_converter_is_fine
+--- api.ts
+export async function api<T>(url: string, read: (body: any) => T): Promise<T> {
+  return read(await (await fetch(url)).json());
+}
+--- load.ts
+import { api } from './api';
+import type { Ev } from './ev';
+export const load = () => api<Ev>('/event', (body) => ({ ...body, at: new Date(body.at) }));
+=== a_result_of_a_wrapper_that_is_converted_is_fine
+--- api.ts
+export async function api<T>(url: string): Promise<T> {
+  return (await fetch(url)).json();
+}
+--- load.ts
+import { api } from './api';
+import type { Ev } from './ev';
+export const load = async () => {
+  const events = await api<Ev[]>('/events');
+  return events.map((event) => ({ ...event, at: new Date(event.at) }));
+};
+=== a_generic_function_that_reads_no_json_is_fine
+--- api.ts
+const cache = new Map<string, unknown>();
+export async function api<T>(key: string): Promise<T> {
+  return cache.get(key) as T;
+}
+--- load.ts
+import { api } from './api';
+import type { Ev } from './ev';
+export const load = () => api<Ev[]>('events');
+=== a_client_of_a_package_we_cannot_read_is_fine
+--- load.ts
+import { client } from '@acme/client';
+import type { Ev } from './ev';
+export const load = async () => (await client.get<Ev[]>('/events')).data;
+=== axios_gives_its_data_the_type
+--- load.ts
+import axios from 'axios';
+import type { Ev } from './ev';
+export const load = async () => {
+  const { data } = await «axios.get<Ev[]>('/events'); //~ at:Date
+  return data;
+};
+export const add = (event: Ev) => «axios.post<Ev>('/events', event).then((response) => response.data); //~ at:Date
+=== an_own_axios_instance
+--- http.ts
+import axios from 'axios';
+export const http = axios.create({ baseURL: '/api' });
+--- load.ts
+import { http } from './http';
+import type { Ev } from './ev';
+export const load = async () => (await «http.get<Ev[]>('/events')).data; //~ at:Date
+=== an_axios_instance_that_transforms_is_fine
+--- http.ts
+import axios from 'axios';
+import { reviveDates } from './dates';
+export const http = axios.create({ transformResponse: [(text: string) => JSON.parse(text, reviveDates)] });
+--- dates.ts
+export const reviveDates = (key: string, value: unknown) => (key === 'at' ? new Date(String(value)) : value);
+--- load.ts
+import { http } from './http';
+import type { Ev } from './ev';
+export const load = async () => (await http.get<Ev[]>('/events')).data;
+=== an_axios_instance_with_a_converting_interceptor_is_fine
+--- http.ts
+import axios from 'axios';
+import { withDates } from './dates';
+export const http = axios.create();
+http.interceptors.response.use((response) => ({ ...response, data: withDates(response.data) }));
+--- dates.ts
+export const withDates = (row: { at: string }) => ({ ...row, at: new Date(row.at) });
+--- load.ts
+import { http } from './http';
+import type { Ev } from './ev';
+export const load = async () => (await http.get<Ev>('/event')).data;
+=== an_interceptor_on_the_shared_axios_in_another_file_is_fine
+--- main.ts
+import axios from 'axios';
+import { withDates } from './dates';
+axios.interceptors.response.use((response) => ({ ...response, data: withDates(response.data) }));
+--- dates.ts
+export const withDates = (row: { at: string }) => ({ ...row, at: new Date(row.at) });
+--- load.ts
+import axios from 'axios';
+import type { Ev } from './ev';
+export const load = async () => (await axios.get<Ev>('/event')).data;
+=== an_interceptor_from_a_package_may_convert
+--- http.ts
+import axios from 'axios';
+import { applyInterceptors } from '@acme/http';
+export const http = axios.create();
+applyInterceptors(http);
+--- load.ts
+import { http } from './http';
+import type { Ev } from './ev';
+export const load = async () => (await http.get<Ev>('/event')).data;
+=== an_interceptor_that_only_handles_errors_converts_nothing
+--- http.ts
+import axios from 'axios';
+export const http = axios.create();
+http.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) location.assign('/login');
+    return Promise.reject(error);
+  },
+);
+--- load.ts
+import { http } from './http';
+import type { Ev } from './ev';
+export const load = async () => (await «http.get<Ev>('/event')).data; //~ at:Date
+=== ky_got_and_ofetch_take_a_type
+--- load.ts
+import got from 'got';
+import ky from 'ky';
+import { ofetch } from 'ofetch';
+import type { Ev } from './ev';
+export const one = () => «ky.get('/event').json<Ev>(); //~ at:Date
+export const two = () => «got('https://example.com/event').json<Ev>(); //~ at:Date
+export const three = () => «ofetch<Ev>('/event'); //~ at:Date
+=== ky_got_and_ofetch_with_their_own_parser_are_fine
+--- load.ts
+import got from 'got';
+import ky from 'ky';
+import { ofetch } from 'ofetch';
+import { parseWithDates } from './dates';
+import type { Ev } from './ev';
+const api = ky.create({ parseJson: parseWithDates });
+export const one = () => api.get('/event').json<Ev>();
+export const two = () => got('https://example.com/event', { parseJson: parseWithDates }).json<Ev>();
+export const three = () => ofetch<Ev>('/event', { parseResponse: parseWithDates });
+--- dates.ts
+export const parseWithDates = (text: string) =>
+  JSON.parse(text, (key, value) => (key === 'at' ? new Date(value) : value));
+=== a_query_hook_gives_the_answer_its_type
+--- list.tsx
+import { useQuery } from '@tanstack/react-query';
+import useSWR from 'swr';
+import type { Ev } from './ev';
+const fetcher = (url: string) => fetch(url).then((response) => response.json());
+export function List() {
+  const { data: events } = «useSWR<Ev[]>('/events', fetcher); //~ at:Date
+  const { data: last } = «useQuery<Ev>({ queryKey: ['last'], queryFn: () => fetcher('/last') }); //~ at:Date
+  return <p>{events?.[0]?.at.getFullYear()} {last?.at.getFullYear()}</p>;
+}
+=== a_query_hook_whose_function_converts_or_selects_is_fine
+--- list.tsx
+import { useQuery } from '@tanstack/react-query';
+import useSWR from 'swr';
+import type { Ev } from './ev';
+const read = async (url: string) => {
+  const row = await (await fetch(url)).json();
+  return { ...row, at: new Date(row.at) };
+};
+export function List() {
+  const { data: first } = useSWR<Ev>('/first', read);
+  const { data: last } = useQuery<Ev, Error, Ev>({
+    queryKey: ['last'],
+    queryFn: () => fetch('/last').then((response) => response.json()),
+    select: (row) => ({ ...row, at: new Date(row.at) }),
+  });
+  return <p>{first?.at.getFullYear()} {last?.at.getFullYear()}</p>;
+}
+=== a_query_hook_without_a_fetcher_in_sight_is_fine
+--- list.tsx
+import useSWR from 'swr';
+import type { Ev } from './ev';
+export function List() {
+  const { data } = useSWR<Ev[]>('/events');
+  return <p>{data?.length}</p>;
+}
+=== a_type_that_was_wrong_before_the_hook_is_one_finding
+--- list.tsx
+import { useQuery } from '@tanstack/react-query';
+import type { Ev } from './ev';
+async function load(): Promise<Ev[]> {
+  const response = await fetch('/events');
+  «return response.json(); //~ at:Date
+}
+export function List() {
+  const { data } = useQuery<Ev[]>({ queryKey: ['events'], queryFn: load });
+  return <p>{data?.[0]?.at.getFullYear()}</p>;
+}
+=== a_hook_whose_date_is_converted_where_it_is_shown_is_fine
+--- list.tsx
+import useSWR from 'swr';
+import type { Ev } from './ev';
+const fetcher = (url: string) => fetch(url).then((response) => response.json());
+export function List() {
+  const { data } = useSWR<Ev[]>('/events', fetcher);
+  return <ul>{data?.map((event) => <li key={event.id}>{new Date(event.at).toLocaleDateString()}</li>)}</ul>;
+}
+=== an_answer_of_bytes_is_no_json
+--- load.ts
+import axios from 'axios';
+export const load = async () => (await axios.get<Buffer>('/photo', { responseType: 'arraybuffer' })).data;
+=== the_next_step_after_a_wrapper_or_a_client_converts
+--- api.ts
+export async function api<T>(url: string): Promise<T> {
+  return (await fetch(url)).json();
+}
+--- load.ts
+import axios from 'axios';
+import { api } from './api';
+import type { Ev } from './ev';
+const toEvent = (row: Ev): Ev => ({ ...row, at: new Date(row.at) });
+export const all = () => api<Ev[]>('/events').then((rows) => rows.map(toEvent));
+export const one = () => axios.get<Ev>('/event').then(({ data }) => ({ ...data, at: new Date(data.at) }));
+=== a_wrapper_that_walks_the_answer_and_makes_dates_is_fine
+--- api.ts
+const ISO = /^\d{4}-\d\d-\d\dT/u;
+function walk(value: any): any {
+  if (typeof value === 'string' && ISO.test(value)) return new Date(value);
+  if (value !== null && typeof value === 'object') {
+    for (const key of Object.keys(value)) value[key] = walk(value[key]);
+  }
+  return value;
+}
+export async function api<T>(url: string): Promise<T> {
+  return walk(await (await fetch(url)).json()) as T;
+}
+--- load.ts
+import { api } from './api';
+import type { Ev } from './ev';
+export const load = () => api<Ev[]>('/events');
+=== clients_that_get_their_converter_later_or_for_one_call_are_fine
+--- load.ts
+import axios from 'axios';
+import { parseWithDates } from './dates';
+import type { Ev } from './ev';
+const http = axios.create();
+http.defaults.transformResponse = [parseWithDates];
+export const one = async () => (await http.get<Ev>('/event')).data;
+export const two = async () => (await axios.get<Ev>('/event', { transformResponse: parseWithDates })).data;
+--- dates.ts
+export const parseWithDates = (text: string) =>
+  JSON.parse(text, (key, value) => (key === 'at' ? new Date(value) : value));

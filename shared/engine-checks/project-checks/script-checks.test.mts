@@ -93,6 +93,22 @@ describe('scriptCheckFindings', () => {
     expect(found).toEqual([]);
   });
 
+  it('knows a type that JSON cannot hold again by its place, whatever members are named', () => {
+    const rowOf = (subject: string, member: string) => ({
+      rule: 'lossy-json-type',
+      file: 'src/api.ts',
+      line: 3,
+      message: `declared with a Date in ${member}`,
+      data: { subject },
+    });
+    const rows = [rowOf('load', 'at, until'), rowOf('load', 'until'), rowOf('save', 'until')];
+    const [first, halfFixed, other] = rows.map(
+      (row) => scriptCheckFindings(REQUEST, answering({ findings: [row] }))[0]?.identity,
+    );
+    expect(halfFixed).toBe(first);
+    expect(other).not.toBe(first);
+  });
+
   it.each([
     [
       ['src/env.js'],
