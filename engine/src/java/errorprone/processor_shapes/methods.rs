@@ -4,14 +4,13 @@ use super::super::processor_values::{
     annotation_nodes, parameter_difference, throws_differ, type_surplus, value_difference,
 };
 use super::access::{
-    ACC_BRIDGE, ACC_FINAL, ACC_PUBLIC, ACC_SYNTHETIC, ACC_VARARGS, METHOD_ACCESS, VISIBILITY,
-    implicit_public_constructor, method_access,
+    ACC_BRIDGE, ACC_SYNTHETIC, ACC_VARARGS, METHOD_ACCESS, VISIBILITY, implicit_public_constructor, method_access,
 };
 use super::annotations::{dropped, header_annotations, unkept};
 use super::{Shapes, same_type};
 use crate::engine::source::SourceFile;
 use crate::java::types::classfile::descriptor_method;
-use crate::java::types::compiled::{ACC_STATIC, CompiledMethod};
+use crate::java::types::compiled::{ACC_FINAL, ACC_PUBLIC, ACC_STATIC, CompiledMethod};
 use crate::java::types::model::{Method, Type};
 use tree_sitter::Node;
 

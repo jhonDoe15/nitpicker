@@ -106,46 +106,49 @@ fn from_time(receiver: &str, package: &str, method: &Method, file_package: &str)
 }
 
 /// The instance methods of these types and of their subtypes that only answer a question.
-fn is_question(above: &str, method: &Method) -> bool {
-    let name = method.name.as_str();
-    let none = method.parameters.is_empty();
-    match above {
-        "java.util.Collection" => match name {
-            "contains" => parameters(method, &["java.lang.Object"]),
-            "containsAll" => parameters(method, &["java.util.Collection"]),
-            "isEmpty" | "size" | "stream" => none,
-            "toArray" => none || parameters(method, &["java.util.function.IntFunction"]),
-            _ => false,
-        },
-        "java.util.Map" => match name {
-            "containsKey" | "containsValue" => parameters(method, &["java.lang.Object"]),
-            _ => matches!(name, "isEmpty" | "size" | "entrySet" | "keySet" | "values"),
-        },
-        "java.lang.Iterable" => matches!(name, "iterator" | "spliterator") && none,
-        "java.util.Iterator" => name == "hasNext" && none,
-        "org.joda.time.ReadableInstant" | "org.joda.time.ReadableDuration" => name == "getMillis" && none,
-        "java.util.Map.Entry" => matches!(name, "getKey" | "getValue"),
-        "com.google.protobuf.MessageLite.Builder" => matches!(name, "build" | "buildPartial"),
-        "java.lang.Throwable" => matches!(
-            name,
+const QUESTIONS: [(&str, fn(&Method) -> bool); 10] = [
+    ("java.util.Collection", asks_collection),
+    ("java.lang.Iterable", |method| {
+        matches!(method.name.as_str(), "iterator" | "spliterator") && method.parameters.is_empty()
+    }),
+    ("java.util.Iterator", |method| {
+        method.name == "hasNext" && method.parameters.is_empty()
+    }),
+    ("org.joda.time.ReadableInstant", asks_millis),
+    ("org.joda.time.ReadableDuration", asks_millis),
+    ("java.util.Map.Entry", |method| {
+        matches!(method.name.as_str(), "getKey" | "getValue")
+    }),
+    ("java.util.Map", |method| match method.name.as_str() {
+        "containsKey" | "containsValue" => parameters(method, &["java.lang.Object"]),
+        name => matches!(name, "isEmpty" | "size" | "entrySet" | "keySet" | "values"),
+    }),
+    ("com.google.protobuf.MessageLite.Builder", |method| {
+        matches!(method.name.as_str(), "build" | "buildPartial")
+    }),
+    ("java.util.stream.BaseStream", |_| true),
+    ("java.lang.Throwable", |method| {
+        matches!(
+            method.name.as_str(),
             "getCause" | "getLocalizedMessage" | "getMessage" | "getStackTrace" | "getSuppressed"
-        ),
-        _ => above == "java.util.stream.BaseStream",
+        )
+    }),
+];
+
+fn asks_collection(method: &Method) -> bool {
+    let none = method.parameters.is_empty();
+    match method.name.as_str() {
+        "contains" => parameters(method, &["java.lang.Object"]),
+        "containsAll" => parameters(method, &["java.util.Collection"]),
+        "isEmpty" | "size" | "stream" => none,
+        "toArray" => none || parameters(method, &["java.util.function.IntFunction"]),
+        _ => false,
     }
 }
 
-const ASKED: [&str; 10] = [
-    "java.util.Collection",
-    "java.lang.Iterable",
-    "java.util.Iterator",
-    "org.joda.time.ReadableInstant",
-    "org.joda.time.ReadableDuration",
-    "java.util.Map.Entry",
-    "java.util.Map",
-    "com.google.protobuf.MessageLite.Builder",
-    "java.util.stream.BaseStream",
-    "java.lang.Throwable",
-];
+fn asks_millis(method: &Method) -> bool {
+    method.name == "getMillis" && method.parameters.is_empty()
+}
 
 /// Whether the method, called on a value of the type `receiver` and declared in a class of the package
 /// `package`, is one whose result must be used. `file_package` is the package of the file that makes the call.
@@ -166,7 +169,7 @@ pub fn expected(index: &TypeIndex, receiver: &str, package: &str, method: &Metho
         _ => false,
     };
     of_object
-        || ASKED
+        || QUESTIONS
             .iter()
-            .any(|above| is_question(above, method) && index.is_subtype(receiver, above))
+            .any(|(above, asks)| asks(method) && index.is_subtype(receiver, above))
 }

@@ -1,5 +1,5 @@
 //! What the Checker Framework's flow graph adds around a node, shared by the nullness analyses that run on it:
-//! the unboxing a place forces, and the exceptions a step can throw with the handlers they reach.
+//! the unboxing a place forces, and the exceptions a step can throw.
 use super::super::Context;
 use crate::engine::source::parent;
 use crate::java::flow::cfg::{self, unwrap};

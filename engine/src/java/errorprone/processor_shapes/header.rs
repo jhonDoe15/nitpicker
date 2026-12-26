@@ -1,15 +1,15 @@
 //! The superclass, the interfaces and the class's own `final`, `abstract`, `static` and visibility, against the source.
 use super::super::processor_audit::TYPE_KINDS;
-use super::access::{ACC_ABSTRACT, ACC_FINAL, ACC_PUBLIC, VISIBILITY, in_interface};
+use super::access::{ACC_ABSTRACT, VISIBILITY, in_interface};
 use super::{Shapes, same_name};
 use crate::java::helpers::has_modifier;
-use crate::java::types::compiled::{ACC_PRIVATE, ACC_STATIC};
+use crate::java::types::compiled::{ACC_FINAL, ACC_PRIVATE, ACC_PROTECTED, ACC_PUBLIC, ACC_STATIC};
 use crate::java::types::model::OBJECT;
 
 const WORDS: [(&str, u16); 4] = [
     ("public", ACC_PUBLIC),
     ("private", ACC_PRIVATE),
-    ("protected", 0x0004),
+    ("protected", ACC_PROTECTED),
     ("static", ACC_STATIC),
 ];
 

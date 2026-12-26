@@ -106,7 +106,7 @@ fn blank(bytes: &mut [u8]) {
 }
 
 /// Puts back, as statements of the blanked body, the class literals, `forName` calls and `assert` statements that
-/// `literals` reads.
+/// `class_literals` reads.
 fn keep_class_objects(file: &SourceFile, body: Node, bytes: &mut [u8]) {
     let mut kept: Vec<(usize, usize, bool)> = Vec::new();
     walk(body, |node| {

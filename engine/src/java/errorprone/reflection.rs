@@ -56,9 +56,11 @@ fn fix_exceptions(context: &Context, call: Node, fix: &mut Fix) -> bool {
     let Some(last) = catches.last() else { return false };
     let caught = catches.iter().flat_map(|catch| &catch.alternatives);
     if !unhandled(context, caught.map(|(_, name)| name)).is_empty() {
-        *fix = last
-            .widened_union(context, std::mem::take(fix))
-            .unwrap_or_else(|fix| handled(context, &catches, last, fix));
+        let fixed = std::mem::take(fix);
+        *fix = match last.widened_union(context) {
+            Some(union) => fixed.and(last.union.start_byte(), last.union.end_byte(), union),
+            None => with_handler(context, &catches, last, fixed),
+        };
     }
     true
 }
@@ -72,7 +74,7 @@ fn catching_try(node: Node) -> Option<Node> {
 }
 
 /// Handles the exceptions left open: in the `catch` clauses for reflective ones when all do the same, else in one more.
-fn handled(context: &Context, catches: &[Catch], last: &Catch, fix: Fix) -> Fix {
+fn with_handler(context: &Context, catches: &[Catch], last: &Catch, fix: Fix) -> Fix {
     let reflective: Vec<&Catch> = catches.iter().filter(|catch| catch.is_reflective(context)).collect();
     let mut blocks: Vec<&str> = reflective
         .iter()
@@ -144,12 +146,11 @@ impl<'t> Catch<'t> {
         fix.and(start, end, "ReflectiveOperationException")
     }
 
-    /// Puts the common superclass in place of the reflective exceptions of a union; gives the fix back unchanged when
-    /// there is no union with one.
-    fn widened_union(&self, context: &Context, fix: Fix) -> Result<Fix, Fix> {
+    /// The union with the common superclass in place of its reflective exceptions, when it has any.
+    fn widened_union(&self, context: &Context) -> Option<String> {
         let is_reflective = |name: &str| subtype(context, name, REFLECTIVE);
         if self.alternatives.len() < 2 || !self.alternatives.iter().any(|(_, name)| is_reflective(name)) {
-            return Err(fix);
+            return None;
         }
         let mut seen: Vec<&str> = Vec::new();
         for (part, name) in &self.alternatives {
@@ -162,7 +163,7 @@ impl<'t> Catch<'t> {
                 seen.push(shown);
             }
         }
-        Ok(fix.and(self.union.start_byte(), self.union.end_byte(), seen.join(" | ")))
+        Some(seen.join(" | "))
     }
 }
 

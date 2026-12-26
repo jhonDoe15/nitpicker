@@ -2,7 +2,7 @@
 use super::budget::{self, Budget};
 use super::inbox::{Inbox, callers};
 use super::stats::Stats;
-use super::{Kinds, Running, Served, Units, Waiting, units};
+use super::{Kinds, Opened, Running, Served, Units, Waiting, units};
 use crate::cli::args;
 use crate::engine::cancel::{self, Wanted};
 use crate::engine::stop::{self, Stop};
@@ -19,6 +19,7 @@ const WAITING_PATIENCE: u64 = 6;
 
 pub struct Serving {
     kinds: Kinds,
+    suffixes: Vec<&'static str>,
     folder: PathBuf,
     open: Inbox,
     budget: Budget,
@@ -36,14 +37,15 @@ pub struct Serving {
 }
 
 impl Serving {
-    pub fn new(kinds: Kinds, (budget, stats): (Budget, Stats), (folder, open): (PathBuf, Inbox)) -> Self {
+    pub fn new(kinds: Kinds, opened: Opened) -> Self {
         let (done, finished) = mpsc::channel::<Finished>();
         Self {
+            suffixes: kinds.iter().map(|units| units.suffix()).collect(),
             kinds,
-            folder,
-            open,
-            budget,
-            stats,
+            folder: opened.folder,
+            open: opened.inbox,
+            budget: opened.budget,
+            stats: opened.stats,
             done,
             finished,
             waiting: Vec::new(),
@@ -75,12 +77,8 @@ impl Serving {
         }
     }
 
-    fn suffixes(&self) -> Vec<&'static str> {
-        self.kinds.iter().map(|units| units.suffix()).collect()
-    }
-
     fn take_in(&mut self) {
-        for (kind, id, request) in self.open.arrived(&self.suffixes()) {
+        for (kind, id, request) in self.open.arrived(&self.suffixes) {
             let estimate = stop::family(|| self.kinds[kind].estimate(&request)).unwrap_or_default();
             if let Some(key) = &estimate.provides {
                 self.settled.remove(key);
@@ -224,7 +222,7 @@ impl Serving {
     pub fn close(&mut self) -> bool {
         let is_well = !self.open.finishing() || finished_well(self.kinds, &self.open.plan());
         self.open.close();
-        for (_, id, request) in self.open.take(&self.suffixes()) {
+        for (_, id, request) in self.open.take(&self.suffixes) {
             self.refuse(&id, &request, "the session ended".into());
         }
         self.stats.session(self.served, self.started.elapsed());

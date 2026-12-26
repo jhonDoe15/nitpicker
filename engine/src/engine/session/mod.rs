@@ -44,6 +44,14 @@ pub(super) struct Running {
     wanted: Arc<Wanted>,
 }
 
+/// What a session opens before it serves.
+struct Opened {
+    folder: PathBuf,
+    inbox: inbox::Inbox,
+    budget: budget::Budget,
+    stats: stats::Stats,
+}
+
 pub fn run(rest: &[String], kinds: Kinds) {
     let mut arguments = Args::new("session", rest);
     let (mut folder, mut budget_mb, mut idle) = (None, None, 600u64);
@@ -67,8 +75,16 @@ pub fn run(rest: &[String], kinds: Kinds) {
         units.keep();
     }
     stop::contain();
-    let open = inbox::Inbox::open(&folder).unwrap_or_else(|problem| failed(&problem));
-    let mut serving = Serving::new(kinds, (budget, stats), (folder, open));
+    let inbox = inbox::Inbox::open(&folder).unwrap_or_else(|problem| failed(&problem));
+    let mut serving = Serving::new(
+        kinds,
+        Opened {
+            folder,
+            inbox,
+            budget,
+            stats,
+        },
+    );
     serving.serve(idle);
     if !serving.close() {
         std::process::exit(args::USAGE);

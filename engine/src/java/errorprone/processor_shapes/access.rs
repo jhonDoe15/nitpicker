@@ -12,9 +12,7 @@ pub const FIELD_ACCESS: u16 = 0x005f;
 /// public, private, protected, static, final, synchronized, native, abstract.
 pub const METHOD_ACCESS: u16 = 0x053f;
 pub const ACC_VARARGS: u16 = 0x0080;
-pub const ACC_FINAL: u16 = 0x0010;
 pub const ACC_ABSTRACT: u16 = 0x0400;
-pub const ACC_PUBLIC: u16 = 0x0001;
 pub const VISIBILITY: u16 = 0x0007;
 pub const ACC_TRANSIENT: u16 = 0x0080;
 
