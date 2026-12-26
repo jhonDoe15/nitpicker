@@ -212,68 +212,65 @@ fn term_at(format: &[char], from: usize) -> Option<(usize, usize)> {
 }
 
 fn unwrap_arguments(context: &Context, call: Node, format: &str, args: &[Node]) {
-    if !args
-        .iter()
-        .any(|arg| ALL.iter().any(|unwrapper| matches_unwrapper(context, *arg, *unwrapper)))
-    {
+    if !args.iter().any(|argument| unwrapper(context, *argument).is_some()) {
         return;
     }
+    let Some((fix, format)) = unwrapped(context, format, args) else {
+        return;
+    };
+    let Some(first) = arguments(call).first().copied() else {
+        return;
+    };
+    let fix = fix.and(first.start_byte(), first.end_byte(), constant_expression(&format));
+    let message = "Use Flogger's printf-style formatting instead of explicitly converting arguments to strings. Note that Flogger does more than just call toString; for instance, it formats arrays sensibly.";
+    let at = preferred(context, call);
+    context.report_fixed("FloggerArgumentToString", call, at, message, &[fix]);
+}
+
+fn unwrapper(context: &Context, argument: Node) -> Option<Unwrapper> {
+    let mut all = ALL.iter().copied();
+    all.find(|unwrapper| matches_unwrapper(context, argument, *unwrapper))
+}
+
+/// The arguments without their conversions, and the format with the placeholders they then need; none when no
+/// placeholder takes a converted argument.
+fn unwrapped(context: &Context, format: &str, args: &[Node]) -> Option<(Fix, String)> {
     let text: Vec<char> = format.chars().collect();
     let mut fix = Fix::new();
     let mut out = String::new();
     let mut start = 0;
     let mut index = 0;
-    let mut fixed = false;
     while let Some((begin, end)) = term_at(&text, start) {
-        let mut term: String = text[begin..end].iter().collect();
+        let term: String = text[begin..end].iter().collect();
         if !VALID_TERM.is_match(&term[1..]) {
-            return;
-        }
-        if term == "%n" {
-            term = "\\n".to_string();
-        } else {
-            if term.len() == 2 {
-                let Some(argument) = args.get(index).copied() else {
-                    return;
-                };
-                let placeholder = text[begin + 1];
-                if let Some(unwrapper) = ALL
-                    .iter()
-                    .find(|unwrapper| matches_unwrapper(context, argument, **unwrapper))
-                {
-                    let parameter = unwrap(context, argument, *unwrapper, placeholder);
-                    fix = fix.and(argument.start_byte(), argument.end_byte(), parameter.source.clone());
-                    let letter = if parameter.placeholder == 's' {
-                        infer_format_specifier(parameter.kind.as_ref())
-                    } else {
-                        parameter.placeholder
-                    };
-                    term = format!("%{letter}");
-                    fixed = true;
-                }
-            }
-            index += 1;
+            return None;
         }
         out.extend(&text[start..begin]);
-        out.push_str(&term);
         start = end;
+        if term == "%n" {
+            out.push_str("\\n");
+            continue;
+        }
+        let mut letter = None;
+        if term.len() == 2 {
+            let argument = args.get(index).copied()?;
+            if let Some(unwrapper) = unwrapper(context, argument) {
+                let parameter = unwrap(context, argument, unwrapper, text[begin + 1]);
+                fix = fix.and(argument.start_byte(), argument.end_byte(), parameter.source);
+                letter = Some(match parameter.placeholder {
+                    's' => infer_format_specifier(parameter.kind.as_ref()),
+                    other => other,
+                });
+            }
+        }
+        match letter {
+            Some(letter) => out.extend(['%', letter]),
+            None => out.push_str(&term),
+        }
+        index += 1;
     }
     out.extend(&text[start..]);
-    let Some(first) = arguments(call).first().copied() else {
-        return;
-    };
-    if !fixed {
-        return;
-    }
-    let fix = fix.and(first.start_byte(), first.end_byte(), constant_expression(&out));
-    let message = "Use Flogger's printf-style formatting instead of explicitly converting arguments to strings. Note that Flogger does more than just call toString; for instance, it formats arrays sensibly.";
-    context.report_fixed(
-        "FloggerArgumentToString",
-        call,
-        preferred(context, call),
-        message,
-        &[fix],
-    );
+    (fix != Fix::new()).then_some((fix, out))
 }
 
 pub fn flogger_argument_to_string(context: &Context, call: Node) {

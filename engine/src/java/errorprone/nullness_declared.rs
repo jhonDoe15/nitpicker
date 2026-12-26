@@ -28,142 +28,77 @@ struct Declared<'t> {
 }
 
 fn declared<'t>(context: &Context, node: Node<'t>) -> Vec<Declared<'t>> {
-    let annotations = modifiers(node).map_or_default(|found| annotations_in(context, found));
-    let kind = node.child_by_field_name("type");
-    let mut entries: Vec<(usize, Node, Option<Node>, &'static str)> = Vec::new();
+    let of_kind = |position: usize, element_kind: &'static str| Declared {
+        holder: node,
+        position,
+        annotations: modifiers(node).map_or_default(|found| annotations_in(context, found)),
+        late: Vec::new(),
+        kind: node.child_by_field_name("type"),
+        name_dims: Vec::new(),
+        spread: None,
+        element_kind,
+    };
+    let with_dims = |named: Node<'t>, element_kind| Declared {
+        name_dims: brackets(context, named.child_by_field_name("dimensions")),
+        ..of_kind(name_position(named), element_kind)
+    };
     match node.tag() {
-        "field_declaration" | "constant_declaration" | "local_variable_declaration" => {
-            let element_kind = if node.kind() == "local_variable_declaration" {
-                "LOCAL_VARIABLE"
-            } else {
-                "FIELD"
-            };
-            for declarator in declarators(node) {
-                entries.push((
-                    name_position(declarator),
-                    node,
-                    declarator.child_by_field_name("dimensions"),
-                    element_kind,
-                ));
-            }
+        "field_declaration" | "constant_declaration" => {
+            let declarators = declarators(node).into_iter();
+            declarators.map(|declarator| with_dims(declarator, "FIELD")).collect()
+        }
+        "local_variable_declaration" => {
+            let declarators = declarators(node).into_iter();
+            declarators
+                .map(|declarator| with_dims(declarator, "LOCAL_VARIABLE"))
+                .collect()
         }
         "formal_parameter" | "catch_formal_parameter" => {
-            let element_kind = if parent(node)
-                .and_then(parent)
-                .is_some_and(|owner| owner.kind() == "record_declaration")
-            {
-                "RECORD_COMPONENT"
-            } else {
-                "PARAMETER"
-            };
-            entries.push((
-                name_position(node),
+            let owner = parent(node).and_then(parent);
+            let is_component = owner.is_some_and(|owner| owner.kind() == "record_declaration");
+            vec![with_dims(
                 node,
-                node.child_by_field_name("dimensions"),
-                element_kind,
-            ));
+                if is_component { "RECORD_COMPONENT" } else { "PARAMETER" },
+            )]
         }
         "resource" if node.child_by_field_name("name").is_some() => {
-            entries.push((name_position(node), node, None, "LOCAL_VARIABLE"));
+            vec![of_kind(name_position(node), "LOCAL_VARIABLE")]
         }
-        "enhanced_for_statement" => entries.push((
-            name_position(node),
-            node,
-            node.child_by_field_name("dimensions"),
-            "LOCAL_VARIABLE",
-        )),
+        "enhanced_for_statement" => vec![with_dims(node, "LOCAL_VARIABLE")],
         "spread_parameter" => {
-            let declarator = named_children(node)
-                .into_iter()
-                .find(|part| part.kind() == "variable_declarator");
-            let kind = named_children(node)
-                .into_iter()
-                .find(|part| !matches!(part.kind(), "modifiers" | "variable_declarator") && !is_annotation(*part));
-            return declarator
-                .map(|declarator| {
-                    let spread = Some(spread_marks(context, node));
-                    Declared {
-                        holder: node,
-                        position: name_position(declarator),
-                        annotations,
-                        late: Vec::new(),
-                        kind,
-                        name_dims: Vec::new(),
-                        spread,
-                        element_kind: "PARAMETER",
-                    }
-                })
-                .into_iter()
-                .collect();
+            let parts = named_children(node);
+            let declarator = parts.iter().find(|part| part.kind() == "variable_declarator");
+            let is_type =
+                |part: &&Node| !matches!(part.kind(), "modifiers" | "variable_declarator") && !is_annotation(**part);
+            let found = declarator.map(|declarator| Declared {
+                kind: parts.iter().find(is_type).copied(),
+                spread: Some(spread_marks(context, node)),
+                ..of_kind(name_position(*declarator), "PARAMETER")
+            });
+            found.into_iter().collect()
         }
-        "enum_constant" => {
-            return vec![Declared {
-                holder: node,
-                position: node.start_byte(),
-                annotations,
-                late: Vec::new(),
-                kind: None,
-                name_dims: Vec::new(),
-                spread: None,
-                element_kind: "FIELD",
-            }];
-        }
+        "enum_constant" => vec![Declared {
+            kind: None,
+            ..of_kind(node.start_byte(), "FIELD")
+        }],
         "receiver_parameter" => {
-            let annotations = annotations_in(context, node);
-            let named = named_children(node)
-                .into_iter()
-                .filter(|part| !is_annotation(*part))
-                .collect::<Vec<_>>();
-            let (Some(kind), Some(name)) = (named.first().copied(), named.get(1).copied()) else {
+            let mut named = named_children(node).into_iter().filter(|part| !is_annotation(*part));
+            let (Some(kind), Some(name)) = (named.next(), named.next()) else {
                 return Vec::new();
             };
-            return vec![Declared {
-                holder: node,
-                position: name.start_byte(),
-                annotations,
-                late: Vec::new(),
+            vec![Declared {
+                annotations: annotations_in(context, node),
                 kind: Some(kind),
-                name_dims: Vec::new(),
-                spread: None,
-                element_kind: "PARAMETER",
-            }];
+                ..of_kind(name.start_byte(), "PARAMETER")
+            }]
         }
-        "method_declaration" | "constructor_declaration" | "annotation_type_element_declaration" => {
-            let late = if node.kind() == "method_declaration" {
-                annotations_in(context, node)
-            } else {
-                Vec::new()
-            };
-            let name_dims = brackets(context, node.child_by_field_name("dimensions"));
-            return vec![Declared {
-                holder: node,
-                position: name_position(node),
-                annotations,
-                late,
-                kind,
-                name_dims,
-                spread: None,
-                element_kind: "METHOD",
-            }];
-        }
-        _ => {}
+        "method_declaration" => vec![Declared {
+            late: annotations_in(context, node),
+            ..with_dims(node, "METHOD")
+        }],
+        "constructor_declaration" | "annotation_type_element_declaration" => vec![with_dims(node, "METHOD")],
+        _ => Vec::new(),
     }
-    entries
-        .into_iter()
-        .map(|(position, holder, dims, element_kind)| {
-            let name_dims = brackets(context, dims);
-            Declared {
-                holder,
-                position,
-                annotations: annotations.clone(),
-                late: Vec::new(),
-                kind,
-                name_dims,
-                spread: None,
-                element_kind,
-            }
-        })
-        .collect()
 }
 
 impl<'t> Declared<'t> {

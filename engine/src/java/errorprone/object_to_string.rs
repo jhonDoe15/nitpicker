@@ -246,60 +246,47 @@ fn call(context: &Context, node: Node, mode: Mode) {
     let method = &resolved.method;
     let index = context.resolver.index;
     let receiver = resolved.receiver.name();
-    let object_only = method.parameters.len() == 1
-        && matches!(&method.parameters[0], Type::Class(parameter, _) if parameter == OBJECT);
-    let formatted = method
-        .detail
-        .annotations
-        .iter()
-        .any(|annotation| annotation == FORMAT_METHOD);
-    let mut implicit = false;
-    if !method.is_static && object_only && PRINT_NAMES.contains(&name) {
-        let printing = name != "append" && index.is_subtype(&receiver, "java.io.PrintStream");
-        if printing || (name == "append" && receiver == "java.lang.StringBuilder") {
-            for arg in &args {
-                handle(context, node, *arg, mode);
+    let is_static = method.is_static;
+    let takes_object = matches!(&method.parameters[..], [Type::Class(parameter, _)] if parameter == OBJECT);
+    let handle_all = || args.iter().for_each(|argument| handle(context, node, *argument, mode));
+    let prints = || {
+        !is_static
+            && PRINT_NAMES.contains(&name)
+            && match name {
+                "append" => receiver == "java.lang.StringBuilder",
+                _ => index.is_subtype(&receiver, "java.io.PrintStream"),
             }
-        }
+    };
+    let converts =
+        is_static && name == "valueOf" && resolved.declaring == STRING && !matches!(mode, Mode::Symbol | Mode::Type);
+    if takes_object && (converts || prints()) {
+        handle_all();
     }
-    if method.is_static
-        && object_only
-        && name == "valueOf"
-        && resolved.declaring == STRING
-        && !matches!(mode, Mode::Symbol | Mode::Type)
-    {
-        for arg in &args {
-            handle(context, node, *arg, mode);
-        }
-    }
-    if !method.is_static
+    if !is_static
         && method.parameters.is_empty()
         && name == "toString"
         && let Some(object) = object
     {
         handle_kind(context, node, object, mode, true);
     }
-    if formatted {
-        implicit = true;
-    }
-    if (method.is_static && name == "format" && resolved.declaring == STRING)
-        || (!method.is_static && name == "formatted" && receiver == STRING)
-    {
-        implicit = true;
-    }
-    if implicit && method.varargs {
+    let is_format = method
+        .detail
+        .annotations
+        .iter()
+        .any(|annotation| annotation == FORMAT_METHOD)
+        || is_static && name == "format" && resolved.declaring == STRING
+        || !is_static && name == "formatted" && receiver == STRING;
+    if is_format && method.varargs {
         for (at, arg) in args.iter().enumerate() {
             if element_of_varargs(context, &args, at, method.parameters.len()) {
                 handle(context, node, *arg, mode);
             }
         }
     }
-    if !method.is_static && name == "log" && index.is_subtype(&receiver, "com.google.common.flogger.LoggingApi") {
-        for arg in &args {
-            handle(context, node, *arg, mode);
-        }
+    if !is_static && name == "log" && index.is_subtype(&receiver, "com.google.common.flogger.LoggingApi") {
+        handle_all();
     }
-    if !method.is_static && name == "join" && index.is_subtype(&receiver, "com.google.common.base.Joiner") {
+    if !is_static && name == "join" && index.is_subtype(&receiver, "com.google.common.base.Joiner") {
         joined(context, node, &args, method, mode);
     }
 }

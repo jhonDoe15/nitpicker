@@ -73,44 +73,44 @@ fn constant(context: &Context, expression: Node) -> Option<String> {
         return Some(value);
     }
     match expression.kind() {
-        "binary_expression"
-            if expression
-                .child_by_field_name("operator")
-                .is_some_and(|operator| context.text(operator) == "+") =>
-        {
+        "binary_expression" if context.text(expression.child_by_field_name("operator")?) == "+" => {
             let left = constant(context, expression.child_by_field_name("left")?)?;
-            crate::java::types::constant::joined(&left, &constant(context, expression.child_by_field_name("right")?)?)
+            let right = constant(context, expression.child_by_field_name("right")?)?;
+            crate::java::types::constant::joined(&left, &right)
         }
         "identifier" => {
-            let name = context.text(expression);
-            let mut inner = expression;
-            while let Some(scope) = parent(inner) {
-                for statement in children(scope).into_iter().filter(|part| {
-                    part.kind() == "local_variable_declaration" && part.end_byte() <= expression.start_byte()
-                }) {
-                    for declarator in declarators(statement) {
-                        if declarator
-                            .child_by_field_name("name")
-                            .is_some_and(|written| context.text(written) == name)
-                        {
-                            let value = declarator
-                                .child_by_field_name("value")
-                                .filter(|_| has_modifier(statement, "final"))?;
-                            return constant(context, value);
-                        }
-                    }
-                }
-                if matches!(scope.kind(), "class_body" | "lambda_expression")
-                    && !context.resolver.is_variable(expression, name)
-                {
-                    return None;
-                }
-                inner = scope;
-            }
-            None
+            let (statement, declarator) = declared_local(context, expression)?;
+            let value = declarator.child_by_field_name("value");
+            constant(context, value.filter(|_| has_modifier(statement, "final"))?)
         }
         _ => None,
     }
+}
+
+/// The statement and declarator of the local variable `usage` names.
+fn declared_local<'t>(context: &Context, usage: Node<'t>) -> Option<(Node<'t>, Node<'t>)> {
+    let name = context.text(usage);
+    let is_named = |declarator: &Node| {
+        let written = declarator.child_by_field_name("name");
+        written.is_some_and(|written| context.text(written) == name)
+    };
+    let mut inner = usage;
+    while let Some(scope) = parent(inner) {
+        let is_before =
+            |part: &Node| part.kind() == "local_variable_declaration" && part.end_byte() <= usage.start_byte();
+        let found = children(scope)
+            .into_iter()
+            .filter(is_before)
+            .find_map(|statement| Some((statement, declarators(statement).into_iter().find(is_named)?)));
+        if found.is_some() {
+            return found;
+        }
+        if matches!(scope.kind(), "class_body" | "lambda_expression") && !context.resolver.is_variable(usage, name) {
+            return None;
+        }
+        inner = scope;
+    }
+    None
 }
 
 fn literal(node: Node) -> bool {
@@ -265,81 +265,102 @@ fn call(context: &Context, node: Node) {
         return;
     };
     let method = &resolved.method;
-    let qualified = node
-        .child_by_field_name("object")
-        .is_some_and(|object| object.kind() != "super");
-    let owner = if qualified {
-        resolved.receiver.erased().name()
-    } else {
-        resolved.declaring.clone()
+    let object = node.child_by_field_name("object");
+    let called = Called {
+        context,
+        node,
+        name,
+        owner: match object {
+            Some(object) if object.kind() != "super" => resolved.receiver.erased().name(),
+            _ => resolved.declaring.clone(),
+        },
+        formals: method.parameters.iter().map(Type::name).collect(),
     };
-    let formals: Vec<String> = method.parameters.iter().map(Type::name).collect();
-    let takes = |wanted: &[&str]| formals.iter().map(String::as_str).eq(wanted.iter().copied());
-    let under = |above: &str| context.resolver.index.is_subtype(&owner, above);
-    let given = arguments(node);
-    let on = |class: &str| method.is_static && owner == class;
-    let found = match name {
-        "format" | "printf" if !method.is_static => {
-            (under("java.io.PrintStream") || under("java.io.PrintWriter"))
-                && takes(&PATTERN_AND_ARGUMENTS)
-                && !system_stream(context, node)
-                && given
-                    .first()
-                    .is_some_and(|pattern| locale_matters(context, *pattern, &given[1..]))
-        }
-        "format" => {
-            (on(STRING) || on("java.text.MessageFormat"))
-                && takes(&PATTERN_AND_ARGUMENTS)
-                && given
-                    .first()
-                    .is_some_and(|pattern| locale_matters(context, *pattern, &given[1..]))
-        }
-        "formatted" => {
-            !method.is_static
-                && owner == STRING
-                && node
-                    .child_by_field_name("object")
-                    .is_some_and(|pattern| locale_matters(context, pattern, &given))
-        }
-        "getSymbol" => !method.is_static && owner == "java.util.Currency" && formals.is_empty(),
-        "ofPattern" => {
-            on("java.time.format.DateTimeFormatter")
-                && takes(&[STRING])
-                && (localized(context, node)
-                    || !given
-                        .first()
-                        .and_then(|pattern| constant(context, *pattern))
-                        .is_some_and(|pattern| numeric_pattern(&pattern)))
-        }
-        "toFormatter" => !method.is_static && under("java.time.format.DateTimeFormatterBuilder") && formals.is_empty(),
-        "getBundle" => {
-            on("java.util.ResourceBundle")
-                && (takes(&[STRING])
-                    || takes(&[STRING, "java.util.ResourceBundle.Control"])
-                    || takes(&[STRING, "java.lang.Module"]))
-        }
-        "getDateInstance" | "getTimeInstance" => on("java.text.DateFormat") && (formals.is_empty() || takes(&["int"])),
-        "getDateTimeInstance" => on("java.text.DateFormat") && (formals.is_empty() || takes(&["int", "int"])),
-        _ if !formals.is_empty() || !method.is_static => false,
-        _ => {
-            (BREAKS.contains(&name) && owner == "java.text.BreakIterator")
-                || (NUMBERS.contains(&name) && owner == "java.text.NumberFormat")
-                || (name == "getInstance"
-                    && matches!(
-                        owner.as_str(),
-                        "java.text.Collator"
-                            | "java.text.DateFormatSymbols"
-                            | "java.text.DecimalFormatSymbols"
-                            | "java.text.DateFormat"
-                    ))
-        }
+    let found = if method.is_static {
+        called.is_localized_static()
+    } else {
+        called.is_localized_instance()
     };
     if found {
-        let at = node
-            .child_by_field_name("arguments")
-            .map_or(node.start_byte(), |list| list.start_byte());
-        let fixes = call_fixes(context, node, name, method.is_static, &owner);
+        let at = node.child_by_field_name("arguments").unwrap_or(node).start_byte();
+        let fixes = call_fixes(context, node, name, method.is_static, &called.owner);
         context.report_fixed(NAME, node, at, SUMMARY, &fixes);
+    }
+}
+
+/// A call to a method that has an overload with a locale.
+struct Called<'a, 'c, 't> {
+    context: &'a Context<'c>,
+    node: Node<'t>,
+    name: &'a str,
+    owner: String,
+    formals: Vec<String>,
+}
+
+impl Called<'_, '_, '_> {
+    fn takes(&self, wanted: &[&str]) -> bool {
+        self.formals.iter().map(String::as_str).eq(wanted.iter().copied())
+    }
+
+    fn formats(&self) -> bool {
+        let given = arguments(self.node);
+        self.takes(&PATTERN_AND_ARGUMENTS)
+            && given
+                .split_first()
+                .is_some_and(|(pattern, given)| locale_matters(self.context, *pattern, given))
+    }
+
+    fn is_localized_instance(&self) -> bool {
+        let context = self.context;
+        let under = |above: &str| context.resolver.index.is_subtype(&self.owner, above);
+        match self.name {
+            "format" | "printf" => {
+                (under("java.io.PrintStream") || under("java.io.PrintWriter"))
+                    && !system_stream(context, self.node)
+                    && self.formats()
+            }
+            "formatted" => {
+                let pattern = self.node.child_by_field_name("object");
+                self.owner == STRING
+                    && pattern.is_some_and(|pattern| locale_matters(context, pattern, &arguments(self.node)))
+            }
+            "getSymbol" => self.owner == "java.util.Currency" && self.formals.is_empty(),
+            "toFormatter" => under("java.time.format.DateTimeFormatterBuilder") && self.formals.is_empty(),
+            _ => false,
+        }
+    }
+
+    fn is_localized_static(&self) -> bool {
+        let (owner, has_none) = (self.owner.as_str(), self.formals.is_empty());
+        match (self.name, owner) {
+            ("format", STRING | "java.text.MessageFormat") => self.formats(),
+            ("ofPattern", "java.time.format.DateTimeFormatter") => {
+                self.takes(&[STRING]) && (localized(self.context, self.node) || !self.has_numeric_pattern())
+            }
+            ("getBundle", "java.util.ResourceBundle") => {
+                self.takes(&[STRING])
+                    || self.takes(&[STRING, "java.util.ResourceBundle.Control"])
+                    || self.takes(&[STRING, "java.lang.Module"])
+            }
+            ("getDateInstance" | "getTimeInstance", "java.text.DateFormat") => has_none || self.takes(&["int"]),
+            ("getDateTimeInstance", "java.text.DateFormat") => has_none || self.takes(&["int", "int"]),
+            (name, "java.text.BreakIterator") => has_none && BREAKS.contains(&name),
+            (name, "java.text.NumberFormat") => has_none && NUMBERS.contains(&name),
+            (
+                "getInstance",
+                "java.text.Collator"
+                | "java.text.DateFormatSymbols"
+                | "java.text.DecimalFormatSymbols"
+                | "java.text.DateFormat",
+            ) => has_none,
+            _ => false,
+        }
+    }
+
+    fn has_numeric_pattern(&self) -> bool {
+        let given = arguments(self.node);
+        let pattern = given.first().and_then(|pattern| constant(self.context, *pattern));
+        pattern.is_some_and(|pattern| numeric_pattern(&pattern))
     }
 }
 

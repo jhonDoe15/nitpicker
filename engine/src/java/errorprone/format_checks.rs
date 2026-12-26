@@ -191,64 +191,67 @@ pub fn format_string_should_use_placeholders(context: &Context, call: Node) {
             formatted = list[position..].to_vec();
         }
     }
-    let (Some(format_string), Some(last)) = (formatted.first().copied(), formatted.last().copied()) else {
+    let [format_string, given @ ..] = formatted.as_slice() else {
         return;
     };
-    if formatted.len() == 2
-        && context.resolver.type_of(formatted[1]) == Some(Type::Array(Box::new(Type::class("java.lang.Object"))))
-    {
-        return;
-    }
-    if string_constant(context, format_string).is_some() {
+    let objects = Type::Array(Box::new(Type::class("java.lang.Object")));
+    let is_array = matches!(given, [only] if context.resolver.type_of(*only) == Some(objects));
+    if is_array || string_constant(context, *format_string).is_some() {
         return;
     }
     let mut concats = Vec::new();
-    concatenations(format_string, &mut concats);
+    concatenations(*format_string, &mut concats);
     if concats.len() <= 1 {
         return;
     }
+    let Some(replacement) = with_placeholders(context, &concats, given) else {
+        return;
+    };
+    let last = given.last().unwrap_or(format_string);
+    let fix = Fix::replace(format_string.start_byte(), last.end_byte(), replacement);
+    let message = "Using a format string avoids string concatenation in the common case.";
+    let at = preferred(context, call);
+    context.report_fixed("FormatStringShouldUsePlaceholders", call, at, message, &[fix]);
+}
+
+/// One format string with a placeholder for each value put into the text, and the arguments in the order it then
+/// takes them; none when the two do not match.
+fn with_placeholders(context: &Context, concats: &[Node], given: &[Node]) -> Option<String> {
     let mut message = String::from("\"");
-    let mut new_args = String::new();
-    let mut added = 0;
+    let mut arguments: Vec<&str> = Vec::new();
+    let mut given = given.iter().map(|argument| context.text(*argument));
     for concat in concats {
         if concat.kind() == "string_literal" {
-            let source: Vec<char> = context.text(concat).chars().collect();
-            message.extend(&source[1..source.len() - 1]);
-            let mut at = 0;
-            while at < source.len() {
-                if source[at] == '%' && at + 1 < source.len() {
-                    at += 1;
-                    if source[at] == 's' && added + 1 < formatted.len() {
-                        added += 1;
-                        new_args.push_str(", ");
-                        new_args.push_str(context.text(formatted[added]));
-                    }
-                }
-                at += 1;
+            let source = context.text(*concat);
+            message.push_str(&source[1..source.len() - 1]);
+            for _ in 0..text_placeholders(source) {
+                arguments.extend(given.next());
             }
         } else {
             message.push_str("%s");
-            new_args.push_str(", ");
-            new_args.push_str(context.text(concat));
+            arguments.push(context.text(*concat));
         }
     }
-    if added + 1 < formatted.len() || new_args.is_empty() {
-        return;
+    if given.next().is_some() || arguments.is_empty() {
+        return None;
     }
+    let arguments: String = arguments.iter().map(|argument| format!(", {argument}")).collect();
     let placeholders = message.matches("%s").count();
-    let count = new_args.matches(',').count();
+    let count = arguments.matches(',').count();
     if placeholders == count + 1 && message.ends_with("%s") {
         message.truncate(message.len() - 2);
     } else if count != placeholders {
-        return;
+        return None;
     }
-    let replacement = format!("{message}\"{new_args}");
-    let fix = Fix::replace(format_string.start_byte(), last.end_byte(), replacement);
-    context.report_fixed(
-        "FormatStringShouldUsePlaceholders",
-        call,
-        preferred(context, call),
-        "Using a format string avoids string concatenation in the common case.",
-        &[fix],
-    );
+    Some(format!("{message}\"{arguments}"))
+}
+
+/// How many `%s` a text has; `%%s` is none.
+fn text_placeholders(text: &str) -> usize {
+    let mut characters = text.chars();
+    let mut count = 0;
+    while let Some(character) = characters.next() {
+        count += usize::from(character == '%' && characters.next() == Some('s'));
+    }
+    count
 }

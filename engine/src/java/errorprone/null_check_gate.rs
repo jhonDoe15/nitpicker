@@ -261,121 +261,109 @@ impl<'a> Gate<'a> {
             None => {}
         }
         let mut inner = usage;
-        let mut current = parent(usage);
-        while let Some(at) = current {
-            match at.kind() {
-                "block" | "constructor_body" | "switch_block_statement_group" => {
-                    for statement in children(at).into_iter().filter(|part| {
-                        part.kind() == "local_variable_declaration" && part.start_byte() < inner.start_byte()
-                    }) {
-                        let named = declarators(statement)
-                            .into_iter()
-                            .find(|part| part.child_by_field_name("name").is_some_and(|n| self.text(n) == name));
-                        if let Some(declarator) = named {
-                            return Some(self.local(statement, declarator, at));
-                        }
-                    }
-                }
-                "method_declaration" | "constructor_declaration" => {
-                    if let Some(parameter) = self.parameter(at, name) {
-                        return Some(self.variable(parameter, None));
-                    }
-                }
-                "lambda_expression" => match at.child_by_field_name("parameters") {
-                    Some(list) if list.kind() == "identifier" => {
-                        if self.text(list) == name {
-                            return Some(false);
-                        }
-                    }
-                    Some(list) if list.kind() == "inferred_parameters" => {
-                        if children(list)
-                            .into_iter()
-                            .any(|part| part.kind() == "identifier" && self.text(part) == name)
-                        {
-                            return Some(false);
-                        }
-                    }
-                    _ => {
-                        if let Some(parameter) = self.parameter(at, name) {
-                            // `(var x) -> ...` declares no type: Error Prone takes the parameter as nullable.
-                            let implicit = parameter
-                                .child_by_field_name("type")
-                                .is_some_and(|written| self.text(written) == "var");
-                            if implicit {
-                                return Some(self.annotated(parameter, None).unwrap_or(false));
-                            }
-                            return Some(self.variable(parameter, None));
-                        }
-                    }
-                },
-                "for_statement" => {
-                    let declared = children(at).into_iter().filter(|part| {
-                        part.kind() == "local_variable_declaration" && part.end_byte() <= usage.start_byte()
-                    });
-                    for statement in declared {
-                        let named = declarators(statement)
-                            .into_iter()
-                            .find(|part| part.child_by_field_name("name").is_some_and(|n| self.text(n) == name));
-                        if let Some(declarator) = named {
-                            return Some(self.local(statement, declarator, at));
-                        }
-                    }
-                }
-                "enhanced_for_statement" => {
-                    if at.child_by_field_name("body") == Some(inner)
-                        && at.child_by_field_name("name").is_some_and(|n| self.text(n) == name)
-                    {
-                        return Some(false);
-                    }
-                }
-                "catch_clause" => {
-                    let named = children(at)
-                        .into_iter()
-                        .find(|part| part.kind() == "catch_formal_parameter" && self.parameter_name(*part) == name);
-                    if let Some(parameter) = named.filter(|_| inner.kind() == "block") {
-                        return Some(self.variable(parameter, None));
-                    }
-                }
-                "try_with_resources_statement" => {
-                    let resources = at.child_by_field_name("resources").map_or_default(children);
-                    let named = resources.into_iter().find(|part| {
-                        part.kind() == "resource"
-                            && part.child_by_field_name("name").is_some_and(|n| self.text(n) == name)
-                            && (inner.kind() == "block" || part.end_byte() <= usage.start_byte())
-                    });
-                    if let Some(resource) = named {
-                        return Some(
-                            !self.type_variable(resource.child_by_field_name("type"), resource)
-                                && self.initializer(resource.child_by_field_name("value")),
-                        );
-                    }
-                }
-                // A class written in a method sees that method's variables, unless the class itself has a field of the
-                // name. Enums, interfaces and records written in a method are static: they see none of its variables.
-                "enum_body" | "interface_body" | "annotation_type_body" => return None,
-                "class_body" => match self.resolver.binding(usage, name) {
-                    Some(Binding::Local(_))
-                        if parent(at).is_some_and(|holder| {
-                            matches!(holder.kind(), "object_creation_expression" | "class_declaration")
-                        }) => {}
-                    _ => return None,
-                },
-                _ => {}
+        while let Some(at) = parent(inner) {
+            if self.hides_locals(at, usage, name) {
+                return None;
             }
-            if member_scope(at) {
-                if let Some(found) = self.pattern_binding(at, name) {
-                    return Some(found);
-                }
-                if at.kind() == "compact_constructor_declaration"
-                    && let Some(found) = self.compact_parameter(at, name)
-                {
-                    return Some(found);
-                }
+            let found = self
+                .declared_in(at, inner, (usage, name))
+                .or_else(|| self.bound_in(at, name));
+            if found.is_some() {
+                return found;
             }
             inner = at;
-            current = parent(at);
         }
         None
+    }
+
+    /// A class written in a method sees that method's variables, unless the class itself has a field of the
+    /// name. Enums, interfaces and records written in a method are static: they see none of its variables.
+    fn hides_locals(&self, at: Node<'a>, usage: Node<'a>, name: &str) -> bool {
+        match at.kind() {
+            "enum_body" | "interface_body" | "annotation_type_body" => true,
+            "class_body" => {
+                let is_class =
+                    |holder: Node| matches!(holder.kind(), "object_creation_expression" | "class_declaration");
+                !matches!(self.resolver.binding(usage, name), Some(Binding::Local(_)))
+                    || !parent(at).is_some_and(is_class)
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether the variable may not be null, where `at` itself declares it for its part `inner`.
+    fn declared_in(&self, at: Node<'a>, inner: Node<'a>, (usage, name): (Node<'a>, &str)) -> Option<bool> {
+        let is_named = |part: &Node<'a>| {
+            part.child_by_field_name("name")
+                .is_some_and(|written| self.text(written) == name)
+        };
+        let is_before = |part: &Node<'a>| part.end_byte() <= usage.start_byte();
+        match at.kind() {
+            "block" | "constructor_body" | "switch_block_statement_group" | "for_statement" => {
+                let is_seen = |part: &Node<'a>| match at.kind() {
+                    "for_statement" => is_before(part),
+                    _ => part.start_byte() < inner.start_byte(),
+                };
+                children(at)
+                    .into_iter()
+                    .filter(|part| part.kind() == "local_variable_declaration" && is_seen(part))
+                    .find_map(|statement| {
+                        let declarator = declarators(statement).into_iter().find(is_named)?;
+                        Some(self.local(statement, declarator, at))
+                    })
+            }
+            "method_declaration" | "constructor_declaration" => Some(self.variable(self.parameter(at, name)?, None)),
+            "lambda_expression" => self.lambda_parameter(at, name),
+            "enhanced_for_statement" => {
+                (at.child_by_field_name("body") == Some(inner) && is_named(&at)).then_some(false)
+            }
+            "catch_clause" if inner.kind() == "block" => {
+                let mut parts = children(at).into_iter();
+                let is_caught =
+                    |part: &Node<'a>| part.kind() == "catch_formal_parameter" && self.parameter_name(*part) == name;
+                Some(self.variable(parts.find(is_caught)?, None))
+            }
+            "try_with_resources_statement" => {
+                let mut resources = at.child_by_field_name("resources").map_or_default(children).into_iter();
+                let resource = resources.find(|part| {
+                    part.kind() == "resource" && is_named(part) && (inner.kind() == "block" || is_before(part))
+                })?;
+                Some(
+                    !self.type_variable(resource.child_by_field_name("type"), resource)
+                        && self.initializer(resource.child_by_field_name("value")),
+                )
+            }
+            _ => None,
+        }
+    }
+
+    fn lambda_parameter(&self, lambda: Node<'a>, name: &str) -> Option<bool> {
+        let is_named = |part: &Node<'a>| part.kind() == "identifier" && self.text(*part) == name;
+        match lambda.child_by_field_name("parameters") {
+            Some(list) if list.kind() == "identifier" => is_named(&list).then_some(false),
+            Some(list) if list.kind() == "inferred_parameters" => children(list).iter().any(is_named).then_some(false),
+            _ => {
+                let parameter = self.parameter(lambda, name)?;
+                // `(var x) -> ...` declares no type: Error Prone takes the parameter as nullable.
+                let written = parameter.child_by_field_name("type");
+                Some(if written.is_some_and(|written| self.text(written) == "var") {
+                    self.annotated(parameter, None).unwrap_or(false)
+                } else {
+                    self.variable(parameter, None)
+                })
+            }
+        }
+    }
+
+    fn bound_in(&self, at: Node<'a>, name: &str) -> Option<bool> {
+        if !member_scope(at) {
+            return None;
+        }
+        self.pattern_binding(at, name).or_else(|| {
+            (at.kind() == "compact_constructor_declaration")
+                .then(|| self.compact_parameter(at, name))
+                .flatten()
+        })
     }
 
     /// A pattern binding of that name anywhere in a member, whose flow scope is not worked out: it may report when any

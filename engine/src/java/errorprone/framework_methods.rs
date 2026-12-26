@@ -12,7 +12,7 @@ use super::positions::preferred;
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, parent, walk};
 use crate::java::helpers::has_modifier;
-use crate::java::types::model::Type;
+use crate::java::types::model::{Method, Type};
 use tree_sitter::Node;
 
 const INJECT: [&str; 3] = [
@@ -227,58 +227,47 @@ pub fn unsafe_finalization(context: &Context, call: Node) {
         return;
     };
     let list = arguments(call);
-    let mut instance_state = false;
-    for argument in &list {
-        let Some((owner, field)) = field_of(context, *argument) else {
-            continue;
-        };
-        let integral = matches!(field.kind.clone().unboxed_or_same(), Type::Primitive("int" | "long"));
-        instance_state |= integral && member_of(context, &class, &owner.name, field.is_private);
-    }
-    if !instance_state || list.iter().any(|argument| argument.kind() == "this") {
+    let is_state = |argument: &Node| {
+        field_of(context, *argument).is_some_and(|(owner, field)| {
+            matches!(field.kind.clone().unboxed_or_same(), Type::Primitive("int" | "long"))
+                && member_of(context, &class, &owner.name, field.is_private)
+        })
+    };
+    if !list.iter().any(is_state)
+        || list.iter().any(|argument| argument.kind() == "this")
+        || !is_finalized(context, &class, method)
+        || has_fence(context)
+    {
         return;
     }
+    let message = "Finalizer may run before native code finishes execution";
+    context.report_fixed("UnsafeFinalization", call, preferred(context, call), message, &[]);
+}
+
+/// Whether the class has a finalizer that may run while `method`, which is not the finalizer itself, does.
+fn is_finalized(context: &Context, class: &str, method: Node) -> bool {
     let index = context.resolver.index;
-    let lineage = index.lineage(&class);
-    let finalizer_field = lineage.iter().filter_map(|name| index.get(name)).any(|info| {
-        info.fields
-            .iter()
-            .any(|field| field.kind == Type::class("com.google.common.labs.base.Finalizer"))
-    });
-    if !finalizer_field {
-        let Some(owner) = lineage.iter().find(|name| {
-            index.get(name).is_some_and(|info| {
-                info.methods.iter().any(|candidate| {
-                    candidate.name == "finalize"
-                        && candidate.parameters.is_empty()
-                        && (**name == class || !candidate.is_private)
-                })
-            })
-        }) else {
-            return;
-        };
-        let own = declared_method(context, method)
-            .is_some_and(|(_, declared)| declared.name == "finalize" && declared.parameters.is_empty());
-        if *owner == "java.lang.Object" || *owner == class && own {
-            return;
-        }
+    let lineage = index.lineage(class);
+    let infos = || lineage.iter().filter_map(|name| index.get(name));
+    let finalizer = Type::class("com.google.common.labs.base.Finalizer");
+    if infos().any(|info| info.fields.iter().any(|field| field.kind == finalizer)) {
+        return true;
     }
+    let is_finalize = |method: &Method| method.name == "finalize" && method.parameters.is_empty();
+    let owner = infos().find(|info| {
+        let mut methods = info.methods.iter();
+        methods.any(|candidate| is_finalize(candidate) && (info.name == class || !candidate.is_private))
+    });
+    let is_own = || declared_method(context, method).is_some_and(|(_, declared)| is_finalize(declared));
+    owner.is_some_and(|owner| owner.name != "java.lang.Object" && !(owner.name == class && is_own()))
+}
+
+fn has_fence(context: &Context) -> bool {
+    use super::call_match::static_on_class;
     let mut fenced = false;
     walk(context.file.tree.root_node(), |node| {
-        if node.kind() == "method_invocation"
-            && super::call_match::static_on_class(context, node, "java.lang.ref.Reference", &["reachabilityFence"])
-        {
-            fenced = true;
-        }
+        fenced |= node.kind() == "method_invocation"
+            && static_on_class(context, node, "java.lang.ref.Reference", &["reachabilityFence"]);
     });
-    if fenced {
-        return;
-    }
-    context.report_fixed(
-        "UnsafeFinalization",
-        call,
-        preferred(context, call),
-        "Finalizer may run before native code finishes execution",
-        &[],
-    );
+    fenced
 }

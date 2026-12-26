@@ -6,7 +6,7 @@ use super::hierarchy::{declared_method, formals, super_methods};
 use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, named_children};
 use crate::java::errorprone::annotated::documented;
-use crate::java::types::model::target;
+use crate::java::types::model::{Method, target};
 use tree_sitter::Node;
 
 /// Modifier bits javac's `getModifiers` gives: public, private, protected, static, final, synchronized, native, abstract, strictfp.
@@ -19,100 +19,70 @@ pub fn redundant_override(context: &Context, node: Node) {
     let Some(body) = node.child_by_field_name("body") else {
         return;
     };
-    let statements: Vec<Node> = named_children(body)
-        .into_iter()
-        .filter(|part| !part.kind().ends_with("comment"))
-        .collect();
-    if statements.len() != 1 {
+    let mut statements = named_children(body);
+    statements.retain(|part| !part.kind().ends_with("comment"));
+    let [statement] = statements[..] else { return };
+    let Some(call) = single_call(statement).filter(|call| {
+        let receiver = call.child_by_field_name("object");
+        receiver.is_some_and(|receiver| receiver.kind() == "super")
+    }) else {
         return;
-    }
-    let Some(call) = single_call(statements[0]) else { return };
-    if call
-        .child_by_field_name("object")
-        .is_none_or(|receiver| receiver.kind() != "super")
-    {
-        return;
-    }
+    };
     let Some((origin, declared)) = declared_method(context, node) else {
         return;
     };
-    let index = context.resolver.index;
-    let Some((declaring, overridden)) = super_methods(index, origin, declared)
-        .into_iter()
-        .find(|(declaring, _)| !declaring.is_interface)
-    else {
+    let above = super_methods(context.resolver.index, origin, declared);
+    let Some((declaring, overridden)) = above.into_iter().find(|(declaring, _)| !declaring.is_interface) else {
         return;
     };
-    let parameters = formals(node);
-    let arguments: Vec<Node> = call
-        .child_by_field_name("arguments")
-        .map_or_default(named_children)
-        .into_iter()
-        .filter(|part| !part.kind().ends_with("comment"))
-        .collect();
-    let name = call.child_by_field_name("name").map(|name| context.text(name));
-    if name != Some(overridden.name.as_str())
-        || arguments.len() != overridden.parameters.len()
-        || arguments.len() != parameters.len()
+    let is_other_package = declaring.package != origin.package;
+    if !passes_on(context, node, call, overridden)
+        || documented(context, node)
+        || declared.detail.access & MODIFIERS != overridden.detail.access & MODIFIERS
+        || declared.detail.access & 4 != 0 && is_other_package
+        || !same_annotations(context, declared, overridden)
+        || body_has_comment(body)
     {
         return;
     }
-    if documented(context, node) || declared.detail.access & MODIFIERS != overridden.detail.access & MODIFIERS {
-        return;
-    }
-    if declared.detail.access & 4 != 0 && declaring.package != origin.package {
-        return;
-    }
-    let own = declaration_annotations(context, &declared.detail.annotations, "METHOD");
-    let theirs = declaration_annotations(context, &overridden.detail.annotations, "METHOD");
-    let differs = own
-        .iter()
-        .filter(|name| !theirs.contains(name))
-        .chain(theirs.iter().filter(|name| !own.contains(name)));
-    if differs.into_iter().any(|name| name != "java.lang.Override") {
-        return;
-    }
-    for (at, (parameter, argument)) in parameters.iter().zip(&arguments).enumerate() {
-        let named = parameter_name(context, *parameter);
-        if argument.kind() != "identifier" || named != Some(context.text(*argument)) {
-            return;
-        }
-        let own = declaration_annotations(
-            context,
-            declared
-                .detail
-                .parameter_annotations
-                .get(at)
-                .map_or(&[][..], Vec::as_slice),
-            "PARAMETER",
-        );
-        let theirs = declaration_annotations(
-            context,
-            overridden
-                .detail
-                .parameter_annotations
-                .get(at)
-                .map_or(&[][..], Vec::as_slice),
-            "PARAMETER",
-        );
-        if !(own.iter().all(|name| theirs.contains(name)) && theirs.iter().all(|name| own.contains(name))) {
-            return;
-        }
-    }
-    if body_has_comment(body) {
-        return;
-    }
-    let at = node
-        .child_by_field_name("name")
-        .map_or(node.start_byte(), |name| name.start_byte());
+    let at = node.child_by_field_name("name").unwrap_or(node).start_byte();
     let fix = Fix::replace(node.start_byte(), node.end_byte(), "");
-    context.report_fixed(
-        "RedundantOverride",
-        node,
-        at,
-        "This overriding method is redundant, and can be removed.",
-        &[fix],
-    );
+    let message = "This overriding method is redundant, and can be removed.";
+    context.report_fixed("RedundantOverride", node, at, message, &[fix]);
+}
+
+/// Whether the call is one of the overridden method with the method's own parameters, in their order.
+fn passes_on(context: &Context, method: Node, call: Node, overridden: &Method) -> bool {
+    let parameters = formals(method);
+    let mut arguments = call.child_by_field_name("arguments").map_or_default(named_children);
+    arguments.retain(|part| !part.kind().ends_with("comment"));
+    let name = call.child_by_field_name("name").map(|name| context.text(name));
+    name == Some(overridden.name.as_str())
+        && arguments.len() == overridden.parameters.len()
+        && arguments.len() == parameters.len()
+        && parameters.iter().zip(&arguments).all(|(parameter, argument)| {
+            argument.kind() == "identifier" && parameter_name(context, *parameter) == Some(context.text(*argument))
+        })
+}
+
+/// Whether the methods and their parameters carry the same annotations, but for `@Override`.
+fn same_annotations(context: &Context, declared: &Method, overridden: &Method) -> bool {
+    let differ = |own: &[String], theirs: &[String], element: &str| {
+        let own = declaration_annotations(context, own, element);
+        let theirs = declaration_annotations(context, theirs, element);
+        let only_own = own.iter().filter(|name| !theirs.contains(name));
+        let only_theirs = theirs.iter().filter(|name| !own.contains(name));
+        only_own.chain(only_theirs).cloned().collect::<Vec<_>>()
+    };
+    let (own, theirs) = (&declared.detail, &overridden.detail);
+    let of_parameter = |lists: &[Vec<String>], at: usize| lists.get(at).cloned().unwrap_or_default();
+    let on_method = differ(&own.annotations, &theirs.annotations, "METHOD");
+    on_method.iter().all(|name| name == "java.lang.Override")
+        && (0..declared.parameters.len()).all(|at| {
+            let own = of_parameter(&own.parameter_annotations, at);
+            let theirs = of_parameter(&theirs.parameter_annotations, at);
+            differ(&own, &theirs, "PARAMETER").is_empty()
+        })
 }
 
 /// `return call(...);` or `call(...);`, where the call is the whole expression.

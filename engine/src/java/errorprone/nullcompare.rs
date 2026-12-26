@@ -60,83 +60,86 @@ fn returns_list(context: &Context, node: Node) -> bool {
 }
 
 fn matches_fixer<'t>(context: &Context, tree: Node<'t>) -> Option<Fixer<'t>> {
-    let index = context.resolver.index;
-    if let Some((call, owner)) = resolved(context, tree) {
-        let name = call.method.name.as_str();
-        let instance = !call.method.is_static;
-        let object = tree.child_by_field_name("object");
-        let args = arguments(tree);
-        if instance && owner == "java.util.Optional" && matches!(name, "get" | "orElseThrow") {
-            return object.map(Fixer::OptionalGet);
-        }
-        if instance && owner == "com.google.common.base.Optional" && name == "get" {
-            return object.map(Fixer::GuavaOptionalGet);
-        }
-        let contains = [
-            ("com.google.common.collect.Multimap", "get", "containsKey"),
-            ("com.google.common.collect.Table", "row", "containsRow"),
-            ("com.google.common.collect.Table", "column", "containsColumn"),
-        ];
-        for (class, method, replacement) in contains {
-            if instance && name == method && index.is_subtype(&owner, class) {
-                return object
-                    .map(|object| Fixer::Contains(object, replacement))
-                    .filter(|_| args.len() == 1);
-            }
-        }
+    let found = resolved(context, tree);
+    if let Some((call, owner)) = &found
+        && !call.method.is_static
+        && let Some(fixer) = container_fixer(context, tree, call, owner)
+    {
+        return fixer;
     }
     if matches!(context.resolver.type_of(tree), Some(Type::Primitive(name)) if name != "void") {
         return Some(Fixer::Empty);
     }
-    let (call, owner) = resolved(context, tree)?;
-    let name = call.method.name.as_str();
-    if call.method.is_static
-        && name == "valueOf"
-        && parameters(&call) == ["java.lang.String"]
-        && is_descendant(context, &owner, &["java.lang.Enum", "java.lang.Number"])
-    {
-        return Some(Fixer::Empty);
+    let (call, owner) = found?;
+    if call.method.is_static {
+        let is_parsed = call.method.name == "valueOf"
+            && parameters(&call) == ["java.lang.String"]
+            && is_descendant(context, &owner, &["java.lang.Enum", "java.lang.Number"]);
+        return is_parsed.then_some(Fixer::Empty);
     }
-    if call.method.is_static || !is_descendant(context, &owner, &PROTO) {
+    if !is_descendant(context, &owner, &PROTO) {
         return None;
     }
     let args = arguments(tree);
-    let getter = tree.child_by_field_name("object").is_some() && name.starts_with("get");
-    if args.is_empty() && !returns_list(context, tree) && getter {
-        return Some(Fixer::Scalar(tree));
+    if tree.child_by_field_name("object").is_some() && call.method.name.starts_with("get") {
+        match args[..] {
+            [] if returns_list(context, tree) => return Some(Fixer::Vector(tree)),
+            [] => return Some(Fixer::Scalar(tree)),
+            [index] if matches!(context.resolver.type_of(index), Some(Type::Primitive("int"))) => {
+                return Some(Fixer::Indexed(tree));
+            }
+            _ => {}
+        }
     }
-    if args.len() == 1 && getter && matches!(context.resolver.type_of(args[0]), Some(Type::Primitive("int"))) {
-        return Some(Fixer::Indexed(tree));
+    reflective_fixer(context, tree, &call, &owner)
+}
+
+/// The fix for a value read from a container that has a method to ask whether it is there. `Some(None)` is a call
+/// of such a method in a form that has no fix.
+fn container_fixer<'t>(context: &Context, tree: Node<'t>, call: &Call, owner: &str) -> Option<Option<Fixer<'t>>> {
+    let object = tree.child_by_field_name("object");
+    let name = call.method.name.as_str();
+    match (owner, name) {
+        ("java.util.Optional", "get" | "orElseThrow") => return Some(object.map(Fixer::OptionalGet)),
+        ("com.google.common.base.Optional", "get") => return Some(object.map(Fixer::GuavaOptionalGet)),
+        _ => {}
     }
-    if args.is_empty() && returns_list(context, tree) && getter {
-        return Some(Fixer::Vector(tree));
-    }
-    let params = parameters(&call);
-    let no_fix = (is_descendant(context, &owner, &[MESSAGE_OR_BUILDER])
-        && name == "getRepeatedField"
-        && params == [FIELD_DESCRIPTOR, "int"])
-        || (is_descendant(context, &owner, &[EXTENDABLE])
-            && name == "getExtension"
-            && params == [EXTENSION_LITE, "int"])
-        || (is_descendant(context, &owner, &[MESSAGE_OR_BUILDER])
-            && name == "getField"
-            && params == [FIELD_DESCRIPTOR]);
-    if no_fix {
+    let contains = [
+        ("com.google.common.collect.Multimap", "get", "containsKey"),
+        ("com.google.common.collect.Table", "row", "containsRow"),
+        ("com.google.common.collect.Table", "column", "containsColumn"),
+    ];
+    let index = context.resolver.index;
+    let (.., replacement) = contains
+        .into_iter()
+        .find(|(class, method, _)| name == *method && index.is_subtype(owner, class))?;
+    let object = object.filter(|_| arguments(tree).len() == 1);
+    Some(object.map(|object| Fixer::Contains(object, replacement)))
+}
+
+/// The fix for a field of a protocol buffer read by its descriptor or extension.
+fn reflective_fixer<'t>(context: &Context, tree: Node<'t>, call: &Call, owner: &str) -> Option<Fixer<'t>> {
+    let index = context.resolver.index;
+    let under = |class: &str| is_descendant(context, owner, &[class]);
+    let params = parameters(call);
+    let has_no_fix = match call.method.name.as_str() {
+        "getRepeatedField" => params == [FIELD_DESCRIPTOR, "int"] && under(MESSAGE_OR_BUILDER),
+        "getField" => params == [FIELD_DESCRIPTOR] && under(MESSAGE_OR_BUILDER),
+        "getExtension" => params == [EXTENSION_LITE, "int"] && under(EXTENDABLE),
+        _ => return None,
+    };
+    if has_no_fix {
         return Some(Fixer::Empty);
     }
-    if is_descendant(context, &owner, &[EXTENDABLE]) && name == "getExtension" && params == [EXTENSION_LITE] {
-        let given = context.resolver.type_of(*args.first()?)?;
-        return Some(match index.arguments_as(&given, EXTENSION_LITE) {
-            Some(parts)
-                if parts.len() == 2
-                    && !matches!(&parts[1], Type::Class(item, _) if index.is_subtype(item, "java.util.List")) =>
-            {
-                Fixer::Extension(tree)
-            }
-            _ => Fixer::Empty,
-        });
+    if call.method.name != "getExtension" || params != [EXTENSION_LITE] || !under(EXTENDABLE) {
+        return None;
     }
-    None
+    let given = context.resolver.type_of(*arguments(tree).first()?)?;
+    let is_list = |item: &Type| matches!(item, Type::Class(name, _) if index.is_subtype(name, "java.util.List"));
+    Some(match index.arguments_as(&given, EXTENSION_LITE).as_deref() {
+        Some([_, item]) if !is_list(item) => Fixer::Extension(tree),
+        _ => Fixer::Empty,
+    })
 }
 
 fn replace_last(text: &str, pattern: &str, replacement: &str) -> String {
