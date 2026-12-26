@@ -64,8 +64,8 @@ function answersOf(
 /**
  * What the engine's solver answers to each question, in order: a verdict, or for an `explain` question a
  * counterexample or `none`, and `open` for one it cannot settle. An answer is `undefined` when no engine is
- * found or it fails, also by answering only some of the questions, which the run then says in a notice (and which is an error when
- * `NITPICKER_SOLVER_ENGINE` is `required`).
+ * found or it fails, also by answering only some of the questions, which the run then says in a notice (and
+ * which is an error when `NITPICKER_SOLVER_ENGINE` is `required`).
  */
 export function engineAnswers(
   questions: readonly DecisionQuestion[],
