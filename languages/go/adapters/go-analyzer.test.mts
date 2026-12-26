@@ -21,6 +21,13 @@ describe('the Go analyzer invocation', () => {
     }).args;
   }
 
+  it('starts the small entry with the Go command', () => {
+    const [entry = '', command] = argumentsWith(undefined) ?? [];
+
+    expect(path.basename(entry)).toMatch(/^bin\.m[jt]s$/u);
+    expect(command).toBe('go-analyzer');
+  });
+
   it('passes the moved files on when there are any', () => {
     expect(argumentsWith('moves.json')?.slice(-2)).toEqual(['--baseline-moves-file', 'moves.json']);
     expect(argumentsWith(undefined)).not.toContain('--baseline-moves-file');

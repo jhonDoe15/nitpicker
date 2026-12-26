@@ -20,18 +20,14 @@ function cliWith(commandArguments: readonly string[]) {
 }
 
 describe('languageCommand', () => {
-  it('has no command for a name that no language runs', () => {
-    expect(languageCommand('snapshot')).toBeUndefined();
-  });
-
   it.each([
-    [GO_ANALYZER_COMMAND, 'Go'],
-    [RUST_ANALYZER_COMMAND, 'Rust'],
-  ])('runs %s, loading the %s language', async (name, language) => {
+    ['go', GO_ANALYZER_COMMAND, 'Go'],
+    ['rust', RUST_ANALYZER_COMMAND, 'Rust'],
+  ])('loads the %s language and runs its %s command', async (preset, name, language) => {
     const run = cliWith([]);
-    const command = languageCommand(name);
+    const command = languageCommand(preset, name);
 
-    const exitCode = await command?.(run.cli);
+    const exitCode = await command(run.cli);
 
     expect({
       exitCode,

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkCommandOf, runCheckCli } from './check-cli.mts';
+import { GO_ANALYZER_COMMAND } from '../../../languages/go/catalog/go-config.mts';
+import { RUST_ANALYZER_COMMAND } from '../../../languages/rust/catalog/rust-config.mts';
 import { runCli } from '../../cli.mts';
 import { commit, fixtureGit } from '../../diff/git/test-support/git-repository.mts';
 import { captureOutput } from '../../diff/reporting/test-support/output-capture.mts';
@@ -58,17 +60,20 @@ describe('check commands', () => {
     expect(light.stdoutText).not.toBe('');
   });
 
-  it('runs the command of a language', async () => {
+  it.each([
+    [GO_ANALYZER_COMMAND, 'Go'],
+    [RUST_ANALYZER_COMMAND, 'Rust'],
+  ])('runs the %s command of a language', async (name, language) => {
     const output = captureOutput();
 
     const exitCode = await runCheckCli({
-      argv: ['node', 'bin.mjs', 'rust-analysis'],
+      argv: ['node', 'bin.mjs', name],
       env: {},
       ...output,
     });
 
     expect([exitCode, output.stdoutText]).toEqual([2, '']);
-    expect(output.stderrText).toMatch(/^Rust analyzer failed: Usage/u);
+    expect(output.stderrText.startsWith(`${language} analyzer failed`)).toBe(true);
   });
 
   it('rejects an unknown command', async () => {

@@ -39,7 +39,7 @@ build of the lint program could not fetch a newer Go.
 ## How it works
 
 ```
-node core/cli.mjs go-analyzer --project-root <snapshot>   (per snapshot)
+node core/bin.mjs go-analyzer --project-root <snapshot>   (per snapshot)
   -> go version                                   toolchain check
   -> inspect <module root> inspect.json           structure metrics (languages/go/inspect)
   -> <formatter> -l <files>                        format check, one per formatter
@@ -52,7 +52,7 @@ node core/cli.mjs go-analyzer --project-root <snapshot>   (per snapshot)
   -> deadcode -json ./...                          unreachable functions (modules with a main package)
   -> readGoFindings -> applyFindingPolicy -> compareFindings(base, head)
 
-node core/cli.mjs go-analyzer --part mutation --project-root <snapshot>   (head only, after go)
+node core/bin.mjs go-analyzer --part mutation --project-root <snapshot>   (head only, after go)
   -> inspect mutants <module root> targets.json mutants.json      mutants of the changed lines
   -> go test -json -covermode=atomic -coverpkg=./... ./...         baseline, coverage, timings
   -> go test -json -failfast -overlay=<mutant> <test packages>     once per mutant

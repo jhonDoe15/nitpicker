@@ -1,5 +1,4 @@
 import type { CheckCli, ExitCode } from '../cli-context.mts';
-import { PRESET_OF_COMMAND } from '../command/checks/check-names.mts';
 import type { InitProject } from '../init/init-types.mts';
 import type { LanguageEntry } from './language-entry.mts';
 import { languageEntry, withLanguages } from './language-table.mts';
@@ -27,9 +26,6 @@ export function entryDescriber(
 }
 
 /** A command that a language's entry runs, loading that language first. */
-export function languageCommand(name: string): ((cli: CheckCli) => ExitCode) | undefined {
-  const preset = PRESET_OF_COMMAND.get(name);
-  return preset === undefined
-    ? undefined
-    : (cli) => withLanguages([preset], () => entryCommand(languageEntry(preset), name)(cli));
+export function languageCommand(preset: string, name: string): (cli: CheckCli) => ExitCode {
+  return (cli) => withLanguages([preset], () => entryCommand(languageEntry(preset), name)(cli));
 }

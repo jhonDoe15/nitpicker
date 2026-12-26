@@ -55,4 +55,4 @@ export function probeVersion(
   return result.status === 0 ? result.stdout.trim() : undefined;
 }
 
-export const PACKAGE_CLI: string = checkoutModulePath(path.join(PACKAGE_ROOT, 'core/bin.mjs'));
+export const PACKAGE_ENTRY: string = checkoutModulePath(path.join(PACKAGE_ROOT, 'core/bin.mjs'));

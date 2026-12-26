@@ -1,5 +1,5 @@
 import { detachLocalGitVariables } from '../../diff/git/environment/local-variables.mts';
-import { CHECK_COMMAND_NAMES } from './check-names.mts';
+import { PRESET_OF_COMMAND } from './check-names.mts';
 import type { CheckCli, TextOutput } from '../../cli-context.mts';
 
 type CheckCommand = (cli: CheckCli) => Promise<number>;
@@ -25,22 +25,19 @@ const CHECK_COMMANDS: Readonly<Record<string, CheckCommand>> = {
   },
 };
 
-async function runLanguageCommand(name: string, cli: CheckCli): Promise<number> {
-  const { languageCommand } = await import('../../languages/language-commands.mts');
-  const command = languageCommand(name);
-  if (command === undefined) {
-    throw new Error(`no language runs the ${name} command`);
-  }
-  return command(cli);
+function languageRunner(preset: string, name: string): CheckCommand {
+  return async (cli) => {
+    const { languageCommand } = await import('../../languages/language-commands.mts');
+    return languageCommand(preset, name)(cli);
+  };
 }
 
 export function checkCommandOf(name: string): CheckCommand | undefined {
-  if (!CHECK_COMMAND_NAMES.has(name)) {
-    return undefined;
+  const preset = PRESET_OF_COMMAND.get(name);
+  if (preset !== undefined) {
+    return languageRunner(preset, name);
   }
-  return Object.hasOwn(CHECK_COMMANDS, name)
-    ? CHECK_COMMANDS[name]
-    : (cli) => runLanguageCommand(name, cli);
+  return Object.hasOwn(CHECK_COMMANDS, name) ? CHECK_COMMANDS[name] : undefined;
 }
 
 function helpFlag(argument: string): string {
