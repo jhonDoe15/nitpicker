@@ -28,7 +28,7 @@ impl Printer<'_> {
             }
             "decimal_floating_point_literal" | "hex_floating_point_literal" => out.push_str(&real(self.text(node))),
             "character_literal" => out.push_str(&character(self.text(node))),
-            "string_literal" => self.string(&literal_text(self.file, node).unwrap_or_default(), out),
+            "string_literal" => super::binary::string(&literal_text(self.file, node).unwrap_or_default(), out),
             "binary_expression" => self.binary(node, out),
             "assignment_expression" => self.around_operator(node, out),
             "marker_annotation" | "annotation" => self.annotation(node, out),

@@ -20,7 +20,7 @@ pub fn is_equality(test: Node) -> bool {
         .is_some_and(|operator| matches!(operator.kind(), "==" | "!="))
 }
 
-impl<'a, 't> Flow<'a, 't> {
+impl<'t> Flow<'_, 't> {
     pub fn sides(&mut self, test: Node<'t>, store: &Store) -> (Store, Store) {
         let (mut holds, mut fails) = (store.clone(), store.clone());
         match test.kind() {

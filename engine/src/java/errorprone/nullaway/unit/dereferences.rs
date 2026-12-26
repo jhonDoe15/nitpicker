@@ -25,7 +25,7 @@ fn dereferenced(site: Node) -> Option<(Node, &'static str)> {
     Some((object?, mark))
 }
 
-impl<'a, 't> Flow<'a, 't> {
+impl<'t> Flow<'_, 't> {
     pub fn report_steps(&mut self, unit: Node<'t>, reported: &mut Seen) {
         for block in 0..self.cfg.blocks.len() {
             self.copy = self.cfg.blocks[block].copy;

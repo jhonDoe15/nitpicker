@@ -153,86 +153,66 @@ pub fn canonical_duration(context: &Context, call: Node) {
         return;
     }
     let calls = all_invocations(context, call);
+    let value = |call: &Node| number(context, *arguments(*call).first()?).map(|value| long_value(&value));
+    let Some(values) = calls.iter().map(value).collect::<Option<Vec<i64>>>() else {
+        return;
+    };
     if calls.is_empty() {
         return;
     }
-    let mut values = Vec::new();
-    for found in &calls {
-        let Some(argument) = arguments(*found).first().copied() else {
-            return;
-        };
-        let Some(value) = number(context, argument) else { return };
-        values.push(value);
-    }
-    let message = "Duration can be expressed more clearly with different units";
-    if values.iter().all(|value| long_value(value) == 0) {
-        if !joda {
-            return;
+    if values.iter().any(|value| *value != 0) {
+        let name = call.child_by_field_name("name").map_or("", |name| context.text(name));
+        if let Some(clearer) = clearer(name, joda, &values) {
+            let fixes = calls
+                .iter()
+                .zip(&clearer)
+                .map(|(found, text)| factory(*found, text, text));
+            let message = "Duration can be expressed more clearly with different units";
+            report_all(context, call, &calls, message, fixes.collect());
         }
-        let mut fixes = Vec::new();
-        for found in &calls {
-            fixes.push(match found.child_by_field_name("object") {
-                Some(receiver) => Fix::replace(receiver.end_byte(), found.end_byte(), ".ZERO"),
-                None => Fix::replace(found.start_byte(), found.end_byte(), "Duration.ZERO").with_imports(),
-            });
-        }
-        report_all(
-            context,
-            call,
-            &calls,
-            "Duration can be expressed more clearly without units, as Duration.ZERO",
-            fixes,
-        );
-        return;
+    } else if joda {
+        let fixes = calls.iter().map(|found| factory(*found, "ZERO", "Duration.ZERO"));
+        let message = "Duration can be expressed more clearly without units, as Duration.ZERO";
+        report_all(context, call, &calls, message, fixes.collect());
     }
-    let Some(name) = call.child_by_field_name("name").map(|name| context.text(name)) else {
-        return;
-    };
-    let Some(unit_index) = UNITS
+}
+
+/// Replaces the call of a factory: `named` after its receiver, or `imported` where it has none.
+fn factory(call: Node, named: &str, imported: &str) -> Fix {
+    match call.child_by_field_name("object") {
+        Some(receiver) => Fix::replace(receiver.end_byte(), call.end_byte(), format!(".{named}")),
+        None => Fix::replace(call.start_byte(), call.end_byte(), imported).with_imports(),
+    }
+}
+
+/// The calls written with the largest unit in which every value is a whole number, where that is not their own unit.
+fn clearer(name: &str, joda: bool, values: &[i64]) -> Option<Vec<String>> {
+    let own = UNITS
         .iter()
-        .position(|unit| if joda { unit.3 == Some(name) } else { unit.2 == name })
-    else {
-        return;
-    };
-    let unit = UNITS[unit_index];
+        .position(|unit| if joda { unit.3 == Some(name) } else { unit.2 == name })?;
+    let unit = UNITS[own];
     let banned = match unit.0 {
         "HOURS" => Some(24),
         "MINUTES" | "SECONDS" => Some(60),
         _ => None,
     };
-    if banned.is_some_and(|ban| values.iter().any(|value| long_value(value) == ban)) {
-        return;
+    if banned.is_some_and(|ban| values.contains(&ban)) {
+        return None;
     }
-    let mut nanos: Vec<i128> = Vec::new();
-    for value in &values {
-        let total = i128::from(long_value(value)) * unit.1;
-        if total / 1_000_000_000 > i128::from(i64::MAX) || total / 1_000_000_000 < i128::from(i64::MIN) {
-            return;
-        }
-        nanos.push(total);
+    let nanos: Vec<i128> = values.iter().map(|value| i128::from(*value) * unit.1).collect();
+    if nanos.iter().any(|total| i64::try_from(total / 1_000_000_000).is_err()) {
+        return None;
     }
-    for next in UNITS.iter().take(unit_index) {
-        if joda && next.3.is_none() {
-            continue;
-        }
-        if nanos.iter().all(|total| total % next.1 == 0) {
-            let factory = if joda { next.3.unwrap_or_default() } else { next.2 };
-            let mut fixes = Vec::new();
-            for (found, total) in calls.iter().zip(&nanos) {
-                let converted = total / next.1;
-                let replacement = format!(
-                    "{factory}({converted}{})",
-                    if i32::try_from(converted).is_ok() { "" } else { "L" }
-                );
-                fixes.push(match found.child_by_field_name("object") {
-                    Some(receiver) => Fix::replace(receiver.end_byte(), found.end_byte(), format!(".{replacement}")),
-                    None => Fix::replace(found.start_byte(), found.end_byte(), replacement).with_imports(),
-                });
-            }
-            report_all(context, call, &calls, message, fixes);
-            return;
-        }
-    }
+    let mut larger = UNITS[..own]
+        .iter()
+        .filter_map(|unit| Some((unit.1, if joda { unit.3? } else { unit.2 })));
+    let (size, factory) = larger.find(|(size, _)| nanos.iter().all(|total| total % size == 0))?;
+    let written = |total: &i128| {
+        let value = total / size;
+        let suffix = if i32::try_from(value).is_ok() { "" } else { "L" };
+        format!("{factory}({value}{suffix})")
+    };
+    Some(nanos.iter().map(written).collect())
 }
 
 const WITH_DURATION_ADDED: [&str; 3] = [

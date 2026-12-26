@@ -79,7 +79,7 @@ impl<'a, 't> Flow<'a, 't> {
     }
 }
 
-impl<'a, 't> Flow<'a, 't> {
+impl<'t> Flow<'_, 't> {
     /// Evaluates one step: its value, and what the store knows afterwards.
     pub fn advance(&mut self, node: Node<'t>, store: &mut Store) {
         let value = self.step(node, store);
@@ -149,7 +149,7 @@ impl<'a, 't> Flow<'a, 't> {
     }
 }
 
-impl<'a, 't> Flow<'a, 't> {
+impl Flow<'_, '_> {
     /// `z ? boxed : 0`: one arm is a primitive number and the other a number too, so javac unboxes the conditional.
     pub fn numeric_conditional(&self, expression: Node) -> bool {
         let resolver = self.context.resolver;

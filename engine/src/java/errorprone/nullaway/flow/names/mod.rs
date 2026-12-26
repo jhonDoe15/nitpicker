@@ -7,7 +7,7 @@ use tree_sitter::Node;
 
 mod keys;
 
-impl<'a, 't> Flow<'a, 't> {
+impl<'a> Flow<'a, '_> {
     /// A record component read as a field from a method of the record: whether it may be null.
     pub fn component(&self, usage: Node) -> Option<bool> {
         let name = self.text(usage);
@@ -129,7 +129,7 @@ impl<'a, 't> Flow<'a, 't> {
 
     fn call_base(&mut self, node: Node, call: &Call) -> Option<String> {
         if call.method.is_static {
-            return Some(call.declaring.to_string());
+            return Some(call.declaring.clone());
         }
         self.called_on(node)
     }

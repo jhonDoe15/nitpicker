@@ -23,7 +23,7 @@ fn labels(switch: Node) -> impl Iterator<Item = Node> {
     parts.filter(|part| part.kind() == "switch_label")
 }
 
-impl<'a, 't> Flow<'a, 't> {
+impl<'t> Flow<'_, 't> {
     pub fn step(&mut self, node: Node<'t>, store: &mut Store) -> u8 {
         let value = self.step_value(node, store);
         // The loop reads the iterable once, before its first test: it is not null after the loop either.

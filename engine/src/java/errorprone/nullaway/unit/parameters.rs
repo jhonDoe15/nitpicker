@@ -22,7 +22,7 @@ fn name(parameter: Node) -> Option<Node> {
     })
 }
 
-impl<'a, 't> Flow<'a, 't> {
+impl<'t> Flow<'_, 't> {
     pub fn start_parameters(&mut self, node: Node<'t>, own: Option<Node<'t>>, start: &mut Store) {
         let file = self.context.file;
         let inherited = self.inherited(node);

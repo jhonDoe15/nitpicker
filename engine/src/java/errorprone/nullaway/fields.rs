@@ -263,6 +263,38 @@ struct Slot<'t> {
     last: bool,
 }
 
+/// The instance fields that the constructors of a class leave without a value.
+#[derive(Default)]
+struct Unset<'t> {
+    /// Fields that some constructor leaves out, in the order they are first met.
+    open: Vec<usize>,
+    /// What each constructor of the source leaves out.
+    written: Vec<(Node<'t>, Vec<usize>)>,
+    /// What each constructor Lombok wrote leaves out, by its line.
+    generated: Vec<(Option<usize>, Vec<usize>)>,
+    /// The class has no constructor of its own, so every field is open.
+    is_untracked: bool,
+    /// Something outside the class sets its fields.
+    class_external: bool,
+}
+
+impl Unset<'_> {
+    fn add_open(&mut self, lacking: &[usize]) {
+        for at in lacking {
+            if !self.open.contains(at) {
+                self.open.push(*at);
+            }
+        }
+    }
+}
+
+fn add_to<K: PartialEq>(groups: &mut Vec<(K, Vec<usize>)>, key: K, at: usize) {
+    match groups.iter_mut().find(|group| group.0 == key) {
+        Some(group) => group.1.push(at),
+        None => groups.push((key, vec![at])),
+    }
+}
+
 struct Entities<'c, 't> {
     context: &'c Context<'c>,
     summary: &'c Summary<'t>,
@@ -308,16 +340,11 @@ fn body_of(unit: Node) -> Option<Node> {
 impl<'c, 't> Entities<'c, 't> {
     fn of(context: &'c Context<'c>, summary: &'c Summary<'t>, body: Node<'t>, owner: Node<'t>) -> Option<Self> {
         let name = crate::java::types::scope::declared_name(context.file, context.resolver.scope, owner)?;
-        let members: Vec<Node> = named_children(body)
-            .into_iter()
-            .flat_map(|member| {
-                if member.kind() == "enum_body_declarations" {
-                    named_children(member)
-                } else {
-                    vec![member]
-                }
-            })
-            .collect();
+        let inner = |member: Node<'t>| match member.kind() {
+            "enum_body_declarations" => named_children(member),
+            _ => vec![member],
+        };
+        let members: Vec<Node> = named_children(body).into_iter().flat_map(inner).collect();
         let mut found = Entities {
             context,
             summary,
@@ -344,41 +371,44 @@ impl<'c, 't> Entities<'c, 't> {
                 }
                 "block" => found.blocks.push(member),
                 "static_initializer" => found.fixed_blocks.push(member),
-                "field_declaration" => {
-                    let skipped = marked_nullable(context.file, member)
-                        || hierarchy::has_annotation(context, member, "MonotonicNonNull")
-                        || qualified(context, member, EXCLUDED);
-                    if skipped {
-                        continue;
-                    }
-                    let fixed = has_modifier(member, "static");
-                    let last = has_modifier(member, "final");
-                    for declarator in crate::java::helpers::declarators(member) {
-                        let Some(written) = declarator.child_by_field_name("name") else {
-                            continue;
-                        };
-                        let initialized = declarator.child_by_field_name("value").is_some()
-                            && !super::super::lombok_rewrites::moves_initializer(context, member);
-                        if initialized || primitive(member, declarator) {
-                            continue;
-                        }
-                        let slot = Slot {
-                            name: context.text(written).to_string(),
-                            declarator,
-                            declaration: member,
-                            last,
-                        };
-                        if fixed {
-                            found.fixed.push(slot);
-                        } else {
-                            found.instance.push(slot);
-                        }
-                    }
-                }
+                "field_declaration" => found.add_fields(member),
                 _ => {}
             }
         }
         Some(found)
+    }
+
+    /// Adds the fields of a declaration that must be given a value.
+    fn add_fields(&mut self, member: Node<'t>) {
+        let context = self.context;
+        let skipped = marked_nullable(context.file, member)
+            || hierarchy::has_annotation(context, member, "MonotonicNonNull")
+            || qualified(context, member, EXCLUDED);
+        if skipped {
+            return;
+        }
+        let last = has_modifier(member, "final");
+        for declarator in crate::java::helpers::declarators(member) {
+            let Some(written) = declarator.child_by_field_name("name") else {
+                continue;
+            };
+            let initialized = declarator.child_by_field_name("value").is_some()
+                && !super::super::lombok_rewrites::moves_initializer(context, member);
+            if initialized || primitive(member, declarator) {
+                continue;
+            }
+            let slots = if has_modifier(member, "static") {
+                &mut self.fixed
+            } else {
+                &mut self.instance
+            };
+            slots.push(Slot {
+                name: context.text(written).to_string(),
+                declarator,
+                declaration: member,
+                last,
+            });
+        }
     }
 
     fn left(&self, unit: Node) -> &'c [String] {
@@ -620,99 +650,84 @@ impl<'c, 't> Entities<'c, 't> {
         if self.lombok_fields() {
             self.context.hand_back("NullAway", self.owner);
         }
+        let mut unset = self.unset();
+        unset.open.retain(|at| !self.instance[*at].last);
+        self.blame(&unset);
+        unset.open
+    }
+
+    /// The instance fields for which `is_set` does not hold.
+    fn lacking(&self, is_set: impl Fn(&str) -> bool) -> Vec<usize> {
+        let slots = self.instance.iter().enumerate();
+        slots
+            .filter(|(_, slot)| !is_set(&slot.name))
+            .map(|(at, _)| at)
+            .collect()
+    }
+
+    fn unset(&self) -> Unset<'t> {
         let written = super::super::compiled::written_constructors(self.context, &self.name);
-        let tracked = !self.constructors.is_empty() || !written.is_empty();
         let class_external = self.external(self.owner);
-        let mut missing: Vec<(Node, Vec<usize>)> = Vec::new();
-        let mut open: Vec<usize> = Vec::new();
-        let mut generated: Vec<(Option<usize>, Vec<usize>)> = Vec::new();
-        for constructor in &written {
-            if constructor.bare && class_external {
-                continue;
-            }
-            let lacking: Vec<usize> = (0..self.instance.len())
-                .filter(|at| !constructor.stored.contains(&self.instance[*at].name))
-                .collect();
-            for at in &lacking {
-                if !open.contains(at) {
-                    open.push(*at);
-                }
-            }
-            if !lacking.is_empty() {
-                generated.push((constructor.line, lacking));
-            }
-        }
-        if tracked {
-            for constructor in &self.constructors {
-                let bare =
-                    hierarchy::formals(*constructor).is_empty() && constructor.kind() == "constructor_declaration";
-                if delegates(*constructor) || bare && (class_external || self.external(*constructor)) {
-                    continue;
-                }
-                let done = self.guaranteed(*constructor);
-                let lacking: Vec<usize> = (0..self.instance.len())
-                    .filter(|at| !done.contains(self.instance[*at].name.as_str()))
-                    .collect();
-                for at in &lacking {
-                    if !open.contains(at) {
-                        open.push(*at);
-                    }
-                }
-                if !lacking.is_empty() {
-                    missing.push((*constructor, lacking));
-                }
-            }
-        } else {
-            open = (0..self.instance.len()).collect();
-        }
-        open.retain(|at| !self.instance[*at].last);
-        let mut later: HashSet<&str> = HashSet::new();
-        for unit in self.starters.iter().chain(&self.blocks) {
-            later.extend(self.guaranteed(*unit));
-        }
-        let single = (self.starters.len() == 1).then(|| self.starters[0]);
-        let mut blamed: Vec<(Node, Vec<usize>)> = Vec::new();
-        let mut blamed_generated: Vec<(Option<usize>, Vec<usize>)> = Vec::new();
-        let mut blame = |method: Node<'t>, at: usize| match blamed.iter_mut().find(|entry| entry.0 == method) {
-            Some(entry) => entry.1.push(at),
-            None => blamed.push((method, vec![at])),
+        let mut unset = Unset {
+            class_external,
+            ..Unset::default()
         };
-        for at in open
-            .iter()
-            .copied()
-            .filter(|at| !later.contains(self.instance[*at].name.as_str()))
-        {
-            let slot = &self.instance[at];
-            if self.quiet(slot.declaration) {
-                continue;
-            }
-            if let Some(single) = single {
-                blame(single, at);
-            } else if !tracked {
-                if !(class_external && self.starters.is_empty()) {
-                    self.report_field(slot, false);
-                }
-            } else {
-                for (constructor, lacking) in &missing {
-                    if lacking.contains(&at) {
-                        blame(*constructor, at);
-                    }
-                }
-                for (line, _) in generated.iter().filter(|(_, lacking)| lacking.contains(&at)) {
-                    match blamed_generated.iter_mut().find(|entry| entry.0 == *line) {
-                        Some(entry) => entry.1.push(at),
-                        None => blamed_generated.push((*line, vec![at])),
-                    }
-                }
+        if self.constructors.is_empty() && written.is_empty() {
+            unset.is_untracked = true;
+            unset.open = (0..self.instance.len()).collect();
+            return unset;
+        }
+        for constructor in &written {
+            if !constructor.bare || !class_external {
+                let lacking = self.lacking(|name| constructor.stored.iter().any(|stored| stored == name));
+                unset.add_open(&lacking);
+                unset.generated.push((constructor.line, lacking));
             }
         }
-        for (method, lacking) in &blamed {
+        for constructor in &self.constructors {
+            let bare = hierarchy::formals(*constructor).is_empty() && constructor.kind() == "constructor_declaration";
+            if delegates(*constructor) || bare && (class_external || self.external(*constructor)) {
+                continue;
+            }
+            let done = self.guaranteed(*constructor);
+            let lacking = self.lacking(|name| done.contains(name));
+            unset.add_open(&lacking);
+            unset.written.push((*constructor, lacking));
+        }
+        unset
+    }
+
+    /// Reports each field left open where Error Prone does: at the one method that sets the class up, at the
+    /// constructors that leave it out, or at the field itself.
+    fn blame(&self, unset: &Unset<'t>) {
+        let units = self.starters.iter().chain(&self.blocks);
+        let later: HashSet<&str> = units.flat_map(|unit| self.guaranteed(*unit)).collect();
+        let mut methods: Vec<(Node, Vec<usize>)> = Vec::new();
+        let mut generated: Vec<(Option<usize>, Vec<usize>)> = Vec::new();
+        for at in unset.open.iter().copied() {
+            let slot = &self.instance[at];
+            if later.contains(slot.name.as_str()) || self.quiet(slot.declaration) {
+                continue;
+            }
+            if let [only] = self.starters[..] {
+                add_to(&mut methods, only, at);
+            } else if !unset.is_untracked {
+                for (constructor, _) in unset.written.iter().filter(|(_, lacking)| lacking.contains(&at)) {
+                    add_to(&mut methods, *constructor, at);
+                }
+                for (line, _) in unset.generated.iter().filter(|(_, lacking)| lacking.contains(&at)) {
+                    add_to(&mut generated, *line, at);
+                }
+            } else if !(unset.class_external && self.starters.is_empty()) {
+                self.report_field(slot, false);
+            }
+        }
+        for (method, lacking) in &methods {
             self.report_method(*method, lacking);
         }
-        for (line, lacking) in &blamed_generated {
+        for (line, lacking) in &generated {
             self.report_generated(*line, lacking);
         }
-        open
     }
 
     fn fixed(&self) {

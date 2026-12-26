@@ -105,114 +105,125 @@ fn assignment_case<'t>(context: &'t Context, state: &mut Assigned<'t>, statement
 
 /// What `analyzeSwitchTree` finds, as the fixes to offer, or `Err` where the engine cannot tell.
 fn fixes(context: &Context, node: Node, all: &[Node]) -> Result<Vec<Fix>, ()> {
-    let level = context.resolver.index.source_level;
-    let mut grouped = vec![false; all.len()];
-    let mut null_case = vec![false; all.len()];
-    let (mut definite, mut has_default) = (true, false);
-    let mut returned = Qualify::Nothing;
-    let mut assigned = Assigned {
-        qualify: Qualify::Nothing,
-        target: None,
-        operator: None,
-        unsure: false,
-    };
-    for (at, case) in all.iter().enumerate() {
-        let (default, null) = (is_default(context, *case), has_null(*case));
-        null_case[at] = null;
-        has_default |= default;
-        let previous_grouped = at > 0 && grouped[at - 1];
-        let previous_null = at > 0 && null_case[at - 1];
-        if (previous_grouped && null)
-            || (previous_grouped && previous_null && !default)
-            || (previous_null && default && level < 21)
-        {
-            return Ok(Vec::new());
-        }
-        let last = at + 1 == all.len();
-        let statements = statements_of(*case);
-        let fall = match statements.last() {
-            None => {
-                grouped[at] = !last;
-                FallThrough::Always
-            }
-            Some(end) if last || !can_complete_normally(context, *end) => FallThrough::Never,
-            Some(_) => FallThrough::Maybe,
-        };
-        definite &= match (default, last) {
-            (true, true) => previous_null || !previous_grouped,
-            (true, false) => (previous_null || !previous_grouped) && fall == FallThrough::Never,
-            (false, _) => fall != FallThrough::Maybe,
-        };
-        returned = return_case(returned, &statements, last);
-        assignment_case(context, &mut assigned, &statements, last);
-    }
-    if !definite {
+    let Some(found) = Cases::of(context, all) else {
         return Ok(Vec::new());
-    }
+    };
     let hoisted = match hoisting(context, node, all) {
         Hoisting::Hoist(hoisted) => hoisted,
         Hoisting::Conflict => return Ok(Vec::new()),
         Hoisting::Unsure => return Err(()),
     };
-    let wants_expression = hoisted.is_empty() && (returned == Qualify::All || assigned.qualify == Qualify::All);
-    let covered = if has_default || wants_expression {
-        let condition = node
-            .child_by_field_name("condition")
-            .and_then(|condition| condition.named_child(0))
-            .ok_or(())?;
-        match default_removable(context, condition, &label_names(context, all)) {
-            Removable::Yes => true,
-            Removable::No => false,
-            Removable::Unknown => return Err(()),
-        }
-    } else {
-        false
-    };
-    let exhaustive = has_default || covered;
-    let removes_default = has_default && covered;
-    let returns = hoisted.is_empty() && returned == Qualify::All && exhaustive;
-    let assigns = hoisted.is_empty() && assigned.qualify == Qualify::All && exhaustive;
-    if assigns && assigned.unsure {
+    let returns = hoisted.is_empty() && found.returned == Qualify::All;
+    let assigns = hoisted.is_empty() && found.assigned.qualify == Qualify::All;
+    let covered = (found.has_default || returns || assigns) && is_covered(context, node, all)?;
+    let exhaustive = found.has_default || covered;
+    if assigns && exhaustive && found.assigned.unsure {
         return Err(());
     }
     let direct = !blocks_direct(context, &hoisted).ok_or(())?;
     let expression = context.text(node.child_by_field_name("condition").ok_or(())?);
     let (start, end) = (node.start_byte(), node.end_byte());
-    let mut found = Vec::new();
-    let mut offer = |fix: Fix| {
-        found.push(fix.clone());
-        if removes_default {
-            found.push(fix);
-        }
-    };
-    if returns {
-        offer(Fix::replace(start, end, format!("return switch {expression} {{\n")));
+    let mut offered = Vec::new();
+    if returns && exhaustive {
+        offered.push(Fix::replace(start, end, format!("return switch {expression} {{\n")));
     }
-    if let (true, Some(target), Some(operator)) = (assigns, assigned.target, assigned.operator) {
-        let assignment = format!("{} {operator} switch {expression} {{\n", context.text(target));
-        offer(match combinable(context, node, target, false)? {
-            Some((declaration, declarator)) => {
-                let written = written_type(context, declaration).ok_or(())?;
-                let declared = format!(
-                    "{} {assignment}",
-                    rendered_declaration(context, declaration, declarator, written)
-                );
-                Fix::new()
-                    .delete(declaration.start_byte(), declaration.end_byte())
-                    .and(start, end, declared)
-            }
-            None => Fix::replace(start, end, assignment),
-        });
+    if assigns && exhaustive {
+        offered.extend(assignment_fix(context, node, &found.assigned, expression)?);
     }
     if direct {
-        let hoisted_text = rendered(context, node, &hoisted).ok_or(())?;
-        offer(Fix::replace(
-            start,
-            end,
-            format!("{hoisted_text}switch {expression} {{\n"),
-        ));
+        let hoisted = rendered(context, node, &hoisted).ok_or(())?;
+        offered.push(Fix::replace(start, end, format!("{hoisted}switch {expression} {{\n")));
     }
-    Ok(found)
+    // Each fix is offered again without the `default`, where the labels cover every value.
+    let times = if found.has_default && covered { 2 } else { 1 };
+    let twice = |fix| std::iter::repeat_n(fix, times);
+    Ok(offered.into_iter().flat_map(twice).collect())
+}
+
+/// What the cases of a switch say together.
+struct Cases<'t> {
+    has_default: bool,
+    returned: Qualify,
+    assigned: Assigned<'t>,
+}
+
+impl<'t> Cases<'t> {
+    /// `None` when the cases cannot become arrows: one may fall into the next, or `null` stands with others.
+    fn of(context: &'t Context, all: &[Node<'t>]) -> Option<Self> {
+        let level = context.resolver.index.source_level;
+        let mut found = Self {
+            has_default: false,
+            returned: Qualify::Nothing,
+            assigned: Assigned {
+                qualify: Qualify::Nothing,
+                target: None,
+                operator: None,
+                unsure: false,
+            },
+        };
+        let mut definite = true;
+        let (mut previous_grouped, mut previous_null) = (false, false);
+        for (at, case) in all.iter().enumerate() {
+            let (default, null) = (is_default(context, *case), has_null(*case));
+            if previous_grouped && (null || previous_null && !default) || previous_null && default && level < 21 {
+                return None;
+            }
+            let last = at + 1 == all.len();
+            let statements = statements_of(*case);
+            let fall = fall_through(context, &statements, last);
+            definite &= if default {
+                (previous_null || !previous_grouped) && (last || fall == FallThrough::Never)
+            } else {
+                fall != FallThrough::Maybe
+            };
+            found.has_default |= default;
+            found.returned = return_case(found.returned, &statements, last);
+            assignment_case(context, &mut found.assigned, &statements, last);
+            (previous_grouped, previous_null) = (statements.is_empty() && !last, null);
+        }
+        definite.then_some(found)
+    }
+}
+
+fn fall_through(context: &Context, statements: &[Node], last: bool) -> FallThrough {
+    match statements.last() {
+        None => FallThrough::Always,
+        Some(end) if last || !can_complete_normally(context, *end) => FallThrough::Never,
+        Some(_) => FallThrough::Maybe,
+    }
+}
+
+/// Whether the labels cover every value of the selector.
+fn is_covered(context: &Context, node: Node, all: &[Node]) -> Result<bool, ()> {
+    let condition = node
+        .child_by_field_name("condition")
+        .and_then(|condition| condition.named_child(0))
+        .ok_or(())?;
+    match default_removable(context, condition, &label_names(context, all)) {
+        Removable::Yes => Ok(true),
+        Removable::No => Ok(false),
+        Removable::Unknown => Err(()),
+    }
+}
+
+/// The switch as the value of one assignment, joined with the declaration before it where they can be one.
+fn assignment_fix(context: &Context, node: Node, assigned: &Assigned, expression: &str) -> Result<Option<Fix>, ()> {
+    let (Some(target), Some(operator)) = (assigned.target, assigned.operator) else {
+        return Ok(None);
+    };
+    let (start, end) = (node.start_byte(), node.end_byte());
+    let assignment = format!("{} {operator} switch {expression} {{\n", context.text(target));
+    let Some((declaration, declarator)) = combinable(context, node, target, false)? else {
+        return Ok(Some(Fix::replace(start, end, assignment)));
+    };
+    let written = written_type(context, declaration).ok_or(())?;
+    let declared = rendered_declaration(context, declaration, declarator, written);
+    let fix = Fix::new().delete(declaration.start_byte(), declaration.end_byte()).and(
+        start,
+        end,
+        format!("{declared} {assignment}"),
+    );
+    Ok(Some(fix))
 }
 
 pub fn statement_switch_to_expression_switch(context: &Context, node: Node) {

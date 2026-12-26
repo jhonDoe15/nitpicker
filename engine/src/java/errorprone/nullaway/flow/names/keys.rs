@@ -5,7 +5,7 @@ use crate::java::flow::cfg::unwrap;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
-impl<'a, 't> Flow<'a, 't> {
+impl Flow<'_, '_> {
     pub fn variable_map_read(&self, node: Node) -> bool {
         let given: Vec<Node> = node.child_by_field_name("arguments").map_or_default(named_children);
         let read = self

@@ -379,15 +379,13 @@ fn fixed(chain: &Chain) -> Result<Option<Fix>, ()> {
         return Ok(None);
     }
     let statements = statements(chain, chain.slots[chain.path[outer]].node.ok_or(())?)?;
-    match field {
-        Some((declaration, declarator)) => factory(context, call, declaration, declarator, &statements).map(Some),
-        None => {
-            let statement = enclosing.node.ok_or(())?;
-            let replacement = format!("{statements}return builder.build();");
-            let fix = Fix::replace(statement.start_byte(), statement.end_byte(), replacement);
-            Ok(Some(fix))
-        }
+    if let Some((declaration, declarator)) = field {
+        return factory(context, call, declaration, declarator, &statements).map(Some);
     }
+    let statement = enclosing.node.ok_or(())?;
+    let replacement = format!("{statements}return builder.build();");
+    let fix = Fix::replace(statement.start_byte(), statement.end_byte(), replacement);
+    Ok(Some(fix))
 }
 
 /// How far up the path the last of the first run of builder calls stands.

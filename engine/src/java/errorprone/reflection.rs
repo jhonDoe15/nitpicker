@@ -36,127 +36,134 @@ fn class_name(kind: Option<Type>) -> Option<String> {
 }
 
 /// What is left of the four exceptions after the handlers: the types that no handler covers.
-fn unhandled(context: &Context, handlers: &[Vec<String>]) -> Vec<&'static str> {
+fn unhandled<'n>(context: &Context, handled: impl Iterator<Item = &'n String>) -> Vec<&'static str> {
     let mut left: Vec<&'static str> = THROWN.to_vec();
-    for alternatives in handlers {
-        for precise in alternatives {
-            left.retain(|element| !subtype(context, element, precise));
-        }
+    for precise in handled {
+        left.retain(|element| !subtype(context, element, precise));
     }
     left
 }
 
-fn catch_types<'t>(context: &Context, catch: Node<'t>) -> (Node<'t>, Vec<(Node<'t>, String)>) {
-    let parameter = children(catch)
-        .into_iter()
-        .find(|part| part.kind() == "catch_formal_parameter")
-        .unwrap_or(catch);
-    let union = children(parameter)
-        .into_iter()
-        .find(|part| part.kind() == "catch_type")
-        .unwrap_or(parameter);
-    let alternatives = named_children(union)
-        .into_iter()
-        .filter(|part| !part.kind().ends_with("comment"))
-        .filter_map(|part| class_name(context.resolver.type_node(part)).map(|name| (part, name)))
-        .collect();
-    (union, alternatives)
-}
-
-fn reflective_union(context: &Context, alternatives: &[(Node<'_>, String)]) -> bool {
-    !alternatives.is_empty() && alternatives.iter().all(|(_, name)| subtype(context, name, REFLECTIVE))
-}
-
 fn fix_exceptions(context: &Context, call: Node, fix: &mut Fix) -> bool {
-    let mut at = parent(call);
-    let mut tried = None;
-    while let Some(up) = at {
-        if up.kind() == "catch_clause" {
-            return false;
-        }
-        if matches!(up.kind(), "try_statement" | "try_with_resources_statement")
-            && children(up).iter().any(|part| part.kind() == "catch_clause")
-        {
-            tried = Some(up);
-            break;
-        }
-        at = parent(up);
-    }
-    let Some(tried) = tried else { return false };
-    let catches: Vec<Node> = children(tried)
+    let Some(tried) = catching_try(call) else {
+        return false;
+    };
+    let catches: Vec<Catch> = children(tried)
         .into_iter()
         .filter(|part| part.kind() == "catch_clause")
+        .map(|clause| Catch::of(context, clause))
         .collect();
-    let infos: Vec<(Node, Vec<(Node, String)>)> = catches.iter().map(|catch| catch_types(context, *catch)).collect();
-    let handlers: Vec<Vec<String>> = infos
-        .iter()
-        .map(|(_, alternatives)| alternatives.iter().map(|(_, name)| name.clone()).collect())
-        .collect();
-    if unhandled(context, &handlers).is_empty() {
-        return true;
+    let Some(last) = catches.last() else { return false };
+    let caught = catches.iter().flat_map(|catch| &catch.alternatives);
+    if !unhandled(context, caught.map(|(_, name)| name)).is_empty() {
+        *fix = last
+            .widened_union(context, std::mem::take(fix))
+            .unwrap_or_else(|fix| handled(context, &catches, last, fix));
     }
-    let last = catches.len() - 1;
-    let (last_type, last_alternatives) = &infos[last];
-    if last_alternatives.len() > 1 {
-        let mut seen: Vec<String> = Vec::new();
-        let mut found = false;
-        for (part, name) in last_alternatives {
-            let shown = if subtype(context, name, REFLECTIVE) {
-                found = true;
-                "ReflectiveOperationException".to_string()
+    true
+}
+
+/// The nearest `try` with a `catch` around a node, unless a `catch` block is nearer.
+fn catching_try(node: Node) -> Option<Node> {
+    let is_catch = |part: &Node| part.kind() == "catch_clause";
+    std::iter::successors(parent(node), |up| parent(*up))
+        .find(|up| is_catch(up) || up.kind().starts_with("try_") && children(*up).iter().any(is_catch))
+        .filter(|found| !is_catch(found))
+}
+
+/// Handles the exceptions left open: in the `catch` clauses for reflective ones when all do the same, else in one more.
+fn handled(context: &Context, catches: &[Catch], last: &Catch, fix: Fix) -> Fix {
+    let reflective: Vec<&Catch> = catches.iter().filter(|catch| catch.is_reflective(context)).collect();
+    let mut blocks: Vec<&str> = reflective
+        .iter()
+        .filter_map(|catch| catch.clause.child_by_field_name("body"))
+        .map(|body| context.text(body))
+        .collect();
+    blocks.sort_unstable();
+    blocks.dedup();
+    let ([first, others @ ..], [_]) = (reflective.as_slice(), blocks.as_slice()) else {
+        let name = last.variable(context);
+        let text = format!(
+            "catch (ReflectiveOperationException {name}) {{ throw new LinkageError({name}.getMessage(), {name}); }}"
+        );
+        return fix.insert(last.clause.end_byte(), text);
+    };
+    let mut calls_new_instance = false;
+    walk(first.clause, |inner| {
+        calls_new_instance |= is_new_instance(context, inner);
+    });
+    if calls_new_instance {
+        return others.last().unwrap_or(first).widened(fix);
+    }
+    others.iter().fold(first.widened(fix), |fix, catch| {
+        fix.delete(catch.clause.start_byte(), catch.clause.end_byte())
+    })
+}
+
+/// A `catch` clause with the types it catches.
+struct Catch<'t> {
+    clause: Node<'t>,
+    parameter: Node<'t>,
+    union: Node<'t>,
+    alternatives: Vec<(Node<'t>, String)>,
+}
+
+impl<'t> Catch<'t> {
+    fn of(context: &Context, clause: Node<'t>) -> Self {
+        let part = |holder: Node<'t>, kind: &str| {
+            let mut parts = children(holder).into_iter();
+            parts.find(|part| part.kind() == kind).unwrap_or(holder)
+        };
+        let parameter = part(clause, "catch_formal_parameter");
+        let union = part(parameter, "catch_type");
+        let alternatives = named_children(union)
+            .into_iter()
+            .filter(|part| !part.kind().ends_with("comment"))
+            .filter_map(|part| class_name(context.resolver.type_node(part)).map(|name| (part, name)))
+            .collect();
+        Self {
+            clause,
+            parameter,
+            union,
+            alternatives,
+        }
+    }
+
+    fn is_reflective(&self, context: &Context) -> bool {
+        let mut names = self.alternatives.iter().map(|(_, name)| name);
+        !self.alternatives.is_empty() && names.all(|name| subtype(context, name, REFLECTIVE))
+    }
+
+    fn variable<'c>(&self, context: &'c Context) -> &'c str {
+        let name = self.parameter.child_by_field_name("name");
+        name.map_or("e", |name| context.text(name))
+    }
+
+    fn widened(&self, fix: Fix) -> Fix {
+        let (start, end) = (self.union.start_byte(), self.union.end_byte());
+        fix.and(start, end, "ReflectiveOperationException")
+    }
+
+    /// Puts the common superclass in place of the reflective exceptions of a union; gives the fix back unchanged when
+    /// there is no union with one.
+    fn widened_union(&self, context: &Context, fix: Fix) -> Result<Fix, Fix> {
+        let is_reflective = |name: &str| subtype(context, name, REFLECTIVE);
+        if self.alternatives.len() < 2 || !self.alternatives.iter().any(|(_, name)| is_reflective(name)) {
+            return Err(fix);
+        }
+        let mut seen: Vec<&str> = Vec::new();
+        for (part, name) in &self.alternatives {
+            let shown = if is_reflective(name) {
+                "ReflectiveOperationException"
             } else {
-                context.text(*part).to_string()
+                context.text(*part)
             };
             if !seen.contains(&shown) {
                 seen.push(shown);
             }
         }
-        if found {
-            *fix = std::mem::take(fix).and(last_type.start_byte(), last_type.end_byte(), seen.join(" | "));
-            return true;
-        }
+        Ok(fix.and(self.union.start_byte(), self.union.end_byte(), seen.join(" | ")))
     }
-    let reflective: Vec<usize> = (0..catches.len())
-        .filter(|at| reflective_union(context, &infos[*at].1))
-        .collect();
-    let blocks: Vec<&str> = reflective
-        .iter()
-        .filter_map(|at| catches[*at].child_by_field_name("body"))
-        .map(|body| context.text(body))
-        .collect();
-    let mut unique = blocks.clone();
-    unique.sort_unstable();
-    unique.dedup();
-    if unique.len() != 1 {
-        let name = children(catches[last])
-            .into_iter()
-            .find(|part| part.kind() == "catch_formal_parameter")
-            .and_then(|part| part.child_by_field_name("name"))
-            .map_or("e", |name| context.text(name));
-        let text = format!(
-            "catch (ReflectiveOperationException {name}) {{ throw new LinkageError({name}.getMessage(), {name}); }}"
-        );
-        *fix = std::mem::take(fix).insert(catches[last].end_byte(), text);
-        return true;
-    }
-    let mut calls_new_instance = false;
-    walk(catches[reflective[0]], |inner| {
-        calls_new_instance |= is_new_instance(context, inner);
-    });
-    if calls_new_instance {
-        let (kind, _) = &infos[*reflective.last().unwrap_or(&0)];
-        *fix = std::mem::take(fix).and(kind.start_byte(), kind.end_byte(), "ReflectiveOperationException");
-        return true;
-    }
-    for (order, at) in reflective.iter().enumerate() {
-        if order == 0 {
-            let (kind, _) = &infos[*at];
-            *fix = std::mem::take(fix).and(kind.start_byte(), kind.end_byte(), "ReflectiveOperationException");
-        } else {
-            *fix = std::mem::take(fix).delete(catches[*at].start_byte(), catches[*at].end_byte());
-        }
-    }
-    true
 }
 
 fn fix_throws(context: &Context, call: Node, fix: &mut Fix) {
@@ -178,11 +185,11 @@ fn fix_throws(context: &Context, call: Node, fix: &mut Fix) {
         .filter(|part| !part.kind().ends_with("comment"))
         .collect();
     let Some(last) = listed.last() else { return };
-    let handlers: Vec<Vec<String>> = listed
+    let handlers: Vec<String> = listed
         .iter()
-        .map(|part| class_name(context.resolver.type_node(*part)).into_iter().collect())
+        .filter_map(|part| class_name(context.resolver.type_node(*part)))
         .collect();
-    let left = unhandled(context, &handlers);
+    let left = unhandled(context, handlers.iter());
     if left.is_empty() {
         return;
     }

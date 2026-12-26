@@ -3,7 +3,7 @@ use super::super::{Flow, strip};
 use crate::java::flow::exceptions::{NULL_POINTER, divides_integers, thrown_by_call, thrown_by_statement, unchecked};
 use tree_sitter::Node;
 
-impl<'a, 't> Flow<'a, 't> {
+impl Flow<'_, '_> {
     /// The exception types a step can throw, as the Checker Framework's flow graph has them: declared
     /// exceptions and the unchecked roots for a call, a null pointer exception for a dereference.
     pub fn thrown(&self, node: Node) -> Vec<String> {

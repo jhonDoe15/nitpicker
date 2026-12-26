@@ -7,10 +7,12 @@ use crate::engine::nodes::java_kinds::Tag;
 use crate::engine::source::{children, parent};
 use crate::java::helpers::edit_distance;
 use crate::java::helpers::has_modifier;
-use regex::Regex;
 use std::fmt::Write as _;
-use std::sync::LazyLock;
 use tree_sitter::Node;
+
+mod entities;
+
+use entities::unescaped_entity;
 
 const TYPES: &[&str] = &[
     "class_declaration",
@@ -455,150 +457,6 @@ fn invalid_block_tag(documented: &Documented, declaration: Node) {
                 }
             }
             _ => {}
-        }
-    });
-}
-
-static GENERIC: LazyLock<Regex> = LazyLock::new(|| {
-    let kind = "[A-Z][a-zA-Z0-9_]*";
-    let parameters = "[A-Z][A-Za-z0-9,.& ]+";
-    Regex::new(&format!("({kind}<{parameters}>|{kind}<{kind}<{parameters}>>)")).expect("a pattern")
-});
-static SHOULD_NOT_WRAP: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"&[a-zA-Z0-9]+;|&#[0-9]+;|&#x[0-9a-fA-F]+;|\n *\*\s*@|\{@(literal|code)").expect("a pattern")
-});
-
-/// A range of file offsets; the upper end belongs to it when `closed`.
-#[derive(Clone, Copy)]
-struct Range {
-    from: usize,
-    to: usize,
-    closed: bool,
-}
-
-impl Range {
-    fn contains(&self, point: usize) -> bool {
-        self.from <= point && (point < self.to || (self.closed && point == self.to))
-    }
-    fn intersects(&self, other: &Range) -> bool {
-        let from = self.from.max(other.from);
-        let to = self.to.min(other.to);
-        from < to || (from == to && [self, other].iter().all(|range| range.to != to || range.closed))
-    }
-}
-
-fn wrap_in_code(region: Range) -> Fix {
-    Fix::new().insert(region.from, "{@code ").insert(region.to, "}")
-}
-
-fn unescaped_entity(documented: &Documented) {
-    const CHECK: &str = "UnescapedEntity";
-    let comment = &documented.comment;
-    let source = |pos: usize| comment.source_pos(pos);
-    let mut pre: Vec<Range> = Vec::new();
-    let mut no_fix: Vec<Range> = Vec::new();
-    let mut starts: Vec<usize> = Vec::new();
-    let mut another = false;
-    documented.doc.visit(&mut |tree, _| {
-        let name = tree.name.as_str();
-        match tree.kind {
-            Kind::StartElement if matches!(name, "pre" | "code") => {
-                starts.extend(source(tree.end_position()));
-                another = false;
-            }
-            Kind::EndElement if matches!(name, "pre" | "code") => {
-                if !another && let (Some(from), Some(to)) = (starts.pop(), source(tree.pos)) {
-                    let inside = documented.context.file.text.get(from..to).unwrap_or_default();
-                    let range = Range { from, to, closed: true };
-                    if SHOULD_NOT_WRAP.is_match(inside) {
-                        no_fix.push(range);
-                    } else {
-                        pre.push(range);
-                    }
-                }
-                another = true;
-            }
-            Kind::Inline if matches!(name, "link" | "linkplain" | "literal" | "code") => {
-                if let (Some(from), Some(to)) = (source(tree.pos), source(tree.end_position())) {
-                    no_fix.push(Range { from, to, closed: true });
-                }
-            }
-            Kind::Block if name == "see" => {
-                if let (Some(from), Some(to)) = (source(tree.pos), source(tree.end_position())) {
-                    no_fix.push(Range { from, to, closed: true });
-                }
-            }
-            _ => {}
-        }
-    });
-    let text: String = comment.text.iter().collect();
-    let place = |byte: usize| text[..byte].chars().count();
-    let mut generics: Vec<Range> = Vec::new();
-    for found in GENERIC.find_iter(&text) {
-        if let (Some(from), Some(to)) = (source(place(found.start())), source(place(found.end()))) {
-            generics.push(Range {
-                from,
-                to,
-                closed: false,
-            });
-        }
-    }
-    let mut emitted: Vec<Range> = Vec::new();
-    for range in &generics {
-        if emitted.iter().chain(&no_fix).any(|other| other.intersects(range)) {
-            continue;
-        }
-        let region = pre
-            .iter()
-            .find(|around| around.contains(range.from))
-            .copied()
-            .unwrap_or(*range);
-        emitted.push(region);
-        let text = "This looks like a type with type parameters. The < and > characters here will be interpreted as \
-                    HTML, which can be avoided by wrapping it in a {@code } tag.";
-        documented
-            .context
-            .report_fixed(CHECK, documented.node, range.from, text, &[wrap_in_code(region)]);
-    }
-    documented.doc.visit(&mut |tree, _| {
-        if tree.kind != Kind::Erroneous || !matches!(tree.name.as_str(), "&" | "<" | ">") {
-            return;
-        }
-        let Some(start) = source(tree.pos) else { return };
-        if emitted.iter().any(|range| range.contains(start)) {
-            return;
-        }
-        match pre.iter().find(|around| around.contains(start)).copied() {
-            None => {
-                if generics.iter().any(|range| range.contains(start)) {
-                    let text = "Javadoc is interpreted as HTML, so HTML entities such as &, <, > must be escaped. If \
-                                this finding seems wrong \
-                                (e.g. is within a @code or @literal tag), check whether the tag could be malformed and \
-                                not recognised by the compiler.";
-                    let entity = match tree.name.as_str() {
-                        "&" => "&amp;",
-                        "<" => "&lt;",
-                        _ => "&gt;",
-                    };
-                    documented.context.report_fixed(
-                        CHECK,
-                        documented.node,
-                        start,
-                        text,
-                        &[documented.replace(tree, entity)],
-                    );
-                }
-            }
-            Some(around) => {
-                if !emitted.iter().any(|range| range.intersects(&around)) {
-                    emitted.push(around);
-                    let text = "This HTML entity is invalid. Enclosing the code in this <pre>/<code> tag with a {@code \
-                                } block will force Javadoc to interpret HTML literally.";
-                    documented
-                        .context
-                        .report_fixed(CHECK, documented.node, start, text, &[wrap_in_code(around)]);
-                }
-            }
         }
     });
 }

@@ -9,6 +9,12 @@ use crate::java::types::scope::Resolver;
 use std::collections::HashMap;
 use tree_sitter::Node;
 
+mod arithmetic;
+mod hex;
+
+use arithmetic::binary;
+use hex::hex_floating;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Const {
     Int(i32),
@@ -136,74 +142,6 @@ fn integer(text: &str) -> Option<Const> {
     Some(Const::Int(value as u32 as i32))
 }
 
-fn hex_floating(body: &str, float: bool) -> Option<Const> {
-    let (digits, exponent) = body.split_once(['p', 'P'])?;
-    let mut bit_exp: i64 = exponent.parse().ok()?;
-    let (whole, fraction) = digits.split_once('.').unwrap_or((digits, ""));
-    if whole.is_empty() && fraction.is_empty() {
-        return None;
-    }
-    if !whole.bytes().chain(fraction.bytes()).all(|b| b.is_ascii_hexdigit()) {
-        return None;
-    }
-    let mut mantissa: u64 = 0;
-    let mut kept = 0usize;
-    let mut sticky = false;
-    let mut started = false;
-    for (in_fraction, byte) in whole
-        .bytes()
-        .map(|b| (false, b))
-        .chain(fraction.bytes().map(|b| (true, b)))
-    {
-        let nibble = u64::from((byte as char).to_digit(16)?);
-        if !started {
-            if nibble == 0 {
-                if in_fraction {
-                    bit_exp = bit_exp.saturating_sub(4);
-                }
-                continue;
-            }
-            started = true;
-        }
-        if kept < 15 {
-            mantissa = (mantissa << 4) | nibble;
-            kept += 1;
-            if in_fraction {
-                bit_exp = bit_exp.saturating_sub(4);
-            }
-        } else {
-            if nibble != 0 {
-                sticky = true;
-            }
-            if !in_fraction {
-                bit_exp = bit_exp.saturating_add(4);
-            }
-        }
-    }
-    if !started {
-        return Some(if float { Const::Float(0.0) } else { Const::Double(0.0) });
-    }
-    if sticky {
-        mantissa |= 1;
-    }
-    let mut value = mantissa as f64;
-    while bit_exp > 0 {
-        let step = bit_exp.min(1022);
-        value *= f64::from_bits(((1023 + step) as u64) << 52);
-        bit_exp -= step;
-    }
-    while bit_exp < 0 {
-        let step = (-bit_exp).min(1022);
-        value *= f64::from_bits(((1023 - step) as u64) << 52);
-        bit_exp += step;
-    }
-    Some(if float {
-        Const::Float(value as f32)
-    } else {
-        Const::Double(value)
-    })
-}
-
 fn floating(text: &str) -> Option<Const> {
     let clean: String = text.chars().filter(|character| *character != '_').collect();
     let float = clean.ends_with(['f', 'F']);
@@ -258,117 +196,6 @@ fn promoted(value: Const) -> Const {
         Const::Char(number) => Const::Int(i32::from(number)),
         other => other,
     }
-}
-
-fn binary(operator: &str, left: Const, right: Const) -> Option<Const> {
-    if operator == "+" && (matches!(left, Const::Str(_)) || matches!(right, Const::Str(_))) {
-        return crate::java::types::constant::joined(&left.shown(), &right.shown()).map(Const::Str);
-    }
-    if let (Const::Str(a), Const::Str(b)) = (&left, &right) {
-        return Some(Const::Bool(match operator {
-            "==" => a == b,
-            "!=" => a != b,
-            _ => return None,
-        }));
-    }
-    if let (Const::Bool(a), Const::Bool(b)) = (&left, &right) {
-        return Some(Const::Bool(match operator {
-            "&&" | "&" => *a && *b,
-            "||" | "|" => *a || *b,
-            "^" | "!=" => a != b,
-            "==" => a == b,
-            _ => return None,
-        }));
-    }
-    if matches!(operator, "<<" | ">>" | ">>>") {
-        let amount = right.as_i64()?;
-        return Some(match promoted(left) {
-            Const::Int(number) => {
-                let by = (amount & 31) as u32;
-                Const::Int(match operator {
-                    "<<" => number.wrapping_shl(by),
-                    ">>" => number.wrapping_shr(by),
-                    _ => ((number as u32).wrapping_shr(by)) as i32,
-                })
-            }
-            Const::Long(number) => {
-                let by = (amount & 63) as u32;
-                Const::Long(match operator {
-                    "<<" => number.wrapping_shl(by),
-                    ">>" => number.wrapping_shr(by),
-                    _ => ((number as u64).wrapping_shr(by)) as i64,
-                })
-            }
-            _ => return None,
-        });
-    }
-    let rank = left.rank()?.max(right.rank()?);
-    if rank >= 2 {
-        let (a, b) = (left.as_f64()?, right.as_f64()?);
-        let fits = |value: f64| {
-            if rank == 2 {
-                Const::Float(value as f32)
-            } else {
-                Const::Double(value)
-            }
-        };
-        return Some(match operator {
-            "+" => fits(a + b),
-            "-" => fits(a - b),
-            "*" => fits(a * b),
-            "/" => fits(a / b),
-            "%" => fits(a % b),
-            "<" => Const::Bool(a < b),
-            ">" => Const::Bool(a > b),
-            "<=" => Const::Bool(a <= b),
-            ">=" => Const::Bool(a >= b),
-            "==" => Const::Bool(a == b),
-            "!=" => Const::Bool(a != b),
-            _ => return None,
-        });
-    }
-    let (a, b) = (left.as_i64()?, right.as_i64()?);
-    let whole = |value: i64| {
-        if rank == 1 {
-            Const::Long(value)
-        } else {
-            Const::Int(value as i32)
-        }
-    };
-    let (x, y) = if rank == 1 {
-        (a, b)
-    } else {
-        (i64::from(a as i32), i64::from(b as i32))
-    };
-    Some(match operator {
-        "+" => whole(x.wrapping_add(y)),
-        "-" => whole(x.wrapping_sub(y)),
-        "*" => whole(if rank == 1 {
-            x.wrapping_mul(y)
-        } else {
-            i64::from((x as i32).wrapping_mul(y as i32))
-        }),
-        "/" if y != 0 => whole(if rank == 1 {
-            x.wrapping_div(y)
-        } else {
-            i64::from((x as i32).wrapping_div(y as i32))
-        }),
-        "%" if y != 0 => whole(if rank == 1 {
-            x.wrapping_rem(y)
-        } else {
-            i64::from((x as i32).wrapping_rem(y as i32))
-        }),
-        "&" => whole(x & y),
-        "|" => whole(x | y),
-        "^" => whole(x ^ y),
-        "<" => Const::Bool(x < y),
-        ">" => Const::Bool(x > y),
-        "<=" => Const::Bool(x <= y),
-        ">=" => Const::Bool(x >= y),
-        "==" => Const::Bool(x == y),
-        "!=" => Const::Bool(x != y),
-        _ => return None,
-    })
 }
 
 pub fn in_file<'a>(
@@ -722,7 +549,7 @@ fn evaluate(context: &Context, node: Node, depth: usize) -> Option<Eval> {
             let operator = context.text(node.child_by_field_name("operator")?);
             let left = evaluate(context, node.child_by_field_name("left")?, depth)?.value;
             let right = evaluate(context, node.child_by_field_name("right")?, depth)?.value;
-            binary(operator, left, right).map(Eval::plain)
+            binary(operator, &left, &right).map(Eval::plain)
         }
         "ternary_expression" => {
             let Eval {

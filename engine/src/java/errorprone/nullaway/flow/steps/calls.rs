@@ -8,7 +8,7 @@ use crate::java::types::expr::{Call, Receiver};
 use crate::java::types::model::flag;
 use tree_sitter::Node;
 
-impl<'a, 't> Flow<'a, 't> {
+impl<'t> Flow<'_, 't> {
     pub fn call(&mut self, node: Node<'t>, store: &mut Store) -> u8 {
         let resolver = self.context.resolver;
         let found = resolver.resolve_call(node);

@@ -35,13 +35,13 @@ fn operands(sum: Node) -> Vec<Node> {
     found
 }
 
-impl Printer<'_> {
-    pub fn string(&self, text: &str, out: &mut String) {
-        out.push('"');
-        out.push_str(&quoted(text));
-        out.push('"');
-    }
+pub fn string(text: &str, out: &mut String) {
+    out.push('"');
+    out.push_str(&quoted(text));
+    out.push('"');
+}
 
+impl Printer<'_> {
     pub fn binary(&self, node: Node, out: &mut String) {
         if is_sum(node) && folds(node) {
             let operands = operands(node);
@@ -64,7 +64,7 @@ impl Printer<'_> {
                 let texts = run
                     .iter()
                     .map(|part| literal_text(self.file, *part).unwrap_or_default());
-                self.string(&texts.collect::<String>(), out);
+                string(&texts.collect::<String>(), out);
             } else {
                 self.expression(run[0], out);
             }
