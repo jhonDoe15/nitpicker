@@ -36,10 +36,10 @@ export const LIBRARY_RULES: readonly RuleText[] = [
   {
     rule: 'no-io-in-loop',
     summary:
-      'A database query (sqlx, diesel, tokio-postgres) run once per item of a `for` loop or iterator closure, directly or through a project function, that one statement for all items could replace.',
+      'A database query (sqlx, diesel, tokio-postgres, sea-orm) or Redis read run once per item of a loop, iterator closure or stream, directly or through a project function or method, that one statement for all items could replace.',
     why: 'Each item costs a round trip, so the time grows with the data.',
     allowed:
-      'One statement for all items: `= any($1)`, `eq_any`, `unnest` or several `VALUES` rows.',
+      'One statement for all items: `= any($1)`, `eq_any`, `is_in`, `unnest`, several `VALUES` rows, or `mget` for Redis.',
     heldBack:
       'Not run by the preset: new projects still bring up a few debatable or wrong findings (#5142).',
   },

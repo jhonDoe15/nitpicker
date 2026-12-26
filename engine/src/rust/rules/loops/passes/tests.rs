@@ -8,7 +8,7 @@ struct Holder { chosen: Option<Row>, many: Vec<Row> }
 fn chosen() -> Option<Row> { None }
 fn once(stored: &[Row], given: Option<&Row>, holder: &Holder) {
     let first = stored.first().cloned();
-    first.filter(|first| holder.many.iter().all(|row| row.key == first.key));
+    first.filter(|first| holder.many.iter().any(|row| row.key == first.key));
     given.map(|one| stored.iter().find(|row| row.key == one.key));
     holder.chosen.as_ref().map(|one| stored.iter().find(|row| row.key == one.key));
     chosen().map(|one| stored.iter().find(|row| row.key == one.key));
@@ -19,7 +19,7 @@ fn each(stored: &[Row], holder: &Holder) {
     picked.map(|one| stored.iter().find(|row| row.key == one.key));
     holder.many.iter().map(|one| stored.iter().find(|row| row.key == one.key));
     let first = rows();
-    first.filter(|first| stored.iter().all(|row| row.key == first.key));
+    first.filter(|first| stored.iter().any(|row| row.key == first.key));
     if let Some(list) = holder.many.first() {
         list.map(|one| stored.iter().find(|row| row.key == one.key));
     }
@@ -28,7 +28,10 @@ fn each(stored: &[Row], holder: &Holder) {
 
 #[test]
 fn a_callback_of_an_option_is_not_a_loop() {
-    assert_eq!(lines(&RepeatedKeyedScan, "src/a.rs", OPTIONAL), [14, 15, 17, 19]);
+    assert_eq!(
+        lines(&RepeatedKeyedScan::default(), "src/a.rs", OPTIONAL),
+        [14, 15, 17, 19]
+    );
     let work = r#"
 fn once(path: Option<&Path>, paths: &[PathBuf]) {
     path.and_then(|path| Some(path)).map(|path| {

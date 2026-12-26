@@ -1,7 +1,13 @@
+mod judge;
+mod relay;
+mod tree;
+
+pub use judge::finding;
+
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
-use crate::rust::rules::per_item::batch::Statement;
-use crate::rust::rules::per_item::batch::around::branch::one_of_several_actions;
+use crate::rust::rules::methods::{Facts, called};
+use crate::rust::rules::per_item::batch::around::branch::{after_a_failure_that_skips, one_of_several_actions};
 use crate::rust::rules::per_item::batch::around::order::{
     feeds_the_next_pass, inserted_tables, read_table, read_tables, takes_locks, written_table, written_tables,
 };
@@ -10,17 +16,19 @@ use crate::rust::rules::per_item::batch::around::worth_it;
 use crate::rust::rules::per_item::batch::callers::{Given, Parameter, given, walked_parameter};
 use crate::rust::rules::per_item::batch::helper::{Helper, batchable, helper, varying_arguments};
 use crate::rust::rules::per_item::batch::miss::{binds_new_id, keeps_new_id, new_id_given_to};
-use crate::rust::rules::per_item::graph::{Facts, Holders, Site, called};
+use crate::rust::rules::per_item::batch::{Statement, within};
+use crate::rust::rules::per_item::graph::{Holders, Site, declared};
 use crate::rust::rules::per_item::queries::{Library, library};
 use crate::rust::rules::per_item::shape::deferred::{Memo, deferred, skipped_file};
 use crate::rust::rules::per_item::shape::exits::runs_once;
 use crate::rust::rules::per_item::shape::recorded::{own_transaction, records_a_send};
 use crate::rust::rules::per_item::shape::{chain, loop_bound, per_item};
-use crate::rust::rules::support::{View, arguments, callee, calls, in_test, outer_function};
-use std::collections::{BTreeMap, HashMap, HashSet};
-use std::sync::Mutex;
+use crate::rust::rules::support::{Origin, View, arguments, callee, calls, in_test, origin, outer_function, receiver};
+use std::collections::{BTreeMap, HashSet};
+use std::sync::{Arc, Mutex};
 
 pub const ID: &str = "no-io-in-loop";
+const STEPS: usize = 32;
 const TARGETS: &[&str] = &["pool", "conn", "db", "shard", "tenant"];
 
 struct Repeated {
@@ -29,6 +37,7 @@ struct Repeated {
     varying: Vec<usize>,
     passed_on: bool,
     ordered: bool,
+    after_a_failure: bool,
     beside: Vec<Option<String>>,
     writes: Vec<String>,
     keeps_new_id: bool,
@@ -61,7 +70,7 @@ struct Tables {
 
 impl Repeated {
     fn runs_per_item(&self, helper: &Helper) -> bool {
-        let kept = self.passed_on || helper.statement == Statement::Lookup;
+        let kept = helper.statement == Statement::Lookup || self.passed_on && !self.after_a_failure;
         let rereads = helper.reads.as_ref().is_some_and(|table| self.writes.contains(table));
         let looked_at = helper.writes.as_ref().is_some_and(|table| self.reads.contains(table));
         let numbered = looked_at && helper.statement == Statement::Insert;
@@ -77,7 +86,7 @@ impl Repeated {
         let (name, inner) = (&self.site.text, &helper.site.text);
         format!(
             "`{name}` is called on every pass of the loop and runs `{inner}`, {}",
-            helper.statement.advice()
+            helper.statement.advice(helper.library)
         )
     }
 }
@@ -85,11 +94,14 @@ impl Repeated {
 #[derive(Default)]
 struct Found {
     declared: Vec<String>,
+    facts: Arc<Facts>,
+    relays: Vec<(String, relay::Relay)>,
     helpers: Vec<(String, Helper)>,
     querying: Vec<(String, Tables)>,
     given: Vec<Given>,
     direct: Vec<Direct>,
     repeated: Vec<Repeated>,
+    trees: Vec<(Site, String)>,
 }
 
 #[derive(Default)]
@@ -152,7 +164,7 @@ fn direct(view: &View, call: u32, library: Library) -> Option<Direct> {
     let around = looped(view, call, true)?;
     let statement = batchable(view, around, call, library)?;
     let last = callee(view, call).unwrap_or_default();
-    let message = format!("`{last}` runs on every pass of the loop, {}", statement.advice());
+    let message = format!("`{last}` runs on every pass of the loop, {}", statement.advice(library));
     Some(Direct {
         site: Site::of(view, call),
         message,
@@ -170,21 +182,42 @@ fn direct(view: &View, call: u32, library: Library) -> Option<Direct> {
     })
 }
 
+fn taken_from_the_item(view: &View, around: u32, on: u32) -> bool {
+    let (mut open, mut seen) = (vec![on], HashSet::new());
+    while let Some(node) = open.pop().filter(|_| seen.len() < STEPS) {
+        for name in view.below(node).filter(|inner| view.kind(*inner) == "identifier") {
+            if loop_bound(view, around, view.text(name)) {
+                return true;
+            }
+            if let Origin::Value(value) = origin(view, name, view.text(name))
+                && within(view, around, value)
+                && seen.insert(value)
+            {
+                open.push(value);
+            }
+        }
+    }
+    false
+}
+
 fn repeated(view: &View, call: u32) -> Option<Repeated> {
     let around = looped(view, call, false).filter(|around| worth_it(view, *around, call))?;
     let given = arguments(view, call)
         .into_iter()
         .flat_map(|argument| view.below(argument));
     let given: Vec<u32> = given.filter(|inner| view.kind(*inner) == "identifier").collect();
-    if feeds_the_next_pass(view, around, &given) {
+    if receiver(view, call).is_some_and(|on| taken_from_the_item(view, around, on))
+        || feeds_the_next_pass(view, around, &given)
+    {
         return None;
     }
     Some(Repeated {
         target: called(view, call)?,
-        site: Site::of(view, call),
+        site: Site::called(view, call),
         varying: varying_arguments(view, around, call),
         passed_on: passed_on(view, call),
         ordered: one_of_several_actions(view, around, call, None),
+        after_a_failure: after_a_failure_that_skips(view, around, call),
         beside: other_work(view, around, call),
         writes: written_tables(view, around),
         reads: read_tables(view, around),
@@ -196,6 +229,14 @@ fn repeated(view: &View, call: u32) -> Option<Repeated> {
     })
 }
 
+impl IoInLoop {
+    fn keep(&self, file: &SourceFile, found: Found) {
+        if let Ok(mut files) = self.0.lock() {
+            files.insert(file.path.clone(), found);
+        }
+    }
+}
+
 impl crate::engine::FileRule for IoInLoop {
     fn id(&self) -> &'static str {
         ID
@@ -203,13 +244,26 @@ impl crate::engine::FileRule for IoInLoop {
 
     fn check(&self, file: &SourceFile, _out: &mut Vec<Finding>) {
         let view = View::of(file);
-        if skipped_file(file) || embedded(&view) {
+        if skipped_file(file) {
             return;
         }
-        let mut facts = Facts::default();
-        facts.declare(&view);
+        let facts = Facts::of(file);
+        if embedded(&view) {
+            return self.keep(
+                file,
+                Found {
+                    facts,
+                    ..Found::default()
+                },
+            );
+        }
+        let functions = view
+            .all()
+            .filter(|node| view.kind(*node) == "function_item" && !in_test(&view, *node));
+        let declared = functions.filter_map(|function| declared(&view, function)).collect();
         let mut found = Found {
-            declared: facts.declared,
+            declared,
+            facts,
             ..Found::default()
         };
         let mut names = Names::default();
@@ -218,111 +272,19 @@ impl crate::engine::FileRule for IoInLoop {
             found.given.extend(given(&view, call));
             let Some(library) = library(&view, call) else {
                 found.repeated.extend(repeated(&view, call));
+                found.trees.extend(tree::grown(&view, call));
+                found.relays.extend(relay::relay(&view, call, &mut names));
                 continue;
             };
             found.querying.extend(only_queries(&view, call, &mut names));
             found.helpers.extend(named_helper(&view, call, library, &mut names));
             found.direct.extend(direct(&view, call, library));
         }
-        if let Ok(mut files) = self.0.lock() {
-            files.insert(file.path.clone(), found);
-        }
+        self.keep(file, found);
     }
 
     fn finish(&self, _project: &crate::engine::Project, out: &mut Vec<Finding>) {
         let files = self.0.lock().map_or_default(|mut files| std::mem::take(&mut *files));
-        let (mut seen, mut twice) = (HashSet::new(), HashSet::new());
-        for name in files.values().flat_map(|found| &found.declared) {
-            if !seen.insert(name) {
-                twice.insert(name);
-            }
-        }
-        let helpers: HashMap<&String, &Helper> = files
-            .values()
-            .flat_map(|found| &found.helpers)
-            .map(|(name, helper)| (name, helper))
-            .collect();
-        let querying: HashMap<&String, &Tables> = files
-            .values()
-            .flat_map(|found| &found.querying)
-            .map(|(name, tables)| (name, tables))
-            .collect();
-        let touches =
-            |tables: &[String], table: &Option<String>| table.as_ref().is_some_and(|one| tables.contains(one));
-        let read_back = |calls: &[String], writes: &Option<String>| {
-            let known = calls
-                .iter()
-                .filter(|name| !twice.contains(name))
-                .filter_map(|name| querying.get(name));
-            known.into_iter().any(|other| touches(&other.reads, writes))
-        };
-        let twice_inserted = |calls: &[String], inserts: &[String], table: &Option<String>| {
-            let known = calls
-                .iter()
-                .filter(|name| !twice.contains(name))
-                .filter_map(|name| querying.get(name));
-            let all = known.flat_map(|other| &other.inserts).chain(inserts);
-            table
-                .as_ref()
-                .is_some_and(|table| all.filter(|one| *one == table).count() > 1)
-        };
-        let queries = |names: &[String]| {
-            names
-                .iter()
-                .any(|name| !twice.contains(name) && querying.contains_key(name))
-        };
-        let alone = |beside: &[Option<String>], reads: &Option<String>| {
-            beside.iter().all(|other| {
-                let known = other.as_ref().filter(|name| !twice.contains(name));
-                let tables = known.and_then(|name| querying.get(name));
-                tables.is_some_and(|other| !touches(&other.writes, reads))
-            })
-        };
-        let written = |list: &Option<Parameter>| {
-            list.as_ref().is_some_and(|list| {
-                let mut callers = files
-                    .values()
-                    .flat_map(|found| &found.given)
-                    .filter(|given| given.function == list.function)
-                    .peekable();
-                callers.peek().is_some() && callers.all(|given| given.written_out.get(list.at) == Some(&true))
-            })
-        };
-        for (file, found) in &files {
-            let direct = found.direct.iter().filter(|query| !written(&query.list));
-            let direct = direct.filter(|query| !read_back(&query.calls, &query.writes));
-            let direct = direct.filter(|query| !twice_inserted(&query.calls, &query.inserts, &query.inserted));
-            let direct = direct.filter(|query| !queries(&query.id_given_to));
-            for query in direct.filter(|query| alone(&query.beside, &query.reads)) {
-                out.push(finding(file, &query.site, query.message.clone()));
-            }
-            let repeated = found.repeated.iter().filter(|call| !written(&call.list));
-            for call in repeated.filter(|call| !twice.contains(&call.target)) {
-                let helper = helpers.get(&call.target).filter(|helper| call.runs_per_item(helper));
-                let helper = helper.filter(|helper| !read_back(&call.calls, &helper.writes));
-                let helper = helper.filter(|helper| {
-                    let inserted = helper.writes.clone().filter(|_| helper.statement == Statement::Insert);
-                    let again = inserted.is_some() && queries(&call.id_given_to);
-                    !again && !twice_inserted(&call.calls, &call.inserts, &inserted)
-                });
-                if let Some(helper) = helper.filter(|helper| alone(&call.beside, &helper.reads)) {
-                    out.push(finding(file, &call.site, call.message(helper)));
-                }
-            }
-        }
-    }
-}
-
-pub fn finding(file: &str, site: &Site, message: String) -> Finding {
-    Finding {
-        file: file.to_string(),
-        line: site.line,
-        column: site.column,
-        rule: ID.to_string(),
-        message,
-        symbol: None,
-        priority: None,
-        arguments: None,
-        end: None,
+        judge::judge(files, out);
     }
 }
