@@ -12,7 +12,7 @@ use crate::java::effects::flow::reach::handled_only;
 use crate::java::effects::flow::spared::{deferred, handler_made};
 use crate::java::effects::flow::walk::{Ctx, Visitor, Walker};
 use crate::java::effects::memo::Memo;
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -24,9 +24,9 @@ struct Sites<'a> {
     found: Vec<Call>,
     spared: Vec<bool>,
     /// The bodies of function objects kept for later, and the nodes that make one, by flow id.
-    later: HashSet<usize>,
-    made_later: HashSet<(usize, usize)>,
-    handled: HashMap<usize, Vec<bool>>,
+    later: FxHashSet<usize>,
+    made_later: FxHashSet<(usize, usize)>,
+    handled: FxHashMap<usize, Vec<bool>>,
 }
 
 impl Visitor for Sites<'_> {
@@ -79,8 +79,8 @@ pub fn sites(program: &Program) -> CallSites {
     let walker = Walker::new(program, false);
     let once = Memo::new(program);
     let mut sites = Vec::new();
-    for flow in program.summarised() {
-        let (later, made_later, handled) = (HashSet::new(), HashSet::new(), HashMap::new());
+    for flow in program.summarised().iter() {
+        let (later, made_later, handled) = (FxHashSet::default(), FxHashSet::default(), FxHashMap::default());
         let mut visitor = Sites {
             program,
             once: &once,
@@ -90,8 +90,8 @@ pub fn sites(program: &Program) -> CallSites {
             made_later,
             handled,
         };
-        if !detached(&flow) {
-            walker.walk(&flow, Ctx::NONE, &mut visitor);
+        if !detached(flow) {
+            walker.walk(flow, Ctx::NONE, &mut visitor);
         }
         let key = program::key(flow.owner_name(), &flow.def().name, &flow.def().desc);
         sites.push((key, visitor.found, visitor.spared));

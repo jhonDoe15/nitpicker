@@ -3,14 +3,14 @@
 use crate::java::bytecode::code::Operand;
 use crate::java::bytecode::pool::{Const, Member};
 use crate::java::effects::flow::program::{self, Program};
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 use std::sync::Arc;
 
 /// Library interfaces whose methods run code the caller made.
 const RUNNERS: &[&str] = &["java/lang/Runnable", "java/util/concurrent/Callable"];
 
 pub(super) fn settled(program: &Program, method: &Arc<Member>) -> bool {
-    let mut seen = HashSet::new();
+    let mut seen = FxHashSet::default();
     let mut open = vec![method.clone()];
     while let Some(method) = open.pop() {
         let (owner, name, desc) = (&*method.owner, &*method.name, &*method.desc);

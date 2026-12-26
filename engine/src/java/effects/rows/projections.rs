@@ -46,7 +46,7 @@ pub fn run(program: &Program, report: &mut Report) {
         rows: Rows::new(program),
         report,
     };
-    for flow in program.entries() {
+    for flow in program.entries().iter() {
         if !flow.analyzed() {
             continue;
         }
@@ -60,13 +60,13 @@ pub fn run(program: &Program, report: &mut Report) {
             if !count && !loaded {
                 continue;
             }
-            let uses = uses.get_or_insert_with(|| Uses::new(&flow));
+            let uses = uses.get_or_insert_with(|| Uses::new(flow));
             if count {
-                rule.counted(&flow, uses, index, call);
+                rule.counted(flow, uses, index, call);
             } else if rule.rows.single(call) {
-                rule.present(&flow, uses, index, call);
+                rule.present(flow, uses, index, call);
             } else {
-                rule.column(&flow, uses, index, call);
+                rule.column(flow, uses, index, call);
             }
         }
     }
@@ -125,7 +125,7 @@ impl Projections<'_> {
 
     fn existence(&mut self, flow: &MethodFlow, index: usize, call: &Member, form: &str) {
         let origin = summaries::label(&call.owner, &call.name, &call.desc);
-        let detail = format!("{}|{origin}", flow.name);
+        let detail = format!("{}|{origin}", flow.name());
         self.report.add(
             EXISTENCE,
             flow,
@@ -146,7 +146,7 @@ impl Projections<'_> {
             return;
         }
         let origin = summaries::label(&call.owner, &call.name, &call.desc);
-        let detail = format!("{}|{origin}|{getter}", flow.name);
+        let detail = format!("{}|{origin}|{getter}", flow.name());
         let extra = vec![
             ("entity", simple_name(&entity.class.name).into()),
             ("property", getter.into()),

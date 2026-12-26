@@ -7,6 +7,7 @@ use super::Context;
 use super::vars::{Named, named};
 use crate::engine::source::{children, named_children, parent};
 use crate::java::types::expr::Receiver;
+use crate::java::types::model::Bindings;
 use crate::java::types::model::Type;
 pub(super) use crate::java::types::model::mentions;
 use std::cell::Cell;
@@ -62,11 +63,7 @@ fn implicit(parameter: Node) -> bool {
 }
 
 /// The members' view of a receiver, its own type arguments kept as given, type variables of classes around it too.
-pub(super) fn member_map(
-    context: &Context,
-    receiver: &Type,
-    declaring: &str,
-) -> std::collections::HashMap<String, Type> {
+pub(super) fn member_map(context: &Context, receiver: &Type, declaring: &str) -> Bindings {
     let index = context.resolver.index;
     let mut map = index.member_map(receiver, declaring);
     if let (Some(info), Some(arguments)) = (index.get(declaring), index.arguments_as(receiver, declaring))
@@ -295,13 +292,14 @@ impl<'t> Walk<'_, 't> {
             let solved = self.solve_call(call, &resolved, receiver.as_ref(), true)?;
             let map = receiver
                 .as_ref()
-                .map_or_default(|receiver| member_map(context, receiver, &resolved.declaring));
-            let fresh: std::collections::HashMap<String, Type> = method
+                .map(|receiver| member_map(context, receiver, &resolved.declaring))
+                .unwrap_or_default();
+            let fresh: Bindings = method
                 .type_parameters
                 .iter()
                 .map(|name| (name.clone(), Type::Variable(format!("{name}#"))))
                 .collect();
-            let solved: std::collections::HashMap<String, Type> = solved
+            let solved: Bindings = solved
                 .into_iter()
                 .map(|(name, kind)| (format!("{name}#"), kind))
                 .collect();

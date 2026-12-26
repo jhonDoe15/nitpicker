@@ -38,7 +38,7 @@ impl<'a> Callers<'a> {
     fn calls(&self) -> &Calls {
         self.calls.get_or_init(|| {
             let mut found = Calls::new();
-            for flow in self.program.summarised() {
+            for flow in self.program.summarised().iter() {
                 for at in 0..flow.len() {
                     let Some(call) = flow.call(at) else { continue };
                     if self.program.index.is_project(&call.owner) {

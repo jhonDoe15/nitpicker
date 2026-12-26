@@ -27,6 +27,27 @@ fn runs_on_rejection(container: Node, names: &[String]) -> bool {
     })
 }
 
+fn held_name(node: Node) -> Option<String> {
+    name_of(if node.is("MemberExpression") {
+        node.node("property")
+    } else {
+        Some(node)
+    })
+}
+
+/// `storesToo`: the function that removes an entry also stores one, so the removal is part of its work.
+fn stores_too(removal: Node) -> bool {
+    let stores = |node: Node| {
+        node.is("MemberExpression")
+            && name_of(node.node("property")).as_deref() == Some("set")
+            && node.node("object").and_then(held_name) == held_name(removal)
+    };
+    removal
+        .ancestors()
+        .find(|ancestor| is_function(*ancestor))
+        .is_some_and(|function| function.descendants().into_iter().any(stores))
+}
+
 pub fn removes_only_at_the_end(removal: Node, container: Node) -> bool {
     let names: Vec<String> = removal
         .ancestors()
@@ -36,5 +57,6 @@ pub fn removes_only_at_the_end(removal: Node, container: Node) -> bool {
     names
         .iter()
         .any(|name| is_close_name(Some(name)) || TEST_RESET.is_match(name))
+        && !stores_too(removal)
         && !runs_on_rejection(container, &names)
 }

@@ -13,8 +13,9 @@ use crate::java::bytecode::code::{Node, Operand};
 use crate::java::effects::classes::index::{ACC_BRIDGE, ACC_PRIVATE, ACC_PUBLIC, ACC_SYNTHETIC};
 use crate::java::effects::classes::store::Loaded;
 use crate::java::types::compiled::ACC_PROTECTED;
+use rustc_hash::FxHashSet;
 use state::{DEPTH, Fields, Key, Walk};
-use std::collections::HashSet;
+use std::cell::OnceCell;
 use std::sync::Arc;
 
 pub const RULE: &str = "OverrideDropsBaseState";
@@ -41,38 +42,32 @@ struct Override {
 }
 
 pub fn run(program: &Program, report: &mut Report) {
-    let deferred = deferred(program);
     for class in program.index.project_classes() {
         let name = &class.class.name;
         if program.index.is_external(name) || program.index.imported(name).is_some() {
             continue;
         }
+        let deferred = OnceCell::new();
         for found in overrides(program, class) {
             let method = &found.base.class.methods[found.overridden];
-            let called = (name.clone(), method.name.clone(), method.desc.clone());
-            if !deferred.contains(&called) {
+            let called = (&*method.name, &*method.desc);
+            if !deferred.get_or_init(|| self::deferred(&class.class)).contains(&called) {
                 check(program, report, class, &found);
             }
         }
     }
 }
 
-/// The classes that call a method of a superclass through `super` from any of their methods: an override there may
+/// The methods of a superclass that the class calls through `super` from any of its methods: an override of one may
 /// only be putting that call off.
-fn deferred(program: &Program) -> HashSet<(Arc<str>, Arc<str>, Arc<str>)> {
-    let mut found = HashSet::new();
-    for class in program.index.project_classes() {
-        let code = class.class.methods.iter().filter_map(|method| method.code.as_ref());
-        for insn in code.flat_map(|code| code.nodes.iter().filter_map(Node::insn)) {
-            if let Operand::Method(call) = &insn.operand
-                && insn.opcode == INVOKESPECIAL
-                && call.owner != class.class.name
-            {
-                found.insert((class.class.name.clone(), call.name.clone(), call.desc.clone()));
-            }
-        }
-    }
-    found
+fn deferred(class: &ClassFile) -> FxHashSet<(&str, &str)> {
+    let code = class.methods.iter().filter_map(|method| method.code.as_ref());
+    let insns = code.flat_map(|code| code.nodes.iter().filter_map(Node::insn));
+    let called = insns.filter_map(|insn| match &insn.operand {
+        Operand::Method(call) if insn.opcode == INVOKESPECIAL && call.owner != class.name => Some(call),
+        _ => None,
+    });
+    called.map(|call| (&*call.name, &*call.desc)).collect()
 }
 
 fn instance(method: &Method) -> bool {
@@ -221,7 +216,7 @@ fn check(program: &Program, report: &mut Report, class: &Arc<Loaded>, found: &Ov
     for (field, reader) in readers(program, class, base, found.overridden, &dropped) {
         let at = (0..flow.len()).find(|at| flow.line(*at) > 0).unwrap_or(0);
         let extra = vec![("field", field.clone().into()), ("reader", reader.into())];
-        report.add(RULE, &flow, at, format!("{}|{field}", flow.name), extra);
+        report.add(RULE, &flow, at, format!("{}|{field}", flow.name()), extra);
     }
 }
 

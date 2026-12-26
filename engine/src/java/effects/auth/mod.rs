@@ -145,6 +145,6 @@ pub fn run(program: &Program, report: &mut Report) {
             ("declared", declared.into()),
             ("total", handlers.into()),
         ];
-        report.add(RULE, flow, first, flow.name.clone(), extra);
+        report.add(RULE, flow, first, flow.name().to_string(), extra);
     }
 }

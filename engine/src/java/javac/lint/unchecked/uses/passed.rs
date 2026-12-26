@@ -6,7 +6,7 @@ use super::super::{UNCHECKED, Unchecked, reifiable};
 use super::{Use, raw_conversion};
 use crate::engine::source::{children, parent};
 use crate::java::types::expr::{Call, unwrap};
-use crate::java::types::model::{Method, Type, flag};
+use crate::java::types::model::{Method, MethodParts, Type, flag};
 use tree_sitter::Node;
 
 /// A member whose parameter types are not their own erasure: javac warns when it is called through a raw type.
@@ -34,10 +34,10 @@ pub fn raw_call(unchecked: &Unchecked, node: Node, call: &Call) -> Option<&'stat
         return Some("a lambda or method reference passed to a member of a raw type");
     }
     let index = unchecked.lint.index;
-    let method = Method {
+    let method = Method::from(MethodParts {
         type_parameters: own_parameters(unchecked, node, call),
-        ..call.method.clone()
-    };
+        ..call.method.clone().into_parts()
+    });
     if annotated_parameters(index, &call.declaring, &call.method) {
         return Some("a member of a raw type whose parameter types javac prints with their annotations");
     }

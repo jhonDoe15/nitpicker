@@ -84,7 +84,7 @@ impl Stale<'_> {
                 .collect();
             let Some((bulk, found)) = earlier.first() else { continue };
             told.extend(earlier.iter().map(|(bulk, _)| bulk.at));
-            let detail = format!("{}|{}|{}", flow.name, bulk.label, again.label);
+            let detail = format!("{}|{}|{}", flow.name(), bulk.label, again.label);
             let entity = again
                 .entity
                 .rsplit('/')

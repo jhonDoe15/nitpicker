@@ -8,6 +8,7 @@ use super::compat::compatibility;
 use super::javac_print::printed;
 use super::shape::{arguments, preferred};
 use crate::engine::nodes::java_kinds::Tag;
+use crate::java::types::model::Bindings;
 use crate::java::types::model::{OBJECT, Type};
 use crate::java::types::scope::Resolver;
 use tree_sitter::Node;
@@ -129,7 +130,7 @@ impl<'t> Check<'_, 't> {
         else {
             return Some(parameters);
         };
-        let map: std::collections::HashMap<String, Type> = resolved
+        let map: Bindings = resolved
             .method
             .type_parameters
             .iter()

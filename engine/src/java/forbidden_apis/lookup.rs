@@ -119,8 +119,8 @@ impl Classes {
     }
 
     fn read(&self, name: &str) -> Option<Meta> {
-        if let Some((origin, bytes)) = self.store.jdk_class(name) {
-            return Some(Meta::of(&*self.store.header(&origin, &bytes)?, true));
+        if let Some(found) = self.store.jdk_class(name) {
+            return Some(Meta::of(&*self.store.header(&found)??, true));
         }
         let resource = format!("{name}.class");
         for source in &self.path {

@@ -5,7 +5,7 @@ use crate::java::bytecode::code::{InvokeDynamic, Operand};
 use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::{Const, Member};
 use crate::java::effects::classes::store::Loaded;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::sync::Arc;
 
 pub struct Function {
@@ -20,11 +20,11 @@ pub struct Function {
     pub index: usize,
 }
 
-pub type Functions = HashMap<Arc<str>, Vec<Function>>;
+pub type Functions = FxHashMap<Arc<str>, Vec<Function>>;
 
 /// Classes in name order, methods and instructions in class-file order.
 pub(super) fn of(program: &Program) -> Functions {
-    let mut found = Functions::new();
+    let mut found = Functions::default();
     for class in program.index.project_classes() {
         let methods = class.class.methods.iter().enumerate();
         for (method, code) in methods.filter_map(|(at, method)| Some((at, method.code.as_ref()?))) {
