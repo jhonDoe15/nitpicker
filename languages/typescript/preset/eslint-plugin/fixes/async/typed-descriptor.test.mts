@@ -12,7 +12,7 @@ function fixed(code: string, output: string) {
   ]);
 }
 
-tester.run('descriptor arguments with types', rule, {
+tester.run('no-sync-node-api-in-async: descriptor arguments with types', rule, {
   valid: [],
   invalid: [
     fixed(

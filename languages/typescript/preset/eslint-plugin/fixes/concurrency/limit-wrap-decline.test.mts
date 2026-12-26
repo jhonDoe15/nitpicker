@@ -11,7 +11,7 @@ const { esm, missing, devOnly, commonjs, oldCommonjs } = dependencyProjects('p-l
 const CALL =
   'export async function d(us: string[]) { return Promise.allSettled(us.map((u) => fetch(u))); }';
 
-esm.tester.run('limiter suggestion declines on the call shape', rule, {
+esm.tester.run('unbounded-fan-out: limiter suggestion declines on the call shape', rule, {
   valid: [],
   invalid: [
     kept(
@@ -66,19 +66,19 @@ esm.tester.run('limiter suggestion declines on the call shape', rule, {
   ],
 });
 
-missing.tester.run('limiter suggestion needs the dependency', rule, {
+missing.tester.run('unbounded-fan-out: limiter suggestion needs the dependency', rule, {
   valid: [],
   invalid: [kept(missing, CALL)],
 });
-devOnly.tester.run('limiter suggestion needs a runtime dependency', rule, {
+devOnly.tester.run('unbounded-fan-out: limiter suggestion needs a runtime dependency', rule, {
   valid: [],
   invalid: [kept(devOnly, CALL)],
 });
-commonjs.tester.run('limiter suggestion needs an ES module for p-limit 4 and later', rule, {
+commonjs.tester.run('unbounded-fan-out: p-limit 4 needs an ES module', rule, {
   valid: [],
   invalid: [kept(commonjs, CALL)],
 });
-oldCommonjs.tester.run('limiter suggestion keeps p-limit 3 in a CommonJS project', rule, {
+oldCommonjs.tester.run('unbounded-fan-out: p-limit 3 in a CommonJS project', rule, {
   valid: [],
   invalid: [
     oldCommonjs.typed(CALL, [

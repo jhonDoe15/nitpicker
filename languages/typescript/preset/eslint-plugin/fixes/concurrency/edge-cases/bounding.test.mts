@@ -8,7 +8,7 @@ cleanupAfterAll([project]);
 const code = (body: string) =>
   `export async function f<T extends string | number>(ids: T[]) { ${body} }`;
 
-project.tester.run('mapping items of a generic union', rule, {
+project.tester.run('unbounded-fan-out: mapping items of a generic union', rule, {
   valid: [],
   invalid: [
     project.typed(code('return Promise.all([...ids].map((id) => fetch(String(id))));'), [

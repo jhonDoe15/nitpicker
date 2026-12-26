@@ -50,13 +50,17 @@ describe('a project with production code', () => {
   });
 });
 
-typescriptRuleTester().run('approved harness in a test package', approvedHarness, {
-  valid: [{ code: "import { x } from './x';", filename: path.join(project, 'unit/a.test.ts') }],
-  invalid: [
-    {
-      code: "import { x } from './x';",
-      filename: path.join(project, 'integration/a.test.ts'),
-      errors: [{ messageId: 'missingHarness' }],
-    },
-  ],
-});
+typescriptRuleTester().run(
+  'integration-test-uses-approved-harness: in a test package',
+  approvedHarness,
+  {
+    valid: [{ code: "import { x } from './x';", filename: path.join(project, 'unit/a.test.ts') }],
+    invalid: [
+      {
+        code: "import { x } from './x';",
+        filename: path.join(project, 'integration/a.test.ts'),
+        errors: [{ messageId: 'missingHarness' }],
+      },
+    ],
+  },
+);

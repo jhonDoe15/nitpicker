@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { Finding, RunNote } from '../../values/findings.mts';
+import type { Finding, OpenFinding, RunNote } from '../../values/findings.mts';
 import { listOf } from '../../values/readers.mts';
 import {
   type EngineNotice,
@@ -139,7 +139,25 @@ export function collectEngineNotices<Value>(run: () => Value): {
   return { value, notices: [...notices.values()] };
 }
 
-export function withEngineNoticesSync<Value>(run: () => Value): Noticed<Value> {
+export function withEngineNoticesSync<Value>(run: () => Value, tool?: string): Noticed<Value> {
   const notices = new Map<string, EngineNotice>();
-  return noticed(scopes.run(notices, run), notices, undefined);
+  return noticed(scopes.run(notices, run), notices, tool);
+}
+
+type RunnerReport<Row> = {
+  readonly findings: readonly Row[];
+  readonly runNotes?: readonly RunNote[];
+};
+
+/** A runner's report with what the engine did not check: run notes, and tool errors when it failed. */
+export function reportWithEngineNotices<Row = OpenFinding>(
+  tool: string,
+  run: () => RunnerReport<Row>,
+): RunnerReport<Finding | Row> {
+  const { value, runNotes, failures } = withEngineNoticesSync(run, tool);
+  return {
+    ...value,
+    findings: [...value.findings, ...failures],
+    ...(runNotes.length === 0 ? {} : { runNotes }),
+  };
 }

@@ -1,10 +1,10 @@
 use super::declared;
 use super::words::{Meaning, Reader, Sites, Word, spelling};
-use crate::engine::source::ParentTable;
+use crate::engine::source::{ParentTable, SourceFile};
 use crate::rust::crates::Site;
 use rayon::prelude::*;
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tree_sitter::Node;
 
 const SHARED_STATE: &str = "static_item";
@@ -48,18 +48,20 @@ fn words(reader: &Reader, site: &Site) -> Vec<Word> {
         .collect()
 }
 
-fn read_file<T>(file: &PathBuf, sites: &[Placed], read: impl Fn(&Reader, &Site) -> T) -> (Vec<(String, T)>, Sites) {
-    let parsed = crate::engine::runner::parse(file, &crate::rust::Rust);
-    let Some(source) = parsed.filter(|source| crate::engine::guard::within_limit(&source.tree)) else {
-        return Default::default();
+fn read_file<T>(file: &Path, sites: &[Placed], read: impl Fn(&Reader, &Site) -> T) -> (Vec<(String, T)>, Sites) {
+    let placed = |source: &SourceFile| {
+        if !crate::engine::guard::within_limit(&source.tree) {
+            return Default::default();
+        }
+        let _parents = ParentTable::of(source.tree.root_node());
+        let reader = Reader::of(source);
+        let found = sites
+            .iter()
+            .map(|(id, site)| (id.clone(), read(&reader, site)))
+            .collect();
+        (found, reader.sites.take())
     };
-    let _parents = ParentTable::of(source.tree.root_node());
-    let reader = Reader::of(&source);
-    let found = sites
-        .iter()
-        .map(|(id, site)| (id.clone(), read(&reader, site)))
-        .collect();
-    (found, reader.sites.take())
+    crate::rust::crates::listed::parsed(file, placed).unwrap_or_default()
 }
 
 #[derive(Default)]

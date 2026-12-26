@@ -4,6 +4,11 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runTemporaryFolder } from '../../../../shared/processes/run-folder/run-folder.mts';
+import {
+  engineEnvironment,
+  withEngineEnvironment,
+} from '../../../../shared/engine/engine-environment.config.mts';
+import { withEngineSetting } from '../../../../shared/engine/setting/engine-setting.mts';
 import { noteStoredNotices } from '../../../../shared/engine/notices/notice-scope.mts';
 import { readReusePart, withSharedUsage } from '../../adapters/reuse/jvm-reuse-facts.mts';
 import type { ReusePart } from '../../adapters/reuse/jvm-reuse-types.mts';
@@ -141,7 +146,10 @@ function settled(run: Started, request: string): Settled {
 
 export function computeReusePart(request: string): ReusePart {
   const { projectRoot, ...options } = requestOf(request);
-  return readReusePart(projectRoot, options);
+  return withEngineEnvironment(
+    withEngineSetting(engineEnvironment(), options.policy.engineSetting),
+    () => readReusePart(projectRoot, options),
+  );
 }
 
 function storedPart(part: ReusePart): ReusePart {

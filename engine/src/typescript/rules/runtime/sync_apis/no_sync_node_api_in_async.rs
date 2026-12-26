@@ -1,9 +1,10 @@
 //! `no-sync-node-api-in-async`: a synchronous Node API called inside an async function or a request handler.
-//! Ported from `no-sync-node-api-in-async.mts`; the suggestions of the rule are not carried.
+//! Ported from `no-sync-node-api-in-async.mts`.
 use super::contexts::{
     HandlerFacts, enclosing_context, is_directly_in, is_request_handler, is_startup_function, is_worker_branch,
 };
 use super::families::{FAMILIES, FRAMEWORK_MODULES, FamilyBindings, NEST_MODULES, WORKER_MODULES};
+use super::fixes::sync_fs_fix;
 use super::followed::helpers::{is_kept_in_place, reached_from_handler};
 use super::followed::typed::framework_types;
 use super::handlers::{framework_names, route_handlers};
@@ -11,6 +12,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::module_values::{Bindings, bindings_of, imported_function, is_module_value};
 use crate::typescript::rules::security_values::{defs, member_name, unwrapped, variable_of};
+use crate::typescript::rules::support::fixes::Fixes;
 use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
@@ -143,6 +145,10 @@ pub fn check(context: &mut Context) {
     };
     for (node, name, entry) in candidates {
         let direct = blocked(node);
+        let fixes = match &direct {
+            Some(enclosing) if enclosing.is_async => sync_fs_fix(context, node, enclosing.function),
+            _ => Fixes::default(),
+        };
         let reached = || {
             let ignored = |call| is_worker_branch(call, &worker_bindings);
             reached_from_handler(env, node, &facts, ignored).filter(|_| !is_worker_branch(node, &worker_bindings))
@@ -164,9 +170,9 @@ pub fn check(context: &mut Context) {
         let message = format!(
             "`{name}` blocks the event loop inside {place}, so every other request and task waits until it returns. Use {alternative}."
         );
-        found.push((node.start(), node.end(), message));
+        found.push((node, message, fixes));
     }
-    for (start, end, message) in found {
-        context.report_range(RULE, start, Some(end), message);
+    for (node, message, fixes) in found {
+        context.report_fixing(RULE, (node.start(), Some(node.end())), message, &fixes);
     }
 }

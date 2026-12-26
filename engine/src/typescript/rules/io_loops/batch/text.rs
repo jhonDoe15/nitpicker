@@ -1,13 +1,12 @@
 //! The text the batch suggestions write: free names for the hoisted block, its indent, a call with parts of it
 //! replaced, and plural names.
 use super::Ask;
-use crate::typescript::rules::collections::fixes::loop_concat::{declares_name, opens_scope};
+use crate::typescript::rules::support::fixes::names;
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;
 use std::sync::LazyLock;
 
 pub const CHUNK: u32 = 500;
-const MAX_SUFFIX: usize = 50;
 static TYPESCRIPT_FILE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\.[cm]?tsx?$").expect("pattern"));
 
 pub fn is_typescript_file(path: &str) -> bool {
@@ -58,38 +57,9 @@ pub fn plural_of(name: &str) -> String {
     }
 }
 
-/// `getScope(node).block`: the node itself or the innermost node around it that holds a scope.
-fn scope_block(node: Node) -> Option<Node> {
-    std::iter::once(node)
-        .chain(node.ancestors())
-        .find(|candidate| opens_scope(*candidate))
-}
-
 impl Ask<'_, '_, '_> {
-    fn declared_below(&self, block: Node, name: &str) -> bool {
-        std::iter::once(block)
-            .chain(block.subtree())
-            .any(|node| declares_name(self.scopes, node, name))
-    }
-
-    fn is_taken(&self, sites: &[Node], name: &str) -> bool {
-        sites.iter().any(|site| self.scopes.find_by_name(name, *site).is_some())
-            || !self.scopes.through(name).is_empty()
-    }
-
-    /// `freeName`: `base`, or `base2` and on, that no scope at the sites sees and no scope at or under `within`
-    /// declares.
     pub fn free_name(&self, sites: &[Node], within: Node, base: &str) -> Option<String> {
-        let block = scope_block(within)?;
-        (0..MAX_SUFFIX)
-            .map(|index| {
-                if index == 0 {
-                    base.to_string()
-                } else {
-                    format!("{base}{}", index + 1)
-                }
-            })
-            .find(|name| !(self.is_taken(sites, name) || self.declared_below(block, name)))
+        names::free_name(self.scopes, sites, within, base)
     }
 
     /// `freeName` of each base, at and within the statement the block goes before.

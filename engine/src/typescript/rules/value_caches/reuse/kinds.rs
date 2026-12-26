@@ -1,10 +1,11 @@
-//! The shared objects the rule knows: `Intl` formatters and Ajv constructors. Ported from `reuse/kinds/construction-kinds.mts`.
+//! The shared objects the rule knows: `Intl` formatters and Ajv constructors. Ported from
+//! `reuse/kinds/construction-kinds.mts`.
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use std::borrow::Cow;
 
 pub const INTL_PREFIX: &str = "Intl.";
-const INTL_TYPES: [&str; 9] = [
+pub const INTL_TYPES: [&str; 9] = [
     "Collator",
     "DateTimeFormat",
     "DisplayNames",

@@ -11,7 +11,6 @@ import * as browserTests from '../../eslint-config/test-honesty/browser-tests/br
 import {
   browserTestSettings,
   ENGINE_CORE_RULES,
-  ENGINE_FIX_RULES,
   ENGINE_FORMATJS_RULES,
   ENGINE_FUNCTIONAL_RULES,
   ENGINE_JEST_RULES,
@@ -133,24 +132,14 @@ describe('requests for plugin rules on the engine', () => {
     expect(isTypedOnEngine('react-x/no-missing-key')).toBe(false);
   });
 
-  it.each([...ENGINE_FIX_RULES])(
-    'fixes %s on the engine, a rule whose module offers fixes',
-    (ruleId) => {
-      const meta = nitpickerRules.rules[ruleId.replace('nitpicker/', '')]?.meta;
+  it('fixes every rule of ours that offers a fix or a suggestion on the engine', () => {
+    const offering = Object.entries(nitpickerRules.rules).flatMap(([name, { meta }]) =>
+      meta?.fixable !== undefined || meta?.hasSuggestions === true ? [`nitpicker/${name}`] : [],
+    );
 
-      expect([
-        runsOnEngine([ruleId, 'error']),
-        meta?.fixable !== undefined || meta?.hasSuggestions === true,
-      ]).toEqual([true, true]);
-    },
-  );
-
-  it('keeps fixes in JavaScript for rules not listed', () => {
-    expect([
-      fixesOnEngine('nitpicker/no-comments'),
-      fixesOnEngine('nitpicker/no-wasted-collection-step'),
-      fixesOnEngine('nitpicker/require-http-timeout'),
-    ]).toEqual([true, false, false]);
+    expect(offering).toContain('nitpicker/no-comments');
+    expect(offering.filter((ruleId) => !fixesOnEngine(ruleId))).toEqual([]);
+    expect(fixesOnEngine('no-useless-escape')).toBe(false);
   });
 
   it('knows which engine rules need types', () => {

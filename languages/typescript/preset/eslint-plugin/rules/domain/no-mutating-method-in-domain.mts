@@ -1,6 +1,4 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { copyingMethodFix } from '../../fixes/code/copying-method-fix.mts';
-import { fixable } from '../../fixes/support/descriptors.mts';
 import {
   isArrayMutator,
   mutatedOwner,
@@ -40,7 +38,6 @@ function isReportedBySyntax(node: TSESTree.MemberExpression, method: string): bo
 export const rule: TSESLint.RuleModule<'mutatingMethod', [], Docs> = {
   meta: {
     type: 'problem',
-    fixable: 'code',
     docs: {
       description:
         'Disallow mutating methods of arrays, Set, Map, Date, typed arrays, Buffer and URLSearchParams in domain code',
@@ -67,10 +64,7 @@ export const rule: TSESLint.RuleModule<'mutatingMethod', [], Docs> = {
         }
         const owner = mutatedOwner(node, method, services);
         if (owner !== undefined) {
-          const plan = owner === 'Array' ? copyingMethodFix(services, node, method) : undefined;
-          context.report(
-            fixable({ node, messageId: 'mutatingMethod', data: { owner, method } }, plan),
-          );
+          context.report({ node, messageId: 'mutatingMethod', data: { owner, method } });
         }
       },
     };

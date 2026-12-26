@@ -1,7 +1,7 @@
 import { effects, effectsProbe } from './test-support/effects-probe.mts';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 
-typescriptRuleTester().run('io effects without types', effectsProbe, {
+typescriptRuleTester().runWithoutEngine('io effects without types', effectsProbe, {
   valid: [
     'import http from "http"; http.createServer(handler);',
     'import dns from "node:dns"; dns.setServers(list);',

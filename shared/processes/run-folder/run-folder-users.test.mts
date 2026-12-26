@@ -11,7 +11,6 @@ const SYSTEM_FOLDER = /\bmkdtemp(?:Sync)?\([^;]*?\b(?:tmpdir|realTemporaryDirect
 
 const IN_THE_PARENT = [
   'core/diff/comparison/moved-names/declared/git-sources.mts',
-  'core/diff/execution/scheduler/solver-answers.mts',
   'core/diff/git/patches/moves-file.mts',
   'core/diff/git/repository/git.mts',
   'core/projects/policy/base-tree.mts',

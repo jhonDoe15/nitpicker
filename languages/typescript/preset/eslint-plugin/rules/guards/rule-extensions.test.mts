@@ -346,62 +346,69 @@ tester.run('no-handwritten-boundary-guard by input type', noHandwrittenBoundaryG
   ],
 });
 
-tester.run('no-managed-resource-construction anchored root and factories', noManagedResource, {
-  valid: [
-    { filename: '/repo/src/main/server.ts', code: 'const server = http.createServer();' },
-    { filename: '/repo/src/server.ts', code: 'const server = http.createServer();' },
-    { filename: '/repo/src/main.ts', code: 'const pool = createPool();' },
-    { filename: '/repo/src/main/composition-root/wire.ts', code: 'const client = createClient();' },
-    {
-      filename: '/repo/src/main/features/a/adapters/x.ts',
-      code: 'const id = createId(); const m = new Map();',
-    },
-    {
-      filename: '/repo/src/main/features/a/adapters/x.ts',
-      code: 'const a = new AbortController();',
-    },
-    {
-      filename: '/repo/src/main/features/a/adapters/x.ts',
-      code: 'export function send(queue = new MessageQueue(), { cache = new UserCache() as Cache } = {}) {}',
-    },
-    {
-      filename: '/repo/src/main/features/a/adapters/x.ts',
-      code: 'class Billing { constructor(private readonly client: PaymentClient = new PaymentClient()) {} }',
-    },
-  ],
-  invalid: [
-    {
-      filename: '/repo/src/main/features/a/adapters/server.ts',
-      code: 'const client = new PaymentClient();',
-      errors: [{ messageId: 'outsideRoot' }],
-    },
-    {
-      filename: '/repo/src/main/features/a/adapters/x.ts',
-      code: 'const { cache = new UserCache() } = options;',
-      errors: [{ messageId: 'outsideRoot' }],
-    },
-    {
-      filename: '/repo/src/main/features/a/adapters/x.ts',
-      code: 'http.createServer().listen(3000);',
-      errors: [{ messageId: 'outsideRoot', data: { name: 'createServer' } }],
-    },
-    {
-      filename: '/repo/src/main/features/a/adapters/x.ts',
-      code: 'const api = axios.create({ baseURL: url }); const pool = mysql.createPool(options);',
-      errors: [{ messageId: 'outsideRoot' }, { messageId: 'outsideRoot' }],
-    },
-    {
-      filename: '/repo/src/main/features/a/adapters/x.ts',
-      code: 'const a = new EventEmitter(); const b = new Worker("./w.js"); const c = new Redis(); const d = new DatabaseSync(":memory:");',
-      errors: [
-        { messageId: 'outsideRoot' },
-        { messageId: 'outsideRoot' },
-        { messageId: 'outsideRoot' },
-        { messageId: 'outsideRoot' },
-      ],
-    },
-  ],
-});
+tester.run(
+  'no-managed-resource-construction-outside-composition-roots: factories',
+  noManagedResource,
+  {
+    valid: [
+      { filename: '/repo/src/main/server.ts', code: 'const server = http.createServer();' },
+      { filename: '/repo/src/server.ts', code: 'const server = http.createServer();' },
+      { filename: '/repo/src/main.ts', code: 'const pool = createPool();' },
+      {
+        filename: '/repo/src/main/composition-root/wire.ts',
+        code: 'const client = createClient();',
+      },
+      {
+        filename: '/repo/src/main/features/a/adapters/x.ts',
+        code: 'const id = createId(); const m = new Map();',
+      },
+      {
+        filename: '/repo/src/main/features/a/adapters/x.ts',
+        code: 'const a = new AbortController();',
+      },
+      {
+        filename: '/repo/src/main/features/a/adapters/x.ts',
+        code: 'export function send(queue = new MessageQueue(), { cache = new UserCache() as Cache } = {}) {}',
+      },
+      {
+        filename: '/repo/src/main/features/a/adapters/x.ts',
+        code: 'class Billing { constructor(private readonly client: PaymentClient = new PaymentClient()) {} }',
+      },
+    ],
+    invalid: [
+      {
+        filename: '/repo/src/main/features/a/adapters/server.ts',
+        code: 'const client = new PaymentClient();',
+        errors: [{ messageId: 'outsideRoot' }],
+      },
+      {
+        filename: '/repo/src/main/features/a/adapters/x.ts',
+        code: 'const { cache = new UserCache() } = options;',
+        errors: [{ messageId: 'outsideRoot' }],
+      },
+      {
+        filename: '/repo/src/main/features/a/adapters/x.ts',
+        code: 'http.createServer().listen(3000);',
+        errors: [{ messageId: 'outsideRoot', data: { name: 'createServer' } }],
+      },
+      {
+        filename: '/repo/src/main/features/a/adapters/x.ts',
+        code: 'const api = axios.create({ baseURL: url }); const pool = mysql.createPool(options);',
+        errors: [{ messageId: 'outsideRoot' }, { messageId: 'outsideRoot' }],
+      },
+      {
+        filename: '/repo/src/main/features/a/adapters/x.ts',
+        code: 'const a = new EventEmitter(); const b = new Worker("./w.js"); const c = new Redis(); const d = new DatabaseSync(":memory:");',
+        errors: [
+          { messageId: 'outsideRoot' },
+          { messageId: 'outsideRoot' },
+          { messageId: 'outsideRoot' },
+          { messageId: 'outsideRoot' },
+        ],
+      },
+    ],
+  },
+);
 
 tester.run('no-branch-in-composition-root defaults and loops', noBranchInCompositionRoot, {
   valid: [

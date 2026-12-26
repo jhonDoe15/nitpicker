@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decide } from '../decide.mts';
+import { decideSync } from '../sync/decide-sync.mts';
 import { print } from '../print.mts';
 import { logical, not as negated } from '../terms.mts';
 import { and, binary, call, member, name, not, number, or } from '../test-support/build.mts';
@@ -70,17 +70,17 @@ function environments() {
   );
 }
 
-async function expectProved(
+function expectProved(
   original: Term,
   found: Shorter,
   { grid }: { readonly grid: boolean } = { grid: true },
-): Promise<void> {
+): void {
   const after = termOfSkeleton(found.skeleton);
   const both = logical('||', [
     logical('&&', [original, after]),
     logical('&&', [negated(original), negated(after)]),
   ]);
-  expect(await decide([], both)).toBe('true');
+  expect(decideSync([], both)).toBe('true');
   const grids = grid ? environments() : [];
   expect(grids.map((env) => Boolean(evaluate(after, env)))).toEqual(
     grids.map((env) => Boolean(evaluate(original, env))),
@@ -102,11 +102,11 @@ const SHAPES: [string, Term, string][] = [
 ];
 
 describe('findShorter', () => {
-  it.each(SHAPES)('prints a proved shorter form for %s', async (_title, term, form) => {
+  it.each(SHAPES)('prints a proved shorter form for %s', (_title, term, form) => {
     const found = required(shorter(term), 'a shorter form');
 
     expect(found.form).toBe(form);
-    await expectProved(term, found);
+    expectProved(term, found);
   });
 
   it('names the later operand that implies the dropped one', () => {
@@ -115,13 +115,13 @@ describe('findShorter', () => {
     expect(found?.reasons).toEqual(['`n > 5` later in the same `&&` implies it']);
   });
 
-  it('keeps the guard of a member read and drops the implied read', async () => {
+  it('keeps the guard of a member read and drops the implied read', () => {
     const read = (value: number): Term => binary('>', member(u, 'n'), number(value));
     const term = and(and(binary('!==', u, name('nothing')), read(3)), read(5));
     const found = required(shorter(term), 'a shorter form');
 
     expect(found.form).toBe('u !== nothing && u.n > 5');
-    await expectProved(term, found, { grid: false });
+    expectProved(term, found, { grid: false });
   });
 
   it('never drops an operand that guards a later read', () => {

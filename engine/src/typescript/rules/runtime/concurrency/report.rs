@@ -8,6 +8,7 @@ use crate::typescript::rules::fan_out::bounds::Bounds;
 use crate::typescript::rules::fan_out::io::{Elsewhere, Invocation, Io};
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::fan_out::specs::Kind;
+use crate::typescript::rules::support::fixes::Fixes;
 use crate::typescript::rules::support::view::Node;
 use std::cell::OnceCell;
 use std::collections::HashSet;
@@ -61,13 +62,20 @@ fn shown(text: &str) -> &str {
 /// `projectCall`: what a call that the file does not explain does in another file.
 pub type ProjectCalls<'c, 'v> = &'c mut dyn FnMut(&Invocation<'v>, usize) -> Elsewhere;
 
+/// What a rule adds to the reports of its groups: its id, the text a collection is named by, and what it suggests.
+pub struct Reporting<'r, 'a, 'v> {
+    pub rule: &'static str,
+    pub text_of: &'r dyn Fn(Node<'v>) -> String,
+    pub fixes_of: &'r dyn Fn(&Context<'a, 'v>, &Group<'v>) -> Fixes,
+}
+
 /// `reportSites`, with the collection text taken by `text_of`. With `calls`, only what other files start is reported:
 /// the rule has reported the rest without types.
-pub fn report_sites<'v>(
-    context: &mut Context,
+pub fn report_sites<'a, 'v>(
+    context: &mut Context<'a, 'v>,
     scope: &Scope<'_, '_, 'v>,
     group: &Group<'v>,
-    (text_of, rule): (&dyn Fn(Node<'v>) -> String, &str),
+    reporting: &Reporting<'_, 'a, 'v>,
     mut calls: Option<ProjectCalls<'_, 'v>>,
 ) {
     let mut reported: HashSet<(String, String)> = HashSet::new();
@@ -87,7 +95,7 @@ pub fn report_sites<'v>(
                 .and_then(|calls| scope.io().remote_through(site.worker, *calls))
         });
         let Some(found) = found else { continue };
-        let text = text_of(site.collection);
+        let text = (reporting.text_of)(site.collection);
         if !reported.insert((found.operation.clone(), text.clone())) || known {
             continue;
         }
@@ -109,11 +117,12 @@ pub fn report_sites<'v>(
             ("collection", shown(&text)),
             ("target", target),
         ];
-        context.report_range(
-            rule,
-            group.node.start(),
-            Some(group.node.end()),
+        let fixes = (reporting.fixes_of)(context, group);
+        context.report_fixing(
+            reporting.rule,
+            (group.node.start(), Some(group.node.end())),
             interpolate(group.message, &data),
+            &fixes,
         );
     }
 }

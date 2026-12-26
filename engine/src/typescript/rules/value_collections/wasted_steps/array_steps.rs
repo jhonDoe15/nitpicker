@@ -1,8 +1,12 @@
 //! `filterFirst`, `findAsBoolean` and `mapFlat` of `array-steps.mts`.
 use super::{method_call, outer};
+use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::{member_name, unwrapped};
+use crate::typescript::rules::support::fixes::Fixes;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::value_collections::costly_forms::runs::number_value;
+use crate::typescript::rules::value_collections::fixes::fixing;
+use crate::typescript::rules::value_collections::fixes::steps::{find_boolean_fix, map_flat_fix};
 
 const TEST_OWNERS: &[&str] = &[
     "IfStatement",
@@ -86,16 +90,20 @@ fn is_boolean_use(outer: Node) -> bool {
         && callee.is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("Boolean"))
 }
 
-pub fn find_as_boolean(call: Node<'_>) -> Option<(Node<'_>, String)> {
+pub fn find_as_boolean<'v>(context: &Context, call: Node<'v>) -> Option<(Node<'v>, String, Fixes)> {
     let (found, _) = method_call(call, "find")?;
     let arguments = found.nodes("arguments");
     let takes_callback = arguments.len() == 1 && is_inline_callback(arguments.first().copied());
-    (takes_callback && is_boolean_use(outer(call))).then(|| (call, FIND_AS_BOOLEAN.to_string()))
+    (takes_callback && is_boolean_use(outer(call))).then(|| {
+        let fixes = fixing(find_boolean_fix(context, found));
+        (call, FIND_AS_BOOLEAN.to_string(), fixes)
+    })
 }
 
-pub fn map_flat(call: Node<'_>) -> Option<(Node<'_>, String)> {
+pub fn map_flat<'v>(context: &Context, call: Node<'v>) -> Option<(Node<'v>, String, Fixes)> {
     let (flat, receiver) = method_call(call, "flat")?;
     let depth = flat.nodes("arguments");
     let once = depth.is_empty() || (depth.len() == 1 && number_value(depth.first().copied()) == Some(1.0));
-    (once && method_call(receiver, "map").is_some()).then(|| (call, MAP_FLAT.to_string()))
+    let (map, _) = method_call(receiver, "map").filter(|_| once)?;
+    Some((call, MAP_FLAT.to_string(), fixing(map_flat_fix(context, call, map))))
 }

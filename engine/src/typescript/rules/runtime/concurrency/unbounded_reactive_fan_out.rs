@@ -1,7 +1,8 @@
 //! `unbounded-reactive-fan-out`: `mergeMap`, `mergeAll`, `merge` or `forkJoin` that subscribe to a remote call for
 //! every element of a collection at once. Ported from `unbounded-reactive-fan-out.mts`, `merge-limit.mts` and
-//! `rxjs-calls.mts`; the suggestions of the rule are not carried.
-use super::report::{Group, Scope, report_sites};
+//! `rxjs-calls.mts`.
+use super::fixes::reactive::concurrency_limit_fix;
+use super::report::{Group, Reporting, Scope, report_sites};
 use super::sites::{Site, mappings};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::io::worker_of;
@@ -167,6 +168,11 @@ pub fn check(context: &mut Context) {
             types: context.types,
         },
     };
+    let reporting = Reporting {
+        rule: RULE,
+        text_of: &|collection| env.text(skipped(collection)).to_string(),
+        fixes_of: &|context, group| concurrency_limit_fix(context, &check.rxjs, (group.node, &group.data.1)),
+    };
     for node in view.nodes().filter(|node| node.is("CallExpression")) {
         let Some((message, operator, sites)) = check.group(node) else {
             continue;
@@ -180,12 +186,6 @@ pub fn check(context: &mut Context) {
             data: ("operator", operator),
             sites,
         };
-        report_sites(
-            context,
-            &scope,
-            &group,
-            (&|collection| env.text(skipped(collection)).to_string(), RULE),
-            None,
-        );
+        report_sites(context, &scope, &group, &reporting, None);
     }
 }

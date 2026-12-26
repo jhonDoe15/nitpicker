@@ -1,7 +1,7 @@
 //! `nodes.mts` of the unowned-async rule: the assertion calls of a test file, the bindings of the modules it imports
 //! and the walk over a subtree in visiting order.
-use crate::typescript::rules::runtime::batches::failing::imported_name;
 use crate::typescript::rules::security_values::string_value;
+use crate::typescript::rules::support::nodes::imported_name;
 use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::scope::{Def, Scopes};
 use crate::typescript::rules::support::view::{Node, Value};

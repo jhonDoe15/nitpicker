@@ -38,7 +38,7 @@ struct Reached {
 impl<'f> Model<'f> {
     /// The root file of the file's crate and the file's module path in it; `None` outside every module tree.
     pub fn place(&self) -> Option<(PathBuf, Vec<String>)> {
-        let (home, module) = self.home.as_ref()?;
+        let (home, module) = self.located.home.as_ref()?;
         Some((home.package.crates.get(home.root)?.root.clone(), module.clone()))
     }
 
@@ -137,7 +137,7 @@ impl<'f> Model<'f> {
             break;
         }
         let to = tree.module(&module)?.file.clone();
-        let own = self.home.as_ref().is_some_and(|(own, _)| own.same(&home));
+        let own = self.located.home.as_ref().is_some_and(|(own, _)| own.same(&home));
         let module = own.then(|| {
             if module.is_empty() {
                 self.handed_on(&home, &beyond)

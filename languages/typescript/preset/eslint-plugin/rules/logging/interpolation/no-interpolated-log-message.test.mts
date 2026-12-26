@@ -61,6 +61,7 @@ for (const library of ['pino', 'bunyan', 'winston'] as const) {
             errors: [FIELDS[library]],
           })),
       },
+      { libraries: { validation: [], logger: [library] } },
     );
   }
 }
@@ -74,6 +75,7 @@ tester.run(
     ],
     invalid: [],
   },
+  { libraries: { validation: [], logger: [] } },
 );
 
 tester.run('no-interpolated-log-message with the libraries of the run', rule, {

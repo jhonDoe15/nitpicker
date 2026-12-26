@@ -3354,7 +3354,20 @@
   98,
   "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
   1,
-  127
+  127,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     54,
+     126,
+     "\nimport { readFile } from \"node:fs/promises\"; export async function load(path) { return await readFile(\"a.txt\", \"utf8\")"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/28.ts",
@@ -3363,7 +3376,20 @@
   71,
   "`writeFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await writeFile()` from \"node:fs/promises\".",
   1,
-  102
+  102,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     70,
+     101,
+     "await fs.promises.writeFile(\"a.txt\", data)"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/29.ts",
@@ -3372,7 +3398,20 @@
   69,
   "`statSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await stat()` from \"node:fs/promises\".",
   1,
-  86
+  86,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     68,
+     85,
+     "await fs.promises.stat(path)"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/30.ts",
@@ -3381,7 +3420,20 @@
   91,
   "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
   1,
-  104
+  104,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     47,
+     103,
+     "\nimport { readFile } from \"node:fs/promises\"; export async function load(path) { return await readFile(\"a.txt\")"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/31.ts",
@@ -3390,7 +3442,20 @@
   73,
   "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
   1,
-  97
+  97,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     72,
+     96,
+     "await fs.promises.readFile(\"a.txt\")"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/32.ts",
@@ -3417,7 +3482,20 @@
   63,
   "`copySync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await copy()` from \"fs-extra\".",
   1,
-  80
+  80,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     62,
+     79,
+     "await fs.copy(a, b)"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/35.ts",
@@ -3543,7 +3621,20 @@
   92,
   "`readdirSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readdir()` from \"node:fs/promises\".",
   1,
-  109
+  109,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     48,
+     108,
+     "\nimport { readdir } from \"node:fs/promises\"; export async function dirs(root) { return (await readdir(root))"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/45.ts",
@@ -3561,7 +3652,20 @@
   107,
   "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
   1,
-  131
+  131,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     106,
+     130,
+     "await fs.promises.readFile(\"a.txt\")"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/46.ts",
@@ -3579,7 +3683,20 @@
   103,
   "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
   1,
-  124
+  124,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     54,
+     123,
+     "\nimport { readFile } from \"node:fs/promises\"; export class Store { async load(path) { return await readFile(\"a.txt\")"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/48.ts",
@@ -3588,7 +3705,20 @@
   80,
   "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
   1,
-  97
+  97,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     54,
+     96,
+     "\nimport { readFile } from \"node:fs/promises\"; async function main() { await readFile(\"a\")"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/49.ts",
@@ -3597,7 +3727,20 @@
   87,
   "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
   1,
-  104
+  104,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     54,
+     103,
+     "\nimport { readFile } from \"node:fs/promises\"; export async function main() { await readFile(\"a\")"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/50.ts",
@@ -3606,7 +3749,20 @@
   164,
   "`writeFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await writeFile()` from \"node:fs/promises\".",
   1,
-  190
+  190,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     54,
+     189,
+     "\nimport { writeFile } from \"node:fs/promises\"; export async function load(path) { const read = () => readFileSync(path); return await Promise.all([read(), await writeFile(\"a.txt\", \"\")"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/51.ts",
@@ -3660,7 +3816,20 @@
   102,
   "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
   1,
-  119
+  119,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     54,
+     118,
+     "\nimport { readFile } from \"node:fs/promises\"; export function start() { return (async () => await readFile(\"a\")"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/57.ts",
@@ -3687,7 +3856,20 @@
   77,
   "`existsSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `access` or `stat` from \"node:fs/promises\" (`await access(path)` rejects when the path is missing).",
   1,
-  90
+  90,
+  null,
+  null,
+  [
+   [
+    "awaitAccess",
+    [
+     37,
+     89,
+     "\nimport { access } from \"node:fs/promises\"; export async function has(p) { return await access(p).then(() => true, () => false)"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/60.ts",
@@ -3705,7 +3887,20 @@
   66,
   "`pathExistsSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await pathExists()` from \"fs-extra\".",
   1,
-  86
+  86,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     65,
+     85,
+     "await fs.pathExists(p)"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/61.ts",
@@ -3714,7 +3909,20 @@
   90,
   "`existsSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await pathExists()` from \"fs-extra\".",
   1,
-  106
+  106,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     89,
+     105,
+     "await fs.pathExists(p)"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/62.ts",
@@ -3732,7 +3940,20 @@
   158,
   "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
   1,
-  175
+  175,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     106,
+     174,
+     "\nimport { readFile } from \"node:fs/promises\"; export async function run() { if (isMainThread) { await readFile(\"a\")"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-sync-node-api-in-async/64.ts",
@@ -6387,7 +6608,20 @@
   33,
   "pMap starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
   1,
-  64
+  64,
+  null,
+  null,
+  [
+   [
+    "addConcurrency",
+    [
+     62,
+     62,
+     ", { concurrency: 8 }"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "unbounded-fan-out/108.ts",
@@ -6396,7 +6630,20 @@
   33,
   "pMap starts fetch() for every element of `urls` at once, so a large collection exhausts the remote service's connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
   1,
-  97
+  97,
+  null,
+  null,
+  [
+   [
+    "addConcurrency",
+    [
+     85,
+     93,
+     "8"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "unbounded-fan-out/109.ts",
@@ -7431,7 +7678,22 @@
   16,
   "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  49
+  49,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     191,
+     191,
+     ", 8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/39.ts",
@@ -7440,7 +7702,22 @@
   16,
   "`flatMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  55
+  55,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     197,
+     197,
+     ", 8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/40.ts",
@@ -7449,7 +7726,22 @@
   16,
   "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  59
+  59,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     193,
+     201,
+     "8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/41.ts",
@@ -7458,7 +7750,22 @@
   41,
   "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  74
+  74,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     216,
+     216,
+     ", 8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/42.ts",
@@ -7467,7 +7774,22 @@
   35,
   "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  68
+  68,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     210,
+     210,
+     ", 8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/43.ts",
@@ -7476,7 +7798,22 @@
   45,
   "`mergeAll` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  55
+  55,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     197,
+     197,
+     "8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/44.ts",
@@ -7485,7 +7822,22 @@
   108,
   "`mergeMap` without a concurrency argument subscribes to this.http.get() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   3,
-  143
+  143,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     336,
+     336,
+     ", 8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/45.ts",
@@ -7494,7 +7846,22 @@
   50,
   "`mergeMap` without a concurrency argument subscribes to ajax.getJSON() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  84
+  84,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     226,
+     226,
+     ", 8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/46.ts",
@@ -7503,7 +7870,22 @@
   54,
   "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  68
+  68,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     210,
+     210,
+     ", 8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/47.ts",
@@ -7512,7 +7894,22 @@
   47,
   "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  86
+  86,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     228,
+     228,
+     ", 8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/48.ts",
@@ -7521,7 +7918,22 @@
   63,
   "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  96
+  96,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     238,
+     238,
+     ", 8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/49.ts",
@@ -7530,7 +7942,22 @@
   46,
   "`mergeAll` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  56
+  56,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     198,
+     198,
+     "8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/50.ts",
@@ -7539,7 +7966,22 @@
   142,
   "`mergeMap` without a concurrency argument subscribes to this.http.get() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   3,
-  177
+  177,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     370,
+     370,
+     ", 8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/51.ts",
@@ -7575,7 +8017,22 @@
   16,
   "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  60
+  60,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     193,
+     202,
+     "8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/55.ts",
@@ -7584,7 +8041,22 @@
   55,
   "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  94
+  94,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     232,
+     236,
+     "8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/56.ts",
@@ -7593,7 +8065,22 @@
   45,
   "`mergeAll` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  63
+  63,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     197,
+     205,
+     "8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/57.ts",
@@ -7602,7 +8089,22 @@
   46,
   "`mergeAll` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  80
+  80,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     198,
+     222,
+     "8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/58.ts",
@@ -7611,7 +8113,22 @@
   46,
   "`mergeAll` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  65
+  65,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     198,
+     207,
+     "8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/59.ts",
@@ -7656,7 +8173,22 @@
   1,
   "`merge` subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit as the last argument (`merge(...items.map((item) => load(item)), 8)`), or make one batch call when the API has one. An exception fits only when the collection is always small.",
   2,
-  43
+  43,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     185,
+     185,
+     ", 8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/64.ts",
@@ -7674,7 +8206,22 @@
   22,
   "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `batch.ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  55
+  55,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     92,
+     92,
+     ", 8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/66.ts",
@@ -7683,7 +8230,22 @@
   16,
   "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  59
+  59,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     88,
+     96,
+     "8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "unbounded-reactive-fan-out/67.ts",
@@ -7692,7 +8254,22 @@
   16,
   "`mergeMap` without a concurrency argument subscribes to fetch() for every element of `ids` at once, so a large collection exhausts the remote service's connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
   2,
-  60
+  60,
+  null,
+  null,
+  [
+   [
+    "limit",
+    [
+     88,
+     97,
+     "8"
+    ],
+    {
+     "limit": "8"
+    }
+   ]
+  ]
  ],
  [
   "no-inherited-git-environment/01.test.ts",
@@ -8412,7 +8989,20 @@
   46,
   "`readFileSync` blocks the event loop inside an async function, so every other request and task waits until it returns. Use `await readFile()` from \"node:fs/promises\".",
   69,
-  72
+  72,
+  null,
+  null,
+  [
+   [
+    "awaitTwin",
+    [
+     444,
+     4450,
+     "\nimport { readFile } from 'node:fs/promises';\n\nexport function a(_request: Req, response: Response, next: NextFunction) { response.send(readFileSync('a')); }\nexport function b(request: express.Request, response: express.Response) { response.send(readFileSync('b')); }\nexport const c: RequestHandler = (request, response) => { response.send(readFileSync('c')); };\nexport function d(path: string): RequestHandler { return (request, response) => { response.send(readFileSync(path)); }; }\nexport const d2 = (path: string): ErrorRequestHandler => (error, request, response, next) => { response.send(readFileSync(path)); };\nexport function e(request: FastifyRequest, reply: FastifyReply) { reply.send(readFileSync('e')); }\nexport default function f(request: NextApiRequest, response: NextApiResponse) { response.send(readFileSync('f')); }\nexport const g = ((request, response) => response.send(readFileSync('g'))) satisfies NextApiHandler;\nexport class H { handle: RequestHandler = (request, response) => { response.send(readFileSync('h')); }; page(request: Req & { user: Mail }, response: Response) { readFileSync('i'); } }\nexport function only(request: Req) { return readFileSync('j'); }\nexport function made(path: string): RequestHandler { const text = readFileSync(path); return (request, response) => { response.send(text); }; }\nexport function web(request: Request, response: globalThis.Response) { return readFileSync('k'); }\n\nexport async function check(password: string, hash: string) { return bcrypt.compareSync(password, hash); }\nexport class Accounts { async register(password: string) { return hashSync(password, genSaltSync(12)); } }\nconst FALLBACK = bcrypt.hashSync('none', 10);\n\nfunction template(): string { return readFileSync('t', 'utf8'); }\nconst TEXT = template();\nlet cached: string | undefined;\nlet raw: string;\nconst store = new Map<string, string>();\nfunction kept() { return (cached ??= readFileSync('u', 'utf8')); }\nfunction assigned() { if (!raw) raw = readFileSync('v', 'utf8'); return raw; }\nfunction mapped(key: string) { store.set(key, readFileSync(key, 'utf8')); }\nfunction handed() { return readFileSync('w'); }\nconst settings = () => readFileSync('x', 'utf8');\nfunction mapsIt(list: string[]) { return list.map((item) => readFileSync(item)); }\nfunction lazy() { return readFileSync('y'); }\nfunction twice() { return inner(); }\nfunction inner() { return readFileSync('z'); }\nexport function use(request: Req, response: Response) {\n  response.send(template() + kept() + assigned());\n  mapped('a');\n  response.locals.read = handed;\n  cached ??= lazy();\n  mapsIt([]);\n  twice();\n  writeFileSync('log', 'x');\n}\nexport async function load(id: string) { const local = () => readFileSync(id); return [settings(), local()]; }\nexport const start = (state: object) => setInterval(() => writeFileSync('state.json', JSON.stringify(state)), 1000);\nfunction deep() { return readFileSync('aa'); }\nconst shallow = () => deep();\nasync function awaited() { return inAsync(); }\nfunction inAsync() { return readFileSync('bb'); }\nfunction fromRoute() { return readFileSync('cc'); }\nlet page: Buffer | undefined;\nfunction behindCache() { return readFileSync('dd'); }\nfunction cache() { if (!page) page = behindCache(); return page; }\nfunction never() { return readFileSync('ee'); }\nexport async function send() { return never(); }\nfunction round(n: number): unknown { return n > 0 ? square(n - 1) : readFileSync('ff'); }\nfunction square(n: number): unknown { return round(n); }\nconst app = express();\napp.get('/', async (request, response) => { response.send(fromRoute()); });\nexport async function chain(request: Req, response: Response) { response.send([shallow(), await awaited(), cache()]); }\nlet kept: string | undefined;\nexport function keeps(request: Req, response: Response) { kept ??= readFileSync('gg', 'utf8'); response.send(kept); }\nexport async function asyncKeeps(request: Req, response: Response) { kept ||= readFileSync('hh', 'utf8'); response.send(kept); }\nexport async function elsewhere() { kept ??= await readFile('ii', 'utf8')"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "no-per-call-registration/10-x.ts",

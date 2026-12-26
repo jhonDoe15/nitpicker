@@ -1,14 +1,19 @@
-//! `spreadCopyFix` (`fixes/collections/spread-copy-fix.mts`) and `fallbackSpreadFix` (`fallback-spread-fix.mts`)
-//! without types: a spread of an array that is already new is dropped, and in a JavaScript file the `|| {}` fallback of
-//! an object spread is dropped.
+//! `spreadCopyFix` (`fixes/collections/spread-copy-fix.mts`) and `fallbackSpreadFix` (`fallback-spread-fix.mts`):
+//! a spread of an array that is already new, or whose receiver takes any iterable, is dropped, and so is the `|| {}`
+//! fallback of an object spread whose value is always an object or falsy.
 use super::{is_global_name, token_after};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::unwrapped;
 use crate::typescript::rules::support::fixes::Edit;
 use crate::typescript::rules::support::fixes::edits::{has_comment_in, text_of};
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 
 const STATIC_RESULTS: &[(&str, &[&str])] = &[("Array", &["from", "of"]), ("Object", &["entries", "keys", "values"])];
+const DENSE_METHODS: &[&str] = &["flat", "toReversed", "toSorted", "toSpliced", "with"];
+const COPYING_METHODS: &[&str] = &["concat", "slice"];
+const COLLECTIONS: &[&str] = &["Map", "Set", "WeakMap", "WeakSet"];
+const ITERABLE_TAKERS: &[(&str, &[&str])] = &[("Array", &["from"]), ("Promise", &["all", "allSettled", "any", "race"])];
 const BARE_PARENTS: &[&str] = &[
     "ReturnStatement",
     "ExpressionStatement",
@@ -77,15 +82,75 @@ pub fn starts_from_sized_array(node: Node) -> bool {
     false
 }
 
-/// `isFreshCall` without types: `Array.from`, `Array.of` and `Object.entries`, `keys` or `values` of the globals.
+fn names(table: &[(&str, &[&str])], owner: &str, name: &str) -> bool {
+    table
+        .iter()
+        .any(|(candidate, names)| *candidate == owner && names.contains(&name))
+}
+
+fn holds_only_arrays(scopes: &Scopes, node: Node) -> bool {
+    scopes.ask(|types| types.holds_only_arrays(node.start(), node.end())) == Some(true)
+}
+
+fn items_may_be_holes(scopes: &Scopes, node: Node) -> bool {
+    scopes.ask(|types| Some(types.items_may_be_holes(node.start(), node.end()))) != Some(false)
+}
+
+fn is_dense_argument(scopes: &Scopes, argument: Node) -> bool {
+    if argument.is("SpreadElement") {
+        return false;
+    }
+    if holds_only_arrays(scopes, argument) {
+        return !items_may_be_holes(scopes, argument);
+    }
+    scopes.ask(|types| types.is_primitive_at(argument.start(), argument.end()))
+}
+
+/// `isFreshCall`: `Array.from`, `Array.of` and `Object.entries`, `keys` or `values` of the globals, or a method of
+/// an array that gives back a new one without holes.
 fn is_fresh_call(context: &Context, call: Node) -> bool {
     let Some((owner, name)) = plain_method(call) else {
         return false;
     };
-    STATIC_RESULTS
-        .iter()
-        .any(|(candidate, names)| *candidate == owner && names.contains(&name.as_str()))
-        && is_global_name(context, call, &owner)
+    if names(STATIC_RESULTS, &owner, &name) {
+        return is_global_name(context, call, &owner);
+    }
+    let dense = DENSE_METHODS.contains(&name.as_str());
+    let receiver = call.node("callee").and_then(|callee| callee.node("object"));
+    let (Some((_, scopes)), Some(receiver)) = (context.estree, receiver) else {
+        return false;
+    };
+    if !(dense || COPYING_METHODS.contains(&name.as_str())) || !holds_only_arrays(scopes, receiver) {
+        return false;
+    }
+    dense
+        || (name != "concat"
+            || call
+                .nodes("arguments")
+                .into_iter()
+                .all(|argument| is_dense_argument(scopes, argument)))
+            && !items_may_be_holes(scopes, receiver)
+}
+
+/// `takesIterable`: `new Set([...value])` and `Array.from([...value])` read any iterable themselves.
+fn takes_iterable(context: &Context, array: Node, parent: Node) -> bool {
+    let arguments = parent.list("arguments");
+    if arguments.first() != Some(&Some(array)) {
+        return false;
+    }
+    if parent.is("NewExpression") {
+        let callee = parent.node("callee").filter(|callee| callee.is("Identifier"));
+        return callee.is_some_and(|callee| {
+            callee
+                .name()
+                .is_some_and(|name| COLLECTIONS.contains(&name.as_ref()) && is_global_name(context, callee, &name))
+        });
+    }
+    parent.is("CallExpression")
+        && arguments.len() == 1
+        && plain_method(parent).is_some_and(|(owner, name)| {
+            names(ITERABLE_TAKERS, &owner, &name) && is_global_name(context, parent, &owner)
+        })
 }
 
 fn is_fresh_value(context: &Context, value: Node) -> bool {
@@ -116,17 +181,25 @@ fn is_bare_slot(array: Node) -> bool {
     parent.node(slot) == Some(array)
 }
 
-/// `spreadCopyFix`: `[...value]` becomes `value`, for a value that is a new dense array.
+/// `spreadCopyFix`: `[...value]` becomes `value`, for a value that is a new dense array or that the receiver reads as
+/// it is.
 pub fn spread_copy_fix(context: &Context, array: Node, spread: Node) -> Option<Vec<Edit>> {
     let value = spread.node("argument")?;
     let parent = array.parent()?;
+    let (_, scopes) = context.estree?;
     let new_target = parent.is("NewExpression") && parent.node("callee") == Some(array);
     if new_target
         || ASSERTIONS.contains(&parent.kind())
         || starts_from_sized_array(value)
         || has_comment_in(context, array.start(), array.end())
-        || !is_fresh_value(context, value)
     {
+        return None;
+    }
+    let read_as_it_is = || {
+        takes_iterable(context, array, parent) && scopes.ask(|types| types.is_present_value(value.start(), value.end()))
+    };
+    let may_be_tuple = || scopes.ask(|types| types.may_be_tuple(value.start(), value.end()));
+    if !(is_fresh_value(context, value) || read_as_it_is()) || may_be_tuple() {
         return None;
     }
     let text = text_of(context, value);
@@ -138,7 +211,7 @@ pub fn spread_copy_fix(context: &Context, array: Node, spread: Node) -> Option<V
     Some(vec![Edit::replace(array.start(), array.end(), text)])
 }
 
-/// `fallbackSpreadFix` without types: only in a JavaScript file, `...(value || {})` becomes `...value`.
+/// `fallbackSpreadFix`: `...(value || {})` becomes `...value` in a JavaScript file, and where the type can be spread.
 pub fn fallback_spread_fix(context: &Context, spread: Node, logical: Node) -> Option<Vec<Edit>> {
     let left = logical.node("left")?;
     let plain = spread.node("argument") == Some(logical)
@@ -147,7 +220,8 @@ pub fn fallback_spread_fix(context: &Context, spread: Node, logical: Node) -> Op
     let script = SCRIPT_EXTENSIONS
         .iter()
         .any(|extension| context.file.path.to_string().ends_with(extension));
-    if !plain || !script {
+    let (_, scopes) = context.estree?;
+    if !plain || !(script || scopes.ask(|types| types.can_spread_value(left.start(), left.end()))) {
         return None;
     }
     let first = token_after(context, spread.start() + 3)?;

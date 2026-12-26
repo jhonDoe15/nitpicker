@@ -10,6 +10,7 @@ use crate::typescript::rules::support::fixes::Edit;
 use crate::typescript::rules::support::fixes::edits::has_comment_in;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::types::tables::{kind as k, type_flags};
+use oxc_syntax::identifier::is_identifier_part;
 use std::borrow::Cow;
 
 struct Site<'s, 'v> {
@@ -48,9 +49,11 @@ impl<'v> Ask<'_, '_, 'v> {
 
     fn value_type(&self, declarator: Node) -> Option<String> {
         let id = declarator.node("id")?;
-        let name = id.name()?;
+        let after = &self.context.file.text[id.start() as usize..id.end() as usize];
+        let end = after.find(|c| !(is_identifier_part(c) || matches!(c, '\\' | '{' | '}')));
+        let written = &after[..end.unwrap_or(after.len())];
         let mut types = self.types.borrow_mut();
-        let handle = types.handle_at(Some(k::IDENTIFIER), id.start(), id.start() + name.len() as u32)?;
+        let handle = types.handle_at(Some(k::IDENTIFIER), id.start(), id.start() + written.len() as u32)?;
         let kind = types.type_at_handle(&handle)?;
         types.printed_type(&kind, &handle)
     }
