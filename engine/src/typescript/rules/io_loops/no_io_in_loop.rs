@@ -12,6 +12,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::collections::leaving_calls::leaves_its_loops;
 use crate::typescript::rules::collections::loops::{Site, enclosing_loop};
 use crate::typescript::rules::contracts::infrastructure::interpolate;
+use crate::typescript::rules::dual_writes::relays::awaited;
 use crate::typescript::rules::dual_writes::relays::initializer_of;
 use crate::typescript::rules::effects::callees::written::{callee_package, effects_of};
 use crate::typescript::rules::effects::describe_path;
@@ -63,16 +64,6 @@ fn effect_of(effects: &Effects) -> Option<IoEffect> {
     let path = get(effects, kind).cloned()?;
     let cache = get(effects, "cache").is_some_and(|cached| cached.join(",") == path.join(","));
     Some(IoEffect { kind, path, cache })
-}
-
-fn awaited(node: Option<Node>) -> Option<Node> {
-    node.and_then(|node| {
-        if node.is("AwaitExpression") {
-            node.node("argument")
-        } else {
-            Some(node)
-        }
-    })
 }
 
 fn message_id(effect: &IoEffect, concurrent: bool, advice: Advice) -> &'static str {
@@ -153,15 +144,6 @@ impl<'a, 'v> Check<'_, 'a, 'v> {
         }
     }
 
-    fn references(&self, variables: &[SymbolId], call: Node) -> bool {
-        variables.iter().any(|variable| {
-            self.scopes
-                .references(*variable)
-                .iter()
-                .any(|reference| call.contains(reference.identifier))
-        })
-    }
-
     /// `isDatabaseRead`; `None` when the compiler refused.
     fn is_database_read(&mut self, iterable: Option<Node<'v>>) -> Option<bool> {
         let value = awaited(iterable);
@@ -186,7 +168,7 @@ impl<'a, 'v> Check<'_, 'a, 'v> {
         let Some(element) = self.loop_element(found) else {
             return Some(false);
         };
-        if !self.references(&element.variables, call) {
+        if !self.scopes.refers_within(&element.variables, call) {
             return Some(false);
         }
         let Some(body) = element.scope.node("body") else {
@@ -195,7 +177,7 @@ impl<'a, 'v> Check<'_, 'a, 'v> {
         let mut published = false;
         for each in calls_within(body) {
             if each.end() <= call.start()
-                && self.references(&element.variables, each)
+                && self.scopes.refers_within(&element.variables, each)
                 && has(&*self.effects_of(each)?, "message")
             {
                 published = true;

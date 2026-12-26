@@ -15,6 +15,7 @@ use crate::typescript::rules::security_values::{defs, member_name, unwrapped, va
 use crate::typescript::rules::support::fixes::Fixes;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::writes::syntax::root_identifier;
 
 const RULE: &str = "no-sync-node-api-in-async";
 const WORKER_SCRIPT_BINDINGS: &[&str] = &["parentPort", "workerData"];
@@ -35,14 +36,6 @@ fn is_worker_script(bindings: &Bindings, text: &str) -> bool {
                 !text[at + member.len()..].starts_with(|next: char| next.is_ascii_alphanumeric() || next == '_')
             })
         })
-}
-
-fn root_identifier(node: Node) -> Option<Node> {
-    let mut current = unwrapped(node);
-    while current.is("MemberExpression") {
-        current = unwrapped(current.node("object")?);
-    }
-    current.is("Identifier").then_some(current)
 }
 
 fn is_shadowed(scopes: &Scopes, callee: Node) -> bool {

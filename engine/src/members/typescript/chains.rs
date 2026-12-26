@@ -89,14 +89,6 @@ impl<'a> Source<'_, 'a> {
         }
     }
 
-    fn line_and_column(&self, span: Span) -> (usize, usize) {
-        let lines = &self.parsed.lines;
-        (
-            lines.line(span.start) as usize,
-            lines.column_utf16(self.parsed.text, span.start) as usize + 1,
-        )
-    }
-
     fn around(&self, id: NodeId) -> String {
         let nodes = self.semantic.nodes();
         let around = nodes.ancestors(id).map(oxc_semantic::AstNode::kind).find(|above| {
@@ -126,7 +118,7 @@ impl<'a> Source<'_, 'a> {
     }
 
     fn found(&self, test: Test, subject: &Expression<'a>, at: Span, form: Form) -> Switch {
-        let (line, column) = self.line_and_column(at);
+        let (line, column) = self.parsed.place(at);
         Switch {
             form,
             file: self.file.to_string(),

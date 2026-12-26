@@ -2,36 +2,18 @@
 //! and whether the query picks its columns.
 use super::calls::call_chain;
 use crate::typescript::rules::held_scopes::estree_calls::is_function;
+use crate::typescript::rules::queries::in_memory::result_uses::outer_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::writes::syntax::{name_of, static_key, unwrapped};
 use oxc_semantic::SymbolId;
 
-const TYPE_WRAPPERS: [&str; 5] = [
-    "TSAsExpression",
-    "TSSatisfiesExpression",
-    "TSNonNullExpression",
-    "TSTypeAssertion",
-    "ChainExpression",
-];
 const PROJECTIONS: [&str; 4] = ["select", "columns", "attributes", "fields"];
 const DRIZZLE_SELECTS: [&str; 2] = ["select", "selectDistinct"];
 
 pub struct LoadedRows<'v> {
     pub reads: Vec<Node<'v>>,
     pub home: Option<Node<'v>>,
-}
-
-/// `outerOf`: the node with the type assertions and optional chains around it.
-pub fn outer_of(node: Node) -> Node {
-    let mut current = node;
-    while let Some(parent) = current
-        .parent()
-        .filter(|parent| TYPE_WRAPPERS.contains(&parent.kind()) && parent.node("expression") == Some(current))
-    {
-        current = parent;
-    }
-    current
 }
 
 /// `homeOf`: the function or program the node is in.

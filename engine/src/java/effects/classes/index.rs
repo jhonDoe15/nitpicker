@@ -193,6 +193,13 @@ impl ClassIndex {
         targets.iter().any(|target| self.is_subtype(kind, target))
     }
 
+    pub fn lineage(&self, name: &str) -> Vec<String> {
+        let ancestors = self.ancestors(name);
+        std::iter::once(name.to_string())
+            .chain(ancestors.order.iter().map(ToString::to_string))
+            .collect()
+    }
+
     pub fn ancestors(&self, kind: &str) -> Rc<Ancestors> {
         if let Some(known) = self.ancestors.borrow().get(kind) {
             return known.clone();

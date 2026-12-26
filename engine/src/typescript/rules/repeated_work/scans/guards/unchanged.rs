@@ -1,6 +1,7 @@
 //! `guards/unchanged-lists.mts`: whether a list may have changed since a place in the code.
 
 use crate::typescript::rules::repeated_runs::{is_function, member_name};
+use crate::typescript::rules::support::changed_uses::is_written;
 use crate::typescript::rules::support::nodes::callee_name;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
@@ -10,17 +11,8 @@ const READING_STEPS: &str = "at concat entries every filter find findIndex flatM
                              map reduce slice some toReversed toSorted values";
 const WRAPPERS: &[&str] = &["TSAsExpression", "TSNonNullExpression", "TSSatisfiesExpression"];
 
-fn written(member: Node) -> bool {
-    member.parent().is_some_and(|user| {
-        let assigned = user.is("AssignmentExpression") && user.node("left") == Some(member);
-        assigned
-            || user.is("UpdateExpression")
-            || user.is("UnaryExpression") && user.text("operator").as_deref() == Some("delete")
-    })
-}
-
 fn reads_member(member: Node) -> bool {
-    if written(member) {
+    if is_written(member) {
         return false;
     }
     let by_key = member

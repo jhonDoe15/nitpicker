@@ -509,6 +509,14 @@ impl<'a, 's> Scopes<'a, 's> {
 
     /// `variable.references` as the ESLint scope manager lists them: also the names oxc leaves without a reference,
     /// the entity of `import x = name` and the parameter name of a type predicate, as reads in a type.
+    pub fn refers_within(&self, symbols: &[SymbolId], node: Node) -> bool {
+        symbols.iter().any(|symbol| {
+            self.references(*symbol)
+                .iter()
+                .any(|reference| node.contains(reference.identifier))
+        })
+    }
+
     pub fn references_with_types(&self, symbol: SymbolId) -> Vec<Reference<'s>> {
         let mut found = self.references(symbol);
         for identifier in &self.type_names {

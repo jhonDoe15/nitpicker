@@ -1,4 +1,5 @@
 //! Whether a statement can complete normally (JLS 14.22), and the switch cases as javac lists them.
+use super::expr::unwrap;
 use crate::engine::source::{children, named_children, parent};
 use std::collections::HashSet;
 use tree_sitter::Node;
@@ -25,6 +26,14 @@ pub trait Facts {
 }
 
 /// Whether a statement can complete normally.
+pub fn literal_truth(condition: Node) -> Option<bool> {
+    match unwrap(condition).kind() {
+        "true" => Some(true),
+        "false" => Some(false),
+        _ => None,
+    }
+}
+
 pub fn completes<F: Facts>(facts: &F, statement: Node) -> bool {
     Reach {
         facts,

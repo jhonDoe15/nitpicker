@@ -84,7 +84,7 @@ impl Live<'_, '_> {
                     let listed = evaluated && self.is_listed(id, region);
                     let taken = usage::of(module, id);
                     let reader = (!has_browser_choice(module, id))
-                        .then(|| (module.parsed.path.to_string(), module.place(module.span(id))));
+                        .then(|| (module.parsed.path.to_string(), module.parsed.place(module.span(id))));
                     for members in taken.paths.into_iter().filter(|_| !listed) {
                         let members = if members.is_empty() && builds_itself(module, id, symbol) {
                             vec!["constructor".to_string()]

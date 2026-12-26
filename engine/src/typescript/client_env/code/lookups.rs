@@ -185,7 +185,7 @@ impl<'b> Live<'_, 'b> {
             let Some(name) = name.filter(is_missing) else {
                 continue;
             };
-            let place = self.module.place(self.module.span(id));
+            let place = self.module.parsed.place(self.module.span(id));
             let file = self.module.parsed.path.to_string();
             self.ask(
                 call,

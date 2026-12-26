@@ -254,14 +254,6 @@ impl<'b> Module<'b> {
         self.written_env(expression)
     }
 
-    pub fn place(&self, span: Span) -> (usize, usize) {
-        let lines = &self.parsed.lines;
-        (
-            lines.line(span.start) as usize,
-            lines.column_utf16(self.parsed.text, span.start) as usize + 1,
-        )
-    }
-
     pub fn span(&self, id: oxc_semantic::NodeId) -> Span {
         self.semantic.nodes().kind(id).span()
     }

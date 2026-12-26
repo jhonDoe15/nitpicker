@@ -1,5 +1,5 @@
 //! `isBooleanUse` and `isCountTest`: a value read only as a yes or no, or a count only compared with zero or one.
-use crate::typescript::rules::query_rows::loaded::outer_of;
+use crate::typescript::rules::queries::in_memory::result_uses::outer_of;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::writes::syntax::unwrapped;
 use crate::wording::mirrored_comparison;

@@ -7,6 +7,7 @@ use super::{imported_step, key_of};
 use crate::typescript::rules::repeated_runs::{called_member, is_function, member_name, outer_of};
 use crate::typescript::rules::security_values::{defs, variable_of};
 use crate::typescript::rules::support::declared::annotation_of;
+use crate::typescript::rules::support::nodes::function_binding;
 use crate::typescript::rules::support::scope::{Def, DefKind};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::value_collections::costly_forms::runs::eslint_references;
@@ -46,15 +47,6 @@ fn path_to(name: Node, whole: Node) -> Option<Vec<String>> {
     None
 }
 
-/// `functionBinding`: the name a function is called by in its file.
-fn binding_of(function: Node) -> Option<Node> {
-    if function.is("FunctionDeclaration") {
-        return function.node("id");
-    }
-    let declarator = function.parent().filter(|parent| parent.is("VariableDeclarator"))?;
-    declarator.node("id").filter(|id| id.is("Identifier"))
-}
-
 fn is_private(function: Node) -> bool {
     let declaration = if function.is("FunctionDeclaration") {
         Some(function)
@@ -78,7 +70,7 @@ fn argument_at(used: Node<'_>, index: usize) -> Option<Node<'_>> {
 }
 
 fn given_by_callers<'v>(search: Search<'_, '_, 'v, '_>, function: Node<'v>, index: usize, path: &[String]) -> Next<'v> {
-    let name = binding_of(function).filter(|_| is_private(function))?;
+    let name = function_binding(function).filter(|_| is_private(function))?;
     let symbol = variable_of(search.module.scopes, name)?;
     let references = eslint_references(search.module.scopes, symbol)
         .into_iter()

@@ -49,7 +49,7 @@ fn pattern_names<'v>(pattern: Node<'v>, found: &mut Vec<Node<'v>>) {
     }
 }
 
-fn awaited(node: Option<Node>) -> Option<Node> {
+pub fn awaited(node: Option<Node>) -> Option<Node> {
     node.and_then(|node| {
         if node.is("AwaitExpression") {
             node.node("argument")
@@ -121,15 +121,6 @@ impl<'v> Check<'_, 'v> {
         Some(has(&effects, "database") && !has(&effects, "write"))
     }
 
-    fn references(&self, variables: &[SymbolId], call: Node) -> bool {
-        variables.iter().any(|variable| {
-            self.scopes
-                .references(*variable)
-                .iter()
-                .any(|reference| call.contains(reference.identifier))
-        })
-    }
-
     fn read_rows(&mut self, call: Node<'v>) -> Option<Vec<SymbolId>> {
         let mut pending: Vec<Node<'v>> = if call.is("CallExpression") {
             call.nodes("arguments")
@@ -162,7 +153,9 @@ impl<'v> Check<'_, 'v> {
 
     fn is_marked_after(&self, variables: &[SymbolId], scope: Node, publish: Node, writes: &[Site]) -> bool {
         writes.iter().any(|write| {
-            write.call.start() >= publish.end() && scope.contains(write.call) && self.references(variables, write.call)
+            write.call.start() >= publish.end()
+                && scope.contains(write.call)
+                && self.scopes.refers_within(variables, write.call)
         })
     }
 
@@ -171,7 +164,7 @@ impl<'v> Check<'_, 'v> {
         let found = enclosing_loop(publish.call, self.types)?;
         let element = self.loop_element(found);
         if let Some(element) = element
-            && self.references(&element.variables, publish.call)
+            && self.scopes.refers_within(&element.variables, publish.call)
             && self.is_database_read(Some(element.iterable))?
         {
             return Some(self.is_marked_after(&element.variables, element.scope, publish.call, writes));

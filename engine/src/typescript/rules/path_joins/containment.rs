@@ -7,7 +7,8 @@ use super::guard_calls::calls_throwing_guard;
 use super::listed::unwrap_of;
 use super::{Scope, quasi_cooked};
 use crate::typescript::rules::security_values::{resolve_constant, string_value, variable_of};
-use crate::typescript::rules::support::nodes::{cooked, joined_parts};
+use crate::typescript::rules::support::nodes::cooked;
+use crate::typescript::rules::support::nodes::logical_operands;
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::imported_callee_name;
 use oxc_semantic::SymbolId;
@@ -334,15 +335,6 @@ impl<'s> Check<'_, '_, '_, 's> {
 
 fn operator_of(wanted: Containment) -> &'static str {
     if wanted == Containment::Outside { "||" } else { "&&" }
-}
-
-fn joins(node: Node, operator: &str) -> bool {
-    node.is("LogicalExpression") && node.text("operator").as_deref() == Some(operator)
-}
-
-/// `logicalOperands`: the operands of a chain of one logical operator, left to right.
-fn logical_operands<'v>(test: Node<'v>, operator: &str) -> Vec<Node<'v>> {
-    joined_parts(test, |part| joins(part, operator))
 }
 
 /// `isContained`: a guard on the variable the argument names, between the sink and its function.

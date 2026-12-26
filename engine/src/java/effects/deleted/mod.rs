@@ -123,25 +123,18 @@ impl<'a> SoftDelete<'a> {
             .unwrap_or_else(|| snake(&simple(entity)))
     }
 
-    fn lineage(&self, name: &str) -> Vec<String> {
-        let ancestors = self.index.ancestors(name);
-        std::iter::once(name.to_string())
-            .chain(ancestors.order.iter().map(ToString::to_string))
-            .collect()
-    }
-
     fn restricted(&self, name: &str) -> bool {
         let restricts = |kind: &String| {
             self.index
                 .node(kind)
                 .is_some_and(|parent| parent.class.any_annotation(RESTRICTIONS).is_some())
         };
-        self.lineage(name).iter().any(restricts)
+        self.index.lineage(name).iter().any(restricts)
     }
 
     fn flags_of(&self, name: &str) -> Vec<Flag> {
         let mut found = Vec::new();
-        for kind in self.lineage(name) {
+        for kind in self.index.lineage(name) {
             let Some(parent) = self.index.node(&kind) else { continue };
             for field in &parent.class.fields {
                 let names = annotations::strings(field.any_annotation(COLUMNS), "name");
