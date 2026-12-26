@@ -3,6 +3,7 @@
 //! row, builds an entity or a query it does not run, or runs concurrently (requests only).
 use super::advice::{Advice, advice_of, batch_form, message};
 use super::batch::Ask;
+use super::entity_factories::is_entity_factory;
 use super::exemptions::{is_concurrent_batch, is_pushed_for_concurrency, is_unexecuted_builder};
 use super::parts::passes_chunk;
 use super::parts::values::Values;
@@ -12,13 +13,11 @@ use crate::typescript::rules::collections::leaving_calls::leaves_its_loops;
 use crate::typescript::rules::collections::loops::{Site, enclosing_loop};
 use crate::typescript::rules::contracts::infrastructure::interpolate;
 use crate::typescript::rules::dual_writes::relays::initializer_of;
-use crate::typescript::rules::effects::callees::calls::callee_origin;
+use crate::typescript::rules::effects::callees::written::{callee_package, effects_of};
 use crate::typescript::rules::effects::describe_path;
-use crate::typescript::rules::effects::packages::package_from_path;
 use crate::typescript::rules::effects::summaries::State;
-use crate::typescript::rules::effects::tags::{Effects, get, has, words_of};
-use crate::typescript::rules::held_scopes::estree_calls::{call_view, calls_within};
-use crate::typescript::rules::held_scopes::owners::compiler_call;
+use crate::typescript::rules::effects::tags::{Effects, get, has};
+use crate::typescript::rules::held_scopes::estree_calls::calls_within;
 use crate::typescript::rules::loop_repeats::attempts::is_attempt;
 use crate::typescript::rules::loop_repeats::bounded::worker_loops::is_worker_call;
 use crate::typescript::rules::loop_repeats::built_queries::only_builds_query;
@@ -31,15 +30,12 @@ use crate::typescript::rules::support::fixes::Fixes;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
-use crate::typescript::types::nodes::parse_handle;
-use crate::typescript::types::tables::kind as k;
 use oxc_semantic::SymbolId;
 use std::cell::RefCell;
 use std::rc::Rc;
 
 const RULE: &str = "no-io-in-loop";
 const KINDS: [&str; 3] = ["database", "remote", "message"];
-const FACTORY_OWNERS: [&str; 2] = ["repo", "repository"];
 
 struct IoEffect {
     kind: &'static str,
@@ -112,8 +108,7 @@ impl<'a, 'v> Check<'_, 'a, 'v> {
 
     fn effects_of(&mut self, call: Node<'v>) -> Option<Rc<Effects>> {
         let mut types = self.types.borrow_mut();
-        let compiler = compiler_call(&mut types, call)?;
-        Some(self.state.call_effects(&mut types, &compiler))
+        effects_of(&mut types, &mut self.state, self.scopes, call)
     }
 
     /// `ioEffect`; `None` when the compiler refused.
@@ -214,29 +209,6 @@ impl<'a, 'v> Check<'_, 'a, 'v> {
         self.is_database_read(element.iterable)
     }
 
-    /// `isEntityFactory`: `repository.create(...)` of a TypeORM repository or entity manager.
-    fn is_entity_factory(&mut self, call: Node<'v>) -> bool {
-        let Some(view) = call_view(call) else { return false };
-        let owner_word = view.owner().and_then(|owner| words_of(owner).pop());
-        let factory = view.method.as_deref() == Some("create")
-            && owner_word.is_some_and(|word| FACTORY_OWNERS.contains(&word.as_str()));
-        if !factory || !call.is("CallExpression") {
-            return false;
-        }
-        let mut types = self.types.borrow_mut();
-        let Some(declaration) = types.resolved_declaration(k::CALL_EXPRESSION, call.start(), call.end()) else {
-            return false;
-        };
-        let Some((_, _, path)) = parse_handle(&declaration) else {
-            return false;
-        };
-        let typeorm = package_from_path(path).is_some_and(|name| name == "typeorm" || name == "@nestjs/typeorm");
-        typeorm
-            && types
-                .owner_name(&declaration)
-                .is_some_and(|owner| owner.ends_with("Repository") || owner.ends_with("EntityManager"))
-    }
-
     fn is_loop_call(&mut self, call: Node<'v>, found: &Site<'v>) -> Option<bool> {
         let lp = match found {
             Site::Loop(lp) => Some(*lp),
@@ -263,7 +235,7 @@ impl<'a, 'v> Check<'_, 'a, 'v> {
             passes_chunk(self.types, self.scopes, call, found)?
                 || self.is_relay_mark(call, found)?
                 || leaves_its_loops(call, self.types)?
-                || self.is_entity_factory(call)
+                || is_entity_factory(&mut self.types.borrow_mut(), self.scopes, call)
                 || is_unexecuted_builder(self.scopes, call)
                 || only_builds_query(self.types, self.scopes, call)?,
         )
@@ -298,12 +270,11 @@ impl<'a, 'v> Check<'_, 'a, 'v> {
             return Some(());
         }
         let advice = advice_of(call, &found);
-        let package = {
-            let mut types = self.types.borrow_mut();
-            let compiler = compiler_call(&mut types, call)?;
-            callee_origin(&mut types, &compiler).and_then(|origin| origin.package)
-        };
-        let form = batch_form(effect.path.first().map_or_default(String::as_str), package.as_deref());
+        let package = callee_package(&mut self.types.borrow_mut(), call)?;
+        let form = batch_form(
+            effect.path.first().map(String::as_str).unwrap_or_default(),
+            package.as_deref(),
+        );
         let text = interpolate(
             &message(message_id(&effect, concurrent, advice)),
             &[("callee", &describe_path(&effect.path)), ("form", form)],

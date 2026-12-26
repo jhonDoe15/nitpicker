@@ -1,11 +1,12 @@
 //! `row-callbacks.mts`: a synchronous callback over one or two rows (and an accumulator) whose returned expression
-//! reads nothing but the rows' fields. Without type information every field counts as a column.
+//! reads nothing but the rows' fields. A field whose type says it is a getter or a method is no column.
 pub mod fields;
 
 use crate::typescript::rules::queries::js_patterns::member_name;
 use crate::typescript::rules::security_values::{static_key, unwrapped};
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
-use fields::{Bound, FIELD_METHODS, is_field, root_of};
+use fields::{Bound, FIELD_METHODS, Field, field_of, root_of};
 use std::borrow::Cow;
 
 const MEMBERSHIP_METHODS: [&str; 2] = ["includes", "has"];
@@ -17,15 +18,14 @@ pub struct ReadOptions {
     pub accumulator: bool,
 }
 
-#[derive(Default)]
-struct State {
-    fields: usize,
+struct State<'s> {
+    fields: Vec<Field<'s>>,
     valid: bool,
 }
 
 struct Work<'s, 'b> {
-    bound: &'b Bound,
-    states: Vec<State>,
+    bound: &'b Bound<'s>,
+    states: Vec<State<'s>>,
     entries: Vec<(Option<Node<'s>>, usize)>,
     probes: Vec<(usize, usize)>,
 }
@@ -35,8 +35,8 @@ impl<'s> Work<'s, '_> {
         self.states[state].valid = false;
     }
 
-    fn field(&mut self, state: usize) {
-        self.states[state].fields += 1;
+    fn field(&mut self, state: usize, field: Field<'s>) {
+        self.states[state].fields.push(field);
     }
 
     fn queue(&mut self, nodes: impl IntoIterator<Item = Option<Node<'s>>>, state: usize) {
@@ -44,8 +44,8 @@ impl<'s> Work<'s, '_> {
     }
 
     fn identifier(&mut self, node: Node<'s>, state: usize) {
-        if is_field(node, self.bound) {
-            self.field(state);
+        if let Some(field) = field_of(node, self.bound) {
+            self.field(state, field);
         } else if node.name().is_some_and(|name| self.bound.is_element(&name)) {
             self.invalid(state);
         }
@@ -53,8 +53,8 @@ impl<'s> Work<'s, '_> {
 
     fn member(&mut self, node: Node<'s>, state: usize) {
         let rooted = root_of(node);
-        if is_field(node, self.bound) {
-            self.field(state);
+        if let Some(field) = field_of(node, self.bound) {
+            self.field(state, field);
         } else if rooted.root.is("Identifier") && rooted.root.name().is_some_and(|name| self.bound.is_element(&name)) {
             self.invalid(state);
             return;
@@ -72,7 +72,10 @@ impl<'s> Work<'s, '_> {
     }
 
     fn probe(&mut self, state: usize, node: Option<Node<'s>>) {
-        self.states.push(State { fields: 0, valid: true });
+        self.states.push(State {
+            fields: Vec::new(),
+            valid: true,
+        });
         let probe = self.states.len() - 1;
         self.probes.push((probe, state));
         self.queue([node], probe);
@@ -87,10 +90,10 @@ impl<'s> Work<'s, '_> {
         let field = member
             .filter(|_| method.is_some())
             .and_then(|member| member.node("object"))
-            .is_some_and(|object| is_field(object, self.bound));
+            .and_then(|object| field_of(object, self.bound));
         let named = |names: &[&str]| method.as_deref().is_some_and(|method| names.contains(&method));
-        if field && named(&FIELD_METHODS) {
-            self.field(state);
+        if let Some(field) = field.filter(|_| named(&FIELD_METHODS)) {
+            self.field(state, field);
         } else if member.is_some() && named(&MEMBERSHIP_METHODS) {
             self.probe(state, member.and_then(|member| member.node("object")));
         } else {
@@ -146,7 +149,7 @@ impl<'s> Work<'s, '_> {
     }
 }
 
-fn bind_pattern(pattern: Node, bound: &mut Bound) -> bool {
+fn bind_pattern<'s>(pattern: Node<'s>, bound: &mut Bound<'s>) -> bool {
     if pattern.is("Identifier") {
         bound.elements.extend(pattern.name().map(Cow::into_owned));
         return true;
@@ -159,10 +162,18 @@ fn bind_pattern(pattern: Node, bound: &mut Bound) -> bool {
         let value = property
             .node("value")
             .filter(|value| property.is("Property") && value.is("Identifier"));
-        let (Some(_), Some(value)) = (key, value) else {
+        let (Some(key), Some(value)) = (key, value) else {
             return false;
         };
-        bound.destructured.extend(value.name().map(Cow::into_owned));
+        bound.destructured.extend(value.name().map(|name| {
+            (
+                name.into_owned(),
+                Field {
+                    owner: pattern,
+                    name: key,
+                },
+            )
+        }));
         true
     })
 }
@@ -183,7 +194,7 @@ pub fn returned_expression(function: Node) -> Option<Node> {
 }
 
 /// `readsOnlyFields`.
-pub fn reads_only_fields(node: Option<Node>, options: ReadOptions) -> bool {
+pub fn reads_only_fields<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>, options: ReadOptions) -> bool {
     let Some(function) = node
         .map(unwrapped)
         .filter(|function| function.is("ArrowFunctionExpression") || function.is("FunctionExpression"))
@@ -206,7 +217,10 @@ pub fn reads_only_fields(node: Option<Node>, options: ReadOptions) -> bool {
     }
     let mut work = Work {
         bound: &bound,
-        states: vec![State { fields: 0, valid: true }],
+        states: vec![State {
+            fields: Vec::new(),
+            valid: true,
+        }],
         entries: vec![(Some(body), 0)],
         probes: Vec::new(),
     };
@@ -217,9 +231,11 @@ pub fn reads_only_fields(node: Option<Node>, options: ReadOptions) -> bool {
         index += 1;
     }
     for (probe, owner) in work.probes.clone().into_iter().rev() {
-        if work.states[probe].fields > 0 || !work.states[probe].valid {
+        if !work.states[probe].fields.is_empty() || !work.states[probe].valid {
             work.invalid(owner);
         }
     }
-    work.states[0].valid && work.states[0].fields > 0
+    let rows = &work.states[0];
+    let is_computed = |field: &Field<'s>| scopes.ask(|types| types.is_computed_property(field.owner, &field.name));
+    rows.valid && !rows.fields.is_empty() && !rows.fields.iter().any(is_computed)
 }

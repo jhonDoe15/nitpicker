@@ -9,6 +9,16 @@ pub enum Widening {
     Opaque,
 }
 
+const KNOWN_VALUES: [&str; 8] = [
+    "ArrayExpression",
+    "ArrowFunctionExpression",
+    "ClassExpression",
+    "FunctionExpression",
+    "Literal",
+    "NewExpression",
+    "ObjectExpression",
+    "TemplateLiteral",
+];
 const OPEN_KEY_NAMES: [&str; 1] = ["PropertyKey"];
 
 /// The type inside any parentheses: typescript-estree drops them, oxc keeps them as `TSParenthesizedType`.
@@ -70,6 +80,11 @@ pub fn widening_kind(annotation: Node) -> Option<Widening> {
 pub fn is_empty_collection(value: Node) -> bool {
     (value.is("ObjectExpression") && value.nodes("properties").is_empty())
         || (value.is("ArrayExpression") && value.list("elements").is_empty())
+}
+
+/// `isLiteralValue` of a value that is no empty collection: its type is known from how it is written.
+pub fn is_literal_value(value: Node) -> bool {
+    KNOWN_VALUES.contains(&value.kind())
 }
 
 pub fn has_written_keys(value: Node) -> bool {

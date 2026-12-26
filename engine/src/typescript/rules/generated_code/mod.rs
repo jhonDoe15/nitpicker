@@ -1,5 +1,5 @@
 //! `no-hand-quoted-generated-code`: a value placed between hand-written quotes in a template that builds source
-//! code. The plugin pass has no types, so `valueKind` never knows a value here.
+//! code.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::{defs, member_name, resolve_constant, string_value, unwrapped};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
@@ -131,6 +131,10 @@ impl<'s> Check<'_, '_, 's> {
 
     fn safe_value(&self, node: Node<'s>) -> bool {
         let plain = unwrapped(node);
+        self.safe_text(plain) || self.scopes.ask(|types| types.value_kind(plain)).is_fixed()
+    }
+
+    fn safe_text(&self, plain: Node<'s>) -> bool {
         match self.safe_constant(plain) {
             Safety::Safe => return true,
             Safety::Unsafe => return false,

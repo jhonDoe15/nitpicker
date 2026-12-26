@@ -4,6 +4,7 @@ use super::super::config::{
     Config, config_nodes, config_state, constant_of, is_absent, is_callback, is_local_url, is_page_path, lacks_timeout,
     lacks_timeout_but,
 };
+use super::address_types::is_written_address;
 use super::requests::superagent::unlimited_superagent;
 use super::requests::{OwnFields, has_other_limit};
 use crate::typescript::rules::module_values::{Bindings, bindings_of, imported_function};
@@ -144,6 +145,13 @@ fn is_request_value(node: Option<Node>) -> bool {
         || (target.is("Identifier") && target.name().is_some_and(|name| REQUEST_NAME.is_match(&name)))
 }
 
+/// Whether the address of a `fetch` is a `Request`, whose own signal this file does not show.
+fn is_request_type(scopes: &Scopes, address: Node) -> bool {
+    let target = unwrapped(address);
+    let written = matches!(target.kind(), "Literal" | "TemplateLiteral") || is_written_address(scopes, target);
+    !written && scopes.ask(|types| types.symbol_name(target)).as_deref() == Some("Request")
+}
+
 fn ends_before_answer<'s>(scopes: &Scopes<'_, 's>, limit: Node<'s>) -> bool {
     is_absent(scopes, Some(limit)) || config_state(scopes, Some(limit), &GOT_ANSWER_LIMITS) == Config::Missing
 }
@@ -276,10 +284,9 @@ impl<'s> ClientScope<'_, '_, 's> {
         if self.needs_no_server(first) {
             return Vec::new();
         }
-        if is_request_value(first) {
-            return if init.is_none() { Vec::new() } else { vec![init] };
-        }
-        vec![init]
+        let request = init.is_none()
+            && (is_request_value(first) || first.is_some_and(|first| is_request_type(self.scopes, first)));
+        if request { Vec::new() } else { vec![init] }
     }
 
     fn check_fetch(&self, node: Node<'s>) -> Option<Found> {

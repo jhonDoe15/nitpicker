@@ -78,7 +78,7 @@ function devDependencyFacts(
   };
 }
 
-function jsdocFacts(_filename: string, options: readonly unknown[]): Record<string, string> {
+export function jsdocFacts(_filename: string, options: readonly unknown[]): Record<string, string> {
   return { jsdoc: optionFlag(options, 'jsdoc') };
 }
 

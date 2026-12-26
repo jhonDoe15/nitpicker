@@ -2,10 +2,9 @@
 //! loaded before the retried region (`stale`) or re-read inside it and saved without a change (`lost`).
 use super::no_stale_retry_after_conflict::Check;
 use super::receivers::{is_repository_like, receiver_names};
-use crate::typescript::rules::effects::callees::calls::callee_origin;
+use crate::typescript::rules::effects::callees::written::{callee_package, effects_of};
 use crate::typescript::rules::effects::tags::has;
 use crate::typescript::rules::held_scopes::estree_calls::{calls_within, is_function};
-use crate::typescript::rules::held_scopes::owners::compiler_call;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::writes::syntax::{name_of, unwrapped};
 use std::borrow::Cow;
@@ -95,10 +94,7 @@ impl Check<'_, '_, '_> {
             return true;
         }
         let mut types = self.types.borrow_mut();
-        let Some(compiler) = compiler_call(&mut types, call) else {
-            return false;
-        };
-        callee_origin(&mut types, &compiler).is_some_and(|origin| origin.package.as_deref() == Some("typeorm"))
+        callee_package(&mut types, call).flatten().as_deref() == Some("typeorm")
     }
 
     pub(super) fn is_save(&mut self, call: Node) -> bool {
@@ -130,13 +126,11 @@ impl Check<'_, '_, '_> {
 
     fn reads_inside(&mut self, region: Node) -> bool {
         for call in calls_within(region) {
-            let effects = {
+            let found = {
                 let mut types = self.types.borrow_mut();
-                let Some(compiler) = compiler_call(&mut types, call) else {
-                    return false;
-                };
-                self.state.call_effects(&mut types, &compiler)
+                effects_of(&mut types, &mut self.state, self.scopes, call)
             };
+            let Some(effects) = found else { return false };
             if is_refresh(call) || (has(&effects, "database") && !has(&effects, "write")) {
                 return true;
             }

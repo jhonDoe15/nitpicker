@@ -137,7 +137,7 @@ fn hono_validator<'v>(tree: &Tree<'v>, call: Node<'v>) -> Option<Binding<'v>> {
     })
 }
 
-fn located<'v>(tree: &Tree<'v>, binding: Option<Binding<'v>>) -> Vec<Located<'v>> {
+fn located<'v>(tree: &Tree<'v>, binding: Option<Binding<'v>>, anchor: Node<'v>) -> Vec<Located<'v>> {
     let Some(Binding {
         schema: Some(schema),
         source: Some(source),
@@ -151,13 +151,14 @@ fn located<'v>(tree: &Tree<'v>, binding: Option<Binding<'v>>) -> Vec<Located<'v>
         .map(|finding| Located {
             finding,
             source: source.clone(),
+            binding: T { node: anchor, level: 0 },
         })
         .collect()
 }
 
 pub fn call_problems<'v>(tree: &Tree<'v>, call: Node<'v>) -> Vec<Located<'v>> {
     let binding = parsed(tree, call).or_else(|| hono_validator(tree, call));
-    let mut found = located(tree, binding);
+    let mut found = located(tree, binding, call);
     found.extend(text_sources::cast_problems(tree, call));
     found
 }
@@ -180,6 +181,7 @@ pub fn route_schema_problems<'v>(tree: &Tree<'v>, property: Node<'v>) -> Vec<Loc
                     schema: initializer(tree, part),
                     source,
                 }),
+                part,
             )
         })
         .collect()

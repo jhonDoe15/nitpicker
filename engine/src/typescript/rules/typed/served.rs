@@ -198,7 +198,7 @@ pub fn findings(
         Some(Ok(findings)) => findings,
         Some(Err(reason)) => {
             eprintln!("{reason}");
-            rules::without_types(files, sessions::NOT_OPENED)
+            rules::without_types(files, selection.names(), sessions::NOT_OPENED)
         }
         None => sessions::findings(files, selection, (compiler, project), sessions),
     }

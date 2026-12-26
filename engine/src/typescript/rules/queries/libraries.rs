@@ -1,8 +1,12 @@
 //! `chain-libraries.mts`: the query builder libraries a file imports and the library a chain of steps builds
-//! with. Without type information only the imports and the step names count.
+//! with, known by the imports, the names of the steps or the type of the chain's root.
 use crate::typescript::rules::database::modules::ModuleScope;
 use crate::typescript::rules::security_values::{last_name, string_value, unwrapped};
 use crate::typescript::rules::support::view::Node;
+use regex::Regex;
+use std::sync::LazyLock;
+
+static DRIZZLE_DATABASE: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[A-Za-z0-9_]+Database$").expect("pattern"));
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Library {
@@ -95,10 +99,22 @@ fn step_library(scope: &QueryScope, root: Option<Node>, names: &[Option<String>]
     if has(names, "from") && !builtin { imported } else { None }
 }
 
+/// `typedLibrary`.
+fn typed_library(scope: &QueryScope, root: Node) -> Option<Library> {
+    let name = scope.module.scopes.ask(|types| types.root_name(root))?;
+    match name.as_str() {
+        "Kysely" | "Transaction" => Some(Library::Kysely),
+        "Knex" => Some(Library::Knex),
+        "Repository" | "EntityManager" | "DataSource" => Some(Library::QueryBuilder),
+        "PgTransaction" | "MySqlTransaction" | "SQLiteTransaction" => Some(Library::Drizzle),
+        _ => DRIZZLE_DATABASE.is_match(&name).then_some(Library::Drizzle),
+    }
+}
+
 /// `chainLibrary`: the library a chain from `root` with steps of these names builds with.
 pub fn chain_library(scope: &QueryScope, root: Option<Node>, names: &[Option<String>]) -> Option<Library> {
     if is_knex_call(scope, root) {
         return Some(Library::Knex);
     }
-    step_library(scope, root, names)
+    step_library(scope, root, names).or_else(|| typed_library(scope, root?))
 }

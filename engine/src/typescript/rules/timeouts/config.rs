@@ -81,7 +81,9 @@ pub fn is_callback<'s>(scopes: &Scopes<'_, 's>, arguments: &[Option<Node<'s>>], 
     };
     let previous = constant_of(scopes, arguments.get(index - 1).copied().flatten());
     let after_options = previous.is_some_and(|previous| previous.is("ObjectExpression"));
-    after_options || (argument.is("Identifier") && argument.name().is_some_and(|name| CALLBACK_NAME.is_match(&name)))
+    after_options
+        || scopes.ask(|types| types.is_callable(argument))
+        || (argument.is("Identifier") && argument.name().is_some_and(|name| CALLBACK_NAME.is_match(&name)))
 }
 
 fn leading_text(target: Node) -> Option<String> {
@@ -217,7 +219,9 @@ fn config_state_but<'a, 's>(
         return Config::Url;
     }
     let Some(resolved) = resolved.filter(|resolved| resolved.is("ObjectExpression")) else {
-        return if is_absent(scopes, resolved) {
+        return if scopes.ask(|types| types.is_address(node)) {
+            Config::Url
+        } else if is_absent(scopes, resolved) {
             Config::Missing
         } else {
             Config::Unknown

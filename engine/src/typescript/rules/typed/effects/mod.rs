@@ -134,7 +134,8 @@ impl Types {
     }
 
     /// The files of the program, in the compiler's order.
-    pub fn program_files(&self) -> Vec<String> {
+    pub fn program_files(&mut self) -> Vec<String> {
+        self.asks_types();
         self.session.files.clone()
     }
 }

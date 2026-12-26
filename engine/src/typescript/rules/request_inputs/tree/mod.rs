@@ -1,19 +1,31 @@
 //! The TypeScript compiler's syntax tree, as the request-input rules walk it, read off the ESTree view. A `T` is a
 //! node of that tree: a view node, or one of the parentheses around it (`level` of them), which the view drops and
 //! the compiler keeps as nodes of their own. Parenthesized types are nodes of the view.
+pub mod files;
+
+use self::files::{Files, SideFile};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::{Node, Value, View};
+use crate::typescript::rules::typed::types::Types;
 use crate::typescript::rules::urls::values::string_value;
 use crate::typescript::support::numbers::js_number;
 use oxc_ast::AstKind;
+use oxc_semantic::Semantic;
 use oxc_span::GetSpan;
 use std::borrow::Cow;
+use std::cell::RefCell;
 use std::collections::HashMap;
+
+/// The parentheses around each expression, the innermost first.
+pub type Parens = HashMap<(u32, u32), Vec<(u32, u32)>>;
 
 pub struct Tree<'v> {
     pub view: &'v View,
-    pub source: &'v str,
-    parens: HashMap<(u32, u32), Vec<(u32, u32)>>,
+    source: &'v str,
+    parens: Parens,
+    /// The files that declarations are followed into, and what answers where a name is declared.
+    files: &'v Files,
+    types: Option<&'v RefCell<Types>>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -61,44 +73,81 @@ pub fn chain_inner(node: Node) -> Node {
     current
 }
 
-impl<'v> Tree<'v> {
-    pub fn of(context: &Context<'_, 'v>) -> Option<Tree<'v>> {
-        let (view, _) = context.estree?;
-        let mut parens: HashMap<(u32, u32), Vec<(u32, u32)>> = HashMap::new();
-        let nodes = context.semantic.nodes();
-        for node in nodes.iter() {
-            let AstKind::ParenthesizedExpression(outermost) = node.kind() else {
-                continue;
+pub fn parens_of(semantic: &Semantic) -> Parens {
+    let mut parens = Parens::new();
+    let nodes = semantic.nodes();
+    for node in nodes.iter() {
+        let AstKind::ParenthesizedExpression(outermost) = node.kind() else {
+            continue;
+        };
+        if matches!(nodes.parent_kind(node.id()), AstKind::ParenthesizedExpression(_)) {
+            continue;
+        }
+        let inner = inner_span(outermost.expression.without_parentheses().span());
+        let mut wrapper = Some(outermost);
+        while let Some(found) = wrapper {
+            parens
+                .entry(inner)
+                .or_default()
+                .push((found.span.start, found.span.end));
+            wrapper = if let oxc_ast::ast::Expression::ParenthesizedExpression(next) = &found.expression {
+                Some(next)
+            } else {
+                None
             };
-            if matches!(nodes.parent_kind(node.id()), AstKind::ParenthesizedExpression(_)) {
-                continue;
-            }
-            let inner = inner_span(outermost.expression.without_parentheses().span());
-            let mut wrapper = Some(outermost);
-            while let Some(found) = wrapper {
-                parens
-                    .entry(inner)
-                    .or_default()
-                    .push((found.span.start, found.span.end));
-                wrapper = if let oxc_ast::ast::Expression::ParenthesizedExpression(next) = &found.expression {
-                    Some(next)
-                } else {
-                    None
-                };
-            }
         }
-        for spans in parens.values_mut() {
-            spans.sort_by_key(|(start, end)| (std::cmp::Reverse(*start), *end));
-        }
+    }
+    for spans in parens.values_mut() {
+        spans.sort_by_key(|(start, end)| (std::cmp::Reverse(*start), *end));
+    }
+    parens
+}
+
+impl<'v> Tree<'v> {
+    pub fn of<'s: 'v>(context: &Context<'_, 's>, files: &'v Files) -> Option<Tree<'v>> {
+        let (view, _) = context.estree?;
         Some(Tree {
             view,
             source: context.file.text,
-            parens,
+            parens: parens_of(context.semantic),
+            files,
+            types: context.types,
         })
     }
 
+    /// Whether a node is in the file being linted.
+    pub fn is_own(&self, node: Node) -> bool {
+        std::ptr::eq(self.view, node.view)
+    }
+
+    fn parens(&self, node: Node) -> Option<&Vec<(u32, u32)>> {
+        let parens = if self.is_own(node) {
+            Some(&self.parens)
+        } else {
+            self.files.holding(node).and_then(SideFile::parens)
+        };
+        parens?.get(&(node.start(), node.end()))
+    }
+
     fn count(&self, node: Node) -> usize {
-        self.parens.get(&(node.start(), node.end())).map_or(0, Vec::len)
+        self.parens(node).map_or(0, Vec::len)
+    }
+
+    /// The declaration the compiler finds for a name, in this file or in another one of the project.
+    pub fn checked_declaration(&self, identifier: Node<'v>) -> Option<Node<'v>> {
+        let types = &mut *self.types?.borrow_mut();
+        if types.asks_types() {
+            self.files.declaration_of(types, (self.view, self.source), identifier)
+        } else {
+            None
+        }
+    }
+
+    /// The answer to a question about types, or the answer for "unknown" where nothing can be asked.
+    pub fn ask<A: Default>(&self, question: impl FnOnce(&mut Types) -> A) -> A {
+        self.types
+            .map(|types| question(&mut types.borrow_mut()))
+            .unwrap_or_default()
     }
 
     /// The node a field holds, as the compiler holds it: with its parentheses.
@@ -122,8 +171,7 @@ impl<'v> Tree<'v> {
         if t.level == 0 {
             return (t.node.start(), t.node.end());
         }
-        self.parens
-            .get(&(t.node.start(), t.node.end()))
+        self.parens(t.node)
             .and_then(|spans| spans.get(t.level - 1))
             .copied()
             .unwrap_or((t.node.start(), t.node.end()))
@@ -132,7 +180,12 @@ impl<'v> Tree<'v> {
     /// `getText()`.
     pub fn text(&self, t: T) -> &'v str {
         let (start, end) = self.span(t);
-        &self.source[start as usize..end as usize]
+        let source = if self.is_own(t.node) {
+            self.source
+        } else {
+            self.files.holding(t.node).map_or("", |file| &file.text)
+        };
+        &source[start as usize..end as usize]
     }
 
     /// The parent in the compiler's tree, where the view's parent is a node the compiler has too.
@@ -230,33 +283,10 @@ pub fn key_name(tree: &Tree, owner: Node) -> Option<String> {
     name_of(tree.field(owner, "key"))
 }
 
-/// `String(table[name])` for a name a plain object inherits from `Object.prototype`.
-pub fn inherited(name: &str) -> Option<String> {
-    const FUNCTIONS: [&str; 10] = [
-        "__defineGetter__",
-        "__defineSetter__",
-        "hasOwnProperty",
-        "__lookupGetter__",
-        "__lookupSetter__",
-        "isPrototypeOf",
-        "propertyIsEnumerable",
-        "toString",
-        "valueOf",
-        "toLocaleString",
-    ];
-    match name {
-        "constructor" => Some("function Object() { [native code] }".to_string()),
-        "__proto__" => Some("[object Object]".to_string()),
-        _ if FUNCTIONS.contains(&name) => Some(format!("function {name}() {{ [native code] }}")),
-        _ => None,
-    }
-}
-
-/// `table[name]` of a plain object literal: its own entry, else what it inherits.
+/// The value a table of names gives a name.
 pub fn lookup(table: &[(&str, &str)], name: &str) -> Option<String> {
     table
         .iter()
         .find(|(key, _)| *key == name)
         .map(|(_, value)| value.to_string())
-        .or_else(|| inherited(name))
 }

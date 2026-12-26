@@ -90,7 +90,13 @@ pub fn with_parsed<R>(path: &str, text: &str, run: impl FnOnce(&ParsedFile) -> R
 
 /// Like `with_parsed`, reading the file as a module whatever its extension says.
 pub fn with_parsed_module<R>(path: &str, text: &str, run: impl FnOnce(&ParsedFile) -> R) -> R {
-    parsed_as(path, text, false, source_type_of(path).with_module(true), run)
+    let allocator = Allocator::default();
+    run(&annotated_in(
+        &allocator,
+        (path, text),
+        false,
+        source_type_of(path).with_module(true),
+    ))
 }
 
 /// Like `with_parsed`, reading the file the way `source_type` says.
@@ -109,7 +115,8 @@ pub fn with_tokens<R>(path: &str, text: &str, run: impl FnOnce(&ParsedFile) -> R
 }
 
 fn parsed<R>(path: &str, text: &str, tokens: bool, run: impl FnOnce(&ParsedFile) -> R) -> R {
-    parsed_as(path, text, tokens, source_type_of(path), run)
+    let allocator = Allocator::default();
+    run(&annotated_in(&allocator, (path, text), tokens, source_type_of(path)))
 }
 
 /// The `#!` line of a script, after a byte order mark if the text starts with one.
@@ -136,7 +143,27 @@ fn parsed_as<R>(
     run(&parsed_in(&allocator, (path, text), tokens, source_type))
 }
 
-/// The parsed file, whose tree lives in `allocator`.
+/// The parsed file, whose tree lives in `allocator`. A JavaScript file that parses only with type annotations is
+/// read with them, as typescript-estree reads every file.
+fn annotated_in<'a>(
+    allocator: &'a Allocator,
+    source: (&'a str, &'a str),
+    tokens: bool,
+    source_type: SourceType,
+) -> ParsedFile<'a> {
+    let file = parsed_in(allocator, source, tokens, source_type);
+    if !source_type.is_javascript() || file.errors.is_empty() && !file.panicked {
+        return file;
+    }
+    let annotated = parsed_in(allocator, source, tokens, source_type.with_typescript(true));
+    if annotated.errors.is_empty() && !annotated.panicked {
+        annotated
+    } else {
+        file
+    }
+}
+
+/// The parsed file, whose tree lives in `allocator`, read only as `source_type` says.
 fn parsed_in<'a>(
     allocator: &'a Allocator,
     (path, text): (&'a str, &'a str),

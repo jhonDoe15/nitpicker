@@ -202,6 +202,9 @@ fn method_obligations(call: Node) -> Obligations {
 /// `arrayObligations`: what the elements of an array must be for its text to be inert.
 pub fn array_obligations<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> Obligations<'s> {
     let start = unwrapped(node?);
+    if scopes.ask(|types| types.has_numeric_elements(start)) {
+        return Some(Vec::new());
+    }
     if start.is("Identifier") {
         return local_array_obligations(scopes, start);
     }

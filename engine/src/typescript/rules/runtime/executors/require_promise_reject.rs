@@ -1,5 +1,5 @@
 //! `require-promise-reject`: a `new Promise` executor that waits on events, streams or callbacks and never rejects.
-//! Ported from `require-promise-reject.mts`, without the type checker.
+//! Ported from `require-promise-reject.mts`.
 use super::callbacks::{Finding, ignored_errors, reads_error};
 use super::nodes::{is_function_expression, nodes_inside};
 use super::sources::child_close::is_started_process;

@@ -1,5 +1,5 @@
 //! `no-unescaped-css-selector`: a runtime value put in a CSS selector by a DOM query, Cypress or Puppeteer call
-//! without `CSS.escape`. Run without type information, the value kinds of `value-kinds.mts` are never known.
+//! without `CSS.escape`.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::{member_name, resolve_constant, unwrapped};
 use crate::typescript::rules::support::scope::Scopes;
@@ -124,6 +124,10 @@ fn is_escape_call(node: Node) -> bool {
 
 fn is_safe_value<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> bool {
     let plain = unwrapped(node);
+    is_safe_text(scopes, plain) || scopes.ask(|types| types.value_kind(plain)).is_fixed()
+}
+
+fn is_safe_text<'s>(scopes: &Scopes<'_, 's>, plain: Node<'s>) -> bool {
     let constant = resolve_constant(scopes, Some(plain));
     if constant.is_some_and(|constant| constant.is("Literal") && matches!(constant.get("value"), Value::Number(..))) {
         return true;

@@ -1129,53 +1129,115 @@ fn unparsed(display: &str, rule: &str, reason: &str) -> Vec<Reported> {
     ]
 }
 
+/// Callers know this reason by its words.
+const OUTSIDE_PROJECT: &str = "the file is not in the TypeScript project";
+
 const MODULE_REFUSED: &str = "await read as a name at the top level of a module";
 
-fn lint_file(
-    path: &str,
-    display: &str,
-    settings: &[String],
-    (selected, rules, view): (&[&'static str], &[Rule], bool),
-    types: Option<&std::cell::RefCell<typed::types::Types>>,
+/// The typed rules on a file, with the untyped rules that were deferred on it.
+fn lint_typed(
+    file: &Listed,
+    selected: &[&'static str],
+    rules: &[Rule],
+    types: &std::cell::RefCell<typed::types::Types>,
 ) -> Vec<Reported> {
+    let Listed {
+        path,
+        display,
+        settings,
+    } = file;
     let text = match crate::engine::encoding::read_typescript(path) {
         Ok(text) => text,
         Err(error) => return unparsed(display, "!parse", &format!("cannot read the file: {error}")),
     };
-    if let Some(types) = types
-        && !types.borrow_mut().enter(path, &text)
-    {
-        let mut rows = unparsed(display, "!types", "the file is not in the TypeScript project");
-        rows.extend(without_a_program(path, display, settings, selected));
-        return rows;
+    if !types.borrow_mut().enter(path, &text) {
+        return left_without_types((path, &text), display, settings, selected, OUTSIDE_PROJECT);
     }
+    let rules: Vec<Rule> = rules.iter().copied().chain(typed::deferred::rules(settings)).collect();
+    let findings = lint_text((path, &text), display, settings, (selected, &rules, true), types);
+    let refused = types.borrow().refused.clone();
+    match refused {
+        Some(reason) => left_without_types(
+            (path, &text),
+            display,
+            settings,
+            selected,
+            reason.lines().next().unwrap_or_default(),
+        ),
+        None => findings,
+    }
+}
+
+/// The untyped rules on a file. When the run has a compiler, a rule that asks for a type is left to the typed pass.
+fn lint_untyped(
+    file: &Listed,
+    (selected, rules, view): (&[&'static str], &[Rule], bool),
+    has_compiler: bool,
+) -> Vec<Reported> {
+    let Listed {
+        path,
+        display,
+        settings,
+    } = file;
+    let text = match crate::engine::encoding::read_typescript(path) {
+        Ok(text) => text,
+        Err(error) => return unparsed(display, "!parse", &format!("cannot read the file: {error}")),
+    };
+    let types = if has_compiler {
+        typed::types::Types::deferring(path, &text)
+    } else {
+        typed::types::Types::blind(path, &text)
+    };
+    lint_text(
+        (path, &text),
+        display,
+        settings,
+        (selected, rules, view),
+        &std::cell::RefCell::new(types),
+    )
+}
+
+fn lint_text(
+    (path, text): (&str, &str),
+    display: &str,
+    settings: &[String],
+    (selected, rules, view): (&[&'static str], &[Rule], bool),
+    types: &std::cell::RefCell<typed::types::Types>,
+) -> Vec<Reported> {
     let lint = |file: &super::ParsedFile| lint_parsed(file, display, settings, (selected, rules, view), types);
-    match super::with_parsed(path, &text, lint) {
+    match super::with_parsed(path, text, lint) {
         Some(findings) => findings,
         None => {
-            super::with_parsed_module(path, &text, lint).unwrap_or_else(|| unparsed(display, "!parse", MODULE_REFUSED))
+            super::with_parsed_module(path, text, lint).unwrap_or_else(|| unparsed(display, "!parse", MODULE_REFUSED))
         }
     }
 }
 
-/// What the typed rules that need no types to answer report on a file outside the TypeScript project. A file that does
-/// not parse gets its `!parse` row from the untyped rules.
-fn without_a_program(path: &str, display: &str, settings: &[String], selected: &[&'static str]) -> Vec<Reported> {
+/// The `!types` row of a file without types, and what the typed rules that need none to answer and the rules deferred
+/// on it report without them. A file that does not parse gets its `!parse` row from the untyped rules.
+fn left_without_types(
+    (path, text): (&str, &str),
+    display: &str,
+    settings: &[String],
+    selected: &[&'static str],
+    reason: &str,
+) -> Vec<Reported> {
+    let mut rows = unparsed(display, "!types", reason);
     let chosen = selected.iter().filter(|name| typed::TYPES_IF_AVAILABLE.contains(name));
     let rules: Vec<Rule> = chosen
         .filter_map(|wanted| typed::TYPED.iter().find(|(name, _)| name == wanted))
         .map(|(_, rule)| *rule)
+        .chain(typed::deferred::rules(settings))
         .collect();
-    if rules.is_empty() {
-        return Vec::new();
+    if !rules.is_empty() {
+        let types = std::cell::RefCell::new(typed::types::Types::blind(path, text));
+        let found = lint_text((path, text), display, settings, (selected, &rules, true), &types);
+        rows.extend(
+            found
+                .into_iter()
+                .filter(|row| !row.finding.rule.starts_with('!') && !row.finding.rule.starts_with("custom/")),
+        );
     }
-    let mut rows = lint_file(path, display, settings, (selected, &rules, true), None);
-    rows.retain(|row| {
-        row.finding
-            .rule
-            .strip_prefix("nitpicker/")
-            .is_some_and(|rule| typed::TYPES_IF_AVAILABLE.contains(&rule))
-    });
     rows
 }
 
@@ -1185,7 +1247,7 @@ fn lint_parsed(
     display: &str,
     settings: &[String],
     (selected, rules, view): (&[&'static str], &[Rule], bool),
-    types: Option<&std::cell::RefCell<typed::types::Types>>,
+    types: &std::cell::RefCell<typed::types::Types>,
 ) -> Option<Vec<Reported>> {
     match support::early_errors::parsed(file) {
         support::early_errors::Verdict::Refused(reason) => return Some(unparsed(display, "!parse", &reason)),
@@ -1201,9 +1263,12 @@ fn lint_parsed(
     }
     let semantic = built.semantic;
     crate::typescript::resolve::take_unread();
-    let custom = crate::custom::typescript::targets(file.path, display, types.is_some());
+    let has_types = !types.borrow().is_blind();
+    let custom = crate::custom::typescript::targets(file.path, display, has_types);
     let view = (view || custom).then(|| support::view::View::of(file.program, file.halves));
-    let scopes = view.as_ref().map(|view| support::scope::Scopes::of(&semantic, view));
+    let scopes = view
+        .as_ref()
+        .map(|view| support::scope::Scopes::of(&semantic, view).with_types(types));
     let estree = view.as_ref().zip(scopes.as_ref());
     let mut context = Context {
         file,
@@ -1211,34 +1276,42 @@ fn lint_parsed(
         estree,
         selected,
         settings,
-        types,
+        types: Some(types),
         display,
         scope: Default::default(),
         findings: Vec::new(),
         refused: None,
     };
+    let mut deferred = Vec::new();
     for rule in rules {
+        let before = context.findings.len();
+        types.borrow_mut().forget_questions();
         rule(&mut context);
+        if types.borrow().is_deferred() {
+            context.findings.truncate(before);
+            deferred.push(*rule);
+        }
     }
+    context.types = has_types.then_some(types);
     if custom {
         crate::custom::typescript::run(&mut context);
     }
     if let Some(reason) = context.refused.take() {
         return Some(unparsed(display, "!parse", &reason));
     }
-    if let Some(unread) = crate::typescript::resolve::take_unread() {
+    if let Some(config) =
+        crate::typescript::resolve::take_unread().filter(|unread| crate::typescript::resolve::is_config(unread))
+    {
         return Some(unparsed(
             display,
             "!parse",
-            &format!("an imported file does not parse: {unread}"),
+            &format!("the TypeScript config does not parse: {config}"),
         ));
-    }
-    if let Some(reason) = types.and_then(|types| types.borrow().refused.clone()) {
-        return Some(unparsed(display, "!types", reason.lines().next().unwrap_or_default()));
     }
     for reported in &mut context.findings {
         reported.halves = halves::held(reported, file.halves);
     }
+    context.findings.extend(typed::deferred::row(display, &deferred));
     Some(context.findings)
 }
 
@@ -1251,10 +1324,10 @@ pub struct Listed {
     pub settings: Vec<String>,
 }
 
-/// `lint_file` with the untyped rules, with a panic leaving the file to ESLint. A panic in the typed rules leaves
+/// `lint_untyped`, with a panic leaving the file to ESLint. A panic in the typed rules leaves
 /// those rules to ESLint for that file and the files after it, whose compiler session may be half way through a request.
-fn guarded(file: &Listed, rules: (&[&'static str], &[Rule], bool)) -> Vec<Reported> {
-    let linted = || lint_file(&file.path, &file.display, &file.settings, rules, None);
+fn guarded(file: &Listed, rules: (&[&'static str], &[Rule], bool), has_compiler: bool) -> Vec<Reported> {
+    let linted = || lint_untyped(file, rules, has_compiler);
     crate::engine::guard::file("typescript-lint", &file.display, linted)
         .unwrap_or_else(|reason| unparsed(&file.display, "!parse", &reason))
 }
@@ -1262,11 +1335,14 @@ fn guarded(file: &Listed, rules: (&[&'static str], &[Rule], bool)) -> Vec<Report
 /// Lints every file with the untyped rules, in parallel, then with the typed ones against `types`, one file after
 /// another. Without `types` the typed rules are left to the caller.
 pub fn lint_files(files: &[Listed], rules: &Selection, types: Option<typed::types::Types>) -> Vec<Reported> {
-    lint_files_typed_by(files, rules, |typed_files| match types {
+    let has_compiler = types.is_some();
+    lint_files_typed_by(files, rules, has_compiler, |typed_files| match types {
         Some(types) => typed::sessions::typed_findings(typed_files, rules, &std::cell::RefCell::new(types)),
-        None if rules.needs_types || crate::custom::typescript::needs_types() => {
-            without_types(typed_files, "the TypeScript 7 compiler did not open the project")
-        }
+        None if rules.needs_types || crate::custom::typescript::needs_types() => without_types(
+            typed_files,
+            &rules.names,
+            "the TypeScript 7 compiler did not open the project",
+        ),
         None => Vec::new(),
     })
 }
@@ -1275,23 +1351,43 @@ pub fn lint_files(files: &[Listed], rules: &Selection, types: Option<typed::type
 pub fn lint_files_typed_by(
     files: &[Listed],
     rules: &Selection,
+    has_compiler: bool,
     typed: impl FnOnce(&[&Listed]) -> Vec<Reported>,
 ) -> Vec<Reported> {
     let untyped = (&rules.names[..], &rules.rules[..], rules.view);
-    let mut findings: Vec<Reported> = files.par_iter().flat_map_iter(|file| guarded(file, untyped)).collect();
-    if rules.has_typed() {
-        let typed_files: Vec<&Listed> = files.iter().filter(|file| rules.runs_on(file, true)).collect();
-        findings.extend(typed(&typed_files));
+    let found = files
+        .par_iter()
+        .flat_map_iter(|file| guarded(file, untyped, has_compiler))
+        .collect();
+    let (mut findings, deferred) = typed::deferred::split(found);
+    let is_typed =
+        |file: &&Listed| (rules.has_typed() && rules.runs_on(file, true)) || deferred.contains_key(&file.display);
+    let typed_files: Vec<Listed> = files
+        .iter()
+        .filter(is_typed)
+        .map(|file| typed::deferred::listed(file, deferred.get(&file.display)))
+        .collect();
+    if !typed_files.is_empty() {
+        findings.extend(typed(&typed_files.iter().collect::<Vec<_>>()));
     }
     sorted(findings)
 }
 
-/// A `!types` row for each file: the typed rules on it are left to ESLint.
-pub fn without_types(files: &[&Listed], reason: &str) -> Vec<Reported> {
-    files
-        .iter()
-        .flat_map(|file| unparsed(&file.display, "!types", reason))
-        .collect()
+/// A `!types` row for each file, and the findings of the typed rules that also answer without types.
+pub fn without_types(files: &[&Listed], selected: &[&'static str], reason: &str) -> Vec<Reported> {
+    let answers = |file: &Listed| {
+        selected.iter().any(|name| typed::TYPES_IF_AVAILABLE.contains(name))
+            || !typed::deferred::rules(&file.settings).is_empty()
+    };
+    let left = |file: &&Listed| match crate::engine::encoding::read_typescript(&file.path) {
+        Ok(text) if answers(file) => {
+            let linted = || left_without_types((&file.path, &text), &file.display, &file.settings, selected, reason);
+            crate::engine::guard::file("typescript-lint without types", &file.display, linted)
+                .unwrap_or_else(|problem| unparsed(&file.display, "!parse", &problem))
+        }
+        _ => unparsed(&file.display, "!types", reason),
+    };
+    files.par_iter().flat_map_iter(left).collect()
 }
 
 fn sorted(mut findings: Vec<Reported>) -> Vec<Reported> {

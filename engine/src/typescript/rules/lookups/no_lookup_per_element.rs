@@ -4,12 +4,12 @@ use super::fixed::Fixed;
 use super::rxjs::Rxjs;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::contracts::infrastructure::interpolate;
+use crate::typescript::rules::effects::callees::written::effects_of;
 use crate::typescript::rules::effects::describe_path;
 use crate::typescript::rules::effects::summaries::State;
 use crate::typescript::rules::effects::tags::{get, has};
 use crate::typescript::rules::fan_out::io::{Invocation, Io, Worker, calls_of, worker_of};
 use crate::typescript::rules::fan_out::resolve::{Env, skipped};
-use crate::typescript::rules::held_scopes::owners::compiler_call;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
@@ -88,8 +88,7 @@ impl<'v> Check<'_, '_, '_, 'v> {
 
     fn io_effect(&mut self, call: Node<'v>) -> Option<Option<Lookup>> {
         let mut types = self.types.borrow_mut();
-        let compiler = compiler_call(&mut types, call)?;
-        let effects = self.state.call_effects(&mut types, &compiler);
+        let effects = effects_of(&mut types, &mut self.state, self.scopes, call)?;
         if types.refused.is_some() {
             return None;
         }
