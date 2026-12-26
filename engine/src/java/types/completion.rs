@@ -106,92 +106,72 @@ impl<F: Facts> Reach<'_, F> {
     fn scan(&mut self, statement: Node) -> bool {
         match statement.kind() {
             "break_statement" => {
-                if let Some(target) = target(self.facts, statement, false) {
-                    self.breaks.insert(target);
-                }
+                self.breaks.extend(target(self.facts, statement, false));
                 false
             }
             "continue_statement" => {
-                if let Some(target) = target(self.facts, statement, true) {
-                    self.continues.insert(target);
-                }
+                self.continues.extend(target(self.facts, statement, true));
                 false
             }
-            "block" => self.all(
-                &named_children(statement)
-                    .into_iter()
-                    .filter(|part| !is_comment(*part))
-                    .collect::<Vec<_>>(),
-            ),
+            "block" => {
+                let mut statements = named_children(statement);
+                statements.retain(|part| !is_comment(*part));
+                self.all(&statements)
+            }
             "labeled_statement" => named_children(statement)
                 .into_iter()
                 .rfind(|part| part.kind() != "identifier" && !is_comment(*part))
                 .is_none_or(|body| self.scan(body) || (self.facts.leaves_label() && self.breaks.contains(&body.id()))),
             "expression_statement" => !statement.named_child(0).is_some_and(|call| self.facts.exits(call)),
             "if_statement" => {
-                let then = statement
-                    .child_by_field_name("consequence")
-                    .is_none_or(|then| self.scan(then));
-                let otherwise = statement
-                    .child_by_field_name("alternative")
-                    .is_none_or(|otherwise| self.scan(otherwise));
-                then || otherwise
+                let then = self.part(statement, "consequence");
+                self.part(statement, "alternative") || then
             }
             "switch_expression" => self.switch(statement),
-            "while_statement" => {
-                let value = self.condition(statement.child_by_field_name("condition"));
-                if value != Some(false)
-                    && let Some(body) = statement.child_by_field_name("body")
-                {
-                    self.scan(body);
-                }
-                value != Some(true) || self.breaks.contains(&statement.id())
-            }
-            "do_statement" => {
-                let completes = statement.child_by_field_name("body").is_none_or(|body| self.scan(body));
-                let always = self.condition(statement.child_by_field_name("condition")) == Some(true);
-                ((completes || self.continues.contains(&statement.id())) && !always)
-                    || self.breaks.contains(&statement.id())
-            }
-            "for_statement" => {
-                let condition = statement.child_by_field_name("condition");
-                let value = self.condition(condition);
-                if value != Some(false)
-                    && let Some(body) = statement.child_by_field_name("body")
-                {
-                    self.scan(body);
-                }
-                (condition.is_some() && value != Some(true)) || self.breaks.contains(&statement.id())
-            }
+            "while_statement" | "do_statement" | "for_statement" => self.repeated(statement),
             "enhanced_for_statement" => {
-                if let Some(body) = statement.child_by_field_name("body") {
-                    self.scan(body);
-                }
+                self.part(statement, "body");
                 true
             }
             "return_statement" | "yield_statement" | "throw_statement" => false,
-            "synchronized_statement" => statement.child_by_field_name("body").is_none_or(|body| self.scan(body)),
-            "try_statement" | "try_with_resources_statement" => {
-                let mut completes = statement.child_by_field_name("body").is_none_or(|body| self.scan(body));
-                for part in named_children(statement) {
-                    if part.kind() == "catch_clause" {
-                        completes |= part.child_by_field_name("body").is_none_or(|body| self.scan(body));
-                    }
-                }
-                if let Some(finally) = named_children(statement)
-                    .into_iter()
-                    .find(|part| part.kind() == "finally_clause")
-                    && named_children(finally)
-                        .into_iter()
-                        .find(|part| part.kind() == "block")
-                        .is_some_and(|block| !self.scan(block))
-                {
-                    completes = false;
-                }
-                completes
-            }
+            "synchronized_statement" => self.part(statement, "body"),
+            "try_statement" | "try_with_resources_statement" => self.tried(statement),
             _ => true,
         }
+    }
+
+    /// Scans a part of a statement; one that is missing completes.
+    fn part(&mut self, statement: Node, field: &str) -> bool {
+        statement.child_by_field_name(field).is_none_or(|part| self.scan(part))
+    }
+
+    /// A loop with a condition.
+    fn repeated(&mut self, statement: Node) -> bool {
+        let condition = statement.child_by_field_name("condition");
+        if statement.kind() == "do_statement" {
+            let completes = self.part(statement, "body");
+            let always = self.condition(condition) == Some(true);
+            return ((completes || self.continues.contains(&statement.id())) && !always)
+                || self.breaks.contains(&statement.id());
+        }
+        let value = self.condition(condition);
+        if value != Some(false) {
+            self.part(statement, "body");
+        }
+        let endless = value == Some(true) || (statement.kind() == "for_statement" && condition.is_none());
+        !endless || self.breaks.contains(&statement.id())
+    }
+
+    fn tried(&mut self, statement: Node) -> bool {
+        let mut completes = self.part(statement, "body");
+        let parts = named_children(statement);
+        for part in parts.iter().filter(|part| part.kind() == "catch_clause") {
+            completes |= self.part(*part, "body");
+        }
+        let finally = parts.iter().find(|part| part.kind() == "finally_clause");
+        let block =
+            finally.and_then(|finally| named_children(*finally).into_iter().find(|part| part.kind() == "block"));
+        block.is_none_or(|block| self.scan(block)) && completes
     }
 
     fn switch(&mut self, switch: Node) -> bool {

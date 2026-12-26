@@ -10,6 +10,9 @@ use crate::java::helpers::{declarators, has_modifier, modifiers};
 use crate::wording::{capitalized, decapitalized};
 use tree_sitter::Node;
 
+#[cfg(test)]
+mod tests;
+
 /// What a class or field asks Lombok to write: an accessor's access bits, `None` inside for `AccessLevel.NONE`.
 #[derive(Default, Clone)]
 struct Asked {
@@ -63,6 +66,13 @@ fn accessor(name: &str, parameters: Vec<Type>, returns: Type, generic: Type, acc
         contract: String::new(),
         starts: false,
     })
+}
+
+fn setter(name: &str, field: Field, returns: Type, access: u16) -> Method {
+    let mut method = accessor(name, vec![field.kind], returns.clone(), returns, access);
+    method.generic_parameters = vec![field.generic];
+    method.names = vec![field.name];
+    method
 }
 
 /// The access bits an `AccessLevel` argument asks for, `None` for `NONE`.
@@ -242,93 +252,18 @@ impl Resolver<'_> {
                 .filter(|child| child.kind() == "enum_body_declarations")
                 .flat_map(children),
         );
-        let public = (class.data || class.value).then_some(Some(1));
-        let chained = Type::class(&info.name);
         for member in members
             .into_iter()
             .filter(|member| member.kind() == "field_declaration")
         {
-            let own = self.asked(member);
-            let is_static = has_modifier(member, "static");
-            let fixed = has_modifier(member, "final") || class.value;
-            let inherited = |asked: Option<Option<u16>>| if is_static { None } else { asked.or(public) };
-            let getter = own.getter.or(inherited(class.getter)).flatten();
-            let setter = if fixed {
-                None
-            } else {
-                own.setter
-                    .or(inherited(class.setter.or(public.filter(|_| class.data))))
-                    .flatten()
-            };
-            let naming = own.naming.or(class.naming.clone()).unwrap_or_default();
-            let statics = if is_static { 8 } else { 0 };
-            for declarator in declarators(member) {
-                let Some(name) = declarator.field("name").map(|name| self.file.text_of(name)) else {
-                    continue;
-                };
-                let Some(field) = info.fields.iter().find(|field| field.name == name).cloned() else {
-                    continue;
-                };
-                let boolean = field.kind == Type::Primitive("boolean");
-                let Some((read, write)) = names(name, boolean, &naming) else {
-                    continue;
-                };
-                let written = |method: &str, count: usize| {
-                    info.methods.iter().any(|known| {
-                        known.name.eq_ignore_ascii_case(method) && (known.parameters.len() == count || known.varargs)
-                    })
-                };
-                let other = boolean
-                    .then(|| format!("get{}", &read[2..]))
-                    .filter(|_| !naming.fluent && read.starts_with("is"));
-                let add_getter =
-                    getter.filter(|_| !written(&read, 0) && !other.as_ref().is_some_and(|other| written(other, 0)));
-                let add_setter = setter.filter(|_| !written(&write, 1));
-                if let Some(access) = add_getter {
-                    info.methods.push(accessor(
-                        &read,
-                        Vec::new(),
-                        field.kind.clone(),
-                        field.generic.clone(),
-                        access | statics,
-                    ));
-                }
-                if let Some(access) = add_setter {
-                    let returns = if naming.chain && !is_static {
-                        chained.clone()
-                    } else {
-                        Type::Primitive("void")
-                    };
-                    let mut method = accessor(
-                        &write,
-                        vec![field.kind.clone()],
-                        returns.clone(),
-                        returns,
-                        access | statics,
-                    );
-                    method.generic_parameters = vec![field.generic.clone()];
-                    method.names = vec![name.to_string()];
-                    info.methods.push(method);
-                }
+            let asked = Accessors::of(&class, &self.asked(member), member);
+            let names = declarators(member).into_iter().filter_map(|one| one.field("name"));
+            for name in names {
+                asked.add(info, self.file.text_of(name));
             }
         }
-        let declared = |name: &str, count: usize| {
-            info.methods
-                .iter()
-                .any(|known| !known.is_static && known.name == name && known.parameters.len() == count)
-        };
-        if (class.data || class.value || class.equals) && !declared("equals", 1) && !declared("hashCode", 0) {
-            let object = Type::class(super::model::OBJECT);
-            let boolean = Type::Primitive("boolean");
-            info.methods
-                .push(accessor("equals", vec![object], boolean.clone(), boolean, 1));
-            info.methods.push(accessor(
-                "hashCode",
-                Vec::new(),
-                Type::Primitive("int"),
-                Type::Primitive("int"),
-                1,
-            ));
+        if class.data || class.value || class.equals {
+            add_equality(info);
         }
         let own = Type::class(&info.name);
         info.setter_like |= info
@@ -348,4 +283,83 @@ pub fn shares_annotations(version: &str) -> bool {
         .map(|part| part.parse().unwrap_or(0))
         .collect();
     parts.as_slice() < DEEP_ANNOTATION_COPIES.as_slice()
+}
+
+/// The accessors Lombok writes for the fields of one declaration.
+struct Accessors {
+    /// The access bits of the getters and setters it writes.
+    getter: Option<u16>,
+    setter: Option<u16>,
+    naming: Naming,
+    is_static: bool,
+}
+
+impl Accessors {
+    fn of(class: &Asked, own: &Asked, member: Node) -> Accessors {
+        let is_static = has_modifier(member, "static");
+        let fixed = has_modifier(member, "final") || class.value;
+        let public = |given: bool| given.then_some(Some(1));
+        let of_class = |asked: Option<Option<u16>>, given: bool| asked.or(public(given)).filter(|_| !is_static);
+        let getter = own.getter.or(of_class(class.getter, class.data || class.value));
+        let setter = own.setter.or(of_class(class.setter, class.data)).filter(|_| !fixed);
+        Accessors {
+            getter: getter.flatten(),
+            setter: setter.flatten(),
+            naming: own.naming.clone().or(class.naming.clone()).unwrap_or_default(),
+            is_static,
+        }
+    }
+
+    fn add(&self, info: &mut ClassInfo, name: &str) {
+        let Some(field) = info.fields.iter().find(|field| field.name == name).cloned() else {
+            return;
+        };
+        let boolean = field.kind == Type::Primitive("boolean");
+        let Some((read, write)) = names(name, boolean, &self.naming) else {
+            return;
+        };
+        let other = (boolean && !self.naming.fluent && read.starts_with("is")).then(|| format!("get{}", &read[2..]));
+        let getter_exists = is_written(info, &read, 0) || other.is_some_and(|other| is_written(info, &other, 0));
+        let add_setter = self.setter.filter(|_| !is_written(info, &write, 1));
+        let statics = if self.is_static { 8 } else { 0 };
+        if let Some(access) = self.getter.filter(|_| !getter_exists) {
+            let (kind, generic) = (field.kind.clone(), field.generic.clone());
+            info.methods
+                .push(accessor(&read, Vec::new(), kind, generic, access | statics));
+        }
+        if let Some(access) = add_setter {
+            let returns = if self.naming.chain && !self.is_static {
+                Type::class(&info.name)
+            } else {
+                Type::Primitive("void")
+            };
+            info.methods.push(setter(&write, field, returns, access | statics));
+        }
+    }
+}
+
+/// Whether the class has a method that keeps Lombok from writing one: the same name in any case, and as many
+/// parameters.
+fn is_written(info: &ClassInfo, method: &str, count: usize) -> bool {
+    info.methods
+        .iter()
+        .any(|known| known.name.eq_ignore_ascii_case(method) && (known.parameters.len() == count || known.varargs))
+}
+
+/// Adds `equals` and `hashCode`, unless the class declares one of them.
+fn add_equality(info: &mut ClassInfo) {
+    let declared = |name: &str, count: usize| {
+        info.methods
+            .iter()
+            .any(|known| !known.is_static && known.name == name && known.parameters.len() == count)
+    };
+    if declared("equals", 1) || declared("hashCode", 0) {
+        return;
+    }
+    let (boolean, int) = (Type::Primitive("boolean"), Type::Primitive("int"));
+    let object = Type::class(super::model::OBJECT);
+    info.methods.extend([
+        accessor("equals", vec![object], boolean.clone(), boolean, 1),
+        accessor("hashCode", Vec::new(), int.clone(), int, 1),
+    ]);
 }
