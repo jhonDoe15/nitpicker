@@ -1,6 +1,6 @@
 //! Per-file facts for project passes: a token stream for duplicate detection and per-method metrics.
 use crate::engine::nodes::sitter::token_kind;
-use crate::engine::source::{SourceFile, Token};
+use crate::engine::source::{SourceFile, Token, children};
 use crate::engine::{FileFacts, FunctionMetric};
 use crate::java::fields::Fields;
 use tree_sitter::Node;
@@ -27,51 +27,29 @@ const NESTING: &[&str] = &[
     "lambda_expression",
 ];
 
-fn metric(file: &SourceFile, method: Node) -> FunctionMetric {
-    let mut cyclomatic = 1u32;
-    let mut max_nesting = 0u32;
-    let mut cursor = method.walk();
-    let mut depth = 0u32;
-    let mut stack: Vec<bool> = Vec::new();
-    'outer: loop {
-        let node = cursor.node();
-        let kind = node.kind();
-        if DECISIONS.contains(&kind) {
-            cyclomatic += 1;
-        }
-        if kind == "binary_expression" {
-            let logical = node
-                .field("operator")
-                .is_some_and(|op| matches!(op.kind(), "&&" | "||"));
-            cyclomatic += u32::from(logical);
-        }
-        let nests = NESTING.contains(&kind);
-        if nests {
-            depth += 1;
-            max_nesting = max_nesting.max(depth);
-        }
-        if cursor.goto_first_child() {
-            stack.push(nests);
-            continue;
-        }
-        if nests {
-            depth -= 1;
-        }
-        loop {
-            if cursor.goto_next_sibling() {
-                break;
-            }
-            if !cursor.goto_parent() || stack.is_empty() {
-                break 'outer;
-            }
-            if stack.pop() == Some(true) {
-                depth -= 1;
-            }
-            if cursor.node() == method {
-                break 'outer;
-            }
-        }
+fn decides(node: Node) -> bool {
+    let logical = || {
+        node.field("operator")
+            .is_some_and(|op| matches!(op.kind(), "&&" | "||"))
+    };
+    DECISIONS.contains(&node.kind()) || (node.kind() == "binary_expression" && logical())
+}
+
+/// The number of paths through a method and its deepest nesting.
+fn paths_and_nesting(method: Node) -> (u32, u32) {
+    let (mut cyclomatic, mut max_nesting) = (1, 0);
+    let mut pending = vec![(method, 0)];
+    while let Some((node, outer)) = pending.pop() {
+        cyclomatic += u32::from(decides(node));
+        let depth = outer + u32::from(NESTING.contains(&node.kind()));
+        max_nesting = max_nesting.max(depth);
+        pending.extend(children(node).into_iter().map(|child| (child, depth)));
     }
+    (cyclomatic, max_nesting)
+}
+
+fn metric(file: &SourceFile, method: Node) -> FunctionMetric {
+    let (cyclomatic, max_nesting) = paths_and_nesting(method);
     FunctionMetric {
         file: file.path.clone(),
         name: method.field("name").map_or_default(|n| file.text_of(n).to_string()),

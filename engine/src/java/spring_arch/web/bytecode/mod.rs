@@ -5,7 +5,7 @@
 pub mod tries;
 
 use crate::java::bytecode::class::{ClassFile, Options};
-use crate::java::bytecode::code::{Code, Node, Operand};
+use crate::java::bytecode::code::{Code, Insn, InvokeDynamic, Node, Operand};
 use crate::java::bytecode::pool::Const;
 
 pub struct Method {
@@ -62,45 +62,48 @@ pub fn read(data: &[u8]) -> Option<(String, Vec<Method>)> {
 }
 
 fn events(code: &Code) -> Vec<Event> {
-    let mut events: Vec<Event> = code
-        .try_catch
-        .iter()
-        .map(|block| Event::TryCatch {
-            start: block.start as usize,
-            end: block.end as usize,
-            handler: block.handler as usize,
-            caught: block.kind.as_deref().map(dotted),
-        })
-        .collect();
-    for (index, node) in code.nodes.iter().enumerate() {
-        match node {
-            Node::Label => events.push(Event::Label(index)),
-            Node::Line { line, start } => events.push(Event::Line(*start as usize, usize::from(*line))),
-            Node::Frame { .. } => {}
-            Node::Insn(insn) => events.push(match &insn.operand {
-                Operand::Method(member) => Event::Invoke {
-                    opcode: insn.opcode,
-                    owner: dotted(&member.owner),
-                    name: member.name.to_string(),
-                    descriptor: member.desc.to_string(),
-                },
-                Operand::Dynamic(call) => {
-                    let target = match call.arguments.get(1) {
-                        Some(Const::Handle(handle)) if handle.member.desc.starts_with('(') => {
-                            let member = &handle.member;
-                            Some((dotted(&member.owner), member.name.to_string(), member.desc.to_string()))
-                        }
-                        _ => None,
-                    };
-                    Event::Dynamic {
-                        bootstrap: dotted(&call.bootstrap.member.owner),
-                        handle: target,
-                    }
-                }
-                Operand::Type(kind) if insn.opcode == INSTANCEOF => Event::InstanceOf(dotted(kind)),
-                _ => Event::Op(insn.opcode),
-            }),
-        }
+    let blocks = code.try_catch.iter().map(|block| Event::TryCatch {
+        start: block.start as usize,
+        end: block.end as usize,
+        handler: block.handler as usize,
+        caught: block.kind.as_deref().map(dotted),
+    });
+    let nodes = code.nodes.iter().enumerate();
+    blocks
+        .chain(nodes.filter_map(|(index, node)| match node {
+            Node::Label => Some(Event::Label(index)),
+            Node::Line { line, start } => Some(Event::Line(*start as usize, usize::from(*line))),
+            Node::Frame { .. } => None,
+            Node::Insn(insn) => Some(instruction(insn)),
+        }))
+        .collect()
+}
+
+fn instruction(insn: &Insn) -> Event {
+    match &insn.operand {
+        Operand::Method(member) => Event::Invoke {
+            opcode: insn.opcode,
+            owner: dotted(&member.owner),
+            name: member.name.to_string(),
+            descriptor: member.desc.to_string(),
+        },
+        Operand::Dynamic(call) => Event::Dynamic {
+            bootstrap: dotted(&call.bootstrap.member.owner),
+            handle: made_from(call),
+        },
+        Operand::Type(kind) if insn.opcode == INSTANCEOF => Event::InstanceOf(dotted(kind)),
+        _ => Event::Op(insn.opcode),
     }
-    events
+}
+
+/// The method a lambda or method reference is made from.
+fn made_from(call: &InvokeDynamic) -> Option<(String, String, String)> {
+    let Some(Const::Handle(handle)) = call.arguments.get(1) else {
+        return None;
+    };
+    let member = &handle.member;
+    member
+        .desc
+        .starts_with('(')
+        .then(|| (dotted(&member.owner), member.name.to_string(), member.desc.to_string()))
 }

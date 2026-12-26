@@ -158,64 +158,59 @@ pub fn lex(text: &[u16]) -> Result<Lexed, Box<Stopped>> {
     let mut first_comment = 0;
     let mut at = 0;
     while at < text.len() {
-        let here = unit(text, at);
-        if whitespace(here) {
-            while at < text.len() && whitespace(text[at]) {
-                at += 1;
-            }
+        if whitespace(text[at]) {
+            at += 1;
             continue;
         }
-        if is(text, at, "//") {
-            let mut end = at + 2;
-            while end < text.len() && text[end] != 0x0a && text[end] != 0x0d {
-                end += 1;
-            }
-            if is(text, end, "\r\n") {
-                end += 2;
-            } else if end < text.len() {
-                end += 1;
-            }
-            comments.push(Comment {
-                start: at,
-                end,
-                single_line: true,
-            });
-            at = end;
-            continue;
-        }
-        if is(text, at, "/*") {
-            let Some(close) = (at + 2..text.len()).find(|&end| is(text, end, "*/")) else {
-                let end = text.len();
-                let stop = Stop {
-                    fail: end,
-                    token: end,
-                    attempt: end,
-                    state: comment_state(text, at),
-                };
-                return Err(Box::new(stopped(tokens, comments, stop)));
-            };
-            comments.push(Comment {
-                start: at,
-                end: close + 2,
-                single_line: false,
-            });
-            at = close + 2;
-            continue;
-        }
-        let (kind, length, next) = match token_at(text, at) {
-            Ok(found) => found,
+        let read = comment(text, at).and_then(|found| match found {
+            Some(comment) => Ok((comment.end, Some(comment), None)),
+            None => token_at(text, at).map(|(kind, length, next)| (next, None, Some((kind, length)))),
+        });
+        let (next, comment, token) = match read {
+            Ok(read) => read,
             Err(stop) => return Err(Box::new(stopped(tokens, comments, stop))),
         };
-        tokens.push(Token {
-            kind,
-            start: at,
-            end: at + length,
-            comments: first_comment..comments.len(),
-        });
-        first_comment = comments.len();
+        comments.extend(comment);
+        if let Some((kind, length)) = token {
+            tokens.push(Token {
+                kind,
+                start: at,
+                end: at + length,
+                comments: first_comment..comments.len(),
+            });
+            first_comment = comments.len();
+        }
         at = next;
     }
     Ok(Lexed { tokens, comments })
+}
+
+/// The comment that starts at `at`, with the line end after a `//`.
+fn comment(text: &[u16], at: usize) -> Result<Option<Comment>, Stop> {
+    if is(text, at, "//") {
+        let line_end = (at + 2..text.len()).find(|&end| matches!(text[end], 0x0a | 0x0d));
+        let end = line_end.map_or(text.len(), |end| end + if is(text, end, "\r\n") { 2 } else { 1 });
+        return Ok(Some(Comment {
+            start: at,
+            end,
+            single_line: true,
+        }));
+    }
+    if !is(text, at, "/*") {
+        return Ok(None);
+    }
+    let end = text.len();
+    let close = (at + 2..end).find(|&end| is(text, end, "*/")).ok_or(Stop {
+        fail: end,
+        token: end,
+        attempt: end,
+        state: comment_state(text, at),
+    })?;
+    Ok(Some(Comment {
+        start: at,
+        end: close + 2,
+        single_line: false,
+    }))
 }
 
 fn stopped(tokens: Vec<Token>, comments: Vec<Comment>, stop: Stop) -> Stopped {
@@ -340,11 +335,9 @@ fn text_block_end(text: &[u16], at: usize, mut end: usize) -> Result<usize, Stop
             return Ok(end + 3);
         }
         match *text.get(end).ok_or(stop(text.len(), text.len()))? {
-            0x5c => match unit(text, end + 1) {
-                0x0a => end += 2,
-                0x0d => end += if unit(text, end + 2) == 0x0a { 3 } else { 2 },
-                _ => end += escape(text, end).map_err(|fail| stop(fail, end))?,
-            },
+            0x5c if is(text, end + 1, "\r\n") => end += 3,
+            0x5c if matches!(unit(text, end + 1), 0x0a | 0x0d) => end += 2,
+            0x5c => end += escape(text, end).map_err(|fail| stop(fail, end))?,
             _ => end += 1,
         }
     }

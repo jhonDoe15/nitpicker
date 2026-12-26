@@ -1116,7 +1116,7 @@ the `--classpath` file holds one entry per line.
 It ports every ArchRules rule: root-package detection and `spring-layout`, `spring-feature-boundary` and
 `spring-shared-pure` (`layout.rs`); `spring-controller-repository`, `spring-controller-controller`,
 `spring-controller-entity`, `spring-service-web` and `spring-repository-service`, with the project's role markers from
-the `--roles` file of `role=name` lines (`layers.rs`); and the jMolecules rules `ddd-aggregate-reference`,
+the `--roles` file of `role=name` lines (`layers/roles.rs`); and the jMolecules rules `ddd-aggregate-reference`,
 `ddd-foreign-entity` and `ddd-value-object-reference` (`ddd.rs`); and `contract-infrastructure-type` (`contracts/`),
 which also runs without Spring; the test rules (`tests.rs`); and the request rules `spring-typed-request-field` and
 `spring-unmapped-exception` (`web/`). The request rules read method code the way ArchUnit records it through ASM
@@ -1378,9 +1378,9 @@ new language is in [CONTRIBUTING.md](../CONTRIBUTING.md#adding-a-language).
   tests and add the `--language` value; nothing fails otherwise.
 - **Custom rules** (optional): the variant in `custom::language::Language` and its `NAMES`, the node kinds and
   pattern reading under `src/custom/`, and `spec/custom-rule.schema.json`. Also the `tree` command
-  (`custom/printer.rs`), `test-rules` (`custom/examples.rs`), the keys refused per language (`custom/matcher.rs`)
-  and the custom entries of `list-rules` (`cli/rules/mod.rs`). All but `matcher.rs` fall back to TypeScript in
-  places.
+  (`custom/printer.rs`), `test-rules` (`custom/examples.rs`), the keys refused per language
+  (`custom/matcher/reader.rs`) and the custom entries of `list-rules` (`cli/rules/mod.rs`). All but `reader.rs` fall
+  back to TypeScript in places.
 - **Outputs.** Findings use the shared report and facts the shared header; update `spec/engine-report.schema.json`
   and `spec/engine-facts.schema.json` where they name languages or commands.
 - **Tests.** Fixtures under `tests/fixtures/<language>/` with hand-checked answers.

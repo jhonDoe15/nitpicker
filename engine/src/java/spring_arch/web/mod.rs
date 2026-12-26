@@ -12,10 +12,10 @@ mod untyped;
 pub(super) use bodies::{declared_methods, parameter_annotations};
 pub(super) use code::{Code, class_files};
 
+use super::Report;
 use super::layers::Roles;
-use super::{Classes, Found};
 
-pub fn check(classes: &Classes, roles: &Roles, sink: &mut Vec<Found>) {
-    bodies::check(classes, roles, sink);
-    unmapped::check(classes, roles, sink);
+pub fn check(roles: &Roles, report: &mut Report) {
+    bodies::check(roles, report);
+    unmapped::check(roles, report);
 }

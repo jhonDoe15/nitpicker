@@ -11,58 +11,23 @@ impl Parser<'_> {
     }
 
     fn inline_tag_inside(&self, at: usize) -> Result<(JNode, usize)> {
-        let mut nodes = vec![JNode::leaf("JAVADOC_INLINE_TAG_START", &self.toks[at], "{@".into())];
-        let mut index = at + 2;
-        let mut name = String::new();
-        while let Some(c) = self
-            .ch(index)
-            .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '-'))
-        {
-            name.push(c);
-            index += 1;
-        }
+        let belongs = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '-');
+        let (name, index) = self.run_of(at + 2, belongs);
         if name.is_empty() {
             return Err(Error::Other);
         }
-        nodes.push(JNode::leaf("TAG_NAME", &self.toks[at + 2], name.clone()));
-        let kind = match name.as_str() {
-            "code" | "literal" => {
-                index = self.raw_text(index, &mut nodes)?;
-                if name == "code" {
-                    "CODE_INLINE_TAG"
-                } else {
-                    "LITERAL_INLINE_TAG"
-                }
-            }
-            "link" | "linkplain" | "value" => {
-                index = self.spaces_into(index, &mut nodes);
-                if self.ch(index) == Some('}') {
-                    if name != "value" {
-                        return Err(Error::Other);
-                    }
-                } else {
-                    let (reference, next) = self.reference(index)?;
-                    nodes.push(reference);
-                    if name == "value" {
-                        index = self.spaces_into(next, &mut nodes);
-                        if self.ch(index) != Some('}') {
-                            return Err(self.after_value(index));
-                        }
-                    } else {
-                        index = self.description(next, &mut nodes, false)?;
-                    }
-                }
-                match name.as_str() {
-                    "link" => "LINK_INLINE_TAG",
-                    "linkplain" => "LINKPLAIN_INLINE_TAG",
-                    _ => "VALUE_INLINE_TAG",
-                }
-            }
-            "inheritDoc" => "INHERIT_DOC_INLINE_TAG",
-            _ => {
-                index = self.description(index, &mut nodes, true)?;
-                "CUSTOM_INLINE_TAG"
-            }
+        let mut nodes = vec![
+            JNode::leaf("JAVADOC_INLINE_TAG_START", &self.toks[at], "{@".into()),
+            JNode::leaf("TAG_NAME", &self.toks[at + 2], name.clone()),
+        ];
+        let (kind, index) = match name.as_str() {
+            "code" => ("CODE_INLINE_TAG", self.raw_text(index, &mut nodes)?),
+            "literal" => ("LITERAL_INLINE_TAG", self.raw_text(index, &mut nodes)?),
+            "link" => ("LINK_INLINE_TAG", self.link(index, &mut nodes)?),
+            "linkplain" => ("LINKPLAIN_INLINE_TAG", self.link(index, &mut nodes)?),
+            "value" => ("VALUE_INLINE_TAG", self.value(index, &mut nodes)?),
+            "inheritDoc" => ("INHERIT_DOC_INLINE_TAG", index),
+            _ => ("CUSTOM_INLINE_TAG", self.description(index, &mut nodes, true)?),
         };
         if self.ch(index) != Some('}') {
             return Err(if index >= self.toks.len() {
@@ -74,6 +39,30 @@ impl Parser<'_> {
         nodes.push(JNode::leaf("JAVADOC_INLINE_TAG_END", &self.toks[index], "}".into()));
         let tag = JNode::branch(kind, nodes);
         Ok((JNode::branch("JAVADOC_INLINE_TAG", vec![tag]), index + 1))
+    }
+
+    fn link(&self, at: usize, nodes: &mut Vec<JNode>) -> Result<usize> {
+        let start = self.spaces_into(at, nodes);
+        if self.ch(start) == Some('}') {
+            return Err(Error::Other);
+        }
+        let (reference, next) = self.reference(start)?;
+        nodes.push(reference);
+        self.description(next, nodes, false)
+    }
+
+    fn value(&self, at: usize, nodes: &mut Vec<JNode>) -> Result<usize> {
+        let start = self.spaces_into(at, nodes);
+        if self.ch(start) == Some('}') {
+            return Ok(start);
+        }
+        let (reference, next) = self.reference(start)?;
+        nodes.push(reference);
+        let end = self.spaces_into(next, nodes);
+        if self.ch(end) != Some('}') {
+            return Err(self.after_value(end));
+        }
+        Ok(end)
     }
 
     fn raw_text(&self, mut at: usize, nodes: &mut Vec<JNode>) -> Result<usize> {
@@ -127,35 +116,16 @@ impl Parser<'_> {
         let mut items = Vec::new();
         let mut text = None;
         loop {
-            let Some(tok) = self.toks.get(at) else {
-                return Err(Error::OpenInlineTag);
-            };
+            let tok = self.toks.get(at).ok_or(Error::OpenInlineTag)?;
+            if let Some((inner, next)) = self.nested(at)? {
+                flush(&mut text, &mut items);
+                items.extend(inner);
+                at = next;
+                continue;
+            }
             match tok.ch() {
                 Some('}') => break,
-                Some('{') if self.ch(at + 1) == Some('@') => {
-                    flush(&mut text, &mut items);
-                    let (node, next) = self.inline_tag(at)?;
-                    items.push(node);
-                    at = next;
-                    continue;
-                }
-                Some('<') if self.nameless_end_at(at) => return Err(self.end_tag_error(at, false)),
                 Some('<') if self.end_tag_at(at) => return Err(self.end_tag_error(at, true)),
-                Some('<') if self.comment_at(at) => {
-                    flush(&mut text, &mut items);
-                    let (node, next) = self.html_comment(at)?;
-                    items.push(node);
-                    at = next;
-                    continue;
-                }
-                Some('<') if self.start_tag_at(at) => {
-                    flush(&mut text, &mut items);
-                    let (node, trailing, next) = self.element(at)?;
-                    items.push(node);
-                    items.extend(trailing);
-                    at = next;
-                    continue;
-                }
                 Some('{') if !custom => return Err(Error::Other),
                 Some(c) => push_char(&mut text, tok, c),
                 None => {
@@ -176,6 +146,22 @@ impl Parser<'_> {
             nodes.push(JNode::branch("DESCRIPTION", rest));
         }
         Ok(at)
+    }
+
+    /// The inline tag, HTML comment or HTML element that starts here, and where it ends.
+    pub fn nested(&self, at: usize) -> Result<Option<(Vec<JNode>, usize)>> {
+        let one = |(node, next)| Some((vec![node], next));
+        match self.ch(at) {
+            Some('{') if self.ch(at + 1) == Some('@') => self.inline_tag(at).map(one),
+            Some('<') if self.nameless_end_at(at) => Err(self.end_tag_error(at, false)),
+            Some('<') if self.comment_at(at) => self.html_comment(at).map(one),
+            Some('<') if self.start_tag_at(at) => {
+                let (node, mut nodes, next) = self.element(at)?;
+                nodes.insert(0, node);
+                Ok(Some((nodes, next)))
+            }
+            _ => Ok(None),
+        }
     }
 
     /// Checkstyle's error for text after the reference of `{@value}`: it names the first word of the text,

@@ -103,34 +103,47 @@ fn refuse_as_doubled(declared: &mut Declared) {
         .get_or_insert_with(|| "declared more than once".to_string());
 }
 
-pub fn table(found: Vec<Items>) -> Table {
-    let mut table = Table::default();
-    let (mut nested, mut aliases) = (HashSet::new(), Vec::new());
-    let mut types: HashMap<String, usize> = HashMap::new();
-    let mut constants: HashMap<String, Option<String>> = HashMap::new();
-    for items in found {
+/// What the files say about the table's names before the whole project is known.
+#[derive(Default)]
+struct Joined {
+    nested: HashSet<String>,
+    aliases: Vec<(String, String)>,
+    /// How many types share a name.
+    types: HashMap<String, usize>,
+    /// The value of each constant, none when two files give it different ones.
+    constants: HashMap<String, Option<String>>,
+}
+
+impl Joined {
+    fn add(&mut self, items: Items, table: &mut Table) {
         table.list.extend(items.functions);
         for (path, value) in items.constants {
-            let same = constants.get(&path).is_none_or(|known| *known == value);
-            constants.insert(path, value.filter(|_| same));
+            let same = self.constants.get(&path).is_none_or(|known| *known == value);
+            self.constants.insert(path, value.filter(|_| same));
         }
         table.variants.extend(items.variants);
-        nested.extend(items.nested);
+        self.nested.extend(items.nested);
         for (name, target) in items.reexports {
             let targets = table.reexports.entry(name).or_default();
             if !targets.contains(&target) {
                 targets.push(target);
             }
         }
-        aliases.extend(items.aliases);
+        self.aliases.extend(items.aliases);
         for name in items.types {
-            *types.entry(name).or_insert(0) += 1;
+            *self.types.entry(name).or_insert(0) += 1;
         }
     }
-    table.constants = constants
-        .into_iter()
-        .filter_map(|(path, value)| Some((path, value?)))
-        .collect();
+}
+
+pub fn table(found: Vec<Items>) -> Table {
+    let mut table = Table::default();
+    let mut joined = Joined::default();
+    for items in found {
+        joined.add(items, &mut table);
+    }
+    let constants = joined.constants.into_iter();
+    table.constants = constants.filter_map(|(path, value)| Some((path, value?))).collect();
     for (at, declared) in table.list.iter_mut().enumerate() {
         if let Some(path) = &declared.path {
             table.paths.entry(path.clone()).or_default().push(at);
@@ -138,22 +151,17 @@ pub fn table(found: Vec<Items>) -> Table {
         table.named.entry(declared.name.clone()).or_default().push(at);
         table.names.insert(declared.name.clone());
         if let Some(kind) = &mut declared.function.return_type {
-            let bare = kind
-                .text
-                .split('<')
-                .next()
-                .unwrap_or_default()
-                .rsplit("::")
-                .next()
-                .unwrap_or_default();
-            kind.shared = types.get(bare).is_some_and(|times| *times > 1);
+            let path = kind.text.split('<').next().unwrap_or_default();
+            let bare = path.rsplit("::").next().unwrap_or_default();
+            kind.shared = joined.types.get(bare).is_some_and(|times| *times > 1);
         }
     }
     table.doubled();
-    for declared in table.list.iter_mut().filter(|declared| nested.contains(&declared.name)) {
+    let nested = |declared: &&mut Declared| joined.nested.contains(&declared.name);
+    for declared in table.list.iter_mut().filter(nested) {
         refuse_as_doubled(declared);
     }
-    table.alias(aliases);
+    table.alias(joined.aliases);
     table
 }
 

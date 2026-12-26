@@ -1,5 +1,5 @@
 use super::guards::bounded;
-use super::sources::{DEPTH, Tainted, tainted};
+use super::sources::{Tainted, tainted};
 use crate::engine::FileRule;
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
@@ -91,7 +91,7 @@ impl FileRule for UnboundedInputAllocation {
 }
 
 fn unbounded(view: &View, bindings: &Bindings, sink: u32, size: u32) -> Option<Tainted> {
-    let found = tainted(view, bindings, size, DEPTH)?;
+    let found = tainted(view, bindings, size)?;
     let body = bindings.body(sink)?;
     (!bounded(view, bindings, body.node, sink, &found.held)).then_some(found)
 }

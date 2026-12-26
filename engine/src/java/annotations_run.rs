@@ -39,12 +39,7 @@ fn arguments(bytes: &[u8], mut at: usize) -> Option<usize> {
                     return Some(at + 1);
                 }
             }
-            quote @ (b'"' | b'\'') => {
-                at += 1;
-                while at < bytes.len() && bytes[at] != quote {
-                    at += if bytes[at] == b'\\' { 2 } else { 1 };
-                }
-            }
+            b'"' | b'\'' => at = closing_quote(bytes, at),
             b'/' if bytes[at..].starts_with(b"/*") || bytes[at..].starts_with(b"//") => {
                 at = trivia(bytes, at);
                 continue;
@@ -54,6 +49,15 @@ fn arguments(bytes: &[u8], mut at: usize) -> Option<usize> {
         at += 1;
     }
     None
+}
+
+/// The quote that closes the literal opened at `open`.
+fn closing_quote(bytes: &[u8], open: usize) -> usize {
+    let mut at = open + 1;
+    while at < bytes.len() && bytes[at] != bytes[open] {
+        at += if bytes[at] == b'\\' { 2 } else { 1 };
+    }
+    at
 }
 
 fn annotation(bytes: &[u8], start: usize) -> Option<Written> {

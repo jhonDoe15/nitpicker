@@ -7,6 +7,21 @@ use super::{Walk, methods};
 use crate::rust::rules::failures::as_empty::calls::fate::{Fate, is_tail, macro_name};
 use crate::wording::verbs::Act;
 
+/// One way a branch can go: its code, the node that decides it and the names it binds.
+type Side = (Option<u32>, Option<u32>, Vec<(String, Value)>);
+
+/// What holds after either of two ways.
+fn joined((held, known): (State, Value), (state, value): (State, Value)) -> (State, Value) {
+    let value = match (held.is_over, state.is_over) {
+        (true, _) => value,
+        (_, true) => known,
+        _ if held.is_hit && !state.is_hit => known,
+        _ if state.is_hit && !held.is_hit => value,
+        _ => known.merged(value),
+    };
+    (held.joined(state), value)
+}
+
 impl Walk<'_, '_> {
     pub fn answer(&mut self, node: u32) {
         if self.state.is_over {
@@ -121,7 +136,7 @@ impl Walk<'_, '_> {
         }
     }
 
-    fn fork(&mut self, sides: Vec<(Option<u32>, Option<u32>, Vec<(String, Value)>)>, is_answer: bool) -> Value {
+    fn fork(&mut self, sides: Vec<Side>, is_answer: bool) -> Value {
         let start = self.copied();
         let mut found: Option<(State, Value)> = None;
         for (side, because, names) in sides {
@@ -135,21 +150,7 @@ impl Walk<'_, '_> {
             let state = std::mem::take(&mut self.state);
             found = Some(match found {
                 None => (state, value),
-                Some((held, known)) => {
-                    let value = match (held.is_over, state.is_over) {
-                        (true, _) => value,
-                        (_, true) => known,
-                        _ if held.is_hit != state.is_hit => {
-                            if held.is_hit {
-                                known
-                            } else {
-                                value
-                            }
-                        }
-                        _ => known.merged(value),
-                    };
-                    (held.joined(state), value)
-                }
+                Some(held) => joined(held, (state, value)),
             });
         }
         let (state, value) = found.unwrap_or((start, OTHER));

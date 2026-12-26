@@ -78,63 +78,23 @@ fn java_entries() -> Vec<Entry> {
         } else {
             Vec::new()
         };
-        let (group, description) = match (
-            GROUPS.iter().find(|(name, _)| *name == id),
-            DEVELOPMENT.iter().find(|(name, _)| *name == id),
-        ) {
-            (Some((_, text)), _) => ("group", Some(text.to_string())),
-            (_, Some((_, text))) => ("development", Some(text.to_string())),
+        let described = |table: &[(&str, &str)]| {
+            let found = table.iter().find(|(name, _)| *name == id);
+            found.map(|(_, text)| text.to_string())
+        };
+        let (group, description) = match (described(GROUPS), described(DEVELOPMENT)) {
+            (Some(text), _) => ("group", Some(text)),
+            (_, Some(text)) => ("development", Some(text)),
             _ => ("engine", Table::Java.of(id).map(String::from)),
         };
         entries.push(entry(id, "java", group, needs, description));
     }
-    entries.push(entry(
-        java::XPATH_RULES,
-        "java",
-        "group",
-        Vec::new(),
-        Some(GROUPS[2].1.to_string()),
-    ));
-    let mut checks: Vec<(&'static str, Vec<&'static str>)> = Vec::new();
-    for names in java::errorprone::checks() {
-        match checks.iter_mut().find(|(main, _)| *main == names[0]) {
-            Some((_, also)) => {
-                for name in &names[1..] {
-                    if !also.contains(name) {
-                        also.push(name);
-                    }
-                }
-            }
-            None => checks.push((names[0], names[1..].to_vec())),
-        }
-    }
-    for (main, also) in checks {
-        let shadowed = seen
-            .contains(main)
-            .then(|| format!("--rules {main} runs the engine rule; --errorprone-only {main} runs this check"));
-        let also = (!also.is_empty()).then(|| format!("also reported as {}", also.join(", ")));
-        let text = Table::ErrorProne.of(main).map(String::from);
-        let description = [text, also, shadowed]
-            .into_iter()
-            .flatten()
-            .collect::<Vec<_>>()
-            .join("; ");
-        entries.push(entry(
-            main,
-            "java",
-            "_ErrorProne",
-            vec!["classpath"],
-            (!description.is_empty()).then_some(description),
-        ));
-    }
+    let queries = Some(GROUPS[2].1.to_string());
+    entries.push(entry(java::XPATH_RULES, "java", "group", Vec::new(), queries));
+    entries.extend(error_prone_entries(|check| seen.contains(check)));
     entries.extend(java::spotbugs::patterns().map(|pattern| {
-        entry(
-            pattern,
-            "java",
-            "_SpotBugs",
-            vec!["classpath"],
-            Table::SpotBugs.of(pattern).map(String::from),
-        )
+        let description = Table::SpotBugs.of(pattern).map(String::from);
+        entry(pattern, "java", "_SpotBugs", vec!["classpath"], description)
     }));
     entries.extend(
         java::pmd::rules::listed(&crate::engine::request::Request::from_settings())
@@ -142,6 +102,32 @@ fn java_entries() -> Vec<Entry> {
             .map(|(name, message)| entry(name, "java", "_XPath", Vec::new(), Some(message))),
     );
     entries
+}
+
+/// Every Error Prone check once, with the other names it reports under.
+fn error_prone_entries(is_engine_rule: impl Fn(&str) -> bool) -> Vec<Entry> {
+    let mut checks: Vec<Vec<&'static str>> = Vec::new();
+    for names in java::errorprone::checks() {
+        let Some(known) = checks.iter_mut().find(|known| known[0] == names[0]) else {
+            checks.push(names.to_vec());
+            continue;
+        };
+        let new: Vec<&str> = names.iter().copied().filter(|name| !known.contains(name)).collect();
+        known.extend(new);
+    }
+    let described = |names: Vec<&'static str>| {
+        let (main, also) = (names[0], &names[1..]);
+        let shadowed = is_engine_rule(main)
+            .then(|| format!("--rules {main} runs the engine rule; --errorprone-only {main} runs this check"));
+        let also = (!also.is_empty()).then(|| format!("also reported as {}", also.join(", ")));
+        let text = Table::ErrorProne.of(main).map(String::from);
+        let known: Vec<String> = [text, also, shadowed].into_iter().flatten().collect();
+        let description = (!known.is_empty())
+            .then(|| known.join("; "))
+            .filter(|text| !text.is_empty());
+        entry(main, "java", "_ErrorProne", vec!["classpath"], description)
+    };
+    checks.into_iter().map(described).collect()
 }
 
 fn typescript_entries() -> Vec<Entry> {

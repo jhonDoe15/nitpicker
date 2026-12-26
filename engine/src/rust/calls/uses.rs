@@ -116,14 +116,19 @@ impl Walk {
                 Some(matched) => self.value(site, matched),
                 None => self.uses.push(Use::Opaque),
             },
-            "if_expression" if is(above, "condition", child) => self.check(None),
-            "if_expression" => self.value(site, above),
+            "if_expression" if !is(above, "condition", child) => self.value(site, above),
+            _ => self.used(site, above, child),
+        }
+    }
+
+    /// The use a node makes of the value of one of its parts.
+    fn used(&mut self, site: &Site, above: Node, child: Node) {
+        match above.kind() {
+            "if_expression" => self.check(None),
             "while_expression" if is(above, "condition", child) => self.check(None),
             "match_expression" if is(above, "value", child) => {
-                let binding = arm_patterns(above)
-                    .into_iter()
-                    .any(|it| values::binds_any(site.file, it));
-                self.matched(binding);
+                let mut patterns = arm_patterns(above).into_iter();
+                self.matched(patterns.any(|it| values::binds_any(site.file, it)));
             }
             "let_condition" => {
                 let pattern = above.child_by_field_name("pattern");

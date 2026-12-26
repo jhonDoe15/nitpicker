@@ -97,24 +97,15 @@ impl Lower<'_> {
         let object = function
             .child_by_field_name("value")
             .filter(|_| function.kind() == "field_expression");
-        let name = function.child_by_field_name("field").map(|it| self.text(it));
-        match object {
-            Some(object) => self.expression(object, out),
-            None => self.expression(function, out),
-        }
+        self.expression(object.unwrap_or(function), out);
         let arguments = node.child_by_field_name("arguments");
-        let count = arguments.map_or(0, |list| children(list).len());
         if let Some(list) = arguments {
             self.expression(list, out);
         }
-        let own = match (object, name) {
-            (Some(object), Some(name)) if self.on_self(object) => Some(format!("{name}/{count}")),
-            _ => {
-                let written = self.text(function);
-                let associated = written.strip_prefix("Self::").filter(|_| self.implementing());
-                associated.map(|name| format!("{name}/{count}"))
-            }
-        };
+        let own = self.own_method(function).map(|name| {
+            let count = arguments.map_or(0, |list| children(list).len());
+            format!("{name}/{count}")
+        });
         out.push(Step::Call { own, may_throw: false });
         if ["swap", "replace", "take"]
             .iter()
@@ -122,26 +113,46 @@ impl Lower<'_> {
         {
             self.moved(arguments);
         }
-        let Some(target) = object else { return };
-        let Some((field, holder)) = self.field_of(target) else {
-            if name.is_some_and(|name| !READING.contains(&name)) {
-                self.lent(target);
+        if let (Some(target), Some(name)) = (object, function.child_by_field_name("field")) {
+            self.called_on(node, target, self.text(name), out);
+        }
+    }
+
+    /// The method of the owner that a call names, through `self` or `Self`.
+    fn own_method(&self, function: Node) -> Option<&str> {
+        let object = function.child_by_field_name("value");
+        match (object, function.child_by_field_name("field")) {
+            (Some(object), Some(name)) if function.kind() == "field_expression" && self.on_self(object) => {
+                Some(self.text(name))
             }
+            _ => self
+                .text(function)
+                .strip_prefix("Self::")
+                .filter(|_| self.implementing()),
+        }
+    }
+
+    /// What a method called on a field, or on something a field holds, does to that field.
+    fn called_on(&mut self, node: Node, target: Node, name: &str, out: &mut Vec<Step>) {
+        if READING.contains(&name) {
+            return;
+        }
+        let Some((field, holder)) = self.field_of(target) else {
+            self.lent(target);
             return;
         };
-        let Some(name) = name else { return };
-        if MUTATING.contains(&name) {
-            self.accounted.insert(target.id());
-            if let Some(other) = self.receiver(&field, holder) {
-                let value = if name == "take" {
-                    Value::Null
-                } else {
-                    Value::Changed { by: name.to_string() }
-                };
-                self.write(node, field, value, other, out);
-            }
-        } else if !READING.contains(&name) {
+        if !MUTATING.contains(&name) {
             self.shared.insert(field);
+            return;
+        }
+        self.accounted.insert(target.id());
+        if let Some(other) = self.receiver(&field, holder) {
+            let value = if name == "take" {
+                Value::Null
+            } else {
+                Value::Changed { by: name.to_string() }
+            };
+            self.write(node, field, value, other, out);
         }
     }
 

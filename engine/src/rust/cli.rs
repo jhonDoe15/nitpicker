@@ -1,17 +1,16 @@
 //! `rust`, `rust-structure` and `rust-reuse`: custom rules and token duplicates as the findings report, the
 //! structure facts of each `fn`, and near-duplicate units per file.
-use super::Rust;
 use super::context::Listed;
 use crate::cli::args::{self, Args};
-use crate::engine;
-use crate::engine::report::{self, Reason};
 use rayon::prelude::*;
 use std::io::Write;
 use std::path::PathBuf;
 use std::time::Instant;
 
 mod each;
+mod run;
 use each::each;
+pub use run::run;
 
 /// Folders a walk leaves out: build output, dependencies and hidden folders.
 const SKIPPED_FOLDERS: &[&str] = &["target", "node_modules"];
@@ -47,6 +46,14 @@ struct Given {
     rest: Vec<(String, String)>,
 }
 
+impl Given {
+    /// The values given to a flag, in order.
+    fn values(&self, flag: &'static str) -> impl DoubleEndedIterator<Item = &str> {
+        let values = self.rest.iter().filter(move |(name, _)| name == flag);
+        values.map(|(_, value)| value.as_str())
+    }
+}
+
 /// The files of `--files <list>` (path, tab, reported path) or of the folders named, and the flags left over.
 fn given(command: &'static str, rest: &[String], flags: &[&str]) -> Given {
     let mut arguments = Args::new(command, rest);
@@ -80,154 +87,6 @@ fn given(command: &'static str, rest: &[String], flags: &[&str]) -> Given {
             .collect()
     };
     Given { files, out, rest: left }
-}
-
-/// `rust <folder or file>... [--files <list>] [--custom-rules <path>]... [--rules <id>|custom/<id>,...] [--duplicates
-/// <tokens>] [--depth] [--imports]
-/// [--out <file>]`: the findings report with each function's metrics and the token duplicates. Without
-/// `--rules` every built-in rule runs, and the custom rules of `--custom-rules`; with it, only the rules it names.
-/// `--depth` adds one row per module with its interface, implementation and shallow verdict, and the design facts
-/// (`design`); `--imports` one row per import from a listed file to a listed file, and the module path of each file.
-pub fn run(rest: &[String]) {
-    let started = Instant::now();
-    let mut rest = rest.to_vec();
-    let modelled = rest.iter().any(|argument| argument == "--depth");
-    let graphed = rest.iter().any(|argument| argument == "--imports");
-    rest.retain(|argument| argument != "--depth" && argument != "--imports");
-    let given = given("rust", &rest, &["--custom-rules", "--rules", "--duplicates"]);
-    let custom_paths: Vec<PathBuf> = given
-        .rest
-        .iter()
-        .filter(|(flag, _)| flag == "--custom-rules")
-        .map(|(_, value)| PathBuf::from(value))
-        .collect();
-    let named: Vec<String> = given
-        .rest
-        .iter()
-        .filter(|(flag, _)| flag == "--rules")
-        .flat_map(|(_, value)| {
-            value
-                .split(',')
-                .filter(|name| !name.is_empty())
-                .map(String::from)
-                .collect::<Vec<_>>()
-        })
-        .collect();
-    let built_in = super::rules::ids();
-    if let Some(unknown) = named
-        .iter()
-        .find(|name| !name.starts_with("custom/") && !built_in.contains(&name.as_str()))
-    {
-        args::fail(&format!("unknown rules: {unknown} (built-in: {})", built_in.join(", ")));
-    }
-    let custom_named: Vec<String> = named
-        .iter()
-        .filter(|name| name.starts_with("custom/"))
-        .cloned()
-        .collect();
-    let min_tokens = given
-        .rest
-        .iter()
-        .rev()
-        .find(|(flag, _)| flag == "--duplicates")
-        .map_or(0, |(_, value)| {
-            value
-                .parse()
-                .unwrap_or_else(|_| args::fail(&format!("rust: --duplicates needs a number, not {value:?}")))
-        });
-    if named.is_empty() && !custom_paths.is_empty() || !custom_named.is_empty() {
-        let only = (!named.is_empty()).then_some(custom_named.as_slice());
-        crate::custom::rust::activate(crate::cli::java::custom_rules(&custom_paths, only, |language| {
-            language == crate::custom::language::Language::Rust
-        }));
-    }
-    let paths: Vec<PathBuf> = given.files.iter().map(|(path, _)| PathBuf::from(path)).collect();
-    let only = (!named.is_empty()).then_some(named.as_slice());
-    let mut options = engine::Options::default();
-    let files = listed(&given.files);
-    let tests = std::sync::Arc::new(super::test_modules::TestModules::of(&files));
-    options.language_mut::<super::Settings>().tests = tests.clone();
-    let result = engine::runner::run_read(&paths, &Rust, only, min_tokens, &options, |at| files[at].file());
-    let shown = |path: &str| {
-        given
-            .files
-            .iter()
-            .find(|(read, _)| read == path)
-            .map_or(path.to_string(), |(_, shown)| shown.clone())
-    };
-    let format = report::Format::given();
-    let mut hand_backs = report::HandBacks::default();
-    for file in &result.broken_files {
-        hand_backs.add(&shown(file), [report::EVERY_RULE.to_string()], Reason::Unparsed, None);
-    }
-    let findings: Vec<serde_json::Value> = result
-        .findings
-        .iter()
-        .map(|found| {
-            report::finding(
-                &shown(&found.file),
-                &found.rule,
-                (found.line, found.column),
-                None,
-                &found.message,
-                serde_json::Map::new(),
-            )
-        })
-        .collect();
-    let value = if format == report::Format::Sarif {
-        report::sarif(&findings, hand_backs.list())
-    } else {
-        let functions: Vec<_> = result
-            .functions
-            .iter()
-            .map(|function| engine::FunctionMetric {
-                file: shown(&function.file),
-                ..function.clone()
-            })
-            .collect();
-        let duplicates: Vec<serde_json::Value> = result
-            .duplicates
-            .iter()
-            .map(|duplicate| {
-                serde_json::json!({
-                    "tokens": duplicate.tokens,
-                    "first": [shown(&duplicate.first.0), duplicate.first.1],
-                    "second": [shown(&duplicate.second.0), duplicate.second.1],
-                })
-            })
-            .collect();
-        let mut extra = serde_json::Map::new();
-        extra.insert("language".into(), "rust".into());
-        extra.insert("files".into(), result.files.into());
-        extra.insert("lines".into(), result.lines.into());
-        extra.insert("functions".into(), serde_json::to_value(functions).expect("json"));
-        extra.insert("duplicates".into(), duplicates.into());
-        if modelled {
-            extra.insert(
-                "depth".into(),
-                serde_json::to_value(depth(&files, &tests)).expect("json"),
-            );
-            let (design, repeats) = super::design::facts(&files, &tests);
-            extra.insert("design".into(), serde_json::to_value(design).expect("json"));
-            extra.insert("repeats".into(), repeats.into());
-        }
-        if graphed {
-            let (rows, modules) = imports(&files, &tests);
-            extra.insert("imports".into(), rows.into());
-            extra.insert("modules".into(), modules.into());
-        }
-        report::report("rust", findings, hand_backs.list(), extra)
-    };
-    args::emit(given.out.as_deref(), &serde_json::to_string(&value).expect("json"));
-    eprintln!(
-        "{} files, {} lines, {} findings, {} functions, {} duplicates; {:.0} ms",
-        result.files,
-        result.lines,
-        result.findings.len(),
-        result.functions.len(),
-        result.duplicates.len(),
-        started.elapsed().as_secs_f64() * 1e3
-    );
 }
 
 fn listed(files: &[(String, String)]) -> Vec<Listed> {

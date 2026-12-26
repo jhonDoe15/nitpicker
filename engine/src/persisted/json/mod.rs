@@ -28,9 +28,33 @@ struct Compared<'a> {
     before: &'a Project,
     after: &'a Project,
     strict: bool,
+    changes: &'a [&'a Source],
 }
 
 impl Compared<'_> {
+    /// The changes to the types a column stores that no statement makes up for.
+    fn findings(&self, then: &Stored, now: &Stored, field: &str) -> Vec<Finding> {
+        let (entity, column) = (&now.root.entity, &now.root.column);
+        let mut found = Vec::new();
+        for (name, now) in &now.types {
+            let changes = then.types.get(name).map_or_default(|was| self.changes(was, now));
+            let lasting = changes
+                .into_iter()
+                .filter(|change| !rewritten(self.changes, column, &change.names));
+            found.extend(lasting.map(|change| Finding {
+                file: now.path.to_string(),
+                line: now.value.line,
+                message: format!(
+                    "{} is stored as JSON in {entity}.{field}, and this change {}. Rows already stored \
+                     no longer load as written. Accept the old form, or add a migration that \
+                     rewrites the column.",
+                    now.value.name, change.harm,
+                ),
+            }));
+        }
+        found
+    }
+
     fn changes(&self, then: &Reached, now: &Reached) -> Vec<Change> {
         let kept = |property: &Property| {
             now.value
@@ -107,39 +131,20 @@ pub fn findings(base: &[Source], head: &[Source], changes: &[&Source]) -> Vec<Fi
     let (before, after) = (Project::read(base), Project::read(head));
     let old = before.stored();
     let mut found: Vec<Finding> = Vec::new();
-    for (key, Stored { root, types }) in after.stored() {
-        let Some(then) = old.get(&key) else {
-            continue;
-        };
-        if then.root.native != root.native {
-            continue;
-        }
+    for (key, now) in after.stored() {
+        let then = old.get(&key).filter(|then| then.root.native == now.root.native);
+        let Some(then) = then else { continue };
         let compared = Compared {
             before: &before,
             after: &after,
-            strict: root.native && !own_mapper,
+            strict: now.root.native && !own_mapper,
+            changes,
         };
-        for (name, now) in &types {
-            let Some(was) = then.types.get(name) else {
-                continue;
-            };
-            for change in compared.changes(was, now) {
-                let message = format!(
-                    "{} is stored as JSON in {}.{}, and this change {}. Rows already stored \
-                     no longer load as written. Accept the old form, or add a migration that \
-                     rewrites the column.",
-                    now.value.name, root.entity, key.2, change.harm,
-                );
-                let reported = found
-                    .iter()
-                    .any(|one| one.file == now.path && one.line == now.value.line && one.message == message);
-                if !reported && !rewritten(changes, &root.column, &change.names) {
-                    found.push(Finding {
-                        file: now.path.to_string(),
-                        line: now.value.line,
-                        message,
-                    });
-                }
+        for finding in compared.findings(then, &now, key.2) {
+            let same =
+                |one: &Finding| one.file == finding.file && one.line == finding.line && one.message == finding.message;
+            if !found.iter().any(same) {
+                found.push(finding);
             }
         }
     }

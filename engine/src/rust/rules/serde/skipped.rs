@@ -83,6 +83,24 @@ fn round_trips(container: &Container) -> bool {
     attributes.derives("Serialize") && container.reads_itself() && !attributes.has(DEFAULT)
 }
 
+/// The named fields of a struct, or of each variant that is read.
+fn named_fields(body: &Body) -> Vec<&[Field]> {
+    let shapes: Vec<&Shape> = match body {
+        Body::Struct(shape) => vec![shape],
+        Body::Enum(variants) => {
+            let read = variants.iter().filter(|variant| read(&variant.attributes));
+            read.map(|variant| &variant.shape).collect()
+        }
+    };
+    let mut found = Vec::new();
+    for shape in shapes {
+        if let Shape::Named(fields) = shape {
+            found.push(fields.as_slice());
+        }
+    }
+    found
+}
+
 impl crate::engine::FileRule for UnreadableSkippedField {
     fn id(&self) -> &'static str {
         UNREADABLE
@@ -90,20 +108,10 @@ impl crate::engine::FileRule for UnreadableSkippedField {
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
         let view = View::of(file);
         let serde = Serde::of(&view);
-        for container in &serde.containers {
-            if !round_trips(container) || in_test(&view, container.node) {
-                continue;
-            }
-            match &container.body {
-                Body::Struct(Shape::Named(fields)) => check_fields(&view, &serde, fields, out),
-                Body::Enum(variants) => {
-                    for variant in variants.iter().filter(|variant| read(&variant.attributes)) {
-                        if let Shape::Named(fields) = &variant.shape {
-                            check_fields(&view, &serde, fields, out);
-                        }
-                    }
-                }
-                Body::Struct(_) => {}
+        let containers = serde.containers.iter();
+        for container in containers.filter(|it| round_trips(it) && !in_test(&view, it.node)) {
+            for fields in named_fields(&container.body) {
+                check_fields(&view, &serde, fields, out);
             }
         }
     }

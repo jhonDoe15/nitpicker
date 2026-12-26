@@ -8,8 +8,8 @@ mod methods;
 use super::layers::{RESPONSE_ENTITY, Roles};
 use super::signature::{self, JType};
 use super::web::outbound::{Outbound, Sends};
-use super::world::{self, ACC_STATIC};
-use super::{CONFIGURATION, Classes, Found, add, is_generated, layout, package_of};
+use super::world::{self, ACC_STATIC, Place};
+use super::{CONFIGURATION, Classes, Report, is_generated, layout, package_of};
 use crate::java::spring_arch::web::types::simple_name;
 use crate::java::types::compiled::{ACC_PUBLIC, CompiledClass, CompiledMethod};
 use infrastructure::TRANSPORT;
@@ -50,7 +50,8 @@ struct Contracts<'a> {
     outbound: Outbound,
 }
 
-pub fn check(classes: &Classes, root: Option<&str>, roles: &Roles, sink: &mut Vec<Found>) {
+pub fn check(root: Option<&str>, roles: &Roles, report: &mut Report) {
+    let classes = report.classes;
     let contracts = Contracts {
         classes,
         root,
@@ -62,37 +63,36 @@ pub fn check(classes: &Classes, root: Option<&str>, roles: &Roles, sink: &mut Ve
             continue;
         };
         for method in methods::of(classes, name, class) {
-            for leaked in contracts.signature_types(name, class, method) {
-                contracts.report(face, name, method, &leaked, sink);
+            for leak in contracts.leaks(face, name, method) {
+                report.add(RULE, name, &leak);
             }
         }
     }
 }
 
 impl Contracts<'_> {
-    fn report(&self, face: &str, name: &str, method: &CompiledMethod, leaked: &str, sink: &mut Vec<Found>) {
-        let Some(kind) = infrastructure::kind_of(self.classes, self.roles, leaked) else {
-            return;
-        };
+    /// The findings of a method: the infrastructure types among those of its signature.
+    fn leaks(&self, face: &str, name: &str, method: &CompiledMethod) -> Vec<String> {
         let owner = self.classes.owner(name);
-        let handler = self.takes_request_first(method) || simple_name(self.classes, owner).ends_with(CLIENT_SUFFIX);
-        let client_entity = matches!(leaked, RESPONSE_ENTITY | "org.springframework.http.HttpEntity")
-            && self.outbound.has(self.classes, name, method, entity_kind(leaked));
-        if client_entity || (handler && kind == TRANSPORT) || self.covered_elsewhere(face, kind, owner, leaked) {
-            return;
-        }
         let label = if name == owner {
             method.name.clone()
         } else {
             format!("{}.{}", simple_name(self.classes, name), method.name)
         };
-        add(
-            sink,
-            self.classes,
-            RULE,
-            name,
-            &format!("{face}|{kind}|{label}:{leaked}"),
-        );
+        let handler = self.takes_request_first(method) || simple_name(self.classes, owner).ends_with(CLIENT_SUFFIX);
+        let mut leaks = Vec::new();
+        for leaked in self.signature_types(name, method) {
+            let Some(kind) = infrastructure::kind_of(self.classes, self.roles, &leaked) else {
+                continue;
+            };
+            let client_entity = matches!(&*leaked, RESPONSE_ENTITY | "org.springframework.http.HttpEntity")
+                && self.outbound.has(self.classes, name, method, entity_kind(&leaked));
+            let excused = client_entity || (handler && kind == TRANSPORT);
+            if !excused && !self.covered_elsewhere(face, kind, owner, &leaked) {
+                leaks.push(format!("{face}|{kind}|{label}:{leaked}"));
+            }
+        }
+        leaks
     }
 
     fn covered_elsewhere(&self, face: &str, kind: &str, owner: &str, leaked: &str) -> bool {
@@ -149,28 +149,16 @@ impl Contracts<'_> {
     }
 
     /// The raw types the return type involves and, unless the method is a factory, those of the parameters.
-    fn signature_types(&self, name: &str, class: &CompiledClass, method: &CompiledMethod) -> Vec<String> {
+    fn signature_types(&self, name: &str, method: &CompiledMethod) -> Vec<String> {
         let (parameters, arguments, returns) = world::method_types(method);
-        let mut types = Vec::new();
-        world::involved(
-            self.classes,
-            name,
-            &parameters,
-            &returns,
-            &mut types,
-            &mut HashSet::new(),
-        );
-        if !self.is_factory(name, class, method) {
-            for argument in &arguments {
-                world::involved(
-                    self.classes,
-                    name,
-                    &parameters,
-                    argument,
-                    &mut types,
-                    &mut HashSet::new(),
-                );
-            }
+        let place = Place {
+            classes: self.classes,
+            owner: name,
+            parameters: &parameters,
+        };
+        let mut types = world::involved(&place, &returns);
+        if !self.is_factory(name, method) {
+            types.extend(arguments.iter().flat_map(|argument| world::involved(&place, argument)));
         }
         let mut seen = HashSet::new();
         types.retain(|found| seen.insert(found.clone()));
@@ -178,8 +166,8 @@ impl Contracts<'_> {
     }
 
     /// A static method, or one of a Kotlin companion, returning its own class or a class of the run with a contract.
-    fn is_factory(&self, name: &str, class: &CompiledClass, method: &CompiledMethod) -> bool {
-        let entry = method.access & ACC_STATIC != 0 || self.is_companion(name, class);
+    fn is_factory(&self, name: &str, method: &CompiledMethod) -> bool {
+        let entry = method.access & ACC_STATIC != 0 || self.is_companion(name);
         let returned = signature::method(&method.descriptor).map(|found| found.returns);
         let Some(JType::Class(returned, _)) = returned.filter(|_| entry) else {
             return false;
@@ -191,8 +179,10 @@ impl Contracts<'_> {
     }
 
     /// A class whose enclosing class holds an instance of it in a static field.
-    fn is_companion(&self, name: &str, class: &CompiledClass) -> bool {
-        let Some(outer) = class.outer.as_deref().and_then(|outer| self.classes.class(outer)) else {
+    fn is_companion(&self, name: &str) -> bool {
+        let class = self.classes.main.get(name);
+        let outer = class.and_then(|class| class.outer.as_deref());
+        let Some(outer) = outer.and_then(|outer| self.classes.class(outer)) else {
             return false;
         };
         outer.fields.iter().any(|field| {
