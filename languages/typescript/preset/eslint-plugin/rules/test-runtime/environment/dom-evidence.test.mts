@@ -58,7 +58,6 @@ describe('DOM evidence in a scanned module', () => {
     ["mocks['stubGlobal']('fetch', {}); vi['stubGlobal']('document', {});"],
     ["stubGlobal('document', {});"],
     ["(() => vi)().stubGlobal('window', {});"],
-    ["import { vi as mocks } from 'vitest'; mocks.stubGlobal('window', 1);"],
     ["const mocks = (vi as Vi); mocks.stubGlobal('window', 1);"],
     ["tools.vi.stubGlobal('navigator', 1);"],
     ["vi.spyOn(globalThis, 'document', 'get');"],
@@ -72,7 +71,7 @@ describe('DOM evidence in a scanned module', () => {
     ['read(navigator);'],
     ['class A extends HTMLElement {}'],
   ])('finds DOM use in %s', (code) => {
-    expect(scanned(code)).toMatchObject({ touchesDom: true });
+    expect(scanned(code)).toEqual(DOM);
   });
 
   it.each([
@@ -126,13 +125,13 @@ describe('DOM evidence in a scanned module', () => {
     expect(scanned(code)).toEqual({ ...NOTHING, specifiers });
   });
 
-  it('finds DOM use in an import of a DOM package or a component file', () => {
-    expect(scanned("import '@testing-library/react';")).toMatchObject({ touchesDom: true });
-    expect(scanned("import './view.vue';")).toMatchObject({ touchesDom: true });
-    expect(scanned("import { composeStory as c } from '@storybook/react';")).toEqual({
-      ...DOM,
-      specifiers: ['@storybook/react'],
-    });
+  it.each([
+    ["import '@testing-library/react';", '@testing-library/react'],
+    ["import './view.vue';", './view.vue'],
+    ["import { composeStory as c } from '@storybook/react';", '@storybook/react'],
+    ["import { vi as mocks } from 'vitest'; mocks.stubGlobal('window', 1);", 'vitest'],
+  ])('finds DOM use and the module in %s', (code, specifier) => {
+    expect(scanned(code)).toEqual({ ...DOM, specifiers: [specifier] });
   });
 
   it('asks no setup files where the options name none', () => {

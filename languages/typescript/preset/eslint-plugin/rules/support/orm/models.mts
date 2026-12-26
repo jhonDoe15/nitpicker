@@ -91,14 +91,18 @@ function literalText(node: TSESTree.Node | undefined): string | undefined {
   return node?.type === AST_NODE_TYPES.Literal ? stringValue(node) : undefined;
 }
 
-function prisma({ chain, method }: Read): OrmSite | undefined {
-  const { root, steps } = chain;
+function delegateName(model: ChainStep | undefined): string | undefined {
+  if (model?.name === undefined || model.args !== undefined) {
+    return undefined;
+  }
+  return model.name.startsWith('$') || MODEL_NAME.test(model.name) ? undefined : model.name;
+}
+
+function prisma({ chain: { root, steps }, method }: Read): OrmSite | undefined {
   const client = steps.length > 2 ? steps.at(ANTEPENULTIMATE)?.name : root;
-  const model = steps.at(PENULTIMATE);
-  const name = model?.args === undefined ? model?.name : undefined;
-  const isDelegate = name !== undefined && !name.startsWith('$') && !MODEL_NAME.test(name);
-  return stepIn(PRISMA_READS, method) && isClientName(client) && isDelegate
-    ? { table: tableKey(name) }
+  const delegate = delegateName(steps.at(PENULTIMATE));
+  return stepIn(PRISMA_READS, method) && isClientName(client) && delegate !== undefined
+    ? { table: tableKey(delegate) }
     : undefined;
 }
 
