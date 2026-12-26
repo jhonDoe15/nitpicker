@@ -29,19 +29,21 @@ that crate was not linted and the run would be longer on a machine where it can.
 
 ## Wall time
 
-| Project     | Wall s | CPU-s | CPU-s / 4 | Seconds with at most 1.5 cores busy | Floor s                            |
-| ----------- | -----: | ----: | --------: | ----------------------------------: | ---------------------------------- |
-| Spring Boot |    591 | 1,962 |       490 |                            70 to 80 | about 210 (measured, plain build)  |
-| Kafka       |    595 | 1,945 |       486 |                           90 to 100 | about 180 (measured, plain build)  |
-| Backstage   |    893 | 2,787 |       697 |                            35 to 55 | about 150 (guess)                  |
-| Cal.com     |    573 | 1,658 |       415 |                            65 to 80 | about 70 (guess)                   |
-| Meilisearch |    466 | 1,294 |       324 |                          140 to 155 | about 190 (measured, plain clippy) |
-| ripgrep     |     31 |    86 |        22 |                             5 to 15 | about 10 (guess)                   |
+| Project     | Wall s | CPU-s | CPU-s / 4 | Seconds with at most 1.5 cores busy | Floor s                                   |
+| ----------- | -----: | ----: | --------: | ----------------------------------: | ----------------------------------------- |
+| Spring Boot |    591 | 1,962 |       490 |                            70 to 80 | about 210 (measured, plain build)         |
+| Kafka       |    595 | 1,945 |       486 |                           90 to 100 | about 180 (measured, plain build)         |
+| Backstage   |    893 | 2,787 |       697 |                            35 to 55 | about 35 (estimated, type check measured) |
+| Cal.com     |    573 | 1,658 |       415 |                            65 to 80 | about 70 (guess)                          |
+| Meilisearch |    466 | 1,294 |       324 |                          140 to 155 | about 190 (measured, plain clippy)        |
+| ripgrep     |     31 |    86 |        22 |                             5 to 15 | about 9 (measured, plain clippy)          |
 
 - **CPU-s / 4** is the wall time of the same work if no core were ever idle.
 - **Floor** is what is left if everything except the compiler-based work cost nothing: for Java and Rust the
-  project's own compile (and clippy), for TypeScript the CPU of the type server and the typed lint rules of the
-  TypeScript compiler, divided by 4.
+  project's own compile (and clippy), for TypeScript one type check and the typed lint rules. For Backstage one
+  `tsrs --noEmit` over the root `tsconfig.json` took 8.6 s and 12 CPU-s; typed lint adds at most about 25 s (its 95 CPU-s in the profile,
+  divided by 4).
+  Cal.com's configurations do not load in a plain `tsrs` run, so its floor stays a guess.
 - The plain builds, run without nitpicker on the same kind of machine: Spring Boot `gradle classes testClasses`
   208 s and 767 CPU-s, Kafka the same 178 s and about 520 core-seconds, Meilisearch `cargo clippy --all-targets`
   193 s and about 660 core-seconds (both Meilisearch numbers without the `meilisearch` crate). A plain build does
@@ -61,7 +63,7 @@ a quarter of it. Running things in parallel only helps in the windows where core
 - **Cal.com.** From 40 to 155 s only about 2.6 cores are busy, with one project worker (#6384). Mostly busy later.
 - **Meilisearch.** From 10 to 49 s one core: 125 `cargo tree` calls one after another before the first build
   (#7026). The cores drop again around 120 s, 195 s and from 420 to 460 s, while several cargo commands run
-  (guess: they wait for one build folder, #7034).
+  (they wait for the lock of the one build folder, confirmed by a replay, #7034).
 - **ripgrep.** Too short to matter.
 
 ## CPU by kind of work
@@ -126,12 +128,18 @@ scaled the result to 239 packages.
 
 ## The compile stage
 
-For Java and Rust the compile is the floor, unless a build that already exists is reused.
+For Java and Rust the compile is the floor, unless a build that already exists is reused or the compile itself
+is made cheaper. Full runs below are single runs on one day, on a machine where the default Spring Boot run took
+665 s.
 
-- **Reuse a build that exists.** `nitpicker --all` builds HEAD in a fresh worktree, so the first run compiles
-  everything again. Later runs restore unchanged compile tasks from Gradle's build cache. This is the largest
-  item of the compile stage: up to about 190 s of Spring Boot's 591 s and 130 s of
-  Kafka's 595 s on a first run over a built tree (estimated, #7040).
+- **Reuse between nitpicker runs works already.** With the compile tasks in Gradle's build cache the Spring Boot
+  run took 331 s instead of 665 s, with identical findings (measured).
+- **A person's own build does not fill that cache.** After `gradle classes testClasses --build-cache`, nitpicker
+  took 3 of 585 compile tasks from it and ran 581 s. Why is not known yet (#7040).
+- **Compile with the fast JIT compiler alone.** `-XX:TieredStopAtLevel=1` took the Spring Boot run from 665 to
+  531 s with identical findings, and its plain build from 246 to 289 s down to 179 to 189 s. Kafka's plain build
+  did not change (#7056).
+- **Skip the compile.** Which checks still need compiled classes is not written down (#7057).
 - **Do not compile twice.** The engine answers javac lint. Where it cannot, Gradle reads it from the project's
   own compile (`-Werror` builds and some files still get a javac run of their own), and Maven runs a separate
   compile (#4270, #4526).
@@ -141,9 +149,27 @@ For Java and Rust the compile is the floor, unless a build that already exists i
   planned (#4449).
 - **What our plugins add.** About 45% of the Gradle daemon's CPU, and about 20 s of configuration at the start of
   a Spring Boot run (#4849, both measured on an earlier commit).
-- **Rust.** Crates are built several times in one run. The plain clippy run takes 193 s against 466 s with
-  nitpicker, and up to about 115 s of that is repeated builds (estimated, #7034). nitpicker keeps its own build
-  folder between runs, so this cost is highest on the first run.
+- **Rust.** The clippy commands of a Meilisearch run, one after another, take 343 s against 158 to 193 s for one
+  command over the workspace (measured). The difference is shared dependencies built once per feature set, so it
+  goes only if crates are linted with other features than today (#7034, #7048). Running several commands at once
+  does not help: they wait for the one build folder.
+- **TypeScript.** The type server builds one program per package and takes about 505 CPU-s on Backstage; one
+  type check of the whole workspace takes 12 (#3631). Loading fewer files of other packages is #6609.
+
+### Tried and not worth it
+
+Each was measured once or twice on 4 cores. Do not repeat these without a new reason.
+
+| Idea                                                              | Result                                                                                                                          |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Parallel GC on every JVM of the plain Spring Boot build           | 231 s alone (one run); 190 s with the fast JIT compiler, which alone gives 179 to 189 s. The daemon alone is still open (#4849) |
+| Clippy without debug info                                         | 163 s against 158 s                                                                                                             |
+| Clippy with `CARGO_INCREMENTAL=0`                                 | 152 s against 158 s                                                                                                             |
+| One `git grep -F` over everything the sibling import search needs | that one search took 20 s (#7025)                                                                                               |
+
+Not settled: both Kafka projects at once (`--jobs 2`) took 570 s against 546 s, inside the spread of single
+runs, and `api-checker` failed both times (#7032). An AOT cache for the compile JVMs was not measured, because the
+JVMs rejected the cache that the trial wrote.
 
 ## Where the other work is filed
 
