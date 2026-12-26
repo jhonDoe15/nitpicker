@@ -1,6 +1,6 @@
 //! `no-surrogate-splitting-cut`: text cut to a length-guarded bound in UTF-16 code units, where the cut can split a
-//! surrogate pair. Ported from `no-surrogate-splitting-cut.mts` and `length-guards.mts`, on the path without type
-//! answers (the rule runs without types in oxlint).
+//! surrogate pair. Ported from `no-surrogate-splitting-cut.mts` and `length-guards.mts`.
+//! Where no type is known, only a cut joined with an ellipsis counts as a cut of text.
 use super::{is_number, plain_member, scope_text, source};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::queries::js_patterns::{Folded, js_pattern};
@@ -215,21 +215,24 @@ fn guard_bound(context: &Context, node: Node, receiver: &str) -> Option<String> 
 }
 
 pub fn check(context: &mut Context) {
-    let Some((view, _)) = context.estree else { return };
+    let Some((view, scopes)) = context.estree else { return };
     let mut found = Vec::new();
     for node in view.nodes().filter(|node| node.is("CallExpression")) {
-        let Some((receiver, end)) = cut_call(node) else {
-            continue;
-        };
-        let receiver = source(context, receiver);
+        let Some((cut, end)) = cut_call(node) else { continue };
+        let receiver = source(context, cut);
         let Some(bound) = guard_bound(context, node, receiver) else {
             continue;
         };
         let ascii = ASCII_NAME.is_match(&Folded::of(receiver).text);
+        let is_text = || {
+            scopes
+                .ask(|types| types.is_present_text(cut))
+                .unwrap_or_else(|| is_ellipsis_joined(node))
+        };
         if source(context, end).contains(&bound)
             && !ascii
             && !CODE_POINT_AWARE.is_match(scope_text(context, node))
-            && is_ellipsis_joined(node)
+            && is_text()
         {
             found.push((node.start(), node.end()));
         }

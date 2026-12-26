@@ -80,6 +80,7 @@ export type FactUnit = {
   readonly final: boolean;
   readonly tree: TreeNode;
   readonly converts?: UnitConversion;
+  readonly test?: true;
 };
 
 export type Facts = {

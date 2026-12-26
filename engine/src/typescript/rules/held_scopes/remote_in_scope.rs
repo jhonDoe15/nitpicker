@@ -3,14 +3,15 @@
 //! while a lock is held (unless the call fills state once).
 use super::estree_calls::call_view;
 use super::fill_once::is_fill_once;
-use super::owners::compiler_call;
 use super::scopes::{Held, HeldScope, ScopeKind, held_scope};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::contracts::infrastructure::interpolate;
+use crate::typescript::rules::effects::callees::written::effects_of;
 use crate::typescript::rules::effects::describe_path;
 use crate::typescript::rules::effects::summaries::State;
 use crate::typescript::rules::effects::tags::{get, has};
 use crate::typescript::rules::support::nodes::chained_call;
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 
@@ -20,29 +21,32 @@ const LOCK: &str = "no-remote-call-under-lock";
 const TRANSACTION_MESSAGE: &str = "This calls {{callee}} inside the transaction of `{{scope}}`, so a database connection stays held for the remote call's latency and the pool runs dry under load. Make the remote call before the transaction starts or after it commits; when its side effect must match the transaction's outcome, write an outbox row inside the transaction and send it from a worker. An exception fits only when the remote call must see uncommitted state and has a short timeout.";
 const LOCK_MESSAGE: &str = "This calls {{callee}} while `{{scope}}` holds a lock, so every waiter queues behind the remote call's latency (lock exhaustion under load). Make the remote call before taking the lock or after releasing it, and keep only the shared-state change under the lock; when the remote side effect must match it, record it in an outbox row and send it from a worker. A fill-once block stays allowed: the call under an `if` that tests the state the block then sets (a token refresh, a cached download), so callers wait for one request instead of each sending their own. An exception fits only when the lock exists to serialize that remote call.";
 
-fn effects_of(
-    types: &mut Types,
-    state: &mut State,
-    call: Node,
-) -> Option<std::rc::Rc<Vec<(&'static str, Vec<String>)>>> {
-    let compiler = compiler_call(types, call)?;
-    Some(state.call_effects(types, &compiler))
-}
-
-fn remote_path(types: &mut Types, state: &mut State, call: Node) -> Option<Vec<String>> {
-    let effects = effects_of(types, state, call)?;
+fn remote_path(types: &mut Types, state: &mut State, scopes: &Scopes, call: Node) -> Option<Vec<String>> {
+    let effects = effects_of(types, state, scopes, call)?;
     let path = get(&effects, "remote").cloned();
     let repeated = chained_call(call)
-        .and_then(|outer| effects_of(types, state, outer))
+        .and_then(|outer| effects_of(types, state, scopes, outer))
         .is_some_and(|effects| has(&effects, "remote"));
     if repeated { None } else { path }
 }
 
-fn proves_connection(types: &mut Types, state: &mut State, scope: &HeldScope) -> bool {
+/// `isOnParameter`: a call on what the scope's callback is given, or on what begins the scope.
+fn is_on_parameter(scope: &HeldScope, call: Node) -> bool {
+    let name = scope
+        .param
+        .filter(|param| param.is("Identifier"))
+        .and_then(|param| param.name());
+    name.is_some() && call_view(call).and_then(|view| view.root).and_then(|root| root.name()) == name
+}
+
+fn proves_connection(types: &mut Types, state: &mut State, scopes: &Scopes, scope: &HeldScope) -> bool {
+    if !types.asks_types() && scope.calls.iter().any(|call| is_on_parameter(scope, *call)) {
+        return true;
+    }
     scope
         .calls
         .iter()
-        .any(|call| effects_of(types, state, *call).is_some_and(|effects| has(&effects, "database")))
+        .any(|call| effects_of(types, state, scopes, *call).is_some_and(|effects| has(&effects, "database")))
 }
 
 fn check(context: &mut Context, kind: ScopeKind) {
@@ -74,11 +78,11 @@ fn check(context: &mut Context, kind: ScopeKind) {
         let Some(scope) = held_scope(Some(&mut types), &mut held, kind, node, view.program()) else {
             continue;
         };
-        let Some(path) = remote_path(&mut types, &mut state, node) else {
+        let Some(path) = remote_path(&mut types, &mut state, scopes, node) else {
             continue;
         };
         let skipped = if kind == ScopeKind::Transaction {
-            !proves_connection(&mut types, &mut state, &scope)
+            !proves_connection(&mut types, &mut state, scopes, &scope)
         } else {
             is_fill_once(source, node, scope.root)
         };

@@ -173,9 +173,7 @@ impl Types {
 
     /// The parameters of the signature `getResolvedSignature` picks for a call, by its handle.
     pub fn resolved_parameters(&mut self, call: &str) -> Option<Vec<Member>> {
-        let found: Result<Option<Signature>, String> =
-            self.session.ask("getResolvedSignature", json!({ "location": call }));
-        let signature = self.answered(found)?;
+        let signature = self.resolved_signature(call)?;
         let parameters: Result<Option<Vec<Member>>, String> = self
             .session
             .ask("getParametersOfSignature", json!({ "objectId": signature.id }));

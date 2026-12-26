@@ -1,4 +1,4 @@
-//! `logger-origins.mts` and `module-references.mts` without types: the pino, bunyan or winston logger a receiver
+//! `logger-origins.mts` and `module-references.mts` without types and with them: the pino, bunyan or winston logger a receiver
 //! comes from, followed through `const` aliases and `.child()` calls to the factory call that made it.
 use super::formats::{Splat, splat_of};
 use crate::typescript::rules::security_values::{defs, static_key, unwrapped};
@@ -16,6 +16,8 @@ pub enum Library {
     Bunyan,
     Winston,
 }
+
+pub const LIBRARIES: [Library; 3] = [Library::Pino, Library::Bunyan, Library::Winston];
 
 impl Library {
     pub fn name(self) -> &'static str {
@@ -178,8 +180,8 @@ impl<'c, 'a, 's> Origins<'c, 'a, 's> {
         }
     }
 
-    /// `loggerOf` without types.
-    pub fn logger_of(&self, receiver: Node<'s>) -> Option<Logger> {
+    /// `syntacticLogger`: the logger a receiver is followed to in this file.
+    pub fn written_logger(&self, receiver: Node<'s>) -> Option<Logger> {
         let mut nodes = vec![unwrapped(receiver)];
         let mut index = 0;
         while index < nodes.len() {
@@ -208,6 +210,12 @@ impl<'c, 'a, 's> Origins<'c, 'a, 's> {
         }
         None
     }
+}
+
+/// `declaredLogger`: the logger a receiver's type belongs to.
+pub fn declared_logger(scopes: &Scopes, receiver: Node) -> Option<Library> {
+    let package = scopes.ask(|types| types.package_among(receiver, &LIBRARIES.map(Library::name)))?;
+    LIBRARIES.into_iter().find(|library| library.name() == package)
 }
 
 fn child_receiver(callee: Node) -> Option<Node> {

@@ -9,6 +9,7 @@ use crate::typescript::rules::security_values::{call_name, defs, is_function_nod
 use crate::typescript::rules::support::nodes::unparenthesized_type;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::typed::values::ListKind;
 use std::borrow::Cow;
 use std::collections::HashSet;
 
@@ -118,6 +119,9 @@ pub fn is_runtime_array<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>, evidence: E
     }
     if target.is("ArrayExpression") && !is_array_making(Some(target)) {
         return false;
+    }
+    if let Some(kind) = scopes.ask(|types| types.list_kind(target)) {
+        return kind == ListKind::Array;
     }
     if evidence != Evidence::Rows {
         return evidence == Evidence::Spread || EVIDENT_TYPES.contains(&target.kind());

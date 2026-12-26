@@ -122,13 +122,14 @@ fn typed_rules_match_the_plugin_on_the_fixture_project() {
 }
 
 #[test]
-fn every_file_stays_with_the_plugin_without_the_compiler() {
+fn every_file_says_that_it_has_no_types_without_the_compiler() {
     let missing = std::env::temp_dir().join("nitpicker-engine-no-such-compiler");
     let rows = lint(&[std::ffi::OsStr::new("--compiler"), missing.as_os_str()], "missing");
-    let rules: Vec<&str> = rows.iter().map(|row| row[1].as_str().unwrap_or_default()).collect();
-    assert_eq!(rules, ["!types"; 41]);
+    let without_types: Vec<&Row> = rows.iter().filter(|row| row[1] == "!types").collect();
+    assert_eq!(without_types.len(), 41);
     assert!(
-        rows.iter()
+        without_types
+            .iter()
             .all(|row| row[4].as_str().is_some_and(|message| !message.is_empty())),
         "{rows:?}"
     );

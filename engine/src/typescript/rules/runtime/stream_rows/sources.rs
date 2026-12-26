@@ -1,4 +1,4 @@
-//! `stream-sources.mts` without types: whether the expression a `for await` loop reads is a stream, a generator or a
+//! `stream-sources.mts`: whether the expression a `for await` loop reads is a stream, a generator or a
 //! cursor, as opposed to an array that is already in memory.
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::security_values::defs;
@@ -120,7 +120,7 @@ fn is_array_expression<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
 
 /// `isStreamSource`.
 pub fn is_stream_source<'v>(scopes: &Scopes<'_, 'v>, node: Node<'v>) -> bool {
-    !is_array_expression(scopes, node)
+    !is_array_expression(scopes, node) && !scopes.ask(|types| types.is_list(node))
 }
 
 /// `isArrayLiteral`: an array literal under the wrappers of `unwrapped`.

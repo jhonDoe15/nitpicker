@@ -1,10 +1,14 @@
 //! The ESTree side of the effects rules: a call's view read from the engine's ESTree-shaped tree, the calls
 //! of a body that run while it runs, and whether a function runs with its caller.
 use crate::typescript::rules::effects::flow::is_sync_callee;
+use crate::typescript::rules::effects::tags::{REPLACERS, STRING_STEPS};
 use crate::typescript::rules::effects::views::{Argument, CallView, Literal, SPREAD, Step, view_of};
+use crate::typescript::rules::security_values::resolve_constant;
 pub use crate::typescript::rules::support::nodes::is_function;
 use crate::typescript::rules::support::nodes::raw_text;
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::writes::syntax::{name_of, unwrapped};
 use std::borrow::Cow;
 use std::collections::HashSet;
 
@@ -155,8 +159,52 @@ fn argument(node: Node) -> Argument {
 }
 
 /// `estreeCallView(call, undefined)`: no constants resolved. `textual` is left false: only the untyped
-/// guess by names reads it, and these rules always have types.
-pub fn call_view(call: Node<'_>) -> Option<CallView<Node<'_>>> {
+/// guess by names reads it (see `resolved_call_view`).
+pub fn call_view<'v>(call: Node<'v>) -> Option<CallView<Node<'v>>> {
+    view_with(call, argument)
+}
+
+/// `estreeCallView(call, context)`: an argument that is a constant's name counts as the constant's value.
+pub fn resolved_call_view<'v>(scopes: &Scopes<'_, 'v>, call: Node<'v>) -> Option<CallView<Node<'v>>> {
+    let view = view_with(call, |given| {
+        argument(resolve_constant(scopes, Some(given)).unwrap_or(given))
+    })?;
+    Some(CallView {
+        textual: has_text_receiver(call),
+        ..view
+    })
+}
+
+fn is_text_call(call: Node) -> bool {
+    let Some(callee) = call.node("callee") else {
+        return false;
+    };
+    if callee.is("Identifier") {
+        return callee.name().as_deref() == Some("String");
+    }
+    let method = callee.node("property").filter(|_| callee.is("MemberExpression"));
+    let method = name_of(method).unwrap_or_default();
+    let stringifies = method == "stringify" && name_of(callee.node("object")).as_deref() == Some("JSON");
+    stringifies
+        || method == "toString"
+        || STRING_STEPS.contains(&method.as_str())
+        || REPLACERS.contains(&method.as_str())
+}
+
+/// `hasTextReceiver`: the method is called on a value that is text by how it is written.
+fn has_text_receiver(call: Node) -> bool {
+    let callee = call.node("callee").filter(|_| call.is("CallExpression")).map(unwrapped);
+    let object = callee
+        .filter(|callee| callee.is("MemberExpression"))
+        .and_then(|callee| callee.node("object"));
+    object.map(unwrapped).is_some_and(|value| {
+        value.is("TemplateLiteral")
+            || (value.is("Literal") && text_of(value).is_some())
+            || (value.is("CallExpression") && is_text_call(value))
+    })
+}
+
+fn view_with<'v>(call: Node<'v>, argument: impl Fn(Node<'v>) -> Argument) -> Option<CallView<Node<'v>>> {
     let tagged = call.is("TaggedTemplateExpression");
     let callee = if tagged { call.node("tag") } else { call.node("callee") }?;
     let args = if tagged {

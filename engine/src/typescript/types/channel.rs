@@ -25,11 +25,17 @@ pub struct MethodTotals {
     pub received: u64,
 }
 
-pub struct Channel {
+/// The running server and the two ends of its pipe.
+struct Pipe {
     child: Arc<Mutex<Child>>,
     input: BufWriter<ChildStdin>,
     output: BufReader<ChildStdout>,
     watch: Watch,
+}
+
+pub struct Channel {
+    /// None when there is no server: every question then fails.
+    pipe: Option<Pipe>,
     pub requests: u64,
     /// Exchanges the engine waited on: a batch of questions written together counts once.
     pub round_trips: u64,
@@ -67,11 +73,22 @@ impl Channel {
         let output = BufReader::with_capacity(1 << 16, child.stdout.take().expect("stdout"));
         let child = Arc::new(Mutex::new(child));
         let watch = Watch::over(Arc::clone(&child), silence_limit);
-        Ok(Channel {
+        Ok(Channel::over(Some(Pipe {
             child,
             input,
             output,
             watch,
+        })))
+    }
+
+    /// A channel without a server, for rules that run where no types are known.
+    pub fn absent() -> Channel {
+        Channel::over(None)
+    }
+
+    fn over(pipe: Option<Pipe>) -> Channel {
+        Channel {
+            pipe,
             requests: 0,
             round_trips: 0,
             sent: 0,
@@ -79,7 +96,7 @@ impl Channel {
             waited: Duration::ZERO,
             by_method: HashMap::new(),
             broken: false,
-        })
+        }
     }
 
     /// Marks the server as no longer fit for more questions, for a failure the channel itself cannot see.
@@ -90,10 +107,11 @@ impl Channel {
     /// Whether the server still runs and every question so far got its answer, so it can take more.
     pub fn is_usable(&mut self) -> bool {
         !self.broken
-            && self
-                .child
-                .lock()
-                .is_ok_and(|mut child| matches!(child.try_wait(), Ok(None)))
+            && self.pipe.as_ref().is_some_and(|pipe| {
+                pipe.child
+                    .lock()
+                    .is_ok_and(|mut child| matches!(child.try_wait(), Ok(None)))
+            })
     }
 
     pub fn request(&mut self, method: &str, payload: &[u8]) -> Result<Vec<u8>, String> {
@@ -168,21 +186,23 @@ impl Channel {
     }
 
     fn exchange(&mut self, method: &str, payload: &[u8]) -> std::io::Result<(u8, Vec<u8>)> {
-        self.watch.heard();
-        let answer = write_request(&mut self.input, method, payload)
-            .and_then(|()| self.input.flush())
-            .and_then(|()| read_answer(&mut self.output));
-        self.watch.done(answer)
+        let Pipe {
+            input, output, watch, ..
+        } = self.pipe.as_mut().ok_or_else(no_server)?;
+        watch.heard();
+        let answer = write_request(input, method, payload)
+            .and_then(|()| input.flush())
+            .and_then(|()| read_answer(output));
+        watch.done(answer)
     }
 
     fn many(&mut self, method: &str, payloads: &[Vec<u8>]) -> std::io::Result<Vec<(u8, Vec<u8>)>> {
-        let Channel {
+        let Pipe {
             child,
             input,
             output,
             watch,
-            ..
-        } = self;
+        } = self.pipe.as_mut().ok_or_else(no_server)?;
         watch.heard();
         let answers = std::thread::scope(|scope| {
             let writer = scope.spawn(move || -> std::io::Result<()> {
@@ -207,6 +227,10 @@ impl Channel {
         });
         watch.done(answers)
     }
+}
+
+fn no_server() -> std::io::Error {
+    std::io::Error::other("no compiler is running")
 }
 
 /// One line per method, the costliest first: method, questions, milliseconds waited, bytes received.
@@ -254,7 +278,7 @@ impl Drop for Channel {
                 let _ = writeln!(error, "compiler questions\t{line}");
             }
         }
-        if let Ok(mut child) = self.child.lock() {
+        if let Some(mut child) = self.pipe.as_ref().and_then(|pipe| pipe.child.lock().ok()) {
             let _ = child.kill();
             let _ = child.wait();
         }

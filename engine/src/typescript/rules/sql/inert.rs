@@ -220,7 +220,21 @@ fn shape_obligations<'s>(scopes: &Scopes<'_, 's>, leaf: Node<'s>) -> Obligations
     }
 }
 
+/// `INERT_LITERAL`, `/^[\w. ]*$/`.
+fn is_inert_literal(text: &str) -> bool {
+    text.chars()
+        .all(|character| character.is_ascii_alphanumeric() || matches!(character, '_' | '.' | ' '))
+}
+
 fn text_obligations<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Obligations<'s> {
+    match written_obligations(scopes, node) {
+        Some(found) if found.is_empty() => Some(found),
+        _ if scopes.ask(|types| types.is_numeric_or(node, is_inert_literal)) => Some(Vec::new()),
+        found => found,
+    }
+}
+
+fn written_obligations<'s>(scopes: &Scopes<'_, 's>, node: Node<'s>) -> Obligations<'s> {
     let mut found = Vec::new();
     for leaf in leaf_values(scopes, Some(node)) {
         if literal_text(leaf).is_none() {

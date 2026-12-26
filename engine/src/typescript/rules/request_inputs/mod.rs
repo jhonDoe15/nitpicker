@@ -1,6 +1,6 @@
 //! `no-uncoerced-request-input`: number, bigint, boolean and date fields read from the query string, path, headers or
 //! a multipart form as text that the declaration never converts, and booleans cast from environment or URL text. The plugin rule walks the TypeScript compiler's
-//! syntax tree without a type checker; `tree` reads that tree off the ESTree view.
+//! syntax tree; `tree` reads that tree off the ESTree view, and `files` follows a declaration into another file.
 pub mod bindings;
 pub mod calls;
 mod fields;
@@ -11,6 +11,7 @@ pub mod tree;
 
 use self::fields::shapes::{is_property_assignment, object_entries};
 use self::fields::{Finding, Kind};
+use self::tree::files::Files;
 use self::tree::{T, Tree};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
@@ -22,6 +23,18 @@ const CONVERTING_SCHEMA: &str = "a DTO or schema that converts it";
 pub struct Located<'v> {
     pub finding: Finding<'v>,
     pub source: String,
+    /// What reads the request, which is reported for a field that another file declares.
+    pub binding: T<'v>,
+}
+
+impl<'v> Located<'v> {
+    fn anchor(&self, tree: &Tree<'v>) -> T<'v> {
+        if tree.is_own(self.finding.node.node) {
+            self.finding.node
+        } else {
+            self.binding
+        }
+    }
 }
 
 fn fix_of(library: &str, kind: &Kind) -> Option<&'static str> {
@@ -124,7 +137,8 @@ fn message(located: &Located) -> String {
 }
 
 pub fn check(context: &mut Context) {
-    let Some(tree) = Tree::of(context) else { return };
+    let files = Files::default();
+    let Some(tree) = Tree::of(context, &files) else { return };
     let mut known = HashMap::new();
     let mut sites: Vec<(usize, u32, Node)> = tree
         .view
@@ -141,7 +155,7 @@ pub fn check(context: &mut Context) {
     let mut found = Vec::new();
     for (_, _, site) in sites {
         for located in node_problems(&tree, site) {
-            let key = (located.finding.field.clone(), start_of(&tree, located.finding.node));
+            let key = (located.finding.field.clone(), start_of(&tree, located.anchor(&tree)));
             if !reported.contains(&key) {
                 reported.push(key);
                 found.push(located);
@@ -153,8 +167,8 @@ pub fn check(context: &mut Context) {
         .into_iter()
         .filter(|located| !casts_only || located.finding.problem.cast)
     {
-        let start = start_of(&tree, located.finding.node);
-        let (_, end) = tree.span(located.finding.node);
+        let start = start_of(&tree, located.anchor(&tree));
+        let (_, end) = tree.span(located.anchor(&tree));
         context.report_range(RULE, start, Some(end), message(&located));
     }
 }

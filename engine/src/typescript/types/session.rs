@@ -166,25 +166,51 @@ impl Session {
                     ..SessionCounts::default()
                 };
                 Ok(Session {
-                    server,
-                    project,
                     version,
                     directory,
                     root,
                     files,
-                    tables: HashMap::new(),
-                    type_symbols: HashMap::new(),
-                    properties: HashMap::new(),
-                    located: HashMap::new(),
-                    typed: KeptTypes::default(),
-                    aliased: HashMap::new(),
-                    exports: HashMap::new(),
-                    answers: HashMap::new(),
                     counts,
                     baseline,
+                    ..Session::on(server, project)
                 })
             }
             Err(error) => Err((error, server)),
+        }
+    }
+
+    /// A session without a compiler or a project, for rules that run where no types are known.
+    pub fn absent() -> Session {
+        Session::on(
+            Server::absent(),
+            Project {
+                id: 0,
+                root_dir: None,
+                options: serde_json::Value::Null,
+                root_files: None,
+            },
+        )
+    }
+
+    fn on(server: Server, project: Project) -> Session {
+        let baseline = Baseline::of(&server);
+        Session {
+            server,
+            project,
+            version: String::new(),
+            directory: String::new(),
+            root: String::new(),
+            files: Vec::new(),
+            tables: HashMap::new(),
+            type_symbols: HashMap::new(),
+            properties: HashMap::new(),
+            located: HashMap::new(),
+            typed: KeptTypes::default(),
+            aliased: HashMap::new(),
+            exports: HashMap::new(),
+            answers: HashMap::new(),
+            counts: SessionCounts::default(),
+            baseline,
         }
     }
 

@@ -87,15 +87,32 @@ fn owner_name(node: Node) -> Option<String> {
     name_of(node.node("id"))
 }
 
-pub fn exported_function_name(node: Node) -> Option<String> {
+/// An exported function: its name, and the node its documentation comment stands before.
+pub struct Exported<'v> {
+    pub owner: String,
+    pub documented: Node<'v>,
+}
+
+pub fn exported_function(node: Node<'_>) -> Option<Exported<'_>> {
+    let owner = exported_function_name(node)?;
+    let method = node.parent().filter(|parent| parent.is("MethodDefinition"));
+    let documented = method.or_else(|| statement_of(node))?;
+    Some(Exported { owner, documented })
+}
+
+fn statement_of(node: Node<'_>) -> Option<Node<'_>> {
+    std::iter::once(node)
+        .chain(node.ancestors())
+        .find(|each| each.parent().is_some_and(|up| up.is("Program")))
+}
+
+fn exported_function_name(node: Node) -> Option<String> {
     if node.ancestors().any(is_function) {
         return None;
     }
     let parent = node.parent()?;
     let member = is_member(parent).then_some(parent);
-    let statement = std::iter::once(node)
-        .chain(node.ancestors())
-        .find(|each| each.parent().is_some_and(|up| up.is("Program")))?;
+    let statement = statement_of(node)?;
     if !is_exported_statement(statement.parent()?, statement) {
         return None;
     }

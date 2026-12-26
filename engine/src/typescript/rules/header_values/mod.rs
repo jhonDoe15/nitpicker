@@ -2,6 +2,7 @@
 //! which throws for a character above U+00FF. Without types every value counts as possibly such text.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::{member_name, static_key, unwrapped};
+use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::urls::values::string_value;
 use regex::Regex;
@@ -116,16 +117,21 @@ fn is_risky_leaf(plain: Node, header: &str) -> bool {
         || (DATA_HEADER.is_match(header) && DATA_NAME.is_match(&name))
 }
 
-fn is_risky_text(node: Node, header: &str) -> bool {
+fn is_risky_text(scopes: &Scopes, node: Node, header: &str) -> bool {
     let mut pending = vec![node];
     let mut at = 0;
     while at < pending.len() {
         let plain = unwrapped(pending[at]);
         at += 1;
-        pending.extend(risky_operands(plain));
-        if is_risky_leaf(plain, header) {
+        let operands = risky_operands(plain);
+        let risky = is_risky_leaf(plain, header);
+        if (!risky && operands.is_empty()) || scopes.ask(|types| types.value_kind(plain)).is_fixed() {
+            continue;
+        }
+        if risky {
             return true;
         }
+        pending.extend(operands);
     }
     false
 }
@@ -219,7 +225,7 @@ fn written_headers(node: Node) -> Vec<Node> {
 }
 
 pub fn check(context: &mut Context) {
-    let Some((view, _)) = context.estree else { return };
+    let Some((view, scopes)) = context.estree else { return };
     let mut found = Vec::new();
     for node in view.nodes() {
         let values = match node.kind() {
@@ -231,7 +237,7 @@ pub fn check(context: &mut Context) {
         found.extend(
             values
                 .into_iter()
-                .filter(|value| is_risky_text(*value, &header_name(*value))),
+                .filter(|value| is_risky_text(scopes, *value, &header_name(*value))),
         );
     }
     for value in found {

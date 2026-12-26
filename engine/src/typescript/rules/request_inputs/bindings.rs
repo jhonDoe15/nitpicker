@@ -1,5 +1,5 @@
-//! `import-bindings.mts` and `ts-nodes.mts`: imports, top-level declarations and decorators, by name and syntax alone
-//! (the plugin runs these rules without a type checker).
+//! `import-bindings.mts` and `ts-nodes.mts`: imports, top-level declarations and decorators, by name and syntax, and
+//! the declarations in other files that the compiler finds.
 use super::tree::{T, Tree, is_pa, member_text, name_of, string_literal};
 use crate::typescript::rules::support::view::Node;
 use std::borrow::Cow;
@@ -143,8 +143,8 @@ fn statement_binding(tree: &Tree, statement: Node, name: &str) -> Option<ImportB
         .find_map(|declaration| required_name(tree, declaration, name))
 }
 
-pub fn top_level_import(tree: &Tree, name: &str) -> Option<ImportBinding> {
-    statements(tree.view.program())
+fn top_level_import(tree: &Tree, program: Node, name: &str) -> Option<ImportBinding> {
+    statements(program)
         .into_iter()
         .find_map(|statement| statement_binding(tree, statement, name))
 }
@@ -168,8 +168,8 @@ fn declared_names(statement: Node) -> Vec<(Option<String>, Node)> {
         .collect()
 }
 
-fn top_level_declaration<'v>(tree: &Tree<'v>, name: &str) -> Option<Node<'v>> {
-    statements(tree.view.program()).into_iter().find_map(|statement| {
+fn top_level_declaration<'v>(program: Node<'v>, name: &str) -> Option<Node<'v>> {
+    statements(program).into_iter().find_map(|statement| {
         declared_names(statement)
             .into_iter()
             .find(|(declared, _)| declared.as_deref() == Some(name))
@@ -263,7 +263,7 @@ pub fn import_of(tree: &Tree, identifier: Node) -> Option<ImportBinding> {
     if is_shadowed(tree, identifier) {
         return None;
     }
-    top_level_import(tree, &identifier.name()?)
+    top_level_import(tree, identifier.view.program(), &identifier.name()?)
 }
 
 pub fn is_from_package(tree: &Tree, identifier: Option<Node>, packages: &[&str]) -> bool {
@@ -278,12 +278,16 @@ pub fn is_from_package(tree: &Tree, identifier: Option<Node>, packages: &[&str])
         .any(|name| source == *name || source.starts_with(&format!("{name}/")))
 }
 
-/// `declarationOf` without a checker.
+/// `declarationOf`: the declaration in the name's own file, or else the one the compiler finds.
 pub fn declaration_of<'v>(tree: &Tree<'v>, identifier: Node<'v>) -> Option<Node<'v>> {
+    local_declaration(tree, identifier).or_else(|| tree.checked_declaration(identifier))
+}
+
+pub fn local_declaration<'v>(tree: &Tree<'v>, identifier: Node<'v>) -> Option<Node<'v>> {
     if is_shadowed(tree, identifier) {
         return None;
     }
-    top_level_declaration(tree, &identifier.name()?)
+    top_level_declaration(identifier.view.program(), &identifier.name()?)
 }
 
 /// `baseIdentifier`: through property accesses and calls to the identifier they start from.

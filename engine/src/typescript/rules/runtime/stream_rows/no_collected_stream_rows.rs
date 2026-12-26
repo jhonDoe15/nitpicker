@@ -196,7 +196,7 @@ pub fn check(context: &mut Context) {
         let (Some(right), Some(body)) = (lp.node("right"), lp.node("body")) else {
             continue;
         };
-        if !is_stream_source(scopes, right) || exits_early(lp) {
+        if exits_early(lp) || !is_stream_source(scopes, right) {
             continue;
         }
         let mut verdicts: HashMap<SymbolId, bool> = HashMap::new();

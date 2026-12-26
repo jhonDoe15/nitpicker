@@ -1,16 +1,22 @@
 //! `no-untrimmed-request-text`: request text that reaches a search, filter or lookup without being trimmed, unless
 //! the project trims request text in one place (the setting `global-trimmer`, which the caller reads from the project
-//! files). Like the plugin rule it reads the TypeScript compiler's syntax tree, without a type checker.
+//! files). Like the plugin rule it reads the TypeScript compiler's syntax tree. A field of a request object is
+//! followed to its declaration where types are known.
 mod bindings;
+mod fields;
 mod lookups;
 
 use self::bindings::{Binding, declared_bindings, is_raw_request_text, is_trimming_assignment};
+use self::fields::untrimmed_field;
 use self::lookups::{is_identifier_name, reaches_lookup};
 use super::request_inputs::bindings::{is_function_like, is_method_value};
 use super::request_inputs::nest::is_parameter;
+use super::request_inputs::order;
+use super::request_inputs::tree::files::Files;
 use super::request_inputs::tree::{T, Tree};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
+use std::collections::HashMap;
 
 const RULE: &str = "no-untrimmed-request-text";
 
@@ -45,27 +51,49 @@ fn is_trimmed(tree: &Tree, binding: &Binding, scope: Node) -> bool {
         .any(|node| is_trimming_assignment(tree, node, &binding.name))
 }
 
-fn is_used(tree: &Tree, binding: &Binding, scope: Node) -> bool {
-    if is_identifier_name(Some(&binding.field)) {
-        return false;
+/// `usesOf`: the request field of the shallowest use that reaches a lookup.
+fn used_field<'v>(
+    tree: &Tree<'v>,
+    binding: &Binding,
+    scope: Node<'v>,
+    known: &mut HashMap<u32, usize>,
+) -> Option<String> {
+    let reaches = |node: &Node<'v>| reaches_lookup(tree, T { node: *node, level: 0 });
+    if let Some(field) = &binding.field {
+        let is_value = |node: &Node<'v>| node.is("Identifier") && node.name().as_deref() == Some(binding.name.as_str());
+        let used =
+            !is_identifier_name(Some(field)) && scope.descendants().iter().any(|node| is_value(node) && reaches(node));
+        return used.then(|| field.clone());
     }
-    scope.descendants().into_iter().any(|node| {
-        node.is("Identifier")
-            && node.name().as_deref() == Some(binding.name.as_str())
-            && reaches_lookup(tree, T { node, level: 0 })
-    })
+    let mut reads: Vec<Node> = scope
+        .descendants()
+        .into_iter()
+        .filter(|node| node.is("MemberExpression") && reaches(node))
+        .collect();
+    reads.sort_by_key(|node| (order::depth(tree, *node, known), node.start()));
+    let is_plain =
+        |node: &Node| !is_identifier_name(node.node("property").and_then(|property| property.name()).as_deref());
+    reads
+        .into_iter()
+        .filter(is_plain)
+        .find_map(|node| untrimmed_field(tree, node, &binding.name))
 }
 
 pub fn check(context: &mut Context) {
     if context.setting(&format!("{RULE}.global-trimmer")) == Some("true") {
         return;
     }
-    let Some(tree) = Tree::of(context) else { return };
+    let files = Files::default();
+    let Some(tree) = Tree::of(context, &files) else { return };
+    let mut known = HashMap::new();
     let mut found: Vec<(u32, u32, String)> = Vec::new();
     for node in tree.view.nodes() {
         for binding in declared_bindings(&tree, node) {
             let scope = scope_of(node);
-            if !is_trimmed(&tree, &binding, scope) && is_used(&tree, &binding, scope) {
+            if is_trimmed(&tree, &binding, scope) {
+                continue;
+            }
+            if let Some(field) = used_field(&tree, &binding, scope, &mut known) {
                 let start = super::request_inputs::start_of(
                     &tree,
                     T {
@@ -73,7 +101,7 @@ pub fn check(context: &mut Context) {
                         level: 0,
                     },
                 );
-                found.push((start, binding.anchor.end(), binding.field.clone()));
+                found.push((start, binding.anchor.end(), field));
             }
         }
     }

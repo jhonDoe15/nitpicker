@@ -1,5 +1,5 @@
 import { listedUpTo } from '../../../text-order/listed-up-to.mts';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { addToGroup } from '../../../lists/lists.mts';
 import {
@@ -22,11 +22,9 @@ export type CrashLog = {
 };
 
 function written(file: string): string {
-  try {
-    return readFileSync(file, 'utf8');
-  } catch {
-    return '';
-  }
+  return statSync(file, { throwIfNoEntry: false })?.isFile() === true
+    ? readFileSync(file, 'utf8')
+    : '';
 }
 
 export function engineCrashedOn(file: string): boolean {
