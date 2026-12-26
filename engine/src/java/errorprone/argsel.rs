@@ -419,58 +419,61 @@ pub(super) fn find_changes_with(context: &Context, inv: &Invocation, custom: Opt
     let count = inv.formal_names.len();
     let actual_names: Vec<String> = match &inv.bound {
         Some(bound) => bound.iter().map(|(name, _)| name.clone()).collect(),
-        None => inv
-            .actuals
-            .iter()
-            .map(|argument| argument_name(context, *argument))
-            .collect(),
+        None => {
+            let actuals = inv.actuals.iter();
+            actuals.map(|argument| argument_name(context, *argument)).collect()
+        }
     };
-    let mut costs = match custom {
-        Some(distance) => (0..count)
-            .map(|i| (0..count).map(|j| distance(i, j)).collect())
-            .collect(),
+    let mut costs: Vec<Vec<f64>> = match custom {
+        Some(distance) => {
+            let row = |i| (0..count).map(|j| distance(i, j)).collect();
+            (0..count).map(row).collect()
+        }
         None => matrix(inv, &actual_names),
     };
-    if custom.is_none() && !promising(&costs) {
-        return None;
-    }
-    let symbolic = context.resolver.symbolic();
-    let mut viable = false;
-    for i in 0..count {
-        for j in 0..count {
-            if i != j {
-                let untyped = custom.is_some()
-                    && inv.bound.is_none()
-                    && context.resolver.type_of(inv.actuals[j]) == Some(Type::Null);
-                if untyped
-                    || ((custom.is_some() || actual_names[j] != NOT_PRESENT) && !fits(context, &symbolic, inv, i, j))
-                {
-                    costs[i][j] = f64::INFINITY;
-                } else {
-                    viable |= custom.is_some() || costs[i][j].is_finite() || actual_names[j] == NOT_PRESENT;
-                }
-            }
-        }
-    }
-    if !viable {
+    if custom.is_none() && !promising(&costs)
+        || !leaves_choice(context, inv, &actual_names, custom.is_some(), &mut costs)
+    {
         return None;
     }
     let assignment = Hungarian::new(&costs).execute();
-    let changed: Vec<usize> = (0..count).filter(|row| assignment[*row] != *row as i64).collect();
-    if changed.is_empty() {
+    let pairs: Vec<(usize, usize)> = (0..count)
+        .filter(|row| assignment[*row] != *row as i64)
+        .map(|row| (row, assignment[row] as usize))
+        .collect();
+    if pairs.is_empty() {
         return None;
     }
-    let pairs: Vec<(usize, usize)> = changed.iter().map(|row| (*row, assignment[*row] as usize)).collect();
-    let original = changed.iter().map(|row| costs[*row][*row]).collect();
-    let assigned = changed
-        .iter()
-        .map(|row| costs[*row][assignment[*row] as usize])
-        .collect();
     Some(Changes {
+        original: pairs.iter().map(|(row, _)| costs[*row][*row]).collect(),
+        assigned: pairs.iter().map(|(row, column)| costs[*row][*column]).collect(),
         pairs,
-        original,
-        assigned,
     })
+}
+
+/// Rules out the swaps whose types do not fit, and says whether any swap is left.
+fn leaves_choice(
+    context: &Context,
+    inv: &Invocation,
+    names: &[String],
+    is_custom: bool,
+    costs: &mut [Vec<f64>],
+) -> bool {
+    let symbolic = context.resolver.symbolic();
+    let mut is_viable = false;
+    for (i, row) in costs.iter_mut().enumerate() {
+        for (j, cost) in row.iter_mut().enumerate().filter(|(j, _)| *j != i) {
+            let is_untyped =
+                || is_custom && inv.bound.is_none() && context.resolver.type_of(inv.actuals[j]) == Some(Type::Null);
+            let is_present = is_custom || names[j] != NOT_PRESENT;
+            if is_untyped() || is_present && !fits(context, &symbolic, inv, i, j) {
+                *cost = f64::INFINITY;
+            } else {
+                is_viable |= is_custom || cost.is_finite() || !is_present;
+            }
+        }
+    }
+    is_viable
 }
 
 fn message(context: &Context, inv: &Invocation, changes: &Changes) -> String {

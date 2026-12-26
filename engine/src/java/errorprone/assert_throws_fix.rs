@@ -107,31 +107,13 @@ pub fn try_fail_to_assert_throws(
 ) -> Option<Fix> {
     let [clause] = catches(tree)[..] else { return None };
     let block = tree.child_by_field_name("body")?;
-    let mut prefix = String::new();
-    let found = comments(context, tree, block);
-    if !found.is_empty() {
-        prefix.push_str(&found.join("\n"));
-        prefix.push('\n');
-    }
     let (last, hoisted) = throwing.split_last()?;
     let parameter = catch_parameter(clause)?;
     let body = clause.child_by_field_name("body")?;
     let caught = super::assert_throws::block_statements(body);
+    let resources = tree.child_by_field_name("resources");
+    let mut prefix = opening(context, &comments(context, tree, block), resources, hoisted);
     let mut fix = Fix::new();
-    let mut suffix = "";
-    if let Some(resources) = tree.child_by_field_name("resources") {
-        let listed: Vec<&str> = named_children(resources)
-            .into_iter()
-            .filter(|part| part.kind() == "resource")
-            .map(|part| context.text(part))
-            .collect();
-        let _ = writeln!(prefix, "try ({}) {{", listed.join("\n"));
-        suffix = "\n}";
-    }
-    for statement in hoisted {
-        prefix.push_str(&context.file.text[statement.node.start_byte()..statement.end()]);
-        prefix.push('\n');
-    }
     if !caught.is_empty() {
         let name = context.text(parameter.child_by_field_name("name")?);
         let new_name = namer.avoid_shadowing(name);
@@ -140,53 +122,84 @@ pub fn try_fail_to_assert_throws(
         }
         let _ = write!(prefix, "var {new_name} = ");
     }
-    let _ = write!(
-        prefix,
-        "assertThrows({}.class, () -> ",
-        context.text(catch_type(parameter)?)
-    );
-    let mut target = last.node;
-    if target.kind() == "expression_statement" {
-        target = target.named_child(0)?;
+    let exception = context.text(catch_type(parameter)?);
+    let _ = write!(prefix, "assertThrows({exception}.class, () -> ");
+    let target = thrower(context, last)?;
+    let is_expression = is_expression(target);
+    if !is_expression {
+        prefix.push('{');
     }
-    if target.kind() == "assignment_expression"
-        && target
-            .child_by_field_name("operator")
-            .is_some_and(|operator| context.text(operator) == "=")
-    {
-        target = target.child_by_field_name("right")?;
-    }
-    if let Some(value) = last
-        .declarator
-        .and_then(|declarator| declarator.child_by_field_name("value"))
-    {
-        target = value;
-    }
-    let statement_switch = target.kind() == "switch_expression" && super::reach::is_statement_switch(target);
-    let expression = !target.kind().ends_with("statement")
-        && !target.kind().ends_with("declaration")
-        && target.kind() != "block"
-        && !statement_switch;
-    let target_end = if expression || last.declarator.is_none() {
+    let target_end = if is_expression || last.declarator.is_none() {
         target.end_byte()
     } else {
         last.end()
     };
-    if !expression {
-        prefix.push('{');
-    }
     fix = fix
         .and(tree.start_byte(), target.start_byte(), prefix)
-        .insert(target_end, if expression { ")" } else { "});" });
-    match (caught.first(), caught.last()) {
-        (Some(first), Some(end)) => {
-            fix = fix
-                .and(last.end(), first.start_byte(), "\n")
-                .and(end.end_byte(), tree.end_byte(), suffix);
-        }
-        _ => fix = fix.and(last.end(), tree.end_byte(), suffix),
-    }
+        .insert(target_end, if is_expression { ")" } else { "});" });
+    let suffix = if resources.is_some() { "\n}" } else { "" };
+    fix = match caught.as_slice() {
+        [] => fix.and(last.end(), tree.end_byte(), suffix),
+        [first, ..] => fix.and(last.end(), first.start_byte(), "\n").and(
+            caught[caught.len() - 1].end_byte(),
+            tree.end_byte(),
+            suffix,
+        ),
+    };
     Some(fix.with_imports())
+}
+
+/// What stays before the assertion: the comments, the resources and the statements before the one that throws.
+fn opening(context: &Context, comments: &[String], resources: Option<Node>, hoisted: &[Statement]) -> String {
+    let mut text = String::new();
+    if !comments.is_empty() {
+        text.push_str(&comments.join("\n"));
+        text.push('\n');
+    }
+    if let Some(resources) = resources {
+        let listed: Vec<&str> = named_children(resources)
+            .into_iter()
+            .filter(|part| part.kind() == "resource")
+            .map(|part| context.text(part))
+            .collect();
+        let _ = writeln!(text, "try ({}) {{", listed.join("\n"));
+    }
+    for statement in hoisted {
+        text.push_str(&context.file.text[statement.node.start_byte()..statement.end()]);
+        text.push('\n');
+    }
+    text
+}
+
+/// The part of the last statement that goes into the lambda: the value, when it is assigned or declared.
+fn thrower<'t>(context: &Context, last: &Statement<'t>) -> Option<Node<'t>> {
+    let declared = last
+        .declarator
+        .and_then(|declarator| declarator.child_by_field_name("value"));
+    if declared.is_some() {
+        return declared;
+    }
+    let target = match last.node.kind() {
+        "expression_statement" => last.node.named_child(0)?,
+        _ => last.node,
+    };
+    let is_assigned = target.kind() == "assignment_expression"
+        && target
+            .child_by_field_name("operator")
+            .is_some_and(|operator| context.text(operator) == "=");
+    if is_assigned {
+        target.child_by_field_name("right")
+    } else {
+        Some(target)
+    }
+}
+
+fn is_expression(target: Node) -> bool {
+    let kind = target.kind();
+    !kind.ends_with("statement")
+        && !kind.ends_with("declaration")
+        && kind != "block"
+        && !(kind == "switch_expression" && super::reach::is_statement_switch(target))
 }
 
 fn is_try(node: Node) -> bool {

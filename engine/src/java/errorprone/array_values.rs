@@ -147,36 +147,31 @@ fn varargs_element(context: &Context, call: Node, argument: Node, list: &[Node])
 }
 
 fn joiner(context: &Context, call: Node, list: &[Node]) {
-    if !context
-        .resolver
-        .matches_sig(call, "com.google.common.base.Joiner#join(_*)")
-    {
+    let resolver = context.resolver;
+    if !resolver.matches_sig(call, "com.google.common.base.Joiner#join(_*)") {
         return;
     }
-    let Some(resolved) = context.resolver.resolve_call(call) else {
+    let Some(resolved) = resolver.resolve_call(call) else {
         return;
     };
+    let parameters = &resolved.method.parameters;
     if resolved.method.varargs {
-        for argument in list {
-            let count = resolved.method.parameters.len();
-            let last = list.len() == count && list.last().is_some_and(|part| part.id() == argument.id());
-            match context.resolver.type_of(*argument) {
-                Some(Type::Array(element)) if last => {
-                    if matches!(*element, Type::Array(_)) {
-                        report_array(context, *argument, *argument, false);
-                    }
-                }
-                _ => report_array(context, *argument, *argument, false),
+        for (at, argument) in list.iter().enumerate() {
+            let is_last = at + 1 == list.len() && list.len() == parameters.len();
+            // An array alone in the place of the variable arguments is spread, unless its elements are arrays.
+            let is_spread = is_last
+                && matches!(resolver.type_of(*argument), Some(Type::Array(element)) if !matches!(*element, Type::Array(_)));
+            if !is_spread {
+                report_array(context, *argument, *argument, false);
             }
         }
-    } else if resolved.method.parameters.len() == 1 && resolved.method.parameters[0].name() == "java.lang.Iterable" {
-        let Some(argument) = list.first() else { return };
-        let element = context
-            .resolver
-            .type_of(*argument)
-            .and_then(|kind| context.resolver.index.arguments_as(&kind, "java.lang.Iterable"))
-            .and_then(|found| found.into_iter().next());
-        if matches!(element, Some(Type::Array(_))) {
+    } else if let [only] = parameters.as_slice()
+        && only.name() == "java.lang.Iterable"
+        && let Some(argument) = list.first()
+    {
+        let kind = resolver.type_of(*argument);
+        let elements = kind.and_then(|kind| resolver.index.arguments_as(&kind, "java.lang.Iterable"));
+        if matches!(elements.as_deref(), Some([Type::Array(_), ..])) {
             report_array_value(context, *argument);
         }
     }
@@ -350,58 +345,42 @@ pub fn array_hash_code(context: &Context, call: Node) {
     if call.tag() != "method_invocation" {
         return;
     }
-    let Some(kind) = hash_call_kind(context, call) else {
-        return;
-    };
+    let fix = hash_call_kind(context, call).and_then(|kind| hash_fix(context, call, kind));
+    if let Some(fix) = fix {
+        let at = preferred(context, call);
+        context.report_fixed("ArrayHashCode", call, at, HASH_MESSAGE, &[fix.with_imports()]);
+    }
+}
+
+/// Hashes the elements of the arrays the call hashes; none when it hashes no array.
+fn hash_fix(context: &Context, call: Node, kind: &str) -> Option<Fix> {
     let list = arguments(call);
-    let mut fix = Fix::new();
-    match kind {
-        "jdk7" => {
-            if let Some(text) = list.first().and_then(|first| rewrite(context, *first)) {
-                fix = fix.and(call.start_byte(), call.end_byte(), text);
-            }
+    let whole = |array: Node| {
+        Some(Fix::replace(
+            call.start_byte(),
+            call.end_byte(),
+            rewrite(context, array)?,
+        ))
+    };
+    match (kind, list.as_slice()) {
+        ("jdk7", _) => whole(*list.first()?),
+        ("instance", []) => {
+            let object = call.child_by_field_name("object");
+            whole(object.filter(|object| object.kind() != "super")?)
         }
-        "instance" => {
-            let object = call
-                .child_by_field_name("object")
-                .filter(|object| object.kind() != "super");
-            if let (true, Some(text)) = (list.is_empty(), object.and_then(|object| rewrite(context, object))) {
-                fix = fix.and(call.start_byte(), call.end_byte(), text);
-            }
-        }
+        ("instance", _) => None,
+        (_, [only]) => match array_of(context, *only)? {
+            Type::Array(element) if matches!(*element, Type::Primitive(_) | Type::Array(_)) => whole(*only),
+            _ => None,
+        },
         _ => {
-            if !list.iter().any(|argument| array_of(context, *argument).is_some()) {
-                return;
-            }
-            if let [only] = list.as_slice() {
-                let element = match array_of(context, *only) {
-                    Some(Type::Array(element)) => *element,
-                    _ => return,
-                };
-                if matches!(element, Type::Primitive(_) | Type::Array(_)) {
-                    fix = fix.and(
-                        call.start_byte(),
-                        call.end_byte(),
-                        rewrite(context, *only).unwrap_or_default(),
-                    );
-                }
-            } else {
-                for argument in &list {
-                    if let Some(text) = rewrite(context, *argument) {
-                        fix = fix.and(argument.start_byte(), argument.end_byte(), text);
-                    }
-                }
-            }
+            let fix = list
+                .iter()
+                .fold(Fix::new(), |fix, argument| match rewrite(context, *argument) {
+                    Some(text) => fix.and(argument.start_byte(), argument.end_byte(), text),
+                    None => fix,
+                });
+            (fix != Fix::new()).then_some(fix)
         }
     }
-    if fix == Fix::new() {
-        return;
-    }
-    context.report_fixed(
-        "ArrayHashCode",
-        call,
-        preferred(context, call),
-        HASH_MESSAGE,
-        &[fix.with_imports()],
-    );
 }

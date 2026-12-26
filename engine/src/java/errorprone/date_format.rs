@@ -28,28 +28,21 @@ const CONSTRUCTORS: [(&str, &[&str]); 9] = [
 
 /// `MisusedDateFormat.parseDateFormat`: quoted text goes to `literal`, everything else to `special`.
 fn parse(format: &str, mut special: impl FnMut(char), mut literal: impl FnMut(char)) {
-    let chars: Vec<char> = format.chars().collect();
-    let mut at = 0;
-    while at < chars.len() {
-        if chars[at] == '\'' {
-            special('\'');
-            at += 1;
-            while at < chars.len() {
-                literal(chars[at]);
-                if chars[at] == '\'' {
-                    if chars.get(at + 1) == Some(&'\'') {
-                        special('\'');
-                        at += 1;
-                    } else {
-                        break;
-                    }
-                }
-                at += 1;
-            }
-        } else {
-            special(chars[at]);
+    let mut chars = format.chars().peekable();
+    while let Some(character) = chars.next() {
+        special(character);
+        if character != '\'' {
+            continue;
         }
-        at += 1;
+        while let Some(quoted) = chars.next() {
+            literal(quoted);
+            if quoted == '\'' {
+                if chars.next_if_eq(&'\'').is_none() {
+                    break;
+                }
+                special('\'');
+            }
+        }
     }
 }
 
@@ -226,77 +219,50 @@ fn joda_message(symbol: &str) -> String {
 }
 
 pub fn joda_to_self(context: &Context, node: Node) {
-    match node.tag() {
-        "method_invocation" => {
-            let Some(name) = node.child_by_field_name("name").map(|name| context.text(name)) else {
-                return;
-            };
-            let Some(kind) = JODA_TYPES.iter().find(|kind| name == format!("to{kind}")) else {
-                return;
-            };
-            let Some(receiver) = node.child_by_field_name("object") else {
-                return;
-            };
-            if !instance_on_exact_class(context, node, &format!("org.joda.time.{kind}"), &[name])
-                || inside_joda(context)
-            {
-                return;
-            }
-            if context
-                .resolver
-                .resolve_call(node)
-                .is_none_or(|call| !call.method.parameters.is_empty())
-            {
-                return;
-            }
-            let fix = Fix::replace(receiver.end_byte(), node.end_byte(), "");
-            context.report_fixed(
-                "JodaToSelf",
-                node,
-                preferred(node),
-                &joda_message(&format!("{name}()")),
-                &[fix],
-            );
-        }
-        "object_creation_expression" => {
-            let Some(class) = super::parts::class_of(context, node) else {
-                return;
-            };
-            let simple = class.strip_prefix("org.joda.time.").unwrap_or("");
-            if !JODA_TYPES.contains(&simple) && !JODA_NO_METHOD.contains(&simple) {
-                return;
-            }
-            let Some(argument) = only_argument(node) else { return };
-            let Some(call) = context.resolver.resolve_constructor(node) else {
-                return;
-            };
-            if call.method.parameters.len() != 1
-                || call.method.parameters[0].name() != "java.lang.Object"
-                || inside_joda(context)
-            {
-                return;
-            }
-            let (Some(from), Some(to)) = (
-                context.resolver.type_of(argument),
-                node.child_by_field_name("type")
-                    .and_then(|written| context.resolver.type_node(written)),
-            ) else {
-                return;
-            };
-            if from.erased() != to.erased() {
-                return;
-            }
-            let fix = Fix::replace(node.start_byte(), node.end_byte(), context.text(argument));
-            context.report_fixed(
-                "JodaToSelf",
-                node,
-                preferred(node),
-                &joda_message(&format!("{simple}(java.lang.Object)")),
-                &[fix],
-            );
-        }
-        _ => {}
+    let found = match node.tag() {
+        "method_invocation" => joda_conversion(context, node),
+        "object_creation_expression" => joda_copy(context, node),
+        _ => return,
+    };
+    if let Some((called, fix)) = found {
+        context.report_fixed("JodaToSelf", node, preferred(node), &joda_message(&called), &[fix]);
     }
+}
+
+/// `toInstant()` on an `Instant` and its like: the method, and the fix that leaves the receiver.
+fn joda_conversion(context: &Context, call: Node) -> Option<(String, Fix)> {
+    let name = context.text(call.child_by_field_name("name")?);
+    let kind = JODA_TYPES.iter().find(|kind| name.strip_prefix("to") == Some(*kind))?;
+    let receiver = call.child_by_field_name("object")?;
+    let is_converted = instance_on_exact_class(context, call, &format!("org.joda.time.{kind}"), &[name])
+        && !inside_joda(context)
+        && context.resolver.resolve_call(call)?.method.parameters.is_empty();
+    is_converted.then(|| {
+        let fix = Fix::replace(receiver.end_byte(), call.end_byte(), "");
+        (format!("{name}()"), fix)
+    })
+}
+
+/// `new Instant(instant)` and its like: the constructor, and the fix that leaves the argument.
+fn joda_copy(context: &Context, creation: Node) -> Option<(String, Fix)> {
+    let resolver = context.resolver;
+    let class = super::parts::class_of(context, creation)?;
+    let simple = class.strip_prefix("org.joda.time.")?;
+    if !JODA_TYPES.contains(&simple) && !JODA_NO_METHOD.contains(&simple) {
+        return None;
+    }
+    let argument = only_argument(creation)?;
+    let call = resolver.resolve_constructor(creation)?;
+    let takes_object = matches!(&call.method.parameters[..], [only] if only.name() == "java.lang.Object");
+    if !takes_object || inside_joda(context) {
+        return None;
+    }
+    let from = resolver.type_of(argument)?;
+    let to = resolver.type_node(creation.child_by_field_name("type")?)?;
+    (from.erased() == to.erased()).then(|| {
+        let fix = Fix::replace(creation.start_byte(), creation.end_byte(), context.text(argument));
+        (format!("{simple}(java.lang.Object)"), fix)
+    })
 }
 
 pub fn local_date_temporal_amount(context: &Context, node: Node) {

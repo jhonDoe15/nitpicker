@@ -273,19 +273,50 @@ fn reference(context: &Context, node: Node) {
     let constructor = last.kind() == "new";
     let name = if constructor { "<init>" } else { context.text(last) };
     let map = index.member_map(&target, &functional.name);
-    let taken: Vec<Type> = function
-        .generic_parameters
-        .iter()
-        .map(|kind| kind.substitute(&map))
-        .collect();
+    let taken = function.generic_parameters.iter().map(|kind| kind.substitute(&map));
+    let taken: Vec<Type> = taken.collect();
     if let Some(call) = super::reference_choice::chosen(context, node, &taken) {
         if let Some(declaring) = index.get(&call.declaring) {
             chosen_reference(context, node, qualifier, constructor, (declaring, &call.method));
         }
         return;
     }
-    let mut candidates = referenced(context, qualifier, name, function.parameters.len());
-    let all = candidates.clone();
+    let candidates = most_specific(index, referenced(context, qualifier, name, function.parameters.len()));
+    let Some(is_bare) = agreed(index, &candidates, constructor) else {
+        return;
+    };
+    if !constructor && returns_nothing(context, qualifier, &candidates) {
+        return;
+    }
+    let short = if constructor {
+        format!("new {}", context.text(qualifier))
+    } else {
+        name.to_string()
+    };
+    let chosen = context.resolver.reference_method(node, &taken);
+    let chosen = chosen.and_then(|(_, class, method, _)| {
+        candidates.iter().find(|(own, other)| {
+            own.name == class.name && other.name == method.name && other.parameters == method.parameters
+        })
+    });
+    let fix = chosen
+        .or(candidates.first())
+        .map(|(class, method)| declaration_fix(context, &class.name, method));
+    let fixes: Vec<Fix> = fix.into_iter().collect();
+    report(
+        context,
+        node,
+        node.start_byte(),
+        &format!("{short}{}", parens(is_bare)),
+        &fixes,
+    );
+}
+
+type Candidate<'c> = (&'c ClassInfo, &'c Method);
+
+/// The methods no subclass overrides, and of those the ones without variable arguments where there are any.
+fn most_specific<'c>(index: &TypeIndex, all: Vec<Candidate<'c>>) -> Vec<Candidate<'c>> {
+    let mut candidates = all.clone();
     candidates.retain(|(above, other)| {
         !all.iter().any(|(class, method)| {
             class.name != above.name
@@ -296,60 +327,34 @@ fn reference(context: &Context, node: Node) {
     if candidates.iter().any(|(_, method)| !method.varargs) {
         candidates.retain(|(_, method)| !method.varargs);
     }
-    let verdict = |(class, method): &(&ClassInfo, &Method)| {
+    candidates
+}
+
+/// Whether the methods take no parameters, when the result of every one must be used and they agree on that.
+fn agreed(index: &TypeIndex, candidates: &[Candidate], constructor: bool) -> Option<bool> {
+    let is_bare = candidates.first()?.1.parameters.is_empty();
+    let is_agreed = candidates.iter().all(|(class, method)| {
         let nothing = !constructor && (method.returns == VOID || method.returns.name() == "java.lang.Void");
-        (!nothing && expected(index, class, method), method.parameters.is_empty())
-    };
-    let Some(first) = candidates.first().map(verdict) else {
-        return;
-    };
-    if !first.0 || candidates.iter().any(|candidate| verdict(candidate) != first) {
-        return;
-    }
-    if !constructor
-        && candidates
-            .iter()
-            .any(|(_, method)| method.generic_returns.mentions_variable())
+        !nothing && expected(index, class, method) && method.parameters.is_empty() == is_bare
+    });
+    is_agreed.then_some(is_bare)
+}
+
+/// Whether every method returns `Void` once the type arguments of the qualifier are filled in.
+fn returns_nothing(context: &Context, qualifier: Node, candidates: &[Candidate]) -> bool {
+    if !candidates
+        .iter()
+        .any(|(_, method)| method.generic_returns.mentions_variable())
     {
-        let owner = context.resolver.type_of(qualifier);
-        let void = owner.is_some_and(|owner| {
-            candidates.iter().all(|(class, method)| {
-                method
-                    .generic_returns
-                    .substitute(&index.member_map(&owner, &class.name))
-                    .name()
-                    == "java.lang.Void"
-            })
-        });
-        if void {
-            return;
-        }
+        return false;
     }
-    let short = if constructor {
-        format!("new {}", context.text(qualifier))
-    } else {
-        name.to_string()
-    };
-    let chosen = context
-        .resolver
-        .reference_method(node, &taken)
-        .and_then(|(_, class, method, _)| {
-            candidates.iter().find(|(own, other)| {
-                own.name == class.name && other.name == method.name && other.parameters == method.parameters
-            })
-        });
-    let fixes: Vec<Fix> = chosen
-        .or(candidates.first())
-        .map(|(class, method)| declaration_fix(context, &class.name, method))
-        .into_iter()
-        .collect();
-    report(
-        context,
-        node,
-        node.start_byte(),
-        &format!("{short}{}", parens(first.1)),
-        &fixes,
-    );
+    let owner = context.resolver.type_of(qualifier);
+    owner.is_some_and(|owner| {
+        candidates.iter().all(|(class, method)| {
+            let map = context.resolver.index.member_map(&owner, &class.name);
+            method.generic_returns.substitute(&map).name() == "java.lang.Void"
+        })
+    })
 }
 
 fn chosen_reference(

@@ -201,16 +201,10 @@ pub fn find_comments(context: &Context, call: Node, arguments: &[Node], start: u
     if end <= start || !context.file.text[start..end].contains('/') {
         return results;
     }
-    let invocation_end = call.end_byte();
-    let exclude: Vec<(usize, usize)> = arguments
-        .iter()
-        .map(|argument| (argument.start_byte(), argument.end_byte()))
-        .collect();
-    let tokens = tokenize(context, start, end);
     let line = |at: usize| context.line_of(at) as i64;
     let mut track = Tracker {
         next: 0,
-        current: None,
+        current: 0,
         previous: None,
         current_start: usize::MAX,
         current_end: 0,
@@ -218,7 +212,7 @@ pub fn find_comments(context: &Context, call: Node, arguments: &[Node], start: u
     };
     track.advance(arguments);
     let (mut on_line, mut current_line, mut previous_empty) = (0usize, -1i64, true);
-    for token in &tokens {
+    for token in &tokenize(context, start, end) {
         let at = line(token.pos);
         if at == current_line {
             on_line += 1;
@@ -228,37 +222,24 @@ pub fn find_comments(context: &Context, call: Node, arguments: &[Node], start: u
             on_line = 0;
         }
         if on_line == 0 && !previous_empty {
-            for comment in &token.comments {
-                if exclude
+            let is_inside = |comment: &&Comment| {
+                let mut spans = arguments
                     .iter()
-                    .any(|(from, to)| comment.pos <= *to && comment.end > *from)
-                {
-                    continue;
-                }
-                let previous_line = line(comment.pos) == current_line - 1;
-                let previous_on_previous_line =
-                    track.previous_start != usize::MAX && line(track.previous_start) == line(track.current_start) - 1;
-                if previous_line && token.pos <= track.current_start && previous_on_previous_line {
+                    .map(|argument| (argument.start_byte(), argument.end_byte()));
+                spans.any(|(from, to)| comment.pos <= to && comment.end > from)
+            };
+            for comment in token.comments.iter().filter(|comment| !is_inside(comment)) {
+                let is_above = line(comment.pos) == current_line - 1 && token.pos <= track.current_start;
+                if is_above && track.previous_is_a_line_up(line) {
                     if let Some(index) = track.previous {
                         add(&mut results[index], comment, track.previous_start, Position::Any);
                     }
-                } else if (comment.pos <= invocation_end || line(comment.pos) <= line(track.current_end))
-                    && let Some(index) = track.current
-                {
-                    add(&mut results[index], comment, track.current_start, Position::Any);
+                } else if comment.pos <= call.end_byte() || line(comment.pos) <= line(track.current_end) {
+                    add(&mut results[track.current], comment, track.current_start, Position::Any);
                 }
             }
-        } else if let Some(index) = track.current {
-            if token.pos == track.current_start {
-                for comment in &token.comments {
-                    add(&mut results[index], comment, track.current_start, Position::Before);
-                }
-            }
-            if token.end > track.current_end {
-                for comment in &token.comments {
-                    add(&mut results[index], comment, track.current_start, Position::After);
-                }
-            }
+        } else {
+            track.add_beside(token, &mut results);
         }
         if token.pos >= track.current_end && token.comma {
             if track.next >= arguments.len() {
@@ -272,7 +253,7 @@ pub fn find_comments(context: &Context, call: Node, arguments: &[Node], start: u
 
 struct Tracker {
     next: usize,
-    current: Option<usize>,
+    current: usize,
     previous: Option<usize>,
     current_start: usize,
     current_end: usize,
@@ -285,8 +266,25 @@ impl Tracker {
         self.current_end = argument.end_byte();
         self.previous_start = self.current_start;
         self.current_start = argument.start_byte();
-        self.previous = self.current;
-        self.current = Some(self.next);
+        self.previous = (self.next > 0).then_some(self.current);
+        self.current = self.next;
         self.next += 1;
+    }
+
+    fn previous_is_a_line_up(&self, line: impl Fn(usize) -> i64) -> bool {
+        self.previous_start != usize::MAX && line(self.previous_start) == line(self.current_start) - 1
+    }
+
+    /// Adds the comments before a token that starts the argument, or that ends after it.
+    fn add_beside(&self, token: &Token, results: &mut [Commented]) {
+        let result = &mut results[self.current];
+        for (is_beside, position) in [
+            (token.pos == self.current_start, Position::Before),
+            (token.end > self.current_end, Position::After),
+        ] {
+            for comment in token.comments.iter().filter(|_| is_beside) {
+                add(result, comment, self.current_start, position);
+            }
+        }
     }
 }

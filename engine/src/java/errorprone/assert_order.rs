@@ -119,101 +119,81 @@ fn assert_call(context: &Context, node: Node, call: &Call) -> bool {
 }
 
 pub fn assert_equals_argument_order(context: &Context, node: Node) {
-    if node.tag() != "method_invocation"
-        || !node
-            .child_by_field_name("name")
-            .is_some_and(|name| context.text(name).starts_with("assert"))
-    {
+    if node.tag() != "method_invocation" {
         return;
     }
-    let Some(call) = context.resolver.resolve_call(node) else {
-        return;
-    };
-    if !assert_call(context, node, &call) {
-        return;
-    }
-    let list = arguments(node);
-    let count = call.method.parameters.len();
-    let names = &call.method.names;
-    if names.len() > count || count <= 1 || list.len() < count || call.method.generic_parameters.len() < count {
-        return;
-    }
-    let formal_names: Vec<String> = (0..count)
-        .map(|at| {
-            if names.len() == count {
-                names[at].clone()
-            } else {
-                format!("arg{at}")
-            }
-        })
-        .collect();
-    if formal_names.first().is_some_and(|first| {
-        first.starts_with("this$") && first.len() > 5 && first[5..].bytes().all(|digit| digit.is_ascii_digit())
-    }) {
-        return;
-    }
-    let Some(comment_start) = node.child_by_field_name("name").map(|name| name.end_byte()) else {
-        return;
-    };
-    let formal_types = call.method.generic_parameters[..count].to_vec();
-    let actuals = list[..count].to_vec();
-    let inv = Invocation {
-        node,
-        call,
-        formal_names,
-        formal_types,
-        arguments: list,
-        actuals,
-        comment_start,
-        bound: None,
-    };
-    let actual_names: Vec<String> = inv
-        .actuals
-        .iter()
-        .map(|argument| argument_name(context, *argument))
-        .collect();
-    let distance = |formal: usize, actual: usize| -> f64 {
-        let (name, argument) = (&actual_names[actual], inv.actuals[actual]);
-        let fixed = || constant(context, argument).is_some() || enum_identifier(context, argument);
-        match inv.formal_names[formal].as_str() {
-            "expected" if fixed() || name.starts_with("expected") => 0.0,
-            "expected" => 1.0,
-            "actual" if fixed() => 1.0,
-            "actual" if name.starts_with("actual") => 0.0,
-            "actual" => 1.0,
-            _ if formal == actual => 0.0,
-            _ => f64::INFINITY,
-        }
-    };
+    let Some(inv) = assertion(context, node) else { return };
+    let actuals = inv.actuals.iter();
+    let actual_names: Vec<String> = actuals.map(|argument| argument_name(context, *argument)).collect();
+    let distance = |formal, actual| distance(context, &inv, &actual_names, (formal, actual));
     let Some(changes) = find_changes_with(context, &inv, Some(&distance)) else {
         return;
     };
-    if changes.assigned.iter().sum::<f64>() >= changes.original.iter().sum::<f64>() {
-        return;
-    }
-    if !creates_no_duplicate(context, &inv, &changes) || !not_named_by_comment(context, &inv, &changes) {
+    if changes.assigned.iter().sum::<f64>() >= changes.original.iter().sum::<f64>()
+        || !creates_no_duplicate(context, &inv, &changes)
+        || !not_named_by_comment(context, &inv, &changes)
+    {
         return;
     }
     let mut commented = Fix::new();
     let mut permuted = Fix::new();
     for (formal, actual) in &changes.pairs {
-        let target = inv.actuals[*formal];
-        commented = commented.and(
-            target.start_byte(),
-            target.start_byte(),
-            format!("/* {}= */", inv.formal_names[*formal]),
-        );
-        permuted = permuted.and(
-            target.start_byte(),
-            target.end_byte(),
-            context.text(inv.actuals[*actual]),
-        );
+        let (start, end) = (inv.actuals[*formal].start_byte(), inv.actuals[*formal].end_byte());
+        commented = commented.and(start, start, format!("/* {}= */", inv.formal_names[*formal]));
+        permuted = permuted.and(start, end, context.text(inv.actuals[*actual]));
     }
-    context.report_fixed(
-        NAME,
+    let message = "Arguments are swapped in assertEquals-like call";
+    context.report_fixed(NAME, node, preferred(context, node), message, &[permuted, commented]);
+}
+
+/// The call of an assertion with two parameters or more.
+fn assertion<'t>(context: &Context, node: Node<'t>) -> Option<Invocation<'t>> {
+    let name = node.child_by_field_name("name")?;
+    if !context.text(name).starts_with("assert") {
+        return None;
+    }
+    let call = context.resolver.resolve_call(node)?;
+    if !assert_call(context, node, &call) {
+        return None;
+    }
+    let list = arguments(node);
+    let count = call.method.parameters.len();
+    let names = &call.method.names;
+    if names.len() > count || count <= 1 || list.len() < count || call.method.generic_parameters.len() < count {
+        return None;
+    }
+    let formal_names: Vec<String> = if names.len() == count {
+        names.to_vec()
+    } else {
+        (0..count).map(|at| format!("arg{at}")).collect()
+    };
+    let digits = formal_names[0].strip_prefix("this$");
+    if digits.is_some_and(|digits| !digits.is_empty() && digits.bytes().all(|digit| digit.is_ascii_digit())) {
+        return None;
+    }
+    Some(Invocation {
         node,
-        preferred(context, node),
-        "Arguments are swapped in assertEquals-like call",
-        &[permuted, commented],
-    );
+        formal_names,
+        formal_types: call.method.generic_parameters[..count].to_vec(),
+        actuals: list[..count].to_vec(),
+        arguments: list,
+        call,
+        comment_start: name.end_byte(),
+        bound: None,
+    })
+}
+
+/// How badly the actual fits the formal: a constant is expected, never actual.
+fn distance(context: &Context, inv: &Invocation, names: &[String], (formal, actual): (usize, usize)) -> f64 {
+    let (name, argument) = (&names[actual], inv.actuals[actual]);
+    let is_fixed = || constant(context, argument).is_some() || enum_identifier(context, argument);
+    match inv.formal_names[formal].as_str() {
+        "expected" if is_fixed() || name.starts_with("expected") => 0.0,
+        "expected" => 1.0,
+        "actual" if is_fixed() => 1.0,
+        "actual" if name.starts_with("actual") => 0.0,
+        "actual" => 1.0,
+        _ if formal == actual => 0.0,
+        _ => f64::INFINITY,
+    }
 }

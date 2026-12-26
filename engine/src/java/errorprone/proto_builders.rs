@@ -262,104 +262,105 @@ pub fn redundant_setter_call(context: &Context, node: Node) {
     let Some(resolved) = context.resolver.resolve_call(node) else {
         return;
     };
-    let index = context.resolver.index;
-    let returned = resolved.method.returns.erased().name();
-    let owner = returned
-        .rsplit_once('.')
-        .map(|(outer, _)| outer.to_string())
-        .filter(|outer| index.has(outer));
-    let is_proto = owner
-        .as_ref()
-        .is_some_and(|outer| index.is_subtype(outer, "com.google.protobuf.MessageLite"));
-    let one_ofs = match (&owner, is_proto) {
-        (Some(outer), true) => one_of_setters(context, outer),
-        _ => Vec::new(),
+    let Some(setters) = setters(context, node, &resolved.method.returns.erased().name()) else {
+        return;
     };
-    let field_names = match (&owner, is_proto) {
-        (Some(outer), true) => proto_fields(context, outer),
-        _ => BTreeSet::new(),
-    };
-    let mut setters: Vec<(Field, Setter)> = Vec::new();
-    let mut current = Some(node);
+    let mut fields: Vec<&Field> = setters.iter().map(|(field, _)| field).collect();
+    fields.sort();
+    fields.dedup();
+    for field in fields {
+        let own = setters.iter().filter(|(each, _)| each == field);
+        let locations: Vec<&Setter> = own.map(|(_, setter)| setter).collect();
+        if locations.len() > 1 {
+            describe(context, node, field, &locations);
+        }
+    }
+}
+
+/// The setters of a chain that returns the builder `returned`, from the last call back; none when a map key cannot be
+/// told apart from others.
+fn setters<'t>(context: &Context, last: Node<'t>, returned: &str) -> Option<Vec<(Field, Setter<'t>)>> {
+    let message = Message::of(context, returned);
+    let mut setters = Vec::new();
+    let mut current = Some(last);
     while let Some(call) = current.filter(|call| fluent_setter(context, *call)) {
         let Some(each) = context.resolver.resolve_call(call) else {
             break;
         };
-        if each.method.returns.erased().name() != returned {
+        let name = &each.method.name;
+        if each.method.returns.erased().name() != returned || name.ends_with("Builder") {
             break;
         }
-        let mut name = each.method.name.clone();
-        if name.ends_with("Builder") {
-            break;
-        }
-        if is_proto && name.starts_with("set") {
-            let without = name.replacen("set", "", 1);
-            if !field_names.contains(&without.to_ascii_uppercase()) {
-                if let Some(rest) = name.strip_suffix("Value") {
-                    name = rest.to_string();
-                }
-                if let Some(rest) = name.strip_suffix("Bytes") {
-                    name = rest.to_string();
-                }
-            }
-        }
-        let args = arguments(call);
-        let auto = in_auto_value_builder(context, &each.declaring);
-        let mut matches: Vec<(Field, Node)> = Vec::new();
-        if (name.starts_with("set") || auto) && args.len() == 1 {
-            matches.push((Field::Single(name.clone()), args[0]));
-        }
-        if name.starts_with("set")
-            && args.len() == 2
-            && let Some(Const::Int(position)) = constant(context, args[0])
-        {
-            matches.push((Field::Repeated(name.clone(), position), args[1]));
-        }
-        if name.starts_with("put")
-            && args.len() == 2
-            && let Some(key) = constant(context, args[0])
-        {
-            let Some((kind, text)) = key_text(&key) else { return };
-            matches.push((Field::Map(name.clone(), kind, text), args[1]));
-        }
-        for (field, argument) in matches {
-            let one_of = one_ofs
-                .iter()
-                .find(|(setter, _)| *setter == name)
-                .map(|(_, one_of)| one_of.clone());
-            setters.push((
-                field,
-                Setter {
+        let field_name = message
+            .as_ref()
+            .map_or(name.as_str(), |message| message.field_name(name));
+        let is_auto = in_auto_value_builder(context, &each.declaring);
+        if let Some((field, argument)) = set_field(context, &arguments(call), field_name, is_auto)? {
+            let one_ofs = message.iter().flat_map(|message| &message.one_ofs);
+            let one_of = one_ofs.filter(|(setter, _)| setter == field_name).take(1);
+            let one_of = one_of.map(|(_, one_of)| Field::OneOf(one_of.clone()));
+            for field in std::iter::once(field).chain(one_of) {
+                let setter = Setter {
                     call,
-                    name: each.method.name.clone(),
+                    name: name.clone(),
                     argument,
-                },
-            ));
-            if let Some(one_of) = one_of {
-                setters.push((
-                    Field::OneOf(one_of),
-                    Setter {
-                        call,
-                        name: each.method.name.clone(),
-                        argument,
-                    },
-                ));
+                };
+                setters.push((field, setter));
             }
         }
         current = call.child_by_field_name("object");
     }
-    let mut fields: Vec<Field> = setters.iter().map(|(field, _)| field.clone()).collect();
-    fields.sort();
-    fields.dedup();
-    for field in fields {
-        let locations: Vec<&Setter> = setters
-            .iter()
-            .filter(|(each, _)| *each == field)
-            .map(|(_, setter)| setter)
-            .collect();
-        if locations.len() > 1 {
-            describe(context, node, &field, &locations);
+    Some(setters)
+}
+
+/// The field a call with these arguments sets, and the argument it gives it.
+fn set_field<'t>(context: &Context, args: &[Node<'t>], name: &str, is_auto: bool) -> Option<Option<(Field, Node<'t>)>> {
+    let is_set = name.starts_with("set");
+    Some(match args {
+        [value] if is_set || is_auto => Some((Field::Single(name.to_string()), *value)),
+        [position, value] if is_set => match constant(context, *position) {
+            Some(Const::Int(position)) => Some((Field::Repeated(name.to_string(), position), *value)),
+            _ => None,
+        },
+        [key, value] if name.starts_with("put") => match constant(context, *key) {
+            Some(key) => {
+                let (kind, text) = key_text(&key)?;
+                Some((Field::Map(name.to_string(), kind, text), *value))
+            }
+            None => None,
+        },
+        _ => None,
+    })
+}
+
+/// A protocol buffer message whose builder is used.
+struct Message {
+    /// Each setter of a `oneof` with the name of the `oneof`.
+    one_ofs: Vec<(String, String)>,
+    fields: BTreeSet<String>,
+}
+
+impl Message {
+    fn of(context: &Context, builder: &str) -> Option<Self> {
+        let index = context.resolver.index;
+        let (owner, _) = builder.rsplit_once('.')?;
+        let is_message = index.has(owner) && index.is_subtype(owner, "com.google.protobuf.MessageLite");
+        is_message.then(|| Self {
+            one_ofs: one_of_setters(context, owner),
+            fields: proto_fields(context, owner),
+        })
+    }
+
+    /// The setter without `Value` and `Bytes`, which set the same field in another form.
+    fn field_name<'n>(&self, setter: &'n str) -> &'n str {
+        let is_other_form = setter
+            .strip_prefix("set")
+            .is_some_and(|field| !self.fields.contains(&field.to_ascii_uppercase()));
+        if !is_other_form {
+            return setter;
         }
+        let name = setter.strip_suffix("Value").unwrap_or(setter);
+        name.strip_suffix("Bytes").unwrap_or(name)
     }
 }
 

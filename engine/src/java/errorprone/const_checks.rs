@@ -484,52 +484,62 @@ pub fn xor_power(context: &Context, tree: Node) {
     if tree.tag() != "binary_expression" || operator(context, tree) != "^" {
         return;
     }
-    let Some(mut base) = tree.child_by_field_name("left") else {
-        return;
-    };
-    while base.kind() == "binary_expression" {
-        let Some(next) = base.child_by_field_name("right") else {
-            return;
-        };
-        base = next;
-    }
-    let Some((lhs, is_long)) = whole_value(constant(context, base)) else {
-        return;
-    };
-    if lhs != i64::from(lhs as i32) || !matches!(lhs, 2 | 10) {
-        return;
-    }
-    let Some(right) = tree.child_by_field_name("right") else {
-        return;
-    };
-    let Some((rhs, _)) = whole_value(constant(context, right)) else {
-        return;
-    };
-    if rhs != i64::from(rhs as i32) || context.text(right).starts_with('0') {
-        return;
-    }
+    let Some(power) = Power::of(context, tree) else { return };
     let message = format!(
         "The ^ operator is binary XOR, not a power operator, so '{}' will always evaluate to {}.",
         context.text(tree),
-        (lhs as i32) ^ (rhs as i32)
+        power.base ^ power.exponent
     );
-    let suffix = if is_long { "L" } else { "" };
-    let (start, end) = (base.start_byte(), tree.end_byte());
-    let mut fixes = Vec::new();
-    if lhs == 2 {
-        if (rhs as i32) <= if is_long { 63 } else { 31 } {
-            let mut replacement = format!("1{suffix} << {rhs}");
-            if start != tree.start_byte() {
-                replacement = format!("({replacement})");
-            }
-            fixes.push(Fix::replace(start, end, replacement));
-        }
-    } else if (rhs as i32) <= if is_long { 18 } else { 9 } && rhs >= 0 {
-        fixes.push(Fix::replace(
-            start,
-            end,
-            format!("1{}{suffix}", "0".repeat(rhs as usize)),
-        ));
-    }
+    let (start, end) = (power.tree.start_byte(), tree.end_byte());
+    let fixes: Vec<Fix> = power
+        .written(start != tree.start_byte())
+        .map(|text| Fix::replace(start, end, text))
+        .into_iter()
+        .collect();
     context.report_fixed("XorPower", tree, preferred(context, tree), &message, &fixes);
+}
+
+/// `2 ^ n` or `10 ^ n`, meant as a power.
+struct Power<'t> {
+    /// Where the base stands: the last operand of what is on the left.
+    tree: Node<'t>,
+    base: i32,
+    exponent: i32,
+    is_long: bool,
+}
+
+impl<'t> Power<'t> {
+    fn of(context: &Context, tree: Node<'t>) -> Option<Self> {
+        let mut left = tree.child_by_field_name("left")?;
+        while left.kind() == "binary_expression" {
+            left = left.child_by_field_name("right")?;
+        }
+        let (base, is_long) = whole_value(constant(context, left))?;
+        if !matches!(base, 2 | 10) {
+            return None;
+        }
+        let right = tree.child_by_field_name("right")?;
+        let (exponent, _) = whole_value(constant(context, right))?;
+        if context.text(right).starts_with('0') {
+            return None;
+        }
+        Some(Self {
+            tree: left,
+            base: i32::try_from(base).ok()?,
+            exponent: i32::try_from(exponent).ok()?,
+            is_long,
+        })
+    }
+
+    /// The power as Java writes it, where it fits the type.
+    fn written(&self, is_inside: bool) -> Option<String> {
+        let suffix = if self.is_long { "L" } else { "" };
+        if self.base == 2 {
+            let shift = format!("1{suffix} << {}", self.exponent);
+            let is_in_range = self.exponent <= if self.is_long { 63 } else { 31 };
+            return is_in_range.then(|| if is_inside { format!("({shift})") } else { shift });
+        }
+        let zeros = usize::try_from(self.exponent).ok()?;
+        (zeros <= if self.is_long { 18 } else { 9 }).then(|| format!("1{}{suffix}", "0".repeat(zeros)))
+    }
 }
