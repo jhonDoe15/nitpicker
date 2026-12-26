@@ -209,9 +209,9 @@ fn lambda_parameter_names<'t>(_: &SourceFile, node: Node<'t>, out: &mut Vec<Node
                 if parameter.kind() == "formal_parameter" {
                     name_of(parameter, out);
                 } else if parameter.kind() == "spread_parameter" {
-                    declarators(parameter)
-                        .into_iter()
-                        .for_each(|declarator| name_of(declarator, out));
+                    for declarator in declarators(parameter) {
+                        name_of(declarator, out);
+                    }
                 }
             }
         }

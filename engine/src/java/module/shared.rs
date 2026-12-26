@@ -93,8 +93,8 @@ pub fn visit(calls: &[&JavaLens], structure: Option<&structure::Call>, encoding:
         .map(|((made, call), positions)| {
             let (rules, needed) = made?;
             let outlines = positions.iter().filter(|_| needed);
-            let outlines = outlines.filter_map(|at| outlined[(*at)?].clone()).collect();
-            stop::family(|| lens(call, (rules, needed), outlines, &kept))
+            let outlines: Vec<SourceFile> = outlines.filter_map(|at| outlined[(*at)?].clone()).collect();
+            stop::family(|| lens(call, (rules, needed), &outlines, &kept))
         })
         .collect();
     drop(outlined);
@@ -132,17 +132,14 @@ fn positions(entries: &[Entry], calls: &[&JavaLens]) -> Vec<Vec<Option<usize>>> 
 }
 
 /// A lens with its project built from the outlines of its files.
-fn lens<'c>(
-    call: &'c JavaLens,
-    (rules, needed): Selected,
-    outlines: Vec<SourceFile>,
-    kept: &Arc<KeptFiles>,
-) -> Lens<'c> {
-    let mut project = Java.project(&outlines, &call.call.options, needed);
+fn lens<'c>(call: &'c JavaLens, (rules, needed): Selected, outlines: &[SourceFile], kept: &Arc<KeptFiles>) -> Lens<'c> {
+    let mut project = Java.project(outlines, &call.call.options, needed);
     if let Some(project) = project.downcast_mut::<JavaProject>() {
         project.kept = kept.clone();
     }
-    rules.iter().for_each(|rule| rule.prepare(project.as_ref()));
+    for rule in &rules {
+        rule.prepare(project.as_ref());
+    }
     Lens { call, rules, project }
 }
 

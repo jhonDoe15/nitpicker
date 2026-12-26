@@ -18,7 +18,7 @@ pub fn build(files: &[SourceFile], options: &Options) -> JavaProject {
     let java = Settings::of(options);
     let started = Instant::now();
     let mut index = selected_index(files, options);
-    let entries = load(&mut index, &java);
+    let entries = load(&mut index, java);
     let binaries_ms = started.elapsed().as_secs_f64() * 1e3;
     let declared = Declared::of(files);
     let sources = declared.announce(&mut index);

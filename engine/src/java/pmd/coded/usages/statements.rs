@@ -199,7 +199,9 @@ impl Walk<'_, '_, '_, '_> {
         if ctx.is(branch, "SwitchArrowBranch") {
             self.scoped(|walk| {
                 walk.declare_all(&bound);
-                rest.iter().for_each(|kid| walk.node(*kid));
+                for kid in rest {
+                    walk.node(*kid);
+                }
             });
         } else {
             self.declare_all(&bound);

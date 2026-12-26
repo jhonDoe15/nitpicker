@@ -1,13 +1,15 @@
 //! NullAway's field initialization checks: a field that must not be null has to be given a value by its
 //! declaration, by every constructor, or by an initializer block or method, and may not be read before that.
-use super::{
-    Binding, Context, Flow, HashMap, NONNULL, Node, Store, children, flag, join, named_children, parent, read, sites,
-    unmarked, walk,
-};
+use super::unit::bodies::unmarked;
+use super::{Context, Flow, NONNULL, Store, join, read, sites};
 use crate::engine::nodes::java_kinds::Tag;
+use crate::engine::source::{children, named_children, parent, walk};
 use crate::java::errorprone::hierarchy;
 use crate::java::helpers::{has_modifier, is_this_call, marked_nullable};
-use std::collections::HashSet;
+use crate::java::types::expr::Binding;
+use crate::java::types::model::flag;
+use std::collections::{HashMap, HashSet};
+use tree_sitter::Node;
 
 const INIT: &str = "NullAway.Init";
 
