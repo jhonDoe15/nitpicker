@@ -20,6 +20,15 @@ export const PEDANTIC_OFF: Readonly<Record<string, string>> = {
     'its rewrite compares with `[] as [T; 0]`, which is harder to read than `is_empty()` and can name a type that is out of scope',
   must_use_candidate:
     'asks for an attribute on every small public getter; a dropped result of one is already dead code to the reader',
+  similar_names:
+    'most names that differ by a letter or two, such as `line` and `lint` or `owner` and `owned`, are the clearest names there are',
+  cast_possible_truncation:
+    'nearly every cast turns a length, an index or a number checked before into a smaller type, and `try_from` then adds an error that never happens',
+  cast_sign_loss:
+    'as `cast_possible_truncation`: the sign was checked before, or the cut is the point',
+  cast_possible_wrap: 'as `cast_possible_truncation`: no length or index gets near the limit',
+  cast_precision_loss:
+    'a count becomes a float for a ratio or a time, where the lost digits do not matter',
 };
 
 export const TOO_NEW_TO_NAME: readonly string[] = ['assert_is_empty'];

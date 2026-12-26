@@ -44,6 +44,20 @@ describe('the clippy lint set', () => {
     expect(flags.slice(-2)).toEqual(['--force-warn', 'unreachable_pub']);
   });
 
+  it.each([
+    'similar_names',
+    'cast_possible_truncation',
+    'cast_sign_loss',
+    'cast_possible_wrap',
+    'cast_precision_loss',
+  ])('turns %s off after the group that holds it', (lint) => {
+    const flags = clippyLintFlags();
+    const at = flags.indexOf(`clippy::${lint}`);
+
+    expect(flags[at - 1]).toBe('-A');
+    expect(at).toBeGreaterThan(flags.indexOf('clippy::pedantic'));
+  });
+
   it('knows the group of every lint in the snapshot', () => {
     const groups = new Set(clippyGroups().values());
 
