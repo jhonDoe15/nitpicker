@@ -1,4 +1,4 @@
-//! `emitter-modules.mts`: the modules, functions and methods the rule knows.
+//! The modules, functions and methods the rule knows.
 
 pub type Modules = &'static [&'static str];
 

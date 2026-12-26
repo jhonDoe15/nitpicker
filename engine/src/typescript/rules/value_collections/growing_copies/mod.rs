@@ -1,4 +1,4 @@
-//! `growing-copies/regions.mts`: whether an assignment that copies its own target runs on every pass of a repeat.
+//! Whether an assignment that copies its own target runs on every pass of a repeat.
 pub mod copies;
 pub mod kept;
 pub mod spreads;

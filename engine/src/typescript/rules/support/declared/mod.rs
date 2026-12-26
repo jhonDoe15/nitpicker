@@ -1,5 +1,4 @@
-//! `analysis/imported/source-modules.mts`: the declaration a name stands for, followed through imports and
-//! re-exports into other files of the project.
+//! The declaration a name stands for, followed through imports and re-exports into other files of the project.
 mod answers;
 pub mod arrays;
 pub mod closed;

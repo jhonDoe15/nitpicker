@@ -1,5 +1,4 @@
 //! `no-loop-invariant-copy`: a full copy of a value that does not change in a loop, stored on every pass of it.
-//! Ported from `no-loop-invariant-copy.mts`.
 use super::copy_forms::{copied_source, is_stored};
 use super::invariance::{invariant_in, is_plain_path, open_repeat};
 use super::{member_name, some_node};

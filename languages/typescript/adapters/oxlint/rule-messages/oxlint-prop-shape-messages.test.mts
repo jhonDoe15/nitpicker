@@ -8,36 +8,18 @@ import { lintWithOxlint } from '../oxlint-runner.mts';
 import type { LintResult } from '../plan/oxlint-shapes.mts';
 import { residualRecorder, oxlintOptions } from '../test-support/oxlint-runs.mts';
 
-const RULES_URL = import.meta.resolve('../../../preset/eslint-plugin/rules');
-
-function ruleUrl(path: string) {
-  return JSON.stringify(checkoutModuleUrl(new URL(`${RULES_URL}/${path}`)).href);
-}
+const PLUGIN = checkoutModuleUrl(
+  new URL('../../../preset/eslint-plugin/index.mjs', import.meta.url),
+);
 
 const POLICY = `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};
-import { rule as singularAndPlural } from ${ruleUrl('api-shape/no-singular-and-plural-prop.mjs')};
-import { rule as exclusiveProps } from ${ruleUrl('react-props/no-runtime-exclusive-props-check.mjs')};
-import { rule as unionPredicate } from ${ruleUrl('api-shape/exhaustive-union-predicate.mjs')};
-import { rule as hoverNeedsKeyboard } from ${ruleUrl('react-tests/hover-test-needs-keyboard.mjs')};
-import { rule as forwardingWrapper } from ${ruleUrl('api-shape/no-forwarding-wrapper.mjs')};
-import { rule as timeoutAbandons } from ${ruleUrl('async/timeout-abandons-operation.mjs')};
-
-const nitpicker = {
-  rules: {
-    'no-singular-and-plural-prop': singularAndPlural,
-    'no-runtime-exclusive-props-check': exclusiveProps,
-    'exhaustive-union-predicate': unionPredicate,
-    'hover-test-needs-keyboard': hoverNeedsKeyboard,
-    'no-forwarding-wrapper': forwardingWrapper,
-    'timeout-abandons-operation': timeoutAbandons,
-  },
-};
+import { nitpickerRules } from ${JSON.stringify(PLUGIN.href)};
 
 export default [
   {
     files: ['src/**/*.{ts,tsx}'],
     languageOptions: { parser: tseslint.parser },
-    plugins: { nitpicker },
+    plugins: { nitpicker: nitpickerRules },
     rules: {
       'nitpicker/no-singular-and-plural-prop': 'error',
       'nitpicker/no-runtime-exclusive-props-check': 'error',
@@ -142,10 +124,7 @@ describe('nitpicker rule messages through the oxlint engine', () => {
     expect(messages).toEqual(expected);
   });
 
-  it('hands only the type-aware rules to the ESLint residual pass, where their messages are kept', () => {
-    expect(outcome.residualRules).toEqual([
-      'nitpicker/exhaustive-union-predicate',
-      'nitpicker/no-forwarding-wrapper',
-    ]);
+  it('leaves no rule to the ESLint residual pass', () => {
+    expect(outcome.residualRules).toBeUndefined();
   });
 });

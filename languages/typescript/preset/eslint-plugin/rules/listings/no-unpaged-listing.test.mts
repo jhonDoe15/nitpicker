@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-unpaged-listing.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function failing(messageId: 'listing' | 'search', codes: readonly string[]) {
   return codes.map((code) => ({ code, errors: [{ messageId }] }));
 }
 
-ruleTester.run('no-unpaged-listing', rule, {
+ruleTester.run('no-unpaged-listing', {
   valid: cases([
     'for await (const page of paginateListObjectsV2({ client }, { Bucket })) { use(page); }',
     'async function all() { let token; do { const r = await ' +

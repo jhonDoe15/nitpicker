@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './require-tree-sitter-error-check.mts';
 
 const tester = typescriptRuleTester();
 
@@ -13,7 +12,7 @@ function invalid(code: string) {
   return { code: HEAD + code, errors: [{ messageId: 'unhandledErrorNodes' as const }] };
 }
 
-tester.run('require-tree-sitter-error-check', rule, {
+tester.run('require-tree-sitter-error-check', {
   valid: [
     {
       code: 'function parameters(method) { return method.childForFieldName("parameters").namedChildren.map(read); }',

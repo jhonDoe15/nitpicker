@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './require-readable-spacing.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function lines(...parts: readonly string[]): string {
   return parts.join('\n');
 }
 
-ruleTester.run('require-readable-spacing', rule, {
+ruleTester.run('require-readable-spacing', {
   valid: [
     ...cases([
       lines("import a from 'a';", "import b from 'b';", '', 'const c = a + b;'),
@@ -116,7 +115,7 @@ ruleTester.run('require-readable-spacing', rule, {
   ],
 });
 
-ruleTester.run('require-readable-spacing in a static block', rule, {
+ruleTester.run('require-readable-spacing in a static block', {
   valid: cases([lines('class A {', '  static {', '    run();', '  }', '}')]),
   invalid: [],
 });

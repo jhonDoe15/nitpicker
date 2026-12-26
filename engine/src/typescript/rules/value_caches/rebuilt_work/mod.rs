@@ -1,4 +1,4 @@
-//! Rules about work rebuilt per call or per pass: the `rebuilt-work` rules of the ESLint plugin.
+//! Rules about work rebuilt per call or per pass.
 mod cache_per_unit;
 mod call_sites;
 mod fixed_sources;

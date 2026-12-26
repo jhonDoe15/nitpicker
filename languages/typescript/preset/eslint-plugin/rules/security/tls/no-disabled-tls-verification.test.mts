@@ -1,6 +1,4 @@
-import { ruleModule, typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule as noDisabledTlsVerification } from './no-disabled-tls-verification.mts';
-import { withoutFixes } from '../../../../eslint-config/rule-hints.mts';
+import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 
 const tester = typescriptRuleTester();
 const off = [{ messageId: 'tlsVerificationOff' }];
@@ -20,7 +18,7 @@ function entangledWrites(last: string): string {
   ].join('\n');
 }
 
-tester.run('no-disabled-tls-verification', withoutFixes(ruleModule(noDisabledTlsVerification)), {
+tester.runWithoutFixes('no-disabled-tls-verification', {
   valid: [
     'import https from "node:https"; export const agent = new https.Agent({ ca: readFileSync(caPath) });',
     'export const options = { rejectUnauthorized: true };',
@@ -175,36 +173,32 @@ tester.run('no-disabled-tls-verification', withoutFixes(ruleModule(noDisabledTls
   ],
 });
 
-tester.run(
-  'no-disabled-tls-verification on values it has to follow',
-  withoutFixes(ruleModule(noDisabledTlsVerification)),
-  {
-    valid: [
-      'import { createServer } from "node:tls"; export const s = createServer({ rejectUnauthorized: false });',
-      'export const assign = () => { [first] = values; };',
-      'export const force = (options) => { options.rejectUnauthorized ||= true; };',
-      'export const formula = latex`\\unicode ignore-certificate-errors`;',
-      'export const known = (arg) => ["--ignore-certificate-errors"].includes(arg);',
-      'export const run = (getRunner) => getRunner()("NODE_TLS_REJECT_UNAUTHORIZED=0 node app.js");',
-      'export class Client { [Symbol.iterator] = false; options() { return { rejectUnauthorized: this.verify }; } }',
-      'export class Client { verify = false; make() { return function () { return { rejectUnauthorized: this.verify }; }; } }',
-      'enum Mode { Verify, Skip = 1 } export const options = { rejectUnauthorized: Mode.Verify };',
-      'const settings = load(); export const options = { rejectUnauthorized: settings.verify };',
-      'const modes = [false, ...others]; export const pick = (i) => ({ rejectUnauthorized: modes[i] });',
-      'export const pick = (config, key) => ({ rejectUnauthorized: config[key] });',
-      'export const pick = (config, key) => ({ rejectUnauthorized: config[key]() });',
-    ],
-    invalid: [
-      { code: 'export const options = { checkServerIdentity: () => null };', errors: off },
-      { code: 'export const flags = ["--ignore-certificate-errors"].join(" ");', errors: off },
-      {
-        code: "export class Client { 'verify' = false; options() { return { rejectUnauthorized: this.verify }; } }",
-        errors: off,
-      },
-      {
-        code: "enum Mode { 'skip-check' = 0 } process.env.NODE_TLS_REJECT_UNAUTHORIZED = Mode['skip-check'];",
-        errors: off,
-      },
-    ],
-  },
-);
+tester.runWithoutFixes('no-disabled-tls-verification on values it has to follow', {
+  valid: [
+    'import { createServer } from "node:tls"; export const s = createServer({ rejectUnauthorized: false });',
+    'export const assign = () => { [first] = values; };',
+    'export const force = (options) => { options.rejectUnauthorized ||= true; };',
+    'export const formula = latex`\\unicode ignore-certificate-errors`;',
+    'export const known = (arg) => ["--ignore-certificate-errors"].includes(arg);',
+    'export const run = (getRunner) => getRunner()("NODE_TLS_REJECT_UNAUTHORIZED=0 node app.js");',
+    'export class Client { [Symbol.iterator] = false; options() { return { rejectUnauthorized: this.verify }; } }',
+    'export class Client { verify = false; make() { return function () { return { rejectUnauthorized: this.verify }; }; } }',
+    'enum Mode { Verify, Skip = 1 } export const options = { rejectUnauthorized: Mode.Verify };',
+    'const settings = load(); export const options = { rejectUnauthorized: settings.verify };',
+    'const modes = [false, ...others]; export const pick = (i) => ({ rejectUnauthorized: modes[i] });',
+    'export const pick = (config, key) => ({ rejectUnauthorized: config[key] });',
+    'export const pick = (config, key) => ({ rejectUnauthorized: config[key]() });',
+  ],
+  invalid: [
+    { code: 'export const options = { checkServerIdentity: () => null };', errors: off },
+    { code: 'export const flags = ["--ignore-certificate-errors"].join(" ");', errors: off },
+    {
+      code: "export class Client { 'verify' = false; options() { return { rejectUnauthorized: this.verify }; } }",
+      errors: off,
+    },
+    {
+      code: "enum Mode { 'skip-check' = 0 } process.env.NODE_TLS_REJECT_UNAUTHORIZED = Mode['skip-check'];",
+      errors: off,
+    },
+  ],
+});

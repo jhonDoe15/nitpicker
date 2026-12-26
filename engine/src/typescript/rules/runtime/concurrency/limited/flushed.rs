@@ -1,4 +1,4 @@
-//! `limits/flushed-lists.mts`: a list that the loop filling it waits for and empties each time it reaches a size.
+//! A list that the loop filling it waits for and empties each time it reaches a size.
 use super::parts::enclosing_loop_statement;
 use crate::typescript::rules::fan_out::resolve::{Env, is_function_node, member_name, skipped};
 use crate::typescript::rules::lookups::fixed::Fixed;

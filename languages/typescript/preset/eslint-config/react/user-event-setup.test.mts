@@ -5,9 +5,11 @@ import path from 'node:path';
 import tseslint from 'typescript-eslint';
 import { afterAll, describe, expect, it } from 'vitest';
 import { replayEngineFindingsFrom } from '../../../../../shared/engine/engine-findings-file.mts';
+import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
 import { writeReplay } from '../../eslint-plugin/replay/replay-file.mts';
 import { resolveLayout } from '../../layout.mts';
 import { reactSyntaxConfigFor } from './react-scope.mts';
+import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-user-event-setup-'));
 
@@ -31,8 +33,12 @@ async function setupMessages(importLine: string, local = 'userEvent') {
     `it('clicks', async () => { await ${local}.click(screen.getByRole('button')); });`,
     `it('types', async () => { const user = ${local}.setup(); await user.type(screen.getByRole('textbox'), 'a'); });`,
   ].join('\n');
-  const [result] = await eslint.lintText(code, { filePath: path.join(root, 'test/a.test.tsx') });
-  return (result?.messages ?? [])
+  const messages = await lintTextOnEngine(eslint, {
+    cwd: root,
+    code,
+    filename: path.join(root, 'test/a.test.tsx'),
+  });
+  return messages
     .filter(({ ruleId }) => ruleId === 'testing-library/prefer-user-event-setup')
     .map(({ line, message }) => ({ line, method: message.match(/direct (\w+)\(\)/)?.[1] }));
 }
@@ -67,9 +73,13 @@ describe('a private member of the user-event namespace', () => {
       "import * as UE from '@testing-library/user-event';",
       "it('clicks', async () => { class Holder { #userEvent = 1; run() { UE.#userEvent.click(); } } });",
     ].join('\n');
-    const [result] = await eslint.lintText(code, { filePath: path.join(root, 'test/b.test.tsx') });
+    const messages = await lintTextOnEngine(eslint, {
+      cwd: root,
+      code,
+      filename: path.join(root, 'test/b.test.tsx'),
+    });
 
-    expect(result?.messages.map(({ message }) => message)).toEqual([]);
+    expect(messages.map(({ message }) => message)).toEqual([]);
   });
 });
 
@@ -81,17 +91,19 @@ describe('testing-library rules the engine ran', () => {
   it('replays the engine findings in place of its own', async () => {
     const replay = path.join(root, 'replay.jsonl');
     const ruleId = 'testing-library/prefer-user-event-setup';
+    const filePath = path.join(root, 'test/b.test.tsx');
+    const enabled = fieldsOf(fieldOf(await eslint.calculateConfigForFile(filePath), 'rules'));
+    const own = Object.keys(enabled).filter((name) => name.startsWith('nitpicker/'));
     writeReplay(replay, {
       file: ['test/b.test.tsx'],
-      rule: [ruleId],
+      ownFile: ['test/b.test.tsx'],
+      rule: [ruleId, ...own],
       typedFile: [],
       typedRule: [],
       finding: [['test/b.test.tsx', ruleId, 1, 1, 'replayed']],
     });
     replayEngineFindingsFrom(replay);
-    const [result] = await eslint.lintText('export const a = 1;\n', {
-      filePath: path.join(root, 'test/b.test.tsx'),
-    });
+    const [result] = await eslint.lintText('export const a = 1;\n', { filePath });
 
     expect(
       result?.messages.filter((message) => message.ruleId === ruleId).map(({ message }) => message),

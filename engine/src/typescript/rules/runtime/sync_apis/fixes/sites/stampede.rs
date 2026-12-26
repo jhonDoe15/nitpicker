@@ -1,5 +1,5 @@
-//! `isStampede` (`stampede-guard.mts`): the function tests shared state before the call and fills it after, so a
-//! pause at the call would let several runs through the test.
+//! The function tests shared state before the call and fills it after, so a pause at the call would let several runs
+//! through the test.
 use crate::typescript::rules::loop_repeats::followed::last_rows::member_root;
 use crate::typescript::rules::support::nodes::{holds, is_called, name_of};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};

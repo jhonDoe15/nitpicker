@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-nan-only-check.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -44,7 +43,7 @@ const valid = [
   'function f(a, b) { const difference = a - b; return isNaN(difference) ? 0 : difference; }',
 ];
 
-ruleTester.run('no-nan-only-check', rule, {
+ruleTester.run('no-nan-only-check', {
   valid: cases(valid),
   invalid: invalid.map((code) => ({ code, errors: [{ messageId: 'nanOnly' as const }] })),
 });

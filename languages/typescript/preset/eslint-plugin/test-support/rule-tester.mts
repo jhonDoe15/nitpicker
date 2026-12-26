@@ -1,40 +1,26 @@
-import { RuleTester, type Linter, type Rule } from 'eslint';
+import { RuleTester, type Linter } from 'eslint';
 import * as typescriptParser from '@typescript-eslint/parser';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from 'vitest';
 import type { Fields } from '../../../../../shared/values/readers.mts';
 import type { RuleTests } from './engine-cases/answers/engine-case.mts';
 import { runOnEngine } from './engine-cases/run-on-engine.mts';
 
+type RunCases = (title: string, tests: RuleTests, policy?: Fields) => void;
+
 export type TypedRuleTester = {
-  run(name: string, rule: unknown, tests: RuleTests, policy?: Fields): void;
-  runWithoutEngine(name: string, rule: unknown, tests: RuleTests): void;
+  /** Checks what the engine reports for the rule that the title starts with. */
+  readonly run: RunCases;
+  /** The same for cases that say nothing about the changes the rule offers. */
+  readonly runWithoutFixes: RunCases;
 };
-
-function isRuleModule(value: unknown): value is Rule.RuleModule {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'create' in value &&
-    typeof value.create === 'function'
-  );
-}
-
-export function ruleModule(value: unknown): Rule.RuleModule {
-  if (!isRuleModule(value)) {
-    throw new TypeError('The value is not an ESLint rule module.');
-  }
-  return value;
-}
 
 function typedRuleTester(tester: RuleTester, config: Linter.Config): TypedRuleTester {
   return {
-    run(name, rule, tests, policy = {}) {
-      const checked = ruleModule(rule);
-      tester.run(name, checked, tests);
-      runOnEngine({ tester, title: name, rule: checked, config, tests, policy });
+    run(title, tests, policy = {}) {
+      runOnEngine({ tester, title, config, tests, policy, offers: true });
     },
-    runWithoutEngine(name, rule, tests) {
-      tester.run(name, ruleModule(rule), tests);
+    runWithoutFixes(title, tests, policy = {}) {
+      runOnEngine({ tester, title, config, tests, policy, offers: false });
     },
   };
 }

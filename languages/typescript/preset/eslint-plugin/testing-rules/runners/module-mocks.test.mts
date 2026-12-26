@@ -1,5 +1,3 @@
-import { rule as noInternalMocks } from '../../rules/test-runtime/assertions/no-internal-module-mocks.mts';
-import { rule as noMockingSubjectUnderTest } from '../../rules/test-runtime/assertions/no-mocking-subject-under-test.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 
 const ruleTester = typescriptRuleTester();
@@ -7,7 +5,7 @@ const filename = '/repo/src/main/feature/__tests__/feature.test.ts';
 const internal = "'../../logging/logger.js'";
 const lines = (...parts: string[]) => parts.join('\n');
 
-ruleTester.run('no-internal-module-mocks across runners', noInternalMocks, {
+ruleTester.run('no-internal-module-mocks across runners', {
   valid: [
     "jest.mock('undici');",
     "import { jest } from '@jest/globals'; jest.mock('undici');",
@@ -60,7 +58,7 @@ ruleTester.run('no-internal-module-mocks across runners', noInternalMocks, {
   ].map((code) => ({ filename, code, errors: [{ messageId: 'internalMock' }] })),
 });
 
-ruleTester.run('no-mocking-subject-under-test across runners', noMockingSubjectUnderTest, {
+ruleTester.run('no-mocking-subject-under-test across runners', {
   valid: [
     lines("import { execute } from '../feature.js';", "jest.mock('undici');", 'execute();'),
     lines(

@@ -1,6 +1,5 @@
 import tseslint from 'typescript-eslint';
 import { configuredRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule as noSilentCatch } from '../no-silent-catch.mts';
 
 const ruleTester = configuredRuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'module', parser: tseslint.parser },
@@ -8,7 +7,7 @@ const ruleTester = configuredRuleTester({
 
 const filename = '/repo/src/main/feature.ts';
 
-ruleTester.run('no-silent-catch', noSilentCatch, {
+ruleTester.run('no-silent-catch', {
   valid: [
     'export default function () { try { execute(); } catch (error) { throw error; } }',
     'export default class { run() { try { execute(); } catch (error) { throw error; } } }',

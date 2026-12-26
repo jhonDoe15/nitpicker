@@ -1,5 +1,5 @@
-//! `rxjs-calls.mts`: the RxJS name a callee stands for, unlimited concurrency arguments, and the collection an
-//! operator's pipe starts from (`from(list)`, `of(...list)`), unless an operator before it groups the elements.
+//! The RxJS name a callee stands for, unlimited concurrency arguments, and the collection an operator's pipe starts
+//! from (`from(list)`, `of(...list)`), unless an operator before it groups the elements.
 use crate::typescript::rules::fan_out::resolve::{Env, is_function_node, member_name, name_of, skipped};
 use crate::typescript::rules::support::scope::DefKind;
 use crate::typescript::rules::support::view::Node;

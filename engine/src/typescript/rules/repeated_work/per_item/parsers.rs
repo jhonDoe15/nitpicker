@@ -1,4 +1,4 @@
-//! `pure-parsers.mts`: local functions that only parse text, followed through the local functions they call.
+//! Local functions that only parse text, followed through the local functions they call.
 use crate::typescript::rules::repeated_runs::{called_member, is_function, member_name};
 use crate::typescript::rules::repeated_work::files::is_json_parse;
 use crate::typescript::rules::repeated_work::{code_nodes, first_def, is_const_declarator, plain};

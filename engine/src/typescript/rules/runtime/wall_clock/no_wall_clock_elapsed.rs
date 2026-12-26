@@ -1,5 +1,5 @@
 //! `no-wall-clock-elapsed`: a duration or timeout computed from `Date.now()` and friends, which jump with clock
-//! corrections. Ported from `no-wall-clock-elapsed.mts`.
+//! corrections.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::catch_names::{declared_symbol, defs_of, variable_references};

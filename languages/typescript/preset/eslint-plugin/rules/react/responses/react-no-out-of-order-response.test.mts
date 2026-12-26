@@ -1,5 +1,4 @@
 import { createReactRuleTester, filename } from '../test-support/tester.mts';
-import { rule } from './react-no-out-of-order-response.mts';
 
 const tester = createReactRuleTester();
 
@@ -49,7 +48,7 @@ function invalid(
   };
 }
 
-tester.run('react-no-out-of-order-response', rule, {
+tester.run('react-no-out-of-order-response', {
   valid: [
     valid(searching('', 'if (useStore.getState().query !== q) return; setFound(rows);')),
     valid(searching('', "if (document.querySelector('#q').value !== q) return; setFound(rows);")),
@@ -201,7 +200,7 @@ function got(call: string) {
   return `const search = async (q) => { setFound(await ${call}); };`;
 }
 
-tester.run('react-no-out-of-order-response: requests and handlers', rule, {
+tester.run('react-no-out-of-order-response: requests and handlers', {
   valid: [
     valid(searching('lastQuery = q;', 'setFound(rows);')),
     valid(got('kind.api.get("/api/find", { params: { q } })')),
@@ -239,7 +238,7 @@ tester.run('react-no-out-of-order-response: requests and handlers', rule, {
   ],
 });
 
-tester.run('react-no-out-of-order-response: checks around the answer', rule, {
+tester.run('react-no-out-of-order-response: checks around the answer', {
   valid: [
     valid(searching('', 'isLatest(q) && setFound(rows);')),
     valid(searching('', 'switch (kind.open) { case q: setFound(rows); }')),

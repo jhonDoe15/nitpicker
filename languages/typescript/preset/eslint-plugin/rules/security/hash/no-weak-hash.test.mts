@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule as noWeakHash } from './no-weak-hash.mts';
 
 const tester = typescriptRuleTester();
 const weak = (algorithm: string) => [{ messageId: 'weakHash', data: { algorithm } }];
@@ -8,7 +7,7 @@ const weakCase = (code: string, algorithm: string) => ({ code, errors: weak(algo
 const pkgCase = (code: string, name: string) => ({ code, errors: pkg(name) });
 const CRYPTO = 'import { createHash, createHmac } from "node:crypto";';
 
-tester.run('no-weak-hash', noWeakHash, {
+tester.run('no-weak-hash', {
   valid: [
     ...[
       "import { createHash } from 'node:crypto'; function cacheKey(url) { return createHash('md5').update(url).digest('hex'); }",
@@ -176,7 +175,7 @@ tester.run('no-weak-hash', noWeakHash, {
 
 const NODE_CRYPTO = 'import crypto from "node:crypto"; ';
 
-tester.run('no-weak-hash on indirect bindings and unnamed callees', noWeakHash, {
+tester.run('no-weak-hash on indirect bindings and unnamed callees', {
   valid: [
     'export const run = (getHasher) => getHasher()("md5");',
     'export const run = (computeHash, data, key) => computeHash(data, { [key]: "md5" });',

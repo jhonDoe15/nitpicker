@@ -1,5 +1,5 @@
-//! `value-guards.mts`: checks of a value the compiler does not carry to the query: a checking helper called with
-//! it, a condition outside the callback the query is in, and a condition on what a constant was read from.
+//! Checks of a value the compiler does not carry to the query: a checking helper called with it, a condition outside
+//! the callback the query is in, and a condition on what a constant was read from.
 use super::Value;
 use super::checks::{Checks, Leaving, Test};
 use super::origins::ARRAY_FILTER;

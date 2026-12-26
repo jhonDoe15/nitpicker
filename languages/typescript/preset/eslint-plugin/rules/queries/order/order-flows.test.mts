@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-unordered-query.mts';
 
 const DRIZZLE = `import { and, eq, inArray, or } from 'drizzle-orm';
 import { db, sessions, users } from './db.ts';`;
@@ -13,7 +12,7 @@ const invalid = (form: string, codes: readonly string[]) =>
 
 const OF_USER = 'db.select().from(sessions).where(eq(sessions.userId, id))';
 
-typescriptRuleTester().run('no-unordered-query: results that are handed on', rule, {
+typescriptRuleTester().run('no-unordered-query: results that are handed on', {
   valid: [
     drizzle(
       `const row = await ${OF_USER}.limit(1).then((rows) => rows[0] ?? null); if (row) return;`,
@@ -41,7 +40,7 @@ typescriptRuleTester().run('no-unordered-query: results that are handed on', rul
   ]),
 });
 
-typescriptRuleTester().run('no-unordered-query: one id in a named condition', rule, {
+typescriptRuleTester().run('no-unordered-query: one id in a named condition', {
   valid: [
     drizzle(
       'const where = and(eq(sessions.id, id), eq(sessions.userId, n)); return db.select().from(sessions).where(and(where, eq(sessions.on, true))).limit(1);',
@@ -69,7 +68,7 @@ typescriptRuleTester().run('no-unordered-query: one id in a named condition', ru
   ]),
 });
 
-typescriptRuleTester().run('no-unordered-query: batches written through a handle', rule, {
+typescriptRuleTester().run('no-unordered-query: batches written through a handle', {
   valid: [
     knex(
       'for (;;) { const rows = await db("a").select("id").whereNull("on").limit(n); if (rows.length === 0) break; for (const row of rows) await db("a").where("id", "=", row.id).delete(); }',
@@ -103,7 +102,7 @@ const RUN = 'db.selectFrom("a").select("b").where("c", "=", id).limit(1)';
 const kysely = (body: string) => `${KYSELY}\nexport async function f(db, id) { ${body} }`;
 const plain = (body: string) => `export async function f(store, n) { ${body} }`;
 
-typescriptRuleTester().run('no-unordered-query: queries that a function runs', rule, {
+typescriptRuleTester().run('no-unordered-query: queries that a function runs', {
   valid: [
     kysely(`return takeFirst(db, ${RUN}) !== undefined;`),
     kysely(`const rows = await runQuery(db, ${RUN}); if (rows.length === 0) throw id;`),
@@ -116,7 +115,7 @@ typescriptRuleTester().run('no-unordered-query: queries that a function runs', r
   ]),
 });
 
-typescriptRuleTester().run('no-unordered-query: find options of another library', rule, {
+typescriptRuleTester().run('no-unordered-query: find options of another library', {
   valid: [
     plain('return store.findMany({ model: "session", limit: n });'),
     plain(

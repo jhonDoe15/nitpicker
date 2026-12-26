@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flippedEquality, isBooleanValued, term } from './terms.mts';
+import { isBooleanValued, term } from './terms.mts';
 import { and, binary, boolean, name, number, or } from './test-support/build.mts';
 import type { Term } from './typed/term-types.mts';
 
@@ -17,16 +17,5 @@ describe('whether a term is always a boolean', () => {
     ['a choice with a plain branch', conditional(flag, x), false],
   ])('answers for %s', (_case, node, expected) => {
     expect(isBooleanValued(node)).toBe(expected);
-  });
-});
-
-describe('the opposite of an equality', () => {
-  it('is defined for equality operators only', () => {
-    expect(['==', '!==', '<', undefined].map((operator) => flippedEquality(operator))).toEqual([
-      '!=',
-      '===',
-      undefined,
-      undefined,
-    ]);
   });
 });

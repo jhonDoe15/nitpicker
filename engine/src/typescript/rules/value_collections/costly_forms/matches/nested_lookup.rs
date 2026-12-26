@@ -1,4 +1,4 @@
-//! `nested-lookup.mts`: a loop in a loop that only looks for the items that match.
+//! A loop in a loop that only looks for the items that match.
 use super::super::lookup::receivers::source_of;
 use super::super::runs::number_value;
 use super::super::scans::moving::{Search, moves_meanwhile};

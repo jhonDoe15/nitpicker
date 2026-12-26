@@ -55,7 +55,7 @@ function pnpmLockVersion(text: string, request: Request): unknown {
   return (imported ?? single)?.replace(PEER_SUFFIX, '');
 }
 
-export function yarnSpecifiers(header: string): string[] {
+function yarnSpecifiers(header: string): string[] {
   return header
     .slice(0, -1)
     .split(',')
@@ -96,13 +96,13 @@ const READERS: readonly Reader[] = [
 
 const LOCKFILES = READERS.map((reader) => reader.file);
 
-export function repositoryFolders(from: string): string[] {
+function repositoryFolders(from: string): string[] {
   const start = path.resolve(from);
   const folders = repositoryDirectories(start);
   return folders.length > 0 ? folders : ancestorDirectories(start);
 }
 
-export function lockRootOf(from: string, lockfiles: readonly string[]): string | undefined {
+function lockRootOf(from: string, lockfiles: readonly string[]): string | undefined {
   return repositoryFolders(from).find(
     (directory) =>
       existsSync(path.join(directory, 'package.json')) &&

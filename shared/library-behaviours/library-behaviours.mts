@@ -1,6 +1,6 @@
 import BEHAVIOURS from './behaviours.json' with { type: 'json' };
 
-export type BehaviourId = keyof typeof BEHAVIOURS;
+type BehaviourId = keyof typeof BEHAVIOURS;
 export type BehaviourAnswer = 'holds' | 'differs' | 'unknown';
 
 export type Release = readonly [major: number, minor: number, patch: number];
@@ -16,7 +16,7 @@ type Behaviour = {
 const RELEASE = /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/u;
 const BOUND = /^(>=|<)(\d+\.\d+\.\d+)$/u;
 
-export function parseRelease(version: string): Release | undefined {
+function parseRelease(version: string): Release | undefined {
   const match = RELEASE.exec(version);
   return match === null ? undefined : [Number(match[1]), Number(match[2]), Number(match[3])];
 }
@@ -52,15 +52,7 @@ export function rangeAnswer(versions: string, version: string | undefined): Beha
   return holds ? 'holds' : 'differs';
 }
 
-export function libraryIn(ecosystem: string, id: BehaviourId): string {
-  const behaviour = BEHAVIOURS[id];
-  if (behaviour.ecosystem !== ecosystem) {
-    throw new Error(`${id} is about ${behaviour.ecosystem}, not ${ecosystem}`);
-  }
-  return behaviour.library;
-}
-
-export function versionsOf(id: BehaviourId): string {
+function versionsOf(id: BehaviourId): string {
   return BEHAVIOURS[id].versions;
 }
 

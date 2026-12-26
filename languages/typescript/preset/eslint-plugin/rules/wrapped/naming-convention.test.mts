@@ -1,7 +1,9 @@
 import { Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
-import { rule } from './naming-convention.mts';
-import { ruleModule, typescriptRuleTester } from '../../test-support/rule-tester.mts';
+import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
+import { askedRule } from '../../test-support/engine-cases/asked/asked-rule.mts';
+
+const rule = askedRule('naming-convention');
 
 const OPTIONS = [
   { selector: 'variable', format: ['camelCase', 'UPPER_CASE'] },
@@ -17,7 +19,7 @@ function lintWithoutParserServices(code: string) {
   return linter
     .verify(code, [
       {
-        plugins: { nitpicker: { rules: { 'naming-convention': ruleModule(rule) } } },
+        plugins: { nitpicker: { rules: { 'naming-convention': rule } } },
         languageOptions: { ecmaVersion: 'latest', sourceType: 'module' },
         rules: { 'nitpicker/naming-convention': ['error', ...OPTIONS] },
       },
@@ -43,7 +45,7 @@ describe('nitpicker/naming-convention without type information', () => {
   });
 });
 
-typescriptRuleTester().run('naming-convention next to import-equals', rule, {
+typescriptRuleTester().run('naming-convention next to import-equals', {
   valid: [
     {
       code: "import fs = require('node:fs'); export const total = fs;",
@@ -83,7 +85,7 @@ function pascalCase(codes: readonly string[], count = 1) {
   }));
 }
 
-typescriptRuleTester().run('naming-convention for schemas and components', rule, {
+typescriptRuleTester().run('naming-convention for schemas and components', {
   valid: withOptions([
     `${ZOD} export const Order = z.object({});`,
     `${ZOD} const part = z.object({}); export const Order = part.extend({}) satisfies unknown;`,

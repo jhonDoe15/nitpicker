@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { rule as cachedRejection } from '../../../preset/eslint-plugin/rules/lifecycles/memo/no-cached-rejection.mts';
 import { normalizeEslintResults } from '../normalize.mts';
+import { ruleMessages } from '../../../preset/eslint-plugin/test-support/engine-cases/asked/asked-rule.mts';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-report-only-')));
 const file = path.join(root, 'src/a.ts');
@@ -68,7 +68,7 @@ describe('long doc comment findings', () => {
 
 describe('cached promise findings', () => {
   const messageOf = (id: 'kept' | 'stale' | 'keptPerKey') =>
-    cachedRejection.meta.messages[id].replaceAll('{{name}}', 'this.users');
+    String(ruleMessages('no-cached-rejection')[id]).replaceAll('{{name}}', 'this.users');
 
   it('classifies a promise kept per key as descriptive', () => {
     expect(classificationOf('nitpicker/no-cached-rejection', messageOf('keptPerKey'))).toBe(

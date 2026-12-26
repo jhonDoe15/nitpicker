@@ -1,4 +1,4 @@
-//! `project-reads/read-only-bodies.mts`: whether a function only reads, by the calls and writes in its body.
+//! Whether a function only reads, by the calls and writes in its body.
 use super::super::super::walk::{name_of, walk};
 use crate::typescript::rules::support::nodes::member_root;
 use crate::typescript::rules::support::view::Node;

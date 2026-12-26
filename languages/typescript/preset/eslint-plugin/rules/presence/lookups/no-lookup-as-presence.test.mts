@@ -1,7 +1,6 @@
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { typedCases } from '../../../test-support/typed-cases.mts';
-import { rule } from './no-lookup-as-presence.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-lookup-presence-');
 afterAll(cleanup);
@@ -9,7 +8,7 @@ afterAll(cleanup);
 const CACHE = [{ messageId: 'cache' }];
 const INDEX = [{ messageId: 'index' }];
 
-tester.run('no-lookup-as-presence', rule, {
+tester.run('no-lookup-as-presence', {
   valid: [
     'export function f(m: Map<string, any>, k: string) { let s = m.get(k); if (!s) { s = {}; m.set(k, s); } ' +
       'return s; }',
@@ -109,7 +108,7 @@ tester.run('no-lookup-as-presence', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-lookup-as-presence without types', rule, {
+typescriptRuleTester().run('no-lookup-as-presence without types', {
   valid: [
     { code: 'export function f(cache, key) { if (cache.get(key)) { return 1; } return 2; }' },
   ],
@@ -124,7 +123,7 @@ const filled = (value: string, stored: string) => fill('if (!s) { STORE; }', val
 const record = (body: string) =>
   typed(`export function f(r: Record<string, unknown>, k: string) { ${body} }`);
 
-tester.run('no-lookup-as-presence stored value shapes', rule, {
+tester.run('no-lookup-as-presence stored value shapes', {
   valid: [
     filled('number', '5'),
     filled('string', "'id-' + k"),

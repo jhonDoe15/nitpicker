@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-read-all-before-pass.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ const READ_ALL = (name: string) => ({ messageId: 'readAll', data: { name } });
 const FS = 'import { readFile } from "node:fs/promises";\nimport fs from "node:fs";\n';
 const DECLARE = '\ndeclare function summarize(text: string): void;';
 
-tester.run('no-read-all-before-pass', rule, {
+tester.run('no-read-all-before-pass', {
   valid: [
     'export const limit = 5;',
     `${FS}export async function f(ids: string[]) { const rows = await store.load(ids); return rows; }`,
@@ -51,7 +50,7 @@ const filled = (loop: string) => ({
   code: `${FS}export function f(paths: string[]) { const texts: any[] = []; ${loop} for (const text of texts) summarize(text); }${DECLARE}`,
 });
 
-tester.run('no-read-all-before-pass filling shapes', rule, {
+tester.run('no-read-all-before-pass filling shapes', {
   valid: [
     texts('await load(paths)'),
     texts('await Promise.all(load(paths))'),
@@ -85,7 +84,7 @@ tester.run('no-read-all-before-pass filling shapes', rule, {
   ],
 });
 
-tester.run('no-read-all-before-pass: callbacks and loops of other shapes', rule, {
+tester.run('no-read-all-before-pass: callbacks and loops of other shapes', {
   valid: [
     texts('paths.map((path) => { log(path); })'),
     texts(

@@ -1,4 +1,4 @@
-//! `outerValue` and `outerText` of `text-base.mts`: the expression a value is wrapped in.
+//! The expression a value is wrapped in.
 use crate::typescript::rules::runtime::processes::resolve::wrapped_expression;
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::view::Node;

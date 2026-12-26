@@ -1,14 +1,10 @@
-import { rule as fakeTimersRequireRestore } from './fake-timers-require-restore.mts';
-import { rule as noCopyPastedTests } from './no-copy-pasted-tests.mts';
-import { rule as noSharedTestState } from './no-shared-test-state.mts';
-import { withoutFixes } from '../../eslint-config/rule-hints.mts';
-import { ruleModule, typescriptRuleTester } from '../test-support/rule-tester.mts';
+import { typescriptRuleTester } from '../test-support/rule-tester.mts';
 
 const tester = typescriptRuleTester();
 const lines = (...parts: string[]) => parts.join('\n');
 const EACH_CASE = 'give each case its own test with it.each';
 
-tester.run('no-shared-test-state', noSharedTestState, {
+tester.run('no-shared-test-state', {
   valid: [
     "registry[name]('./session', () => ({}));",
     'const limit = 3;',
@@ -76,7 +72,7 @@ const copies = (
     (_, index) => `it('case ${String(index)}', () => { ${body(index)} });`,
   ).join('\n');
 
-tester.run('no-copy-pasted-tests', noCopyPastedTests, {
+tester.run('no-copy-pasted-tests', {
   valid: [
     copies(2),
     "it.each([[1, 2], [2, 4], [3, 6]])('doubles %s', (input, expected) => { expect(total(input)).toBe(expected); });",
@@ -124,7 +120,7 @@ tester.run('no-copy-pasted-tests', noCopyPastedTests, {
   ],
 });
 
-tester.run('fake-timers-require-restore', withoutFixes(ruleModule(fakeTimersRequireRestore)), {
+tester.runWithoutFixes('fake-timers-require-restore', {
   valid: [
     "it('real', () => { run(); });",
     "afterEach(() => { vi.useRealTimers(); }); it('fake', () => { vi.useFakeTimers(); });",
@@ -197,7 +193,7 @@ tester.run('fake-timers-require-restore', withoutFixes(ruleModule(fakeTimersRequ
   ],
 });
 
-tester.run('no-copy-pasted-tests names the table form of the runner', noCopyPastedTests, {
+tester.run('no-copy-pasted-tests names the table form of the runner', {
   valid: [],
   invalid: [
     {
@@ -221,7 +217,7 @@ tester.run('no-copy-pasted-tests names the table form of the runner', noCopyPast
   ],
 });
 
-tester.run('fake-timers-require-restore under every runner', fakeTimersRequireRestore, {
+tester.run('fake-timers-require-restore under every runner', {
   valid: [
     "afterEach(() => { jest.useRealTimers(); }); it('a', () => { jest.useFakeTimers(); });",
     "import { jest } from '@jest/globals'; afterAll(() => jest.useRealTimers()); jest.useFakeTimers();",

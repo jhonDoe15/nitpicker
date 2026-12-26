@@ -1,5 +1,4 @@
-//! `recursion/guards/guard-uses.mts`: the shared collections a recursion uses as re-entry guards, and the
-//! two rules built on them.
+//! The shared collections a recursion uses as re-entry guards, and the two rules built on them.
 use super::file_calls::{FileFunction, file_calls, is_module_level, is_recursive, method_call};
 use crate::typescript::rules::support::nodes::member_root;
 use crate::typescript::rules::support::view::Node;

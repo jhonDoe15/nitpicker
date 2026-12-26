@@ -1,6 +1,5 @@
 import { afterAll } from 'vitest';
 import { typedCases, type CaseError } from '../../../test-support/typed-cases.mts';
-import { rule } from '../no-decided-condition.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-decided-coercion-');
 afterAll(cleanup);
@@ -9,7 +8,7 @@ function error(messageId: string, condition: string, reason: string): CaseError 
   return { messageId, data: { condition, reason } };
 }
 
-tester.run('no-decided-condition coercions', rule, {
+tester.run('no-decided-condition coercions', {
   valid: [
     'export function f(x: boolean | undefined, n: number) { return x === undefined ? n : Boolean(n); }',
     'export function f(x: string | undefined) { return x ? x.length : 0; }',
@@ -54,7 +53,7 @@ const DECLARED =
   'declare function reset(): boolean; declare function show(...values: unknown[]): number; ';
 const FLAG = '(o: { on: boolean }, y: boolean)';
 
-tester.run('no-decided-condition coercions around calls', rule, {
+tester.run('no-decided-condition coercions around calls', {
   valid: [
     `export function f${FLAG} { return o.on && reset() && !!o.on; }`,
     `export function f${FLAG} { return o.on && (y || reset()) && Boolean(o.on); }`,

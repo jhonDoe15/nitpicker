@@ -1,4 +1,4 @@
-//! `analysis/imported/module-exports.mts`: what a file exports by itself, and what it passes on with `export *`.
+//! What a file exports by itself, and what it passes on with `export *`.
 use super::{DEFAULT, module_name};
 use crate::typescript::resolve::{Modules, note_unread, with_side_parsed};
 use crate::typescript::rules::loop_repeats::names::pattern_names;

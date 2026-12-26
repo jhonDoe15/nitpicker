@@ -1,4 +1,4 @@
-//! `shell-command-fix.mts`: the program with its arguments as an array, without a shell.
+//! The program with its arguments as an array, without a shell.
 mod drop_shell;
 mod exec_file;
 

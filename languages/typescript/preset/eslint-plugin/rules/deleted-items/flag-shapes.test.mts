@@ -1,5 +1,4 @@
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
-import { rule } from './no-unguarded-deleted-items.mts';
 
 const TYPES = [
   'export interface Item { id: string; isDeleted: boolean; label: string }',
@@ -67,7 +66,7 @@ function saying(code: string, message: RegExp) {
   return { ...body(code), errors: [{ message }] };
 }
 
-tester.run('no-unguarded-deleted-items flag shapes', rule, {
+tester.run('no-unguarded-deleted-items flag shapes', {
   valid: [
     body('export const a = docs.filter((doc) => doc.isVisible).map((doc) => doc.id);'),
     body('export function a(list: readonly Shown[]) { return list.map((doc) => doc.id); }'),

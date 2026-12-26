@@ -1,5 +1,4 @@
-//! `no-overlapping-typescript-programs`: a second TypeScript program built while the first is still read. Ported
-//! from `no-overlapping-typescript-programs.mts`.
+//! `no-overlapping-typescript-programs`: a second TypeScript program built while the first is still read.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::{defs, variable_of};
 use crate::typescript::rules::support::scope::{DefKind, Reference, Scopes};

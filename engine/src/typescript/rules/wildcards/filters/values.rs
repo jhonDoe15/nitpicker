@@ -1,5 +1,5 @@
-//! `filter-values.mts`: the first part of a filter value, in source order, that is a name or member no escape call,
-//! escaping `replace` or escaped-looking name has gone through.
+//! The first part of a filter value, in source order, that is a name or member no escape call, escaping `replace` or
+//! escaped-looking name has gone through.
 use crate::typescript::rules::patterns::syntax::operands_of;
 use crate::typescript::rules::security_values::{resolve_constant, unwrapped};
 use crate::typescript::rules::support::scope::Scopes;

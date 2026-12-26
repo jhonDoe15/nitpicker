@@ -1,0 +1,702 @@
+{
+  "bounded-container-teardown": {
+    "type": "problem",
+    "fixable": "code",
+    "schema": [],
+    "messages": {
+      "unboundedStop": "Stop containers through teardownContainer rather than directly in teardown hooks."
+    }
+  },
+  "fake-timers-require-restore": {
+    "type": "problem",
+    "fixable": "code",
+    "docs": {
+      "description": "Require fake timers, stubs, and writes to process.env or to globals made in test files, to be restored"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "globals": {
+            "type": "boolean"
+          },
+          "envs": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "unrestored": "Fake timers stay on for the tests that follow. Restore them: {{restore}}.",
+      "unrestoredWithUserEvent": "Fake timers stay on for the tests that follow. Restore them: {{restore}}. With user-event, create the user with `userEvent.setup({ advanceTimers: {{advance}} })` or its clicks wait forever.",
+      "unrestoredGlobal": "This stubbed global stays stubbed for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllGlobals(); });`, or stub it once in a setup file.",
+      "unrestoredEnv": "This stubbed environment variable stays set for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllEnvs(); });`.",
+      "unrestoredEnvWrite": "This write to `process.env` stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubEnv(name, value)` with `afterEach(() => { vi.unstubAllEnvs(); })`, or save the old value and put it back in `afterEach` or `finally`.",
+      "unrestoredGlobalWrite": "This global override stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubGlobal`, `vi.spyOn(object, name)` or `vi.useFakeTimers()` and restore them in `afterEach`, or save the old value and put it back in `afterEach` or `finally`.",
+      "unrestoredStorageWrite": "This storage entry stays for the tests that follow, so they pass or fail depending on the order they run in. Clear it after each test: `afterEach(() => { localStorage.clear(); });` (`sessionStorage.clear()` for session storage), or remove the key in `finally`.",
+      "unrestoredCookieWrite": "This cookie stays for the tests that follow, so they pass or fail depending on the order they run in. Expire it after each test (`afterEach(() => { document.cookie = 'session=; max-age=0'; })`), or save `document.cookie` and put it back in `afterEach` or `finally`.",
+      "unrestoredDirectoryChange": "This working directory change stays for the tests that follow, so relative paths in them resolve from a different folder. Pass the folder to the code under test instead, or save `process.cwd()` and change back to it in `afterEach` or `finally`."
+    }
+  },
+  "hermetic-git-in-tests": {
+    "type": "problem",
+    "fixable": "code",
+    "schema": [],
+    "messages": {
+      "nonHermeticGit": "Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply. Drop the inherited GIT_ variables as well, or a git hook's GIT_DIR redirects the command."
+    }
+  },
+  "hover-test-needs-keyboard": {
+    "type": "problem",
+    "docs": {
+      "description": "Require a keyboard test in every component test file that hovers"
+    },
+    "schema": [],
+    "messages": {
+      "hoverWithoutKeyboard": "Every hover behavior needs a keyboard equivalent. Add a test that tabs to the element (`await user.tab()`) and asserts the same state."
+    }
+  },
+  "integration-test-uses-approved-harness": {
+    "type": "problem",
+    "docs": {
+      "description": "Require integration tests to execute an approved production harness"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "approvedFunctions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          },
+          "approvedSubprocesses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "missingHarness": "Exercise the application through an approved integration-test harness."
+    }
+  },
+  "no-assertion-in-loop": {
+    "type": "problem",
+    "docs": {
+      "description": "Ban assertions inside loops and iterating callbacks in a test"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "assertionFunctionNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "loop": "This assertion sits in a `{{construct}}` whose body can run zero times (an empty collection, or a condition that is false at the start), so the test can pass without asserting anything. Assert the whole collection at once (`expect(orders).toEqual([...])`, `assert.deepStrictEqual(orders, [...])`), put a table of cases in a parameterized test (`it.each`/`test.each`, or node:test subtests registered from a literal table), or use the loop only to build data before an unconditional assertion. An exception fits only when the loop cannot be replaced by one of these, for example cases generated at run time.",
+      "table": "This assertion runs once per row of a literal table in a `{{construct}}`: in Vitest, Jest and Mocha write the table as `it.each([...])('name', (row) => { ... })` (or `test.each`), so each row is its own test and a table that comes up empty cannot pass unnoticed; in node:test register one subtest per row (`for (const row of [...]) { await t.test(row.name, () => { ... }); }`). To check one collection instead, assert it whole (`expect(rows).toEqual([...])`). An exception fits only when the loop cannot be replaced by one of these, for example cases generated at run time.",
+      "subtests": "These node:test subtests are registered in a `{{construct}}` over a collection that can be empty, so no case may run and the test can pass without asserting anything. Register them from a literal, non-empty table (`for (const row of [...]) { await t.test(row.name, () => { ... }); }`, or a same-file const holding that array), or assert the whole collection at once. An exception fits only when the loop cannot be replaced by one of these, for example cases generated at run time."
+    }
+  },
+  "no-copied-constant": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow a literal in a test that copies the value of a production constant the test imports."
+    },
+    "schema": [],
+    "messages": {
+      "copiedNumber": "This literal copies {{name}}{{also}} from {{owner}}: when {{name}} changes, the test keeps checking the old value or stops testing the case it was written for. Use {{name}} (or an expression on it, such as {{name}} + 1). If the value is a contract the test pins on purpose, assert it next to the constant: expect({{name}}).toBe({{value}}).",
+      "copiedString": "This literal copies {{name}}{{also}} from {{owner}}: when {{name}} changes, the test keeps checking the old value or stops testing the case it was written for. Use {{name}} (or build the text from it). If the value is a contract the test pins on purpose, assert it next to the constant: expect({{name}}).toBe({{value}})."
+    }
+  },
+  "no-copy-pasted-tests": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Require one table of cases instead of copies of a test"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "runner": {
+            "type": "string",
+            "enum": ["vitest", "jest", "node", "mocha"]
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "copiedTest": "This test repeats the body of {{count}} others and differs only in its literals. Put the cases in one table and {{eachCase}}."
+    }
+  },
+  "no-dropped-test-callback": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow dropping the function a call returns in a test",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "dropped": "This call returns a function that is dropped, so it never runs and the check inside it never happens. Call it (`check(ctx)()`), pass it on (`run(check(ctx))`) or assign it. An exception fits only a function that returns a callback on purpose."
+    }
+  },
+  "no-external-executables-in-unit-tests": {
+    "type": "problem",
+    "schema": [],
+    "messages": {
+      "externalExecutable": "Tests requiring external executables belong in the integration project."
+    }
+  },
+  "no-first-test-charged-setup": {
+    "type": "problem",
+    "schema": [],
+    "messages": {
+      "chargedSetup": "\"{{name}}\" is memoized lazily at module level and filled by a call, so whichever test runs first pays for its setup, reports show that test as slow, and test order starts to matter. Compute it once in {{sharedSetupHook}} and let tests read it. An exception fits only when the setup is cheap or the lazy memo is intended."
+    }
+  },
+  "no-fixed-port-in-tests": {
+    "type": "problem",
+    "docs": {
+      "description": "Start test servers on port 0 instead of a fixed port"
+    },
+    "schema": [],
+    "messages": {
+      "fixedPort": "This test starts a server on port {{port}}, so it fails when that port is taken: by parallel test workers, a second run of the suite, a running app or a socket of the previous test still closing. Listen on port 0 and read the port the server got (`server.address().port`)."
+    }
+  },
+  "no-fixed-sleep-synchronization": {
+    "type": "problem",
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "runner": {
+            "type": "string",
+            "enum": ["vitest", "jest", "node", "mocha"]
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "fixedSleep": "Fixed sleeps are non-deterministic; wait on a condition with {{waitOnCondition}}. An exception fits only when a real wait is unavoidable.",
+      "negativeTimeoutAssertion": "Do not assert absence by letting a wait time out: `.rejects` passes only after the full timeout, so the test is slow and depends on the delay. Advance fake timers past the delay (`{{advanceFakeTime}}`) and assert absence at once, such as `expect(screen.queryByRole('tooltip')).toBeNull()`. An exception fits only when a real wait is unavoidable.",
+      "playwrightTimeout": "`waitForTimeout` sleeps on wall-clock time. Wait on a condition instead, such as `await expect(locator).toBeVisible()`. An exception fits only when a real wait is unavoidable.",
+      "cypressWait": "`cy.wait(<number>)` sleeps on wall-clock time. Wait on a request alias (`cy.wait('@request')`) or retry an assertion (`cy.get(selector).should('be.visible')`). An exception fits only when a real wait is unavoidable."
+    }
+  },
+  "no-float-equality-in-tests": {
+    "type": "problem",
+    "docs": {
+      "description": "Ban exact equality assertions against a non-integral float literal"
+    },
+    "schema": [],
+    "messages": {
+      "floatEquality": "A float literal compared for exact equality fails on rounding error. Use `toBeCloseTo(0.1)`, `expect.closeTo(0.1)` inside the expected value, chai `closeTo`, or `assert.ok(Math.abs(actual - 0.1) < tolerance)`. An exception fits only when the value is exact by construction."
+    }
+  },
+  "no-git-repository-per-test": {
+    "type": "problem",
+    "schema": [],
+    "messages": {
+      "repositoryPerTest": "Do not create a git repository in each test or beforeEach. Build a template repository once in {{sharedSetupHook}} and copy it per test with cpSync."
+    }
+  },
+  "no-inherited-git-environment": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow running git in another folder with the inherited git variables"
+    },
+    "schema": [],
+    "messages": {
+      "inherited": "This runs git in another folder with the inherited environment. Under a git hook, or in any shell that sets GIT_DIR or GIT_INDEX_FILE, git ignores the folder and writes to that repository instead. Pass an env without git's variables, for example the environment with every name that starts with GIT_ removed."
+    }
+  },
+  "no-internal-module-mocks": {
+    "type": "problem",
+    "schema": [],
+    "messages": {
+      "internalMock": "Inject the dependency instead of replacing internal production module {{source}}. An exception fits only when injection is not possible.",
+      "internalSpy": "Inject the dependency instead of replacing a function of internal production module {{source}} with a spy or stub. An exception fits only when injection is not possible."
+    }
+  },
+  "no-interval-polling-in-tests": {
+    "type": "problem",
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "runner": {
+            "type": "string",
+            "enum": ["vitest", "jest", "node", "mocha"]
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "intervalPolling": "Prefer {{pollInstead}} over setInterval polling in tests."
+    }
+  },
+  "no-listing-order-in-assertions": {
+    "type": "problem",
+    "docs": {
+      "description": "Sort directory listings and glob results before comparing them with an ordered list"
+    },
+    "schema": [],
+    "messages": {
+      "listingOrder": "Directory listings and glob results come in the order the file system returns, which differs between file systems and machines, so this ordered comparison passes on one and fails on another. Sort the result first (`.sort()` or `.toSorted()`), or compare without order (`expect.arrayContaining` with a length check, or a `Set`)."
+    }
+  },
+  "no-mocking-subject-under-test": {
+    "type": "problem",
+    "docs": {
+      "description": "Prevent a test from mocking the production module it imports as its subject"
+    },
+    "schema": [],
+    "messages": {
+      "mockedSubject": "Do not mock the production subject {{source}}."
+    }
+  },
+  "no-moving-image-in-tests": {
+    "type": "problem",
+    "docs": {
+      "description": "Pin the version of a container image that a test starts"
+    },
+    "schema": [],
+    "messages": {
+      "moving": "This test starts a container image with no fixed version: the name has no tag or ends in :latest, so the registry decides which version runs, and the same commit starts passing or failing when a new one is published. Name the version you test against, such as postgres:17.2, or pin the digest."
+    }
+  },
+  "no-node-process-per-test": {
+    "type": "problem",
+    "schema": [],
+    "messages": {
+      "nodeProcessPerTest": "Do not start a Node process (process.execPath, node, npx or a node_modules/.bin script) from a test or beforeEach. Import the function and call it in-process; start the application as a process only through the AppProcess harness in the test fixtures. An exception fits only when this test checks the process boundary itself (exit codes, signals, stdout)."
+    }
+  },
+  "no-partial-output-assertion": {
+    "type": "problem",
+    "docs": {
+      "description": "Require tests to assert the whole output instead of a fragment of it"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "runner": {
+            "type": "string",
+            "enum": ["vitest", "jest", "node", "mocha"]
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "partialOutput": "Assert the whole output with {{wholeOutput}} instead of checking that it contains a fragment ({{fragmentForms}}): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
+      "partialMatcher": "Pass the whole expected value to {{wholeValue}} instead of a partial match ({{partialForms}}): the rest of the value goes unchecked. {{variedField}} An exception fits only when the value is too large or unordered to pin."
+    }
+  },
+  "no-process-globals-outside-main-guard": {
+    "type": "problem",
+    "schema": [],
+    "messages": {
+      "processGlobalOutsideGuard": "A test helper or fixture script may use process.{{member}} only inside a main guard such as `if (import.meta.main)`. Export a function that takes the arguments and returns the exit code, and call it from the main guard, so tests can import it instead of spawning it."
+    }
+  },
+  "no-production-imports-in-setup-files": {
+    "type": "problem",
+    "docs": {
+      "description": "Keep production code out of test setup files"
+    },
+    "schema": [],
+    "messages": {
+      "productionImport": "A setup file runs before every test file, so production code imported here is covered without a test. Import {{source}} in the tests that need it."
+    }
+  },
+  "no-raised-test-timeout": {
+    "type": "problem",
+    "hasSuggestions": true,
+    "schema": [],
+    "messages": {
+      "raisedTimeout": "Keep the {{kind}} timeout between 1 and {{ceiling}} ms for this test project. Make the test faster or configure its named project timeout in tools.tests.timeouts.",
+      "unknownTimeout": "Give the {{kind}} timeout as a number between 1 and {{ceiling}} ms written in this file, or keep the default.",
+      "dropTimeout": "Remove the timeout and keep the default."
+    }
+  },
+  "no-real-time-random-or-network": {
+    "type": "problem",
+    "docs": {
+      "description": "Keep the real clock, randomness and network out of tests"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "network": {
+            "type": "boolean"
+          },
+          "runner": {
+            "type": "string",
+            "enum": ["vitest", "jest", "node", "mocha"]
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "clock": "The real clock makes the test depend on when it runs. Pass the time in, or fake it with {{fakeClock}}.",
+      "random": "Real randomness makes the test fail on some runs. Pass a seeded or fixed value in, or fix it with {{fixRandom}}.",
+      "network": "A unit test must not reach the network. Inject the client and fake it."
+    }
+  },
+  "no-server-or-worker-per-test": {
+    "type": "problem",
+    "schema": [],
+    "messages": {
+      "serverPerTest": "Do not start a server or worker thread in each test or beforeEach. Start it once in {{sharedSetupHook}} and reset its state between tests, or test the logic against an in-memory implementation and keep the real transport for transport tests. An exception fits only when each test needs a fresh server."
+    }
+  },
+  "no-shared-temp-path-in-tests": {
+    "type": "problem",
+    "docs": {
+      "description": "Report a test temp path that is the same for every test, or unique only per process"
+    },
+    "schema": [],
+    "messages": {
+      "fixed": "This temp path is the same in every test run, so tests that run at the same time (concurrent tests, or other test files on other workers) write the same file and one overwrites or deletes the other's. Create a directory per test with `fs.mkdtemp(path.join(os.tmpdir(), \"prefix-\"))` and write inside it.",
+      "processOnly": "This temp path is unique only per process (`process.pid`), so tests in the same process or worker threads build the same name and one overwrites or deletes the other's file. Create a directory per test with `fs.mkdtemp(path.join(os.tmpdir(), \"prefix-\"))` and write inside it."
+    }
+  },
+  "no-shared-test-state": {
+    "type": "problem",
+    "docs": {
+      "description": "Ban state shared and changed by the tests of a file"
+    },
+    "schema": [],
+    "messages": {
+      "sharedState": "Shared mutable state makes tests depend on their order. Keep `{{name}}` inside the test, or declare it without a value and set it in `beforeEach`.",
+      "sharedConstant": "Shared mutable state makes tests depend on their order, and a constant can still be changed. Keep `{{name}}` inside the test, or create it again in `beforeEach`."
+    }
+  },
+  "no-switched-off-tests": {
+    "type": "problem",
+    "docs": {
+      "description": "Ban test forms that switch a test off"
+    },
+    "schema": [],
+    "messages": {
+      "todo": "Do not leave a `todo` test: write the test, or delete the stub.",
+      "literalCondition": "A literal condition switches the test off for good. Delete the test or make it run; a real platform condition such as `process.platform === \"win32\"` is allowed.",
+      "fixedOption": "A fixed `skip` or `todo` option switches the test off for good. Delete the test or make it run; a real condition such as `{ skip: process.platform === \"win32\" }` is allowed.",
+      "unconditionalSkip": "An unconditional `skip()` or `todo()` in the test body switches the test off for good. Delete the test or make it run; a skip under a real condition such as `if (process.platform === \"win32\") { t.skip(); }` is allowed."
+    }
+  },
+  "no-test-retry": {
+    "type": "problem",
+    "fixable": "code",
+    "schema": [],
+    "messages": {
+      "retry": "Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a delay or isolating shared state."
+    }
+  },
+  "no-uncleared-shared-mock": {
+    "type": "problem",
+    "docs": {
+      "description": "Report a mock shared by the tests of a file whose calls are counted and never cleared"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "restoresAll": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "sharedMock": "`{{name}}` is shared by {{tests}} tests and keeps its calls between them, so `{{form}}` also counts the calls of earlier tests and the result depends on test order. Clear it before each test (`beforeEach(() => { {{reset}}; })`, or `clearMocks: true` in the runner config), or create the mock inside the test."
+    }
+  },
+  "no-uncollected-tests": {
+    "type": "problem",
+    "docs": {
+      "description": "Report test calls in a file the test runner never collects"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "runner": {
+            "type": "string",
+            "enum": ["vitest", "jest", "node", "mocha"]
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "neverRuns": "This file defines tests but the test runner does not collect it, so they never run. {{collectIt}} An exception fits only when another test file runs it on purpose."
+    }
+  },
+  "no-undefined-orm-filter": {
+    "type": "problem",
+    "docs": {
+      "description": "Report a teardown bulk write filtered by a value that is still unset when setup fails."
+    },
+    "schema": [],
+    "messages": {
+      "unsetFilter": "`{{name}}` has no value until a setup step or a test assigns it. If that fails, this teardown still runs, the client drops the `undefined` condition and `{{method}}` matches rows it should leave. Give it its value where it is declared, or return early when it is missing."
+    }
+  },
+  "no-unhandled-request-passthrough": {
+    "type": "problem",
+    "docs": {
+      "description": "Make a mock server fail on a request that no handler matches"
+    },
+    "schema": [],
+    "messages": {
+      "passthrough": "This mock server sends a request that no handler matches to the real network, so a test can depend on a live service and pass or fail with it. Listen with `onUnhandledRequest: 'error'`."
+    }
+  },
+  "no-uninjectable-delay": {
+    "type": "problem",
+    "schema": [],
+    "messages": {
+      "uninjectableDelay": "{{timer}} waits {{name}} ({{value}} ms), a module constant that exported \"{{owner}}\" cannot override, so a test must wait it out or fake timers. Accept the delay as an option with {{name}} as its default, for example \"{ delayMs = {{name}} } = {}\". An exception fits only when the delay is deliberately fixed."
+    }
+  },
+  "no-unowned-async-assertion": {
+    "type": "problem",
+    "docs": {
+      "description": "Require tests to wait for the callbacks that hold their assertions"
+    },
+    "schema": [],
+    "messages": {
+      "timer": "This assertion runs in a `{{host}}` callback the test does not wait for: the test function returns first, so a failure is lost or blamed on another test. Await a promise the callback resolves, or fake the timers and advance them past it in the test. An exception fits only when the test waits for the callback in a way nitpicker cannot see.",
+      "microtask": "This assertion runs in a `{{host}}` callback the test does not wait for: the test function returns first, so a failure is lost or blamed on another test. Await a promise the callback resolves, or `await` after scheduling it so it runs before the test ends. An exception fits only when the test waits for the callback in a way nitpicker cannot see.",
+      "listener": "This assertion runs in a `{{host}}` handler, and nothing after it in the test triggers the event or waits for it, so the event can arrive after the test has finished and a failure is lost or blamed on another test. Trigger the event in the test after adding the handler, or await it (`await once(emitter, 'ready')`, or a promise the handler resolves). An exception fits only when the test waits for the callback in a way nitpicker cannot see.",
+      "callback": "This assertion runs in the callback of `{{host}}`, which Node calls after the test function returns, so a failure is lost or blamed on another test. Await the promise form of the API (`node:fs/promises`, `util.promisify`) instead. An exception fits only when the test waits for the callback in a way nitpicker cannot see."
+    }
+  },
+  "no-unpinned-assertion": {
+    "type": "problem",
+    "docs": {
+      "description": "Require node:assert, Chai and Sinon assertions to pin the value"
+    },
+    "schema": [],
+    "messages": {
+      "unpinned": "`{{form}}` passes for many values. Assert the exact value with {{exact}}. An exception fits only when the value cannot be pinned.",
+      "unpinnedFailure": "`{{form}}` without the expected error passes for any failure. Pass the error class or message: `assert.throws(run, { message: '...' })`, `expect(run).to.throw(SpecificError, '...')` or `.rejectedWith(SpecificError, '...')`. An exception fits only when the value cannot be pinned.",
+      "literalSubject": "A literal passed as the value under test can never fail. Pass the value the code under test returns as the first argument of `{{form}}`. An exception fits only when the value cannot be pinned.",
+      "bareCall": "A bare `{{form}}` check passes for a call with any arguments. Assert them with `calledWith(...)`: `sinon.assert.calledWith(spy, ...)` or `expect(spy).to.have.been.calledWith(...)`. An exception fits only when the arguments cannot be pinned."
+    }
+  },
+  "no-unused-dom-environment": {
+    "type": "problem",
+    "fixable": "code",
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "runner": {
+            "type": "string",
+            "enum": ["vitest", "jest", "node", "mocha"]
+          },
+          "environment": {
+            "type": "string"
+          },
+          "globalDom": {
+            "type": "string"
+          },
+          "setupFiles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "find": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "pattern": {
+                          "type": "string"
+                        },
+                        "flags": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["pattern"],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "replacement": {
+                  "type": "string"
+                }
+              },
+              "required": ["find", "replacement"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "unusedDirectiveEnvironment": "This test file declares {{environment}} but never uses the DOM. Change the directive to `{{directive}} node` or remove it. An exception fits only when the file uses the DOM in a way nitpicker cannot see.",
+      "unusedDirectiveOverDomProject": "This test file declares {{environment}} but never uses the DOM, and the project default is a DOM environment too. Change the directive to `{{directive}} node`. An exception fits only when the file uses the DOM in a way nitpicker cannot see.",
+      "unusedProjectEnvironment": "This test file runs in {{environment}}, the project default, but never uses the DOM. Add `/** {{directive}} node */` here, or default to node and add `/** {{directive}} {{environment}} */` to DOM tests. An exception fits only when the file uses the DOM in a way nitpicker cannot see.",
+      "unusedGlobalDom": "This test file runs with {{environment}}, which {{setupPlace}} registers for every test file through `{{setup}}`, but never uses the DOM. Remove `{{setup}}` from {{setupPlace}}, then import it at the top of the test files that use the DOM, or move those files to {{separateRun}} that registers it. An exception fits only when the file uses the DOM in a way nitpicker cannot see.",
+      "unusedRegisteredEnvironment": "This test file registers {{environment}} by importing `{{directive}}` but never uses the DOM. Remove the import. An exception fits only when the file uses the DOM in a way nitpicker cannot see."
+    }
+  },
+  "no-wait-for-with-fake-timers": {
+    "type": "problem",
+    "schema": [],
+    "messages": {
+      "fakeWait": "Use an explicit completion signal or advanceTimersByTimeAsync and a direct assertion; waitFor advances fake time.",
+      "mockedWait": "Use an explicit completion signal or mock.timers.tick and a direct assertion; waitFor polls on timers that mock.timers has replaced, so it never settles.",
+      "clockWait": "Use an explicit completion signal or `await clock.tickAsync(ms)` and a direct assertion; waitFor polls on timers that the sinon fake clock has replaced, so it never settles."
+    }
+  },
+  "no-wall-clock-bound-in-tests": {
+    "type": "problem",
+    "docs": {
+      "description": "Keep bounds under one second on measured run time out of tests"
+    },
+    "schema": [],
+    "messages": {
+      "wallClockBound": "This test asserts a limit below one second on measured time: an upper bound fails whenever the machine is slow (a busy CI runner, a garbage collection pause or a cold cache), and a lower bound fails when a timer or a coarse clock fires early. Assert the behaviour instead (the calls made, or the work counted), and keep speed checks in a benchmark."
+    }
+  },
+  "no-weak-assertion": {
+    "type": "problem",
+    "docs": {
+      "description": "Require tests to pin the value, its contents or length, and the call arguments instead of a weak check"
+    },
+    "schema": [],
+    "messages": {
+      "presenceMatcher": "`{{found}}` passes for any value but {{absent}}, the same weak check as `not.toBeNull`. Assert the value itself with `toBe` or `toEqual`, such as `expect(user).toEqual({ id: 1 })`. An exception fits only when the value cannot be pinned.",
+      "presenceAssert": "`{{found}}` passes for any value but {{absent}}. Assert the value itself, such as `assert.deepStrictEqual(user, { id: 1 })` or `assert.strictEqual(user.id, 1)`. An exception fits only when the value cannot be pinned.",
+      "nonEmptyMatcher": "`{{found}}` passes for any non-empty value. Assert the contents or the exact length, such as `expect(rows).toEqual([...])` or `expect(rows).toHaveLength(3)`. An exception fits only when the value cannot be pinned.",
+      "nonEmptyAssert": "`{{found}}` passes for any non-empty value. Assert the contents or the exact length, such as `assert.deepStrictEqual(rows, [...])` or `assert.strictEqual(rows.length, 3)`. An exception fits only when the value cannot be pinned.",
+      "wildcardCall": "`{{found}}` passes for a call with any arguments. Pass the values the call should receive, such as `expect(spy).toHaveBeenCalledWith(orderId)`; keep `expect.any(Type)` for an argument that varies and pin the others. An exception fits only when the value cannot be pinned."
+    }
+  },
+  "no-worker-state-in-concurrent-tests": {
+    "type": "problem",
+    "docs": {
+      "description": "Report fake timers, spies, stubs, environment writes and shared mock setups in tests that run concurrently"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "concurrent": {
+            "type": "boolean"
+          }
+        },
+        "required": ["concurrent"],
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "workerState": "Concurrent tests interleave in one worker, so {{what}} is also live in the other concurrent tests of this file while they await, and which test sees it depends on timing. Run the tests that change worker-wide state in sequence (`describe.sequential`, or drop `.concurrent`), or keep the state inside the test."
+    }
+  },
+  "react-test-no-implementation-details": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow React component tests that depend on component or hook internals"
+    },
+    "schema": [],
+    "messages": {
+      "componentInternals": "Do not use component state or instances ({{ name }}). Assert what the user sees with `screen.getByRole(...)`.",
+      "fiberInternals": "Do not read React internals ({{ name }}). Assert what the user sees with `screen.getByRole(...)`.",
+      "reactMock": "Do not replace `{{ name }}` with a module mock. Assert what the user sees with `screen.getByRole(...)`, or test a custom hook with `renderHook`.",
+      "hookSpy": "Do not spy on the React hook `{{ name }}`. Assert what the user sees with `screen.getByRole(...)`, or test a custom hook with `renderHook`."
+    }
+  },
+  "require-test-process-timeout": {
+    "type": "problem",
+    "hasSuggestions": true,
+    "docs": {
+      "description": "Require a timeout on synchronous test subprocesses"
+    },
+    "schema": [],
+    "messages": {
+      "missingTimeout": "Give {{method}} a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+      "addTimeout": "Add a timeout of {{ms}} ms."
+    }
+  },
+  "test-must-use-production-runtime": {
+    "type": "problem",
+    "docs": {
+      "description": "Require tests to execute a production runtime dependency"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "runner": {
+            "type": "string",
+            "enum": ["vitest", "jest", "node", "mocha"]
+          },
+          "exemptPattern": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "missingRuntime": "This test imports no production code at runtime (only types, libraries, or helpers that import none). Import the code under test from the source root, directly or through a helper such as a render function that imports it. Shared helpers belong in {{helperFile}}."
+    }
+  },
+  "test-tsconfig-pins-lib-and-types": {
+    "type": "problem",
+    "fixable": "code",
+    "schema": [],
+    "messages": {
+      "unpinnedTsconfig": "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib."
+    }
+  },
+  "untested-round-trip": {
+    "type": "problem",
+    "docs": {
+      "description": "Require a test that runs each exported inverse pair on its own output"
+    },
+    "schema": [],
+    "messages": {
+      "untested": "{{ message }}"
+    }
+  }
+}

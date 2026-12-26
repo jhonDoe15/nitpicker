@@ -1,5 +1,5 @@
-//! `closed/closed-types.mts`: whether a written type allows only the fields or the values its declaration lists,
-//! followed through names and imports.
+//! Whether a written type allows only the fields or the values its declaration lists, followed through names and
+//! imports.
 mod constants;
 
 use self::constants::{element_type, lists_literals, written_constant};

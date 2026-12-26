@@ -95,7 +95,13 @@ describe('rules Node replays', () => {
             { ...found, rule: '_HandBack', message: `${PLAIN},regexp/no-empty-group` },
             { ...found, rule: PLAIN, message: 'kept' },
           ],
-          sections: { file: ['a.ts'], rule: [PLAIN], typedFile: [], typedRule: [] },
+          sections: {
+            file: ['a.ts'],
+            ownFile: ['a.ts'],
+            rule: [PLAIN],
+            typedFile: [],
+            typedRule: [],
+          },
         },
         () => true,
       );
@@ -124,7 +130,13 @@ describe('rules Node replays', () => {
             { ...found, rule: '!parse', message: 'b.ts' },
             { ...found, rule: 'nitpicker/not-asked', message: 'not asked' },
           ],
-          sections: { file: ['a.ts'], rule: rules, typedFile: [], typedRule: [] },
+          sections: {
+            file: ['a.ts'],
+            ownFile: ['a.ts'],
+            rule: rules,
+            typedFile: [],
+            typedRule: [],
+          },
         },
         () => true,
       );
@@ -166,7 +178,13 @@ describe('rules Node replays', () => {
   it('replay a third-party row only without conditions, as the plugin host does', () => {
     const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-node-replay-'));
     try {
-      const sections = { file: ['a.ts'], rule: [REGEXP, PLAIN], typedFile: [], typedRule: [] };
+      const sections = {
+        file: ['a.ts'],
+        ownFile: ['a.ts'],
+        rule: [REGEXP, PLAIN],
+        typedFile: [],
+        typedRule: [],
+      };
       const asked: string[] = [];
       const { conditionsHold } = writtenReplay(
         path.join(folder, 'replay.jsonl'),

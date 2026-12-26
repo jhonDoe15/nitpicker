@@ -3,7 +3,6 @@ import path from 'node:path';
 import { afterAll } from 'vitest';
 import { temporaryProjects } from '../../../../eslint-config/react/test-support/react-projects.mts';
 import { createReactRuleTester, filename } from '../test-support/tester.mts';
-import { rule } from './react-no-literal-id-in-list-component.mts';
 
 const tester = createReactRuleTester();
 const projects = temporaryProjects();
@@ -41,7 +40,7 @@ function inFile(code: string) {
   return { filename, code };
 }
 
-tester.run('react-no-literal-id-in-list-component', rule, {
+tester.run('react-no-literal-id-in-list-component', {
   valid: [
     `const List = ({ items }) => items.map((item) => <ui.Row key={item.id} item={item} />);`,
     `const Row = ({ item }) => <><label htmlFor="a">A</label><input id="a" /></>;
@@ -142,7 +141,7 @@ export const L = ({ items }) => items.map((x) => <Item key={x} />);`,
 const labelled = `const Row = () => <><label htmlFor="a">A</label><input id="a" /></>;`;
 const listOfRows = 'const List = ({ items }) => items.map((item) => <Row key={item.id} />);';
 
-tester.run('react-no-literal-id-in-list-component with other exports and attributes', rule, {
+tester.run('react-no-literal-id-in-list-component with other exports and attributes', {
   valid: [
     inFile(`document.getElementById('a'); ${listOfRows}`),
     inFile(
@@ -180,7 +179,7 @@ const usedBy = (body: string) =>
     'list.tsx': `import { useMemo } from 'react';\nimport { Row } from './row';\nexport const L = ({ items, kind }) => ${body};`,
   });
 
-tester.run('react-no-literal-id-in-list-component rendered from other files', rule, {
+tester.run('react-no-literal-id-in-list-component rendered from other files', {
   valid: [
     'useMemo(() => <Row />, [])',
     "items.map((x) => { if (x.kind === 'a') { return <Row />; } return null; })",

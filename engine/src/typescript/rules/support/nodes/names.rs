@@ -58,7 +58,7 @@ pub fn element_name(opening: Node) -> Option<String> {
         .map(Cow::into_owned)
 }
 
-/// `calleeName` of `call-text.mts`: an identifier, or the plain property of a member, private names left out.
+/// An identifier, or the plain property of a member, private names left out.
 pub fn plain_callee_name(callee: Node) -> Option<String> {
     if callee.is("Identifier") {
         return name_of(Some(callee));

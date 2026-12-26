@@ -1,6 +1,5 @@
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-lazy-relation-in-loop.mts';
 
 const ENTITIES = [
   "import { Entity, Column, ManyToOne, OneToMany } from 'typeorm';",
@@ -128,7 +127,7 @@ function invalid(body: string, output?: string, data?: Record<string, string>) {
 
 const loop = 'for (const order of found) { use(await order.customer); }';
 
-tester.run('no-lazy-relation-in-loop', rule, {
+tester.run('no-lazy-relation-in-loop', {
   valid: [
     ...[
       `const found = await orders.find({ relations: ['customer'] }); ${loop}`,
@@ -307,12 +306,12 @@ tester.run('no-lazy-relation-in-loop', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-lazy-relation-in-loop without types', rule, {
+typescriptRuleTester().run('no-lazy-relation-in-loop without types', {
   valid: [{ code: inRun(`const found = await orders.find(); ${loop}`) }],
   invalid: [],
 });
 
-tester.run('no-lazy-relation-in-loop: rows the rule does not trace', rule, {
+tester.run('no-lazy-relation-in-loop: rows the rule does not trace', {
   valid: [
     typed(
       inRun(

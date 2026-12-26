@@ -1,4 +1,4 @@
-//! Ported from `keyed/hits.mts`: whether a value is stored only on a miss and a hit hands it to the caller.
+//! Whether a value is stored only on a miss and a hit hands it to the caller.
 use super::function_reads::{Entry, FunctionReads, entry_asked, is_nothing, value_of};
 use crate::typescript::rules::support::nodes::unwrap_expression;
 use crate::typescript::rules::support::view::Node;

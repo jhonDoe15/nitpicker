@@ -1,4 +1,3 @@
-import { rule } from '../../rules/concurrency/unbounded-fan-out.mts';
 import {
   cleanupAfterAll,
   dependencyProjects,
@@ -18,7 +17,7 @@ cleanupAfterAll([unknownVersion]);
 const CALL =
   'declare const ids: string[];\nexport async function f() { return Promise.all(ids.map((id) => fetch(id))); }';
 
-esm.tester.run('unbounded-fan-out: pMap suggestion declines on the call shape', rule, {
+esm.tester.run('unbounded-fan-out: pMap suggestion declines on the call shape', {
   valid: [],
   invalid: [
     kept(
@@ -96,7 +95,7 @@ esm.tester.run('unbounded-fan-out: pMap suggestion declines on the call shape', 
   ],
 });
 
-esm.tester.run('unbounded-fan-out: pMap suggestion declines under a deadline', rule, {
+esm.tester.run('unbounded-fan-out: pMap suggestion declines under a deadline', {
   valid: [],
   invalid: [
     kept(
@@ -121,27 +120,26 @@ esm.tester.run('unbounded-fan-out: pMap suggestion declines under a deadline', r
   ],
 });
 
-missing.tester.run('unbounded-fan-out: pMap suggestion needs the dependency', rule, {
+missing.tester.run('unbounded-fan-out: pMap suggestion needs the dependency', {
   valid: [],
   invalid: [kept(missing, CALL)],
 });
-devOnly.tester.run('unbounded-fan-out: pMap suggestion needs a runtime dependency', rule, {
+devOnly.tester.run('unbounded-fan-out: pMap suggestion needs a runtime dependency', {
   valid: [],
   invalid: [kept(devOnly, CALL)],
 });
-commonjs.tester.run('unbounded-fan-out: p-map 5 needs an ES module', rule, {
+commonjs.tester.run('unbounded-fan-out: p-map 5 needs an ES module', {
   valid: [],
   invalid: [kept(commonjs, CALL)],
 });
 unknownVersion.tester.run(
   'unbounded-fan-out: pMap suggestion declines an unknown version in a CommonJS project',
-  rule,
   {
     valid: [],
     invalid: [kept(unknownVersion, CALL)],
   },
 );
-oldCommonjs.tester.run('unbounded-fan-out: p-map 4 in a CommonJS project', rule, {
+oldCommonjs.tester.run('unbounded-fan-out: p-map 4 in a CommonJS project', {
   valid: [],
   invalid: [
     oldCommonjs.typed(CALL, [

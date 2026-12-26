@@ -1,5 +1,5 @@
 //! `no-truncating-split-limit`: `split(separator, limit)` whose last part is read, though JavaScript drops the text
-//! after it. Ported from `no-truncating-split-limit.mts`.
+//! after it.
 use super::{is_number, regex_of};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::variable_of;

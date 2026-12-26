@@ -1,5 +1,5 @@
-//! `listing-calls.mts` of `no-listing-order-in-assertions`: the directory listing and glob calls of `fs`, `glob`,
-//! `fast-glob` and `globby` a file imports or requires, and the mocks that replace them.
+//! The directory listing and glob calls of `fs`, `glob`, `fast-glob` and `globby` a file imports or requires, and the
+//! mocks that replace them.
 use crate::typescript::rules::support::nodes::{literal_text, name_of};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};

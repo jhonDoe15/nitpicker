@@ -1,4 +1,4 @@
-//! `safe-values.mts` of the ESLint plugin: whether a value put in HTML text is safe without escaping, by its name,
+//! Whether a value put in HTML text is safe without escaping, by its name,
 //! the call that makes it or the values written to it, five steps deep, or by its type.
 use super::parts::{fragment_of, is_markup};
 use crate::typescript::rules::http_values::origins::counted_write;

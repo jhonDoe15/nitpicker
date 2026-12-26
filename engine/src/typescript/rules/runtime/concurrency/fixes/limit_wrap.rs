@@ -1,4 +1,4 @@
-//! `limitWrapFix` (`limit-wrap-fix.mts`): a limiter is made before the statement, and each call runs through it.
+//! A limiter is made before the statement, and each call runs through it.
 use super::FAN_OUT_LIMIT;
 use super::deadline::is_under_deadline;
 use super::packages::{Dependency, importing_dependency};

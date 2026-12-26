@@ -1,10 +1,9 @@
-import { rule as noTestHelpersInSource } from './no-test-helpers-in-source.mts';
 import { typescriptRuleTester } from '../test-support/rule-tester.mts';
 
 const tester = typescriptRuleTester();
 const code = 'export const labels = [1, -1, 0];';
 
-tester.run('no-test-helpers-in-source', noTestHelpersInSource, {
+tester.run('no-test-helpers-in-source', {
   valid: [
     { filename: 'src/main/features/labels/domain/labels.ts', code },
     { filename: 'src/main/features/labels/index.ts', code },

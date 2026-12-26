@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-error-response-without-status.mts';
 
 const tester = typescriptRuleTester();
 const SUCCESS = [{ messageId: 'successStatus' }];
@@ -9,7 +8,7 @@ const route = (answer: string) =>
 const express = (body: string) =>
   `async function create(req, res) { try { await save(); res.status(201).json({}); } catch (error) { ${body} } }`;
 
-tester.run('no-error-response-without-status', rule, {
+tester.run('no-error-response-without-status', {
   valid: [
     'try { await save(); } catch (e) { res.json({ error: e.message }); }',
     route('return NextResponse.json({ error: "failed" }, { status: 500 });'),
@@ -104,7 +103,7 @@ tester.run('no-error-response-without-status', rule, {
   ],
 });
 
-tester.run('no-error-response-without-status catches outside a function', rule, {
+tester.run('no-error-response-without-status catches outside a function', {
   valid: [express('getResponse().json({ error: error.message });'), express('res.json();')],
   invalid: [
     { code: 'try { run(); } catch { Response.json({ error: "failed" }); }', errors: SUCCESS },

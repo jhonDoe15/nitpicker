@@ -47,7 +47,8 @@ import { strictTestConfigFor, testAreaGlobsFor } from './strict-tests.mts';
 import { truthinessRules } from './truthiness/truthiness-rules.mts';
 import { productionPolicyConfigFor, configFileGlobsFor } from './policy/production-policy.mts';
 import { productionSourceRules } from './production/production-rules.mts';
-import { tseslint, nitpickerRules } from './registry/policy-plugins.mts';
+import { tseslint } from './registry/policy-plugins.mts';
+import { nitpickerRules } from '../eslint-plugin/index.mts';
 
 function everywhereSelectorsFor(options: StrictOptions) {
   return [...escapeHatchSelectors(), ...declarationSelectorsFor(options)];

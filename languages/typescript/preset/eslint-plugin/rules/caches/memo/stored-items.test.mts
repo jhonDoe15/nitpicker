@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../no-incomplete-cache-key.mts';
 
 const HEAD = 'const items = new Map<string, any>(); ';
 const KEY = 'const key = `${a}:${b}`; ';
@@ -12,7 +11,7 @@ const valid = (codes: readonly string[]) => codes.map((code) => ({ code }));
 const invalid = (names: string, codes: readonly string[]) =>
   codes.map((code) => ({ code, errors: [{ messageId: 'cacheKey' as const, data: { names } }] }));
 
-typescriptRuleTester().run('no-incomplete-cache-key with stored items', rule, {
+typescriptRuleTester().run('no-incomplete-cache-key with stored items', {
   valid: valid([
     known('items.set(key, { ...known, data });'),
     known('items.set(key, { ...items.get(key), data });'),

@@ -1,5 +1,4 @@
 import { afterAll } from 'vitest';
-import { rule } from '../../../rules/concurrency/unbounded-fan-out.mts';
 import { typedProject } from '../test-support/typed-project.mts';
 
 const IMPORT = "import pMap from 'p-map';\n";
@@ -38,7 +37,7 @@ function unstable(body: string) {
   return kept(`${DECLARE}export async function f() { ${body.replace('ALL', ALL)} }`);
 }
 
-project.tester.run('unbounded-fan-out: pMap needs an unchanged receiver', rule, {
+project.tester.run('unbounded-fan-out: pMap needs an unchanged receiver', {
   valid: [],
   invalid: [
     stable('return ALL;', 'return PMAP;'),

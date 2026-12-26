@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from '../../rules/collections/pipelines/no-wasted-collection-step.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/main/features/billing/domain/totals.ts';
@@ -44,7 +43,7 @@ function keeping(code: string, method = 'all', count = 1) {
   };
 }
 
-tester.run('no-wasted-collection-step: await in Promise.all suggestion', rule, {
+tester.run('no-wasted-collection-step: await in Promise.all suggestion', {
   valid: [
     'async function f() { return Promise.all([a(), b()]); }',
     'async function f() { return Promise.all(tasks); }',
@@ -117,7 +116,7 @@ function singleCase(code: string, method: 'all' | 'race', output: string | null)
   };
 }
 
-tester.run('no-wasted-collection-step: single promise suggestion', rule, {
+tester.run('no-wasted-collection-step: single promise suggestion', {
   valid: [
     'async function f() { await Promise.all([p, q]); }',
     'async function f() { await Promise.allSettled([p]); }',

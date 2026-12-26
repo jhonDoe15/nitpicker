@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-work-before-early-exit.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ const WORK = (name: string) => ({ messageId: 'workBeforeExit', data: { name } })
 const FS =
   'import { readFile, readFileSync } from "node:fs";\nimport fs from "node:fs/promises";\n';
 
-tester.run('no-work-before-early-exit', rule, {
+tester.run('no-work-before-early-exit', {
   valid: [
     'export function f(k: number, text: string, enabled: boolean) { switch (k) { case 1: const parsed = JSON.parse(text); if (!enabled) return []; return parsed; default: return []; } }',
     'export function f(node: ts.Node, checker: ts.TypeChecker) { const type = checker.getTypeAtLocation(node); if (!ts.isCallExpression(node)) return; use(type); }\ndeclare function use(t: ts.Type): void;',

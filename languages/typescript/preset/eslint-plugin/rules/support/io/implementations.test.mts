@@ -1,4 +1,4 @@
-import { effects, effectsProbe } from './test-support/effects-probe.mts';
+import { LOOP_RULE, looped, naming } from './test-support/loop-effects.mts';
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
 
 const QUERY = 'return pool.query("select 1");';
@@ -54,16 +54,16 @@ const HEADER = [
 ].join('\n');
 
 function run(body: string) {
-  return typed(`${HEADER}export async function run() { ${body} }`);
+  return typed(`${HEADER}export async function run(ids: string[]) { ${looped(body)} }`);
 }
 
 function reaches(body: string, path: string) {
-  return { ...run(body), errors: effects('', ['database', path]).errors };
+  return { ...run(body), errors: naming(path) };
 }
 
 const POOL = 'which calls `pool.query()`';
 
-tester.runWithoutEngine('calls through an interface or abstract member', effectsProbe, {
+tester.runWithoutFixes(`${LOOP_RULE}: calls through an interface or abstract member`, {
   valid: [
     run('await dangling.missing();'),
     run('await absent.find();'),

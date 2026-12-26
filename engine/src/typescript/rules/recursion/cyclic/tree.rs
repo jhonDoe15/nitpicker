@@ -122,7 +122,7 @@ fn fallback_left(expression: &At) -> Option<At> {
         .flatten()
 }
 
-/// `unwrap` of `cyclic-steps.mts`: parentheses, `!`, `as`, `await` and the left side of `??` and `||` taken off.
+/// Parentheses, `!`, `as`, `await` and the left side of `??` and `||` taken off.
 pub fn unwrap(expression: &At) -> At {
     let mut current = expression.clone();
     while let Some(next) = wrapped(&current).or_else(|| fallback_left(&current)) {

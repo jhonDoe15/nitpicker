@@ -1,6 +1,5 @@
-//! `client-modules.mts`, the limiter specs of `bounds.mts` and `origins/module-refs.mts`: which modules make remote,
-//! message and limiter clients, through which makers, types, functions and methods, and the local names that
-//! stand for those modules.
+//! Which modules make remote, message and limiter clients, through which makers, types, functions and methods, and
+//! the local names that stand for those modules.
 use super::resolve::{name_of, skipped, static_key};
 use crate::typescript::rules::events::names::bindings::{loaded_module, module_names};
 use crate::typescript::rules::support::view::Node;

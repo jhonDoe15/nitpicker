@@ -1,4 +1,4 @@
-//! `growing-copies/spread-sites.mts`: a property, a named reducer or a helper that copies on every pass.
+//! A property, a named reducer or a helper that copies on every pass.
 use super::kept::adds_entry;
 use super::{assigned_from, grows_every_pass};
 use crate::typescript::rules::repeated_runs::{is_function, member_name, outer_of};

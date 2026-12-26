@@ -1,4 +1,4 @@
-//! `loop-spread-sites.mts`: the assignments in a loop that spread a `let` variable into its own next value.
+//! The assignments in a loop that spread a `let` variable into its own next value.
 use super::messages::Kind;
 use super::shapes::LOOPS;
 use crate::typescript::rules::Context;

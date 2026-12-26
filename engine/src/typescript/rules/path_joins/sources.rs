@@ -1,5 +1,5 @@
-//! `listed-entry-sources.mts`: calls of an imported `fs` or `path` module, listing options that keep entry names
-//! as written, and iteration callbacks that only read their parameters.
+//! Calls of an imported `fs` or `path` module, listing options that keep entry names as written, and iteration
+//! callbacks that only read their parameters.
 use super::references::{has_unsafe_object_references, references_of};
 use crate::typescript::rules::security_values::{defs, variable_of};
 use crate::typescript::rules::support::nodes::is_key;

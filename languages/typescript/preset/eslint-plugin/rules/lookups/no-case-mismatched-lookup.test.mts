@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-case-mismatched-lookup.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function failing(messageId: 'original' | 'raw', codes: readonly string[]) {
   return codes.map((code) => ({ code, errors: [{ messageId }] }));
 }
 
-ruleTester.run('no-case-mismatched-lookup', rule, {
+ruleTester.run('no-case-mismatched-lookup', {
   valid: cases([
     "const METHODS = ['get', 'post']; const ok = METHODS.includes(method.toLowerCase());",
     "const METHODS = new Set(['get', 'post']); const ok = METHODS.has(method.toLowerCase());",

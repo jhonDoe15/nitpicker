@@ -1,6 +1,5 @@
 import type { ESLint, Linter, Rule } from 'eslint';
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
-import { pluginRule } from '../../eslint-plugin/plugin-rules.mts';
 import { METADATA_ONLY_PARAMETER } from '../../../../../shared/processes/run-hosts/fresh-modules.mts';
 import { decodedValue, readRuleData, type Reference } from './data/rule-data.mts';
 import {
@@ -12,7 +11,7 @@ import {
   lazyRule,
   preloadLazy,
 } from './lazy-rules.mts';
-import { NITPICKER, nitpickerRuleSource, parserSource, pluginSource } from './plugin-sources.mts';
+import { parserSource, pluginSource } from './plugin-sources.mts';
 
 type RuleTable = Readonly<Record<string, Rule.RuleModule>>;
 
@@ -72,23 +71,11 @@ function thirdPartyRules(key: string, rules: Fields): RuleTable {
   );
 }
 
-function nitpickerRuleTable(rules: Fields): RuleTable {
-  return Object.fromEntries(
-    Object.entries(rules).map(([name, value]) =>
-      pluginRule(
-        name,
-        lazyRule(nitpickerRuleSource(String(fieldOf(value, 'file'))), dataOfRule(value)),
-      ),
-    ),
-  );
-}
-
 function builtPlugin(key: string): PolicyPlugin {
   const entry = sectionEntry('plugins', key);
-  const rules = fieldsOf(entry['rules']);
   return {
     meta: fieldsOf(decoded(entry['meta'])),
-    rules: key === NITPICKER ? nitpickerRuleTable(rules) : thirdPartyRules(key, rules),
+    rules: thirdPartyRules(key, fieldsOf(entry['rules'])),
   };
 }
 
@@ -103,7 +90,7 @@ function builtPluginNamed(key: string): PolicyPlugin {
 }
 
 /**
- * The lint policy's plugin with this registry key (an npm package name, or `nitpicker`): one object per process,
+ * The lint policy's plugin with this registry key (an npm package name): one object per process,
  * which reads the registry data on its first use and loads each rule's module when ESLint first creates the rule.
  */
 export function policyPlugin(key: string): PolicyPlugin {
@@ -235,6 +222,3 @@ export const tseslint = {
     },
   },
 };
-
-/** nitpicker's own plugin as the lint policy uses it: each rule loaded when ESLint first creates it. */
-export const nitpickerRules: PolicyPlugin = policyPlugin(NITPICKER);

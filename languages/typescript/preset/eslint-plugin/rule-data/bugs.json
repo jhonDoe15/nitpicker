@@ -1,0 +1,1675 @@
+{
+  "exhaustive-union-predicate": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow classifying a union by listing only some of its members",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "partialUnionTest": "These comparisons list only some members of {{ union }}, so a member added later is silently classified as the default. Classify every member with a `switch` that has no `default`, or a `Record<Union, boolean>` lookup, so adding a member fails to compile."
+    }
+  },
+  "no-add-only-collection": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow a long-lived Map, Set or array that its scope adds to and never removes from"
+    },
+    "schema": [],
+    "messages": {
+      "grows": "{{name}} only grows: {{adder}} adds to it, and nothing in this scope deletes, clears or bounds it, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the close handler), bound it (check `{{name}}.{{bound}}` before the add, or use an LRU or TTL cache), or key a `WeakMap` by the object. A registry filled at startup (literal keys, or an init or register function) is skipped. An exception fits only when the keys are a fixed finite set."
+    }
+  },
+  "no-ambiguous-lookup-key": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow lookup keys joined from runtime strings with a delimiter the parts can contain",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "ambiguousKey": "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine."
+    }
+  },
+  "no-array-spread-arguments": {
+    "type": "problem",
+    "docs": {
+      "description": "Do not spread a list of unknown length into push, unshift, splice, Math.max, Math.min or String.fromCharCode",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "spread": "Spreading a list into `push`, `unshift`, `splice`, `Math.max`, `Math.min` or `String.fromCharCode` passes each item as an argument, and the call throws `RangeError: Maximum call stack size exceeded` once the list reaches about 125,000 items. Append with a loop (`for (const item of items) target.push(item)`), use `concat`, or compare item by item for a largest or smallest value. An exception fits only when the list is always short."
+    }
+  },
+  "no-blank-number-coercion": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow Number() of a string that can be blank checked only with isNaN",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "blankNumber": "`Number(\"\")` is 0, not NaN, so a blank `{{value}}` passes this check as the number 0. Reject blank text first (`if (!{{value}}?.trim())`), or use `Number.parseInt(..., 10)`, which gives NaN for an empty string."
+    }
+  },
+  "no-btoa-on-runtime-text": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow btoa on runtime text, which throws for characters above U+00FF"
+    },
+    "schema": [],
+    "messages": {
+      "utf8First": "`btoa` throws for any character above U+00FF, so a name, password or JSON with an accented letter, emoji or CJK text fails. Encode to UTF-8 bytes first: `Buffer.from(text, \"utf8\").toString(\"base64\")` or `new TextEncoder().encode(text)` with a bytes-to-base64 step."
+    }
+  },
+  "no-buffered-growing-output": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow reading output that grows with the project through a fixed-size buffer"
+    },
+    "schema": [],
+    "messages": {
+      "growingOutput": "{{method}} keeps the whole output of this command in memory, up to {{limit}}, and the output grows with the project (a file listing, a diff, a log). Past the limit the child is killed and the call fails with ENOBUFS, so this works on small projects and fails on the first large one; raising the limit only moves the failure. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write to a file and read that.",
+      "sizedParse": "{{method}} has a fixed maxBuffer of {{limit}}, and its whole output is parsed at once, so the limit is a cap on the size of the project. Past it the child is killed and the call fails with ENOBUFS. Read the output as a stream (spawn and read stdout line by line, or pass a file descriptor in stdio), or have the command write its report to a file and read that."
+    }
+  },
+  "no-cache-after-guard-fallback": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow caching an answer that a recursion guard may have cut short in a deeper turn"
+    },
+    "schema": [],
+    "messages": {
+      "partialCache": "'{{cache}}' stores this answer although '{{guard}}' refuses turns that come back to a value already in progress, so a deeper turn may have returned its fallback and the stored answer may be partial. What the cache holds then depends on which caller asked first. Do not store an answer that a refused turn fed into (or store it marked as partial and compute it again when asked from outside the cycle)."
+    }
+  },
+  "no-cached-rejection": {
+    "type": "problem",
+    "docs": {
+      "description": "Require a cached promise to be cleared when its attempt rejects, and only if it still holds that attempt",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "kept": "{{name}} caches a promise and returns it on later calls, but nothing clears it when the attempt rejects, so every later call replays the first failure instead of trying again. Clear it in a catch, only while it still holds this attempt: `const attempt = start(); {{name}} = attempt; try { return await attempt; } catch (error) { if ({{name}} === attempt) { {{name}} = undefined; } throw error; }`. An exception fits only when keeping the first failure is intended (a startup-only cache).",
+      "stale": "{{name}} is cleared after a rejection without checking that it still holds the failed attempt, so a late failure of an old attempt wipes the newer attempt. Keep the attempt in a variable and clear only if it matches: `if ({{name}} === attempt) { {{name}} = undefined; }`. An exception fits only when keeping the first failure is intended (a startup-only cache).",
+      "keptPerKey": "{{name}} keeps one promise per key and returns it on later calls, but nothing removes the entry when the attempt rejects, so every later call for that key gets the first failure instead of trying again. Remove the entry in a catch: `const attempt = start(key); {{name}}.set(key, attempt); try { return await attempt; } catch (error) { {{name}}.delete(key); throw error; }`. An exception fits only when a failure is meant to be remembered."
+    }
+  },
+  "no-case-mismatched-lookup": {
+    "type": "problem",
+    "docs": {
+      "description": "Look a case-normalized key up in a collection that is normalized the same way"
+    },
+    "schema": [],
+    "messages": {
+      "original": "The key is {{casing}}-cased but `{{collection}}` holds values in their original case, so a value that is not already {{casing}}-case never matches. Normalize both sides where the collection is built, or compare case-insensitively.",
+      "raw": "`{{collection}}` is filled with the {{casing}}-cased `{{key}}` but looked up as written, so a value with other capitals misses. Normalize the key on both sides."
+    }
+  },
+  "no-case-mixed-header-merge": {
+    "type": "problem",
+    "docs": {
+      "description": "Report request headers merged in a plain object where a caller key in another case is kept next to the default"
+    },
+    "schema": [],
+    "messages": {
+      "mixedCase": "Object keys are case-sensitive but header names are not: a caller header spread next to a literal header name in another case is sent twice and the override does not happen. Merge with `new Headers(headers)` and `merged.set(name, value)`, or lowercase every key first."
+    }
+  },
+  "no-case-sensitive-path-compare": {
+    "type": "problem",
+    "docs": {
+      "description": "Require file paths and URI authorities to be compared with case folding"
+    },
+    "schema": [],
+    "messages": {
+      "path": "These file system paths are compared as plain strings, but Windows and macOS ignore case. Compare `path.relative(a, b) === \"\"`, or normalize both sides with one helper that lowercases on win32 and darwin.",
+      "authority": "Host names and URI authorities are case-insensitive. Lowercase both sides (`a.toLowerCase() === b.toLowerCase()`) before comparing them."
+    }
+  },
+  "no-check-then-write": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Do not let a read decide a write to the same table without a lock or an atomic statement"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "orms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "opensTransactions": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "race": "This writes after `{{read}}` decided it with no transaction or lock, so two concurrent callers can both pass the check (a limit is exceeded, a version is overwritten). Take a row lock inside a transaction (`FOR UPDATE`, a pessimistic lock option), or use an atomic statement (`upsert`, `insert ... on conflict`, `update ... where version = ?`). An exception fits only when a concurrent caller cannot reach this code."
+    }
+  },
+  "no-child-exit-event": {
+    "type": "problem",
+    "docs": {
+      "description": "Require waiting for a child process on 'close' when its output or exit code is used"
+    },
+    "schema": [],
+    "messages": {
+      "useClose": "'exit' can fire before the child's stdout and stderr are drained, so the last chunk of output is lost, and a child killed by a signal passes code null, which a default such as `code ?? 0` turns into success. Wait on 'close' with (code, signal) and treat a signal or a missing code as failure, or use `events.once(child, 'close')`. An 'exit' listener that only logs or cleans up and reads no output is fine."
+    }
+  },
+  "no-chunkwise-stream-text": {
+    "type": "problem",
+    "docs": {
+      "description": "Report stream chunks that are decoded or matched one at a time",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "collected": "`{{target}}` collects stream chunks as text one at a time, so a multibyte character split across two chunks is corrupted. Keep the chunks (`parts.push(chunk)`) and decode once at the end (`Buffer.concat(parts).toString(\"utf8\")`), or call `setEncoding(\"utf8\")` on the stream first.",
+      "decoded": "This `decode` call decodes one chunk on its own, so a multibyte character split across two chunks is corrupted. Pass `{ stream: true }` as the second argument for every chunk and call `decode()` once more at the end, or collect the chunks and decode them together.",
+      "matched": "`{{method}}` looks for text inside a single chunk, so a match split across two chunks is missed. Search the new chunk together with the end of the one before (a rolling tail of the length of the match), and keep the parts in a list to join them once."
+    }
+  },
+  "no-dataloader-batch-mismatch": {
+    "type": "problem",
+    "docs": {
+      "description": "Require a DataLoader batch function to return one entry per key, in key order"
+    },
+    "schema": [],
+    "messages": {
+      "empty": "This batch function returns an empty array: a DataLoader needs exactly one entry per key, so callers get nothing (or the batch fails) when no row matched. Build the result by mapping over the keys with one entry per key in the same order: `const byId = new Map(rows.map((row) => [row.id, row])); return keys.map((key) => byId.get(key) ?? null);` (or an `Error` for a key with no row).",
+      "lookup": "This batch function asserts that a lookup for each key succeeds: a key with no row (a deleted record) gives `undefined` that reaches the caller as a value, or throws and fails every caller of the batch. Build the result by mapping over the keys with one entry per key in the same order: `const byId = new Map(rows.map((row) => [row.id, row])); return keys.map((key) => byId.get(key) ?? null);` (or an `Error` for a key with no row).",
+      "unmapped": "This batch function returns the rows of a query as they come instead of one entry per key in the order of the keys: values reach the wrong callers and a missing row shifts every entry after it. Build the result by mapping over the keys with one entry per key in the same order: `const byId = new Map(rows.map((row) => [row.id, row])); return keys.map((key) => byId.get(key) ?? null);` (or an `Error` for a key with no row)."
+    }
+  },
+  "no-dev-dependency-in-production": {
+    "type": "problem",
+    "docs": {
+      "description": "Production code imports only packages listed in dependencies"
+    },
+    "schema": [],
+    "messages": {
+      "devDependency": "{{name}} is only a devDependency, but production code imports it. Move it to \"dependencies\" in package.json. {{hint}}",
+      "unreadableManifest": "{{manifest}} is not a JSON object, so imports cannot be checked against its dependencies. Fix the file."
+    }
+  },
+  "no-directory-passing-existence-check": {
+    "type": "problem",
+    "docs": {
+      "description": "Require a file read guarded by an existence check to check that the path is a file"
+    },
+    "schema": [],
+    "messages": {
+      "directory": "An existence check is true for a directory, so this read throws EISDIR when a folder has the expected name. Check `statSync(path, { throwIfNoEntry: false })?.isFile()` instead, or read inside a `try` that handles `ENOENT` and `EISDIR`."
+    }
+  },
+  "no-double-decode": {
+    "type": "problem",
+    "docs": {
+      "description": "Report decodeURIComponent applied to a query or route value that is already decoded"
+    },
+    "schema": [],
+    "messages": {
+      "decoded": "This value is already percent-decoded by the framework. Decoding it again changes text with a literal `%41` and throws a URIError on a bare `%`. Use the value as it is; decode only raw text such as `location.search` or `request.url`."
+    }
+  },
+  "no-dropped-delegate-result": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow a method that delegates to a same-named method and drops its result",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "droppedDelegateResult": "`{{name}}` delegates to `{{callee}}` but drops its result; return it."
+    }
+  },
+  "no-dropped-log-arguments": {
+    "type": "problem",
+    "docs": {
+      "description": "Report pino, bunyan and winston calls that drop or leave log arguments"
+    },
+    "schema": [],
+    "messages": {
+      "droppedValues": "{{library}} drops {{values}}: no placeholder in the message takes it. Pass the values in the fields object first: log.info({ value }, 'message'), or add a placeholder per value.",
+      "missingValues": "The message has {{placeholders}} placeholder(s) but {{given}} value(s) follow it, so {{library}} logs the rest as written. Add a value per placeholder, or remove the placeholder.",
+      "winstonSplat": "winston drops {{values}}: it fills % placeholders only when the logger's format includes format.splat(). Add format.splat() to the logger's format, or pass an object as metadata.",
+      "winstonExtra": "winston drops {{values}}: only an object after the message is kept, as metadata. Pass the values in an object, or add format.splat() and a placeholder per value."
+    }
+  },
+  "no-dropped-subscription-handle": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow dropping the disposable or unsubscribe handle returned by an event subscription in a long-lived object",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "dropped": "The handle returned by {{name}}(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object."
+    }
+  },
+  "no-dynamic-import-of-path": {
+    "type": "problem",
+    "docs": {
+      "description": "Require a dynamic import of a filesystem path to go through a file URL"
+    },
+    "schema": [],
+    "messages": {
+      "filePath": "Import a filesystem path as a file URL: `await import(pathToFileURL(file).href)`. On Windows a drive letter reads as a URL scheme and the import fails with ERR_UNSUPPORTED_ESM_URL_SCHEME."
+    }
+  },
+  "no-empty-every-signal": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Report every() over a list that can be empty used as an all-done signal",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "emptyEvery": "`{{list}}.every(...)` is true when `{{list}}` is empty, so this all-done signal fires when there are no items. Guard it with `{{list}}.length > 0 && {{list}}.every(...)`."
+    }
+  },
+  "no-error-response-without-status": {
+    "type": "problem",
+    "docs": {
+      "description": "Report a catch block of a request handler that answers with an error body and no status, which is sent as 200 OK"
+    },
+    "schema": [],
+    "messages": {
+      "successStatus": "This `catch` answers with an error body but gives no status, so the response is `200 OK`: the caller sees `response.ok`, a scheduler records the run as succeeded and nothing retries. Give the failure its status (`{ status: 500 }`, `res.status(500).json(...)`). When 200 is meant, for example so that a webhook sender stops retrying, write the status out (`{ status: 200 }`). An exception fits only when every caller reads the body and never the status."
+    }
+  },
+  "no-expanding-replacement-string": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow a non-constant replacement string in String replace and replaceAll, which expands $ patterns",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "expandingReplacement": "`{{ method }}` reads `$&`, `$1`, `$$` and similar sequences in a replacement string, so a `$` in `{{ value }}` is expanded instead of inserted. Pass a function (`{{ method }}(pattern, () => {{ value }})`), or escape the dollars (`value.replace(/\\$/g, '$$$$')`). A constant replacement that uses `$1` on purpose is fine."
+    }
+  },
+  "no-falsy-default": {
+    "type": "problem",
+    "hasSuggestions": true,
+    "docs": {
+      "description": "Disallow replacing a falsy parameter with a default through || or a ternary",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "falsyDefault": "`{{ name }}` is replaced by the default whenever it is falsy, so `0`, `''` and `false` count as not given. Default only `undefined` with `??` (`limit ?? DEFAULT_LIMIT`), or test `limit === undefined`.",
+      "useNullishCoalescing": "Default only `undefined` and `null` with `??`. Zero, the empty string and `false` then count as given."
+    }
+  },
+  "no-falsy-error-check": {
+    "type": "problem",
+    "docs": {
+      "description": "Report a caught error, rejection reason or error property tested by truthiness, or by typeof object without a null check",
+      "requiresTypeChecking": false
+    },
+    "schema": [],
+    "messages": {
+      "truthiness": "`{{name}}` is a thrown or rejected value, and code can throw `undefined`, `null`, `0` or `''`, so testing it by truthiness treats that failure as no error. Track presence separately (a flag), test `!== undefined` when undefined means no error by contract, or use `'cause' in error`. An exception fits only when a falsy value must count as no error.",
+      "typeofObject": "`typeof {{name}} === 'object'` is also true for `null`, so a thrown `null` passes as an object. Add `{{name}} !== null` to the test."
+    }
+  },
+  "no-filtered-positional-pairing": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow pairing a filtered list by position with a list that was not filtered the same way"
+    },
+    "schema": [],
+    "messages": {
+      "filteredPairing": "`{{filtered}}` leaves out entries (by a filter, or by a loop that skips some) before it is paired by position with another list that does not leave out the same ones, so after the first of them the positions no longer line up. Pair first and filter the pairs, or keep a placeholder for what is left out."
+    }
+  },
+  "no-growing-process-arguments": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow passing a list that grows with the project as process arguments"
+    },
+    "schema": [],
+    "messages": {
+      "spreadListing": "This spreads a file listing or glob result into the arguments of a child process. The operating system limits the command line (a few MiB on Linux, 32,767 characters on Windows), so the process does not start (E2BIG, \"Argument list too long\") once the project has enough files. Pass the list another way: an argument file (@args.txt for java, javac, tsc and many tools), standard input, a file-list option (--files-from), the CLASSPATH variable for a class path, or the list cut into chunks.",
+      "joinedList": "This joins a list that grows with the project (a class path, a path list, a file listing) into one argument of a child process. Linux limits a single argument to 128 KiB and Windows the whole command line to 32,767 characters, so the process does not start (E2BIG, \"Argument list too long\") once the project is large enough. Pass the list another way: an argument file (@args.txt for java, javac, tsc and many tools), standard input, a file-list option (--files-from), the CLASSPATH variable for a class path, or the list cut into chunks."
+    }
+  },
+  "no-hand-quoted-generated-code": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow placing a value between hand-written quotes in generated source code"
+    },
+    "schema": [],
+    "messages": {
+      "quoteValue": "A quote, backslash or newline in a value between hand-written quotes in generated code breaks it. Write the value with `JSON.stringify(value)` in place of the quotes (`const x = ${JSON.stringify(name)}`)."
+    }
+  },
+  "no-head-cut-error-output": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow keeping only the start of tool output in an error"
+    },
+    "schema": [],
+    "messages": {
+      "headCut": "This keeps only the start of the output of a tool and puts it into an error. Build tools, compilers and test runners print the cause at the end (the failing task, the last \"Caused by:\", the summary), so the message keeps the banner and drops the reason. Keep the end (text.slice(-4000)), or the start and the end with a marker between them."
+    }
+  },
+  "no-host-port-colon-split": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow splitting a host or authority on \":\" to get the host and the port"
+    },
+    "schema": [],
+    "messages": {
+      "hostSplit": "Do not cut a host and port at `:`. An IPv6 literal (`[::1]:3000`) has colons of its own, so the host becomes `[` and the port is lost or wrong. Parse it with `new URL(`http://${host}`)` and read `hostname` and `port`, or cut after the closing bracket. A value that is known not to be an IPv6 address takes an exception."
+    }
+  },
+  "no-in-presence-check": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow 'key' in object as a presence check where the key can hold undefined",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "inPresence": "`'{{key}}' in {{object}}` is true when the key exists with the value `undefined`, and this type allows that. Test `{{object}}.{{key}} !== undefined` (or `!= null`), or add `Object.hasOwn({{object}}, '{{key}}') && ...` when both are meant."
+    }
+  },
+  "no-incomplete-cache-key": {
+    "type": "problem",
+    "docs": {
+      "description": "Report a cache or query key that leaves out an input the cached value depends on"
+    },
+    "schema": [],
+    "messages": {
+      "queryKey": "The queryKey does not name {{names}}, which the queryFn reads, so queries that differ in it share one cache entry and show each other's data. Add {{names}} to the key array, or move it out of the function if it never changes.",
+      "cacheKey": "The cache key does not use {{names}}, but the value stored under it depends on it, so calls that differ in it get each other's result. Add {{names}} to the key, or leave it out of the computation."
+    }
+  },
+  "no-incomplete-escaping": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow replace chains that escape a quote without escaping the backslash itself"
+    },
+    "schema": [],
+    "messages": {
+      "escapeBackslash": "This `replace` adds a backslash before a character but nothing escapes the backslash itself, so a value holding `\\` round-trips wrong. Match both in one pattern: `value.replace(/[\\\\\"]/g, (c) => `\\\\${c}`)`.",
+      "unescapeOrder": "This chain unescapes one sequence at a time and handles `\\\\` in a separate step, so the order decides the result. Decode in one pass: `text.replace(/\\\\([\"'nt\\\\])/g, (_, c) => table[c])`."
+    }
+  },
+  "no-inconsistent-comparator": {
+    "type": "problem",
+    "docs": {
+      "description": "Report sort comparators that never return 0 or return one value for both orders of two items"
+    },
+    "schema": [],
+    "messages": {
+      "neverEqual": "This comparator never returns 0, so equal items swap places and the result depends on the engine. Return `a - b`, `a.localeCompare(b)` or `0` when the keys are equal.",
+      "asymmetric": "This branch returns the same value when `a` is missing and when `b` is missing, so the order depends on which one the engine passes first. Handle each side on its own: `a` missing sorts first, `b` missing sorts last.",
+      "sameBothWays": "This comparator can return the same sign for `(a, b)` and for `(b, a)`, so the order depends on which one the engine passes first. Return opposite signs for the two orders, and 0 when the items are equal."
+    }
+  },
+  "no-index-bound-off-by-one": {
+    "type": "problem",
+    "docs": {
+      "description": "Do not let an index equal to the length pass a bounds check before a read"
+    },
+    "schema": [],
+    "messages": {
+      "rejectsTooLate": "`{{text}}` lets `{{index}} == {{owner}}.length` through, and `{{owner}}[{{index}}]` is then past the end; reject with `>=` (`>` is right only for an insertion position).",
+      "acceptsTooMuch": "`{{text}}` accepts `{{index}} == {{owner}}.length`, and `{{owner}}[{{index}}]` is then past the end; accept with `<` (`<=` is right only for an insertion position)."
+    }
+  },
+  "no-keyword-regex-over-source": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow matching a language keyword with a regex over raw source text"
+    },
+    "schema": [],
+    "messages": {
+      "keywordRegex": "This matches a keyword of a programming language with a regular expression over raw source text, so comments, strings and text blocks match as well (\"in this case\" matches case). Use a parser or a tokenizer, or strip comments and strings first (and add a call such as stripComments to this function)."
+    }
+  },
+  "no-local-time-zone": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow dates computed or formatted in the server's local time zone",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "localDateMethod": "`{{ name }}()` uses the server's local time zone, so the result changes with the server's `TZ`. Use `{{ utc }}()`, or compute in an explicit zone (luxon `DateTime.fromJSDate(date, { zone })`).",
+      "localOffset": "`{{ name }}()` is the offset of the server's local time zone, so the result changes with the server's `TZ`. Take the offset of an explicit zone (luxon `DateTime.now().setZone(zone).offset`).",
+      "localString": "`{{ name }}()` prints the date in the server's local time zone, so the result changes with the server's `TZ`. Use `toISOString()`, or `Intl.DateTimeFormat` with a `timeZone`.",
+      "localeWithoutZone": "`{{ name }}` without a `timeZone` option formats in the server's local time zone, so the result changes with the server's `TZ`. Pass the zone: `date.{{ name }}('en-US', { timeZone: 'UTC' })`, or the user's zone.",
+      "intlWithoutZone": "`Intl.DateTimeFormat` without a `timeZone` option formats in the server's local time zone, so the result changes with the server's `TZ`. Pass the zone: `new Intl.DateTimeFormat('en-US', { timeZone: 'UTC' })`, or the user's zone.",
+      "serverZoneName": "`Intl.DateTimeFormat().resolvedOptions().timeZone` is the server's own zone, so the result changes with the server's `TZ`. Use a configured zone name or `'UTC'`.",
+      "localConstructor": "`new Date(year, month, ...)` builds the date in the server's local time zone, so the result changes with the server's `TZ`. Use `new Date(Date.UTC(year, month, ...))`.",
+      "localParse": "This date-time text has no offset, so it is read in the server's local time zone and the result changes with the server's `TZ`. Add `Z` or an offset (`'2024-01-01T10:00:00Z'`), or parse it in an explicit zone (luxon `DateTime.fromISO(text, { zone })`).",
+      "luxonLocal": "luxon `{{ name }}` without a `zone` option uses the server's local time zone, so the result changes with the server's `TZ`. Pass `{ zone: 'utc' }` (or the user's zone), chain `.setZone(zone)`, or use `DateTime.utc()`.",
+      "dateFnsLocal": "date-fns `{{ name }}` works in the server's local time zone, so the result changes with the server's `TZ`. Pass the zone with `{ in: tz('UTC') }` from `@date-fns/tz`, or use `formatInTimeZone` from `date-fns-tz`.",
+      "dayjsLocal": "`{{ name }}` builds a date in the server's local time zone, so the result changes with the server's `TZ`. Chain `.utc()` or `.tz(zone)` before calendar methods like `format`, `startOf` or `add`, or start from `.utc(...)`."
+    }
+  },
+  "no-lookup-as-presence": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow deciding from a stored Map value or record value whether its key is present",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "cache": "`{{map}}.get({{key}})` is tested by its value to decide whether the key is stored, but this map can hold an empty value, which reads as missing and is computed again. Test the key with `has`, then store with `set` when it is missing.",
+      "index": "A record whose values are `unknown` can store `undefined`, so `record[key] !== undefined` cannot tell a missing key from a stored `undefined`. Test the key with `key in record` or `Object.hasOwn(record, key)`."
+    }
+  },
+  "no-lossy-json-stringify": {
+    "type": "problem",
+    "docs": {
+      "description": "Report JSON.stringify of a value whose type holds a bigint, Map, Set or RegExp",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "lossy": "JSON.stringify gets a value whose type holds a {{kind}}: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer."
+    }
+  },
+  "no-lossy-utf8-decode": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow decoding bytes to text with silent replacement where the text is parsed, compared or written back"
+    },
+    "schema": [],
+    "messages": {
+      "decoder": "`new TextDecoder()` without `fatal: true` replaces invalid UTF-8 with U+FFFD, so this text is parsed, compared or written from corrupted data with no error. Use `new TextDecoder('utf-8', { fatal: true })`.",
+      "file": "This file is read as `utf8` and written back to the same path, so invalid UTF-8 becomes U+FFFD and bytes are lost. Decode the `Buffer` with `new TextDecoder('utf-8', { fatal: true })`."
+    }
+  },
+  "no-malformed-query-text": {
+    "type": "problem",
+    "docs": {
+      "description": "Report query text that is malformed once its literal parts are joined"
+    },
+    "schema": [],
+    "messages": {
+      "malformed": "{{detail}}"
+    }
+  },
+  "no-many-to-many-cascade-remove": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow cascading removes on many-to-many relations (TypeORM and MikroORM)"
+    },
+    "schema": [],
+    "messages": {
+      "typeormCascade": "A cascade that removes (cascade: true, 'remove' or 'soft-remove') on a many-to-many relation removes the related rows when one owner is removed, although other owners still share them. Cascade only ['insert', 'update']; removing the owner already deletes its join rows (the join table's onDelete: 'CASCADE', the default).",
+      "mikroOrmCascade": "Cascade.ALL or Cascade.REMOVE on a many-to-many relation removes the related rows when one owner is removed, although other owners still share them. Cascade only [Cascade.PERSIST]; removing the owner already deletes its pivot rows."
+    }
+  },
+  "no-mismatched-precondition-message": {
+    "type": "problem",
+    "docs": {
+      "description": "Name the checked value in a precondition message"
+    },
+    "schema": [],
+    "messages": {
+      "mismatch": "The check is on `{{checked}}` but its message names `{{named}}`, so a failure points at the wrong value. Check `{{named}}`, or change the message to name `{{checked}}`."
+    }
+  },
+  "no-misplaced-middleware": {
+    "type": "problem",
+    "docs": {
+      "description": "Register Express middleware where it takes effect"
+    },
+    "schema": [],
+    "messages": {
+      "lateParser": "Express runs handlers in registration order: what is registered on line {{line}} reads `req.body` before this parser has run, so it sees `undefined`. Register the parser first.",
+      "earlyHandler": "This error handler is registered before the routes, so errors from the routes after it never reach it and Express answers them itself. Register it after the routes.",
+      "threeParameters": "Express tells an error handler apart by its four parameters. With three it is ordinary middleware: errors skip it, and the first parameter receives the request. Add `next` as the fourth."
+    }
+  },
+  "no-nan-only-check": {
+    "type": "problem",
+    "docs": {
+      "description": "Check a parsed or computed number with isFinite, not only isNaN"
+    },
+    "schema": [],
+    "messages": {
+      "nanOnly": "`isNaN` lets `Infinity` and `-Infinity` through (`Number(\"1e309\")`, `x / 0` and `Number(\"Infinity\")` all pass it), so the value goes on as a limit, an amount or `null` in JSON; check `Number.isFinite({{name}})` instead."
+    }
+  },
+  "no-negative-count": {
+    "type": "problem",
+    "docs": {
+      "description": "Do not pass a subtraction to repeat or Array without a non-negative guard"
+    },
+    "schema": [],
+    "messages": {
+      "negativeCount": "`{{sink}}` throws a `RangeError` for a negative count, and `{{text}}` is negative when the right side is larger; use `Math.max(0, {{text}})`, or guard it with a comparison first."
+    }
+  },
+  "no-newline-only-line-split": {
+    "type": "problem",
+    "docs": {
+      "description": "Require text read from a file or a comment to be split on every line terminator"
+    },
+    "schema": [],
+    "messages": {
+      "newlineOnly": "Split on every line terminator: `text.split(/\\r\\n|\\r|\\n/)` (`/\\r?\\n/` when only CRLF and LF matter), or normalise the line endings once where the file is read. Splitting only on `\"\\n\"` leaves a `\\r` on every line of a CRLF file, so comparisons, regular expressions and code frames are off, and text that uses `\\r` is not split at all. Text the program generated itself is fine."
+    }
+  },
+  "no-non-latin1-header-value": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow HTTP header values built from paths, user names or serialized data without encoding"
+    },
+    "schema": [],
+    "messages": {
+      "encodeHeader": "Header values throw for a character above U+00FF, so a file path, route, user name or JSON with non-English text fails. Encode the value (`encodeURIComponent`, `encodeURI` or base64) and decode it on the other side."
+    }
+  },
+  "no-null-branch-fall-through": {
+    "type": "problem",
+    "docs": {
+      "description": "Do not let a null branch fall through to code that uses the same value"
+    },
+    "schema": [],
+    "messages": {
+      "fallsThrough": "The null branch handles `{{name}}` and then falls through to `{{use}}`, which uses `{{name}}`; add `return` (or an `else`) so the null case is handled once."
+    }
+  },
+  "no-operand-depth-recursion": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow recursion into both operands of a node with no depth limit, whose depth follows the input"
+    },
+    "schema": [],
+    "messages": {
+      "operandRecursion": "'{{name}}' calls itself on both operands of its input expression, so the call stack grows with the length of an operand chain. Generated code (a string of thousands of `+` operands, a long `else if` ladder, a builder chain) nests far deeper than hand-written tests, and the walk ends in a stack overflow that no caller catches. Walk the left-leaning chain in a loop and recurse only into the right operand, use an explicit stack, or pass a depth and stop with an ordinary error past a limit."
+    }
+  },
+  "no-operand-slip": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow the same operand on both sides of an operator and comparisons that contradict or repeat each other"
+    },
+    "schema": [],
+    "messages": {
+      "sameOperand": "`{{operand}}` is on both sides of `{{operator}}`. One side was probably copied: fix the operand that was meant to differ.",
+      "nanTest": "`{{operand}}` is compared with itself. To test for NaN, write `Number.isNaN({{operand}})`. One side was probably copied: fix the operand that was meant to differ.",
+      "repeatedOperand": "`{{operand}}` appears twice in this `{{operator}}` chain. One side was probably copied: fix the operand that was meant to differ.",
+      "impossible": "These comparisons of one value cannot both hold, so this `&&` is always false. Fix the constant or operator that was copied.",
+      "always": "Together these comparisons of one value always hold, so this `||` is always true. Fix the constant or operator that was copied.",
+      "implied": "`{{redundant}}` already follows from `{{deciding}}`, so it checks nothing. Remove it, or fix its constant or operator.",
+      "covered": "`{{redundant}}` adds nothing: `{{deciding}}` holds whenever it does. Remove it, or fix its constant or operator.",
+      "erasingOperation": "`{{operator}} 0` erases `{{operand}}`: the result is 0 whatever it holds (or -0 or NaN with `*`). Write the value meant, or fix the operand.",
+      "misrefactoredAssignment": "`{{target}} {{operator}}=` already applies `{{target}}`, and the right side uses it again. Drop `{{target}}` from the right side, or write `{{target}} = ...` with the whole expression."
+    }
+  },
+  "no-optional-orm-filter": {
+    "type": "problem",
+    "docs": {
+      "description": "Give an ORM filter a value that cannot be undefined, so its condition is never dropped",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "optional": "`{{value}}` can be `undefined` here. {{client}} then leaves the `{{key}}` condition out, and `{{method}}` {{effect}}. Check the value first and stop when it is missing, so the query always has its condition."
+    }
+  },
+  "no-overflowing-backoff": {
+    "type": "problem",
+    "docs": {
+      "description": "Do not compute an exponential backoff delay that overflows for large attempt counts"
+    },
+    "schema": [],
+    "messages": {
+      "overflowingShift": "`1 << {{exponent}}` wraps around at 32 bits, so the delay turns negative or small for a large `{{exponent}}`; cap the exponent (`Math.min({{exponent}}, 10)`) before the shift, or use `2 ** {{exponent}}` and clamp the delay with `Math.min`.",
+      "unboundedPower": "`2 ** {{exponent}}` grows without limit, so the delay reaches `Infinity` and `setTimeout` treats a delay above 2147483647 ms as 1 ms (retries then spin); clamp it with `Math.min(delay, maxDelay)`, or cap `{{exponent}}` first."
+    }
+  },
+  "no-per-call-debounce": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow creating a debounced or throttled function per call or per render, so that nothing is debounced"
+    },
+    "schema": [],
+    "messages": {
+      "perCall": "{{name}}() creates a new {{name}}d function with its own timer on every call or render, so nothing is {{name}}d and each event still fires. Create it once (a class field, module scope, `useMemo` or `useRef`) and call that function. An exception fits only when the function runs once per instance."
+    }
+  },
+  "no-per-call-registration": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow a per-call method from registering a disposable or process listener that lives as long as its owner"
+    },
+    "schema": [],
+    "messages": {
+      "store": "{{store}} runs in {{method}}(), which runs once per event or item, so every call leaves one more disposable in the owner's store until the owner is disposed. Register it once in the constructor or a field initializer, keep a per-call handle in a `MutableDisposable` or a store that is cleared when the work ends, or return the disposable to the caller. An exception fits only when the method is meant to run once.",
+      "process": "process.on(...) runs in {{method}}(), which runs once per event or item, so every call adds another process listener that nothing removes. Keep the handler in a variable and remove it with process.off() when the work ends, or register it once. An exception fits only when the method is meant to run once."
+    }
+  },
+  "no-placeholder-implementation": {
+    "type": "problem",
+    "docs": {
+      "description": "Report code that a comment calls a stand-in for the real work and that is one by its shape"
+    },
+    "schema": [],
+    "messages": {
+      "placeholder": "The comment here calls this a stand-in (\"{{phrase}}\"), and the code is one: {{shape}}. Do the real work, or throw an error that says it is not implemented, so that no caller takes the stand-in for a result. Deleting the comment alone leaves the stand-in in place. An exception fits only for demonstration code that never ships."
+    }
+  },
+  "no-prefix-without-boundary": {
+    "type": "problem",
+    "docs": {
+      "description": "Require a separator boundary when a path, route, package or host is matched by text"
+    },
+    "schema": [],
+    "messages": {
+      "prefix": "A text prefix check also accepts siblings that only share the text (`/foo` matches `/foobar`). Compare whole segments: `x === base || x.startsWith(`${base}/`)`, or use `path.relative`.",
+      "suffix": "A host suffix check also accepts `evilexample.com` for `example.com`. Compare `host === domain || host.endsWith(`.${domain}`)`.",
+      "origin": "A URL prefix without a boundary also accepts `http://localhost.attacker.example`. Parse the value and compare `new URL(x).origin` or `hostname`."
+    }
+  },
+  "no-presence-truthiness": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Report testing an optional string, boolean or type-parameter value for truthiness as a presence check, when the project shows an empty string, 0 or false is valid there",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "presence": "`{{value}}` may be an empty string or `false`, which this test treats as missing ({{evidence}}). Test presence with `!== undefined` or `!= null`, or default with `??`. An exception fits only when an empty string or `false` must take the same path as a missing value.",
+      "fallback": "`{{value}} || {{fallback}}` replaces an empty string or `false` too. Test presence with `!== undefined` or `!= null`, or default with `??`. An exception fits only when an empty string or `false` must take the same path as a missing value.",
+      "filter": "`.filter({{predicate}})` drops empty strings and `false` along with missing values ({{evidence}}). Filter with `value !== undefined` or `value != null`; an exception fits only when they must be dropped too."
+    }
+  },
+  "no-prototype-key-access": {
+    "type": "problem",
+    "docs": {
+      "description": "Report merges written by input keys and in-lookups on plain objects that treat __proto__, constructor and prototype as keys"
+    },
+    "schema": [],
+    "messages": {
+      "write": "This loop writes `target[key]` for every input key, so `__proto__`, `constructor` or `prototype` reaches `Object.prototype`. Skip those keys, check `Object.hasOwn(target, key)`, or merge into a `Map` or an `Object.create(null)` object.",
+      "lookup": "This `in` check on a plain object also matches inherited members such as `constructor`. Use `Object.hasOwn(table, key)`, a `Map`, or an `Object.create(null)` table."
+    }
+  },
+  "no-raw-http-value": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow comparing header values, cookie prefixes and file extensions by exact case, and splitting structured headers by hand"
+    },
+    "schema": [],
+    "messages": {
+      "valueCase": "The `{{ header }}` header value is compared as exact text, but media types, charsets, encodings and schemes are case-insensitive, so `Application/JSON` or `HTTPS` is missed. Lowercase it first (`value.toLowerCase()`), or use a parser: the `content-type`, `negotiator`, `accepts` or `cookie` package, or the framework helper (`req.accepts`, `req.is`, `c.req.parseBody`).",
+      "nameCase": "`headers['{{ name }}']` looks the header up by exact text, but Node lowercases the names of the request's `headers` object, so this finds nothing. Read `headers['{{ lower }}']`, or use `Headers` and `.get()`, which ignore case.",
+      "handSplit": "The `{{ header }}` header is split or matched by hand, which breaks on quoted values, whitespace around separators and quality weights. Use a parser: the `content-type`, `negotiator`, `accepts` or `cookie` package, or the framework helper (`req.accepts`, `req.is`, `c.req.parseBody`). An exception fits only the library that is itself the parser.",
+      "cookiePrefix": "Cookie name prefixes are case-insensitive, so this exact-case check misses `__host-id`. Lowercase the name first (`name.toLowerCase().startsWith(\"__host-\")`), or use the cookie helper of the framework.",
+      "urlCase": "The `{{ part }}` of a `URL` is already lower case, so a literal with capitals never matches. Compare with the lower-case text (`url.protocol === \"https:\"`).",
+      "extensionCase": "File extensions are case-insensitive, so `PHOTO.PNG` misses this MIME table. Lowercase the extension first (`extname(file).toLowerCase()`), or look it up with the `mime` package."
+    }
+  },
+  "no-release-outside-finally": {
+    "type": "problem",
+    "docs": {
+      "description": "Require a pooled connection, query runner, session or lock to be released in finally"
+    },
+    "schema": [],
+    "messages": {
+      "outsideFinally": "`{{resource}}.{{method}}()` runs after code that can throw or return early, so a failure skips it and the resource stays checked out until the pool runs dry or the process exits. Put the work in `try { ... } finally { {{resource}}.{{method}}(); }` or declare the resource with `await using`. An exception fits only when nothing between acquiring and releasing can fail or exit."
+    }
+  },
+  "no-replacing-collection-merge": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow merging maps of collections by replacing the collection of a key that is already there"
+    },
+    "schema": [],
+    "messages": {
+      "replacingMerge": "`{{call}}` merges into `{{target}}`, whose values are collections, by replacing the whole collection of a key that an earlier source already filled, so the values of a key seen twice are lost and the result depends on the order of the sources. Merge the values instead: get the collection of the key and add to it, creating it when it is missing."
+    }
+  },
+  "no-send-without-return": {
+    "type": "problem",
+    "docs": {
+      "description": "Report a branch, catch or awaited .catch callback that answers a request, calls back or rejects without returning, so work meant for the other runs follows"
+    },
+    "schema": [],
+    "messages": {
+      "fallsThrough": "This branch hands off the request ({{text}}) but does not return, so the code after the `if` runs too: it can send a second response or do the work the branch meant to refuse. Return after it (`return next();`, `return res.status(400).json(...)`, or a `return;` on the next line), or put the rest in an `else`. An exception fits only when the code after the branch must run for this case too.",
+      "catchFallsThrough": "This `catch` hands off the request ({{text}}) but does not return, so the code after the `try` runs too: it can send a second response or carry on without the result that failed. Return after it (`return next(error);`, `return res.status(500).json(...)`, or a `return;` on the next line), or move the rest into the `try`. An exception fits only when the code after the `try` must run for this case too.",
+      "callbackFallsThrough": "This `.catch` callback hands off the request ({{text}}), but it can only leave itself: the function that awaits it goes on, so it can send a second response or carry on without the result that failed. Use `try` and `catch` and return in the `catch`, or check the result and return. An exception fits only when the code after the call must run for this case too.",
+      "rejectionFallsThrough": "This branch rejects the promise ({{text}}) but does not return, so the code after the `if` runs too: it works with a result that is missing, and an error thrown there no longer reaches the promise. Return after it (`return reject(error);`, or a `return;` on the next line), or put the rest in an `else`. An exception fits only when the code after the branch must run for this case too.",
+      "rejectingCatchFallsThrough": "This `catch` rejects the promise ({{text}}) but does not return, so the code after the `try` runs too: it works with a result that is missing, and an error thrown there no longer reaches the promise. Return after it (`return reject(error);`, or a `return;` on the next line), or move the rest into the `try`. An exception fits only when the code after the `try` must run for this case too."
+    }
+  },
+  "no-shadowed-spread-key": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow an explicit key and a spread of the same key where the wrong one wins",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "explicitFirst": "`{{key}}` is written before a spread whose type can carry `{{key}}`, so the spread value replaces this one. Write the spread first (`{ ...data, {{key}} }`).",
+      "defaultAfter": "`{{key}}` is set after a spread of caller options whose type allows `{{key}}`, so the caller value is ignored. Put the default before the spread, or use `options.{{key}} ?? value`."
+    }
+  },
+  "no-shared-stateful-regex": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow reusing a regex with the g or y flag across calls through test(), exec() or a sticky match()",
+      "requiresTypeChecking": false
+    },
+    "schema": [],
+    "messages": {
+      "sharedRegex": "Create the regex where it is used, drop `{{ flag }}` when one match is enough, or walk every match with `text.matchAll(pattern)`, which leaves `pattern` untouched. `{{ name }}` has the `{{ flag }}` flag and is reused across calls, so `{{ method }}()` starts at the `lastIndex` the previous call left and the result depends on call order."
+    }
+  },
+  "no-shrinking-worklist-join": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow a worklist pass that joins into a stored state while the transfer can take facts back"
+    },
+    "schema": [],
+    "messages": {
+      "shrinkingJoin": "This worklist pass joins each block's output into the stored input of its successor, but the transfer removes facts depending on the facts it was given. A join never takes back what an earlier pass sent along the same edge, so the successor keeps an old, stronger fact after the loop comes round with a weaker one, and the pass reports results that are not true. Store the last output per edge and recompute a block's input from all of them whenever one changes, or make the transfer only add facts."
+    }
+  },
+  "no-single-folder-config-lookup": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow looking for a tool config file in one folder and falling back to a default"
+    },
+    "schema": [],
+    "messages": {
+      "singleFolder": "This looks for a config file the tool itself searches the parent folders for, in one folder only, and falls back to a default. A package covered by a config higher up (a workspace root) gets the default here. Look in the parent folders, up to the repository root, before falling back to the default."
+    }
+  },
+  "no-single-shape-manifest-field": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow reading a package.json field that has several shapes as only one of them"
+    },
+    "schema": [],
+    "messages": {
+      "singleShape": "npm accepts \"{{field}}\" of a package.json in more than one shape (a list or a boolean for bundleDependencies, a list or an object for workspaces, a string or a list for man), and \"{{member}}\" exists on only one of them, so a manifest in the other shape throws or reads undefined. Check Array.isArray(...) or typeof first and handle each shape."
+    }
+  },
+  "no-stale-retry-after-conflict": {
+    "type": "problem",
+    "docs": {
+      "description": "Do not retry an optimistic-lock conflict with a stale or unchanged entity",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "stale": "This retry after an optimistic-lock conflict saves `{{entity}}`, which was loaded before the retried scope and carries the old version: every attempt fails the same way. Retry the whole read-modify-write: re-read the row by id and re-apply the change inside the retried scope (`retry(async () => { const row = await repo.findOneByOrFail({ id }); row.status = next; return repo.save(row); })`). An exception fits only when the retry is not meant for a version conflict.",
+      "lost": "This retry after an optimistic-lock conflict saves `{{entity}}` as it was re-read, without re-applying the change: the update is lost. Retry the whole read-modify-write: re-read the row by id and re-apply the change inside the retried scope (`retry(async () => { const row = await repo.findOneByOrFail({ id }); row.status = next; return repo.save(row); })`). An exception fits only when the retry is not meant for a version conflict."
+    }
+  },
+  "no-status-only-spawn-check": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow judging a spawnSync result by its exit status alone"
+    },
+    "schema": [],
+    "messages": {
+      "exitWithNull": "A child that could not start, ran past its timeout, wrote more than maxBuffer or was killed by a signal (the out-of-memory killer included) gives {{status}}: null with error or signal set, and this code reads neither. process.exit(null) and process.exitCode = null exit with code 0, so this program reports success for a child that never finished. Handle result.error and result.signal first, then exit with the status (result.status ?? 1).",
+      "nullInMessage": "A child that could not start, ran past its timeout, wrote more than maxBuffer or was killed by a signal (the out-of-memory killer included) gives {{status}}: null with error or signal set, and this code reads neither. The message then says \"exited with null\" and gives no cause. Handle result.error and result.signal first and put them in the message.",
+      "nullAsSuccess": "A child that could not start, ran past its timeout, wrote more than maxBuffer or was killed by a signal (the out-of-memory killer included) gives {{status}}: null with error or signal set, and this code reads neither. This test puts null on the same side as exit code 0, so a child that never finished is taken as a success. Handle result.error and result.signal first, or compare with !== 0 / === 0 so null counts as a failure."
+    }
+  },
+  "no-stderr-as-failure": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow treating any output on standard error as a failed subprocess"
+    },
+    "schema": [],
+    "messages": {
+      "stderrAsFailure": "This treats any text on the standard error of a finished child process as a failure. Standard error also carries warnings, notices and progress: a JVM prints \"Picked up JAVA_TOOL_OPTIONS\" whenever that variable is set, Node.js prints deprecation warnings, package managers print update notices, so the check passes on one machine and fails in a container or CI image. Decide by the exit status (status !== 0, exitCode, the error of the callback) and keep standard error for the message."
+    }
+  },
+  "no-string-as-regex": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow passing a string to match(), matchAll() or search(), and building a regex from an unescaped runtime string",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "stringPattern": "Use `includes`, `startsWith`, `indexOf` or `===` for plain text, or pass a RegExp (`/…/` or `new RegExp(pattern)`) when the string is meant as a pattern. `{{ method }}()` compiles a string argument as a regex, so `.`, `*`, `?`, `(` and the other metacharacters in it change what matches.",
+      "unescapedValue": "Escape `{{ value }}` with the project's escape helper (`escapeRegExp({{ value }})`, or `RegExp.escape` on a runtime that has it), interpolate a RegExp's `.source` when the value is meant as a pattern, or compare plain text with `includes` or `startsWith`. Built into this regex unescaped, the metacharacters in it change the pattern."
+    }
+  },
+  "no-string-length-as-byte-count": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow comparing or stepping string length against a limit named in bytes"
+    },
+    "schema": [],
+    "messages": {
+      "countBytes": "`string.length` counts UTF-16 code units, not bytes, so non-ASCII text passes this byte limit or a chunk splits a multi-byte character. Measure with `Buffer.byteLength(text, \"utf8\")` and slice the encoded bytes instead of the string."
+    }
+  },
+  "no-surrogate-splitting-cut": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow truncating text by UTF-16 code units where the cut can split a surrogate pair"
+    },
+    "schema": [],
+    "messages": {
+      "surrogateCut": "This cuts text at a length counted in UTF-16 code units, so a cut between the two halves of a surrogate pair (an emoji, many CJK characters) leaves a lone surrogate that renders as a replacement character and fails strict UTF-8 encoding. Cut on code points (`Array.from(text).slice(0, max).join(\"\")`) or on grapheme clusters with `Intl.Segmenter`, or step back over a high surrogate before cutting. Text that is ASCII by construction (ids, hashes, base64) is fine."
+    }
+  },
+  "no-swapped-arguments": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow an argument named like a different parameter of the called function",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "swappedArguments": "`{{ passed }}` is passed as `{{ slot }}` and `{{ other }}` as `{{ otherSlot }}`; did you swap them? Pass the arguments in the order of the parameters."
+    }
+  },
+  "no-task-outliving-resource": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow starting a task that uses a resource without waiting for it before the block that disposes the resource ends"
+    },
+    "schema": [],
+    "messages": {
+      "detached": "This task is detached with void, but the {{owner}} disposes {{name}} when the block ends, so the task can run on a closed resource. await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
+      "deferred": "This timer or microtask runs after the block ends, but the {{owner}} has disposed {{name}} by then. Resolve a promise from the callback and await it inside the block, or open and close the resource inside the callback. An exception fits only when the task owns the resource or the resource lives as long as the process.",
+      "unawaited": "This promise is never awaited, but the {{owner}} disposes {{name}} when the block ends, so the task can run on a closed resource. await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process.",
+      "returned": "This returns the promise without awaiting it, so the {{owner}} disposes {{name}} before the task finishes. Write return await ..., or await the task before the block ends (await Promise.all([...]) for several), or open and close the resource inside the task. An exception fits only when the task owns the resource or the resource lives as long as the process."
+    }
+  },
+  "no-time-only-unique-name": {
+    "type": "problem",
+    "docs": {
+      "description": "Report a temp directory, file name or record id made unique only by the current time"
+    },
+    "schema": [],
+    "messages": {
+      "directory": "This temp path is unique only by the current time, so two calls in the same millisecond share one directory. Create it with `fs.mkdtemp(path.join(os.tmpdir(), \"prefix-\"))`.",
+      "file": "This file name is unique only by the current time, so two writes in the same millisecond share one file. Add a random part (`crypto.randomUUID()`) or use `mkdtemp`.",
+      "id": "This id is unique only by the current time, so two records made in the same millisecond share it. Use `crypto.randomUUID()` or add a unique part."
+    }
+  },
+  "no-truncating-pair-split": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow reading a key and a value from a split on \":\" or \"=\" that drops the text after the second separator"
+    },
+    "schema": [],
+    "messages": {
+      "truncatedPair": "This reads two parts of a split on `{{separator}}`, so a value that contains `{{separator}}` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\"{{separator}}\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\"{{separator}}\")` with `rest.join(\"{{separator}}\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception."
+    }
+  },
+  "no-truncating-split-limit": {
+    "type": "problem",
+    "docs": {
+      "description": "Report split(separator, limit) whose last part is read, because the rest of the text is dropped"
+    },
+    "schema": [],
+    "messages": {
+      "truncated": "JavaScript `split(separator, limit)` drops the text after the last part, so a value that contains the separator is cut short. Split once at `indexOf(separator)` and `slice` both sides, or use `const [head, ...rest] = text.split(separator)` and `rest.join(separator)`."
+    }
+  },
+  "no-unanchored-affix-replace": {
+    "type": "problem",
+    "docs": {
+      "description": "Remove a suffix or prefix with an anchored check, not a string replace"
+    },
+    "schema": [],
+    "messages": {
+      "suffix": "A string pattern replaces the first occurrence anywhere, so `blog.git.io` loses its `.git`. Anchor it: `name.replace(/\\.git$/, \"\")`, or `endsWith` and `slice`.",
+      "prefix": "A string pattern replaces the first occurrence anywhere, not the leading part. Check `startsWith` and `slice`, use an anchored pattern, or set the field on the parsed URL."
+    }
+  },
+  "no-unbounded-query-array": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow a runtime array expanded into an SQL in list or multi-row insert with no empty check, size check or chunking"
+    },
+    "schema": [],
+    "messages": {
+      "inList": "{{name}} goes into the query as one bound parameter per element: an empty array renders in (), a syntax error, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and send the whole array as one parameter (sql`id = any(${ids}::uuid[])`), or split it with the project's chunking helper. An exception fits only an array that its callers bound, such as a request field with a maximum length.",
+      "insertRows": "{{name}} is inserted as one multi-row statement that spends a bound parameter on every column of every row: an empty array fails, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty and insert in chunks with the project's chunking helper (for (const rows of chunk(items, 1000))). An exception fits only an array that its callers bound, such as a request field with a maximum length."
+    }
+  },
+  "no-unchecked-positional-element": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow unchecked array elements taken from a parameter in untyped JavaScript"
+    },
+    "schema": [],
+    "messages": {
+      "uncheckedElement": "The element \"{{name}}\" is taken from an array of a parameter by position and used without a test. The function does not control the length of that array, so the element can be undefined (a converted parser error node, a missing child) and the failure shows up later, far from the cause. Test it for undefined, give it a default, or skip the item."
+    }
+  },
+  "no-unchecked-response-json": {
+    "type": "problem",
+    "docs": {
+      "description": "Check the status of a fetch response before reading its body as JSON"
+    },
+    "schema": [],
+    "messages": {
+      "uncheckedJson": "`{{name}}.json()` runs before `{{name}}.ok` or the status is checked, so an HTML error page from a proxy fails as an opaque `SyntaxError` and the status is lost; check `{{name}}.ok` first, or read `{{name}}.text()` and parse it inside `try`."
+    }
+  },
+  "no-uncleared-timeout": {
+    "type": "problem",
+    "docs": {
+      "description": "Require a setTimeout started per call or per event to be cleared when its work finishes or its owner goes away"
+    },
+    "schema": [],
+    "messages": {
+      "promise": "This setTimeout rejects or aborts the promise after a delay, but its handle is dropped, so the timer stays armed after the promise settles another way and keeps the process and the closure alive. Keep the handle and clear it when the work settles (`finally`), on unmount (effect cleanup) or in dispose, or pass an AbortSignal the owner aborts. An exception fits only when the callback must run after the owner is gone.",
+      "component": "This setTimeout in an event handler updates state and its handle is dropped, so it runs after the component unmounts and stacks when the handler runs again. Keep the id in a ref, clear it before starting a new one and in an effect cleanup. An exception fits only when the callback must run after the owner is gone.",
+      "owner": "This setTimeout in {{method}}() runs per event, calls back into the instance and its handle is dropped, so it fires after the instance is disposed and stacks when the method runs again. Keep the handle and clear it when the work settles (`finally`), on unmount (effect cleanup) or in dispose, or pass an AbortSignal the owner aborts. An exception fits only when the callback must run after the owner is gone."
+    }
+  },
+  "no-uncoerced-request-input": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow number, bigint, boolean and date fields read from the query string, path, headers or a multipart form without converting the text, and booleans cast from environment or URL text"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "castsOnly": {
+            "type": "boolean"
+          }
+        },
+        "required": ["castsOnly"],
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "rejected": "{{field}} arrives from the {{source}} as text, so {{form}} rejects every request that sets it. Convert the text where the field is declared: {{fix}}.",
+      "unconverted": "{{field}} arrives from the {{source}} as text, but {{form}} claims otherwise and nothing at the declaration converts it. Convert it there with {{fix}}.",
+      "booleanCast": "{{field}} arrives from the {{source}} as text, and {{form}} turns \"false\" into true. Compare the text instead: {{fix}}."
+    }
+  },
+  "no-undefined-only-env-check": {
+    "type": "problem",
+    "docs": {
+      "description": "Report environment variables tested only for undefined, which counts an empty value as set"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "compositionRootPattern": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "undefinedOnly": "Test `{{name}}` for a value, not only for `undefined`: `{{name}}=` gives `''`, which passes this check, so the feature turns on with nothing to use. Write `if (!process.env.{{name}})`, add an `=== ''` test to the same condition, or parse the environment with a schema that rejects empty strings (`z.string().min(1)`). An exception fits only when an empty value is a real setting here.",
+      "nullishFallback": "Write `process.env.{{name}} || fallback`: `{{name}}=` gives `''`, which `??` and a destructuring default keep, so the fallback is skipped. A schema that rejects empty strings (`z.string().min(1)`) works too. An exception fits only when an empty value is a real setting here."
+    }
+  },
+  "no-unencoded-url-part": {
+    "type": "problem",
+    "docs": {
+      "description": "Require values put into a URL template to be encoded, and bases to be joined with URL"
+    },
+    "schema": [],
+    "messages": {
+      "queryValue": "Encode this query value with `encodeURIComponent(value)`, or build the URL with `url.searchParams.set(name, value)`. A value with `&`, `#`, `+` or non-ASCII text changes the URL.",
+      "pathSegment": "Encode this path segment with `encodeURIComponent(value)`: a value with `/`, `?`, `#` or `..` changes the route. Encode a key that keeps its slashes per segment.",
+      "appendedQuery": "This appends `?` to a URL that may already carry a query. Build it with `const url = new URL(base); url.searchParams.set(name, value)`.",
+      "relativeStart": "A path that starts with `//` passed to `new URL(path, base)` replaces the host. Reject a path that does not start with a single `/` before building the URL.",
+      "credentials": "Encode a user name or password put into a connection URL with `encodeURIComponent(value)`: `@`, `:`, `/` and `#` in it change the host."
+    }
+  },
+  "no-unescaped-css-selector": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow runtime values in a CSS selector without CSS.escape"
+    },
+    "schema": [],
+    "messages": {
+      "escapeValue": "A runtime value in a CSS selector can hold quotes, brackets, colons, dots or a leading digit and then throw or match the wrong elements. Write `#${CSS.escape(id)}` or `[data-name=\"${CSS.escape(name)}\"]`.",
+      "handEscaped": "This value is escaped by hand for a CSS selector, which covers only the characters the `replace` names. Use `CSS.escape(value)` instead."
+    }
+  },
+  "no-unescaped-filter-value": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow passing user text to a LIKE, contains, startsWith or regex filter without escaping its wildcards"
+    },
+    "schema": [],
+    "messages": {
+      "unescapedValue": "Escape `{{ value }}` before it goes into the `{{ operator }}` filter (`escapeSqlLikePattern({{ value }})` with `ESCAPE` where the dialect needs it, or `escapeRegExp` for a regex): `%`, `_`, `\\` and regex characters in it match other rows. Use a full-text or equality filter instead, or take an exception when wildcards are an intended feature of the input."
+    }
+  },
+  "no-unescaped-html-interpolation": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow interpolating an unescaped value into an HTML string"
+    },
+    "schema": [],
+    "messages": {
+      "unescapedValue": "Escape `{{ value }}` before it goes into this HTML string: a quote, `<` or `&` in it breaks the markup or injects script. Wrap it in an escaping helper (`escapeHtml({{ value }})`), build the markup with a template engine that escapes by default, or set it with DOM APIs (`textContent`, `setAttribute`). A value that is always an id or an enum can take an exception."
+    }
+  },
+  "no-unescaped-pattern-translation": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow turning a glob, regex or LIKE pattern into another pattern language with replace calls that leave the target metacharacters unescaped"
+    },
+    "schema": [],
+    "messages": {
+      "regexTranslation": "This chain of `replace` calls turns a glob or pattern into a regex without escaping the regex metacharacters first, so a `.`, `+`, `(` or `$` in the value changes what matches. Escape first (`escapeRegExp(value)`) and restore the wildcards from their escaped form (`\\*\\*` to `.*`), or tokenise the pattern and map each token, or use a glob library.",
+      "likeTranslation": "This chain of `replace` calls builds a SQL `LIKE` pattern without escaping `%`, `_` and the escape character first, so those characters in the value act as wildcards. Escape them (`replace(/[\\\\%_]/g, '\\\\$&')`) before mapping the wildcards, add `ESCAPE '\\\\'`, or tokenise the pattern and map each token."
+    }
+  },
+  "no-unfiltered-soft-delete-read": {
+    "type": "problem",
+    "docs": {
+      "description": "Apply the project's soft-delete or visibility filter to every read of a table that uses one"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "orms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "unfiltered": "This reads `{{table}}` without the soft-delete or visibility filter that most reads of that table apply ({{filter}}), so trashed or hidden rows can reach the result. Add the filter, or call the project helper that adds it. An exception fits a trash, restore, purge or admin query that reads those rows on purpose."
+    }
+  },
+  "no-unguarded-cyclic-recursion": {
+    "type": "problem",
+    "docs": {
+      "description": "Report a recursive walk over a graph that can contain cycles, with no visited set or depth limit",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "cyclic": "`{{name}}` recurses into `{{via}}` with no visited set or depth limit, so a cycle (a recursive type, a dependency graph, an error cause chain) overflows the stack. Pass a `Set` of visited values and return when the value is in it, or stop at a depth limit."
+    }
+  },
+  "no-unguarded-deleted-items": {
+    "type": "problem",
+    "docs": {
+      "description": "Skip the items the project's deleted or visibility flag marks when iterating a collection",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "unguarded": "This `{{kind}}` over `{{type}}` does not skip the items that `{{flag}}` marks, which {{share}}% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with {{allowed}}. An exception fits undo, trash, restore and sync code that reads flagged items on purpose."
+    }
+  },
+  "no-unguarded-json-parse": {
+    "type": "problem",
+    "docs": {
+      "description": "Report JSON.parse of file, storage or message text outside a try with a catch"
+    },
+    "schema": [],
+    "messages": {
+      "unguarded": "This `JSON.parse` reads a file, web storage, a response body or a message, and a truncated write or an older value throws a SyntaxError nothing here handles. Parse inside `try { ... } catch { ... }` that returns a failure result or a default, then validate."
+    }
+  },
+  "no-unguarded-option-list": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow building an option from a list that can be empty without checking it"
+    },
+    "schema": [],
+    "messages": {
+      "emptyOptionValue": "This option takes its value from a list that a filter or a listing in this function can leave empty, and nothing checks its length. With an empty list the tool gets an empty value (--dir '') or takes the next flag as the value, and most tools then fall back to their default (the working directory, every file) or reject the run. Check the list first and skip the option, or the run, when it is empty.",
+      "emptyFiles": "This configuration block takes files from a list that a filter or a listing in this function can leave empty, and nothing checks its length. ESLint rejects a block with an empty files array, and the whole configuration fails to load. Leave the block out when the list is empty."
+    }
+  },
+  "no-unguarded-registry-delete": {
+    "type": "problem",
+    "docs": {
+      "description": "Require a teardown that deletes a registry entry by key to check that the entry is still its own registration"
+    },
+    "schema": [],
+    "messages": {
+      "unguarded": "{{map}}.delete({{key}}) runs later, in a teardown of the call that did {{map}}.set({{key}}, {{value}}), without checking that the entry is still {{value}}. If a newer registration took the same key in between, this teardown removes it. Check first: `if ({{map}}.get({{key}}) === {{value}}) { {{map}}.delete({{key}}); }`. An exception fits only when the key can never be registered twice."
+    }
+  },
+  "no-union-order-dependence": {
+    "type": "problem",
+    "docs": {
+      "description": "Do not let a result depend on the order the type checker lists union or intersection members in",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "memberPick": "{{form}} picks a union or intersection member by its place in the list (for a map, the last entry with the same key wins), and the compiler does not promise that order: TypeScript 6 lists members in the order their types were created, TypeScript 7 sorts them, so the same source gives a different result. Choose by something the source decides (the declaration's file and position, or a name), or compare all members. An exception fits only when every member that can be picked gives the same result.",
+      "typeText": "Comparing `typeToString` text with union text depends on the order the compiler prints union members in, which differs between compiler versions (`A | B` or `B | A`). Compare the types with `checker.isTypeAssignableTo` or by symbol instead."
+    }
+  },
+  "no-unknown-tree-sitter-field": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow tree-sitter field names that the grammar does not define"
+    },
+    "schema": [],
+    "messages": {
+      "unknownField": "The grammar does not define a field \"{{field}}\"{{where}}, so this lookup always comes back empty and nothing fails. Check the field name against node-types.json of the grammar (the node type may have no fields at all, like a pattern without a name field), or read the child by position or type."
+    }
+  },
+  "no-unordered-query": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow a page of rows (limit, offset, take, skip or a cursor) or an array_agg/json_agg list with no ORDER BY, whose order is undefined"
+    },
+    "schema": [],
+    "messages": {
+      "page": "{{form}} picks a page of rows that has no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key before the page, or add a tie-breaker after a non-unique key: .orderBy('createdAt', 'desc').orderBy('id'). An exception fits only a query whose rows are known to come back in one order anyway, such as a primary-key lookup.",
+      "aggregate": "{{form}} builds a list with no ORDER BY, so its elements come back in whatever order the database reads them, and a test that compares the whole list can fail at random. Order inside the aggregate (json_agg(t ORDER BY t.name), eb.fn.jsonAgg('t').orderBy('t.name')) or give jsonArrayFrom a subquery with orderBy. An exception fits only a nested list that is a set, whose callers never depend on its order; add the path to \"exceptions\" with that reason."
+    }
+  },
+  "no-unpaged-listing": {
+    "type": "problem",
+    "docs": {
+      "description": "Follow the page marker of an object-store or search listing"
+    },
+    "schema": [],
+    "messages": {
+      "listing": "An object-store listing returns one page (1000 keys) and the rest is ignored. Use the paginator (`paginateListObjectsV2`), or loop on `NextContinuationToken` and `IsTruncated`. An existence check passes `MaxKeys: 1`.",
+      "search": "RediSearch `FT.SEARCH` returns 10 documents by default, so the rest is ignored. Pass `LIMIT: { from: 0, size: n }` and loop on the offset until a page comes back short."
+    }
+  },
+  "no-unresolved-relative-url": {
+    "type": "problem",
+    "docs": {
+      "description": "Require a Location header or a path to be resolved against a base before use"
+    },
+    "schema": [],
+    "messages": {
+      "location": "A `Location` header may be a path (`/v2/file`). Resolve it against the request URL first: `new URL(location, requestUrl)`.",
+      "redirect": "`Response.redirect` needs an absolute URL, and this value is a path. Resolve it against the request URL: `Response.redirect(new URL(path, request.url))`.",
+      "relative": "`new URL(path)` with one argument throws `Invalid URL` for a path. Pass the base: `new URL(path, base)`."
+    }
+  },
+  "no-unstripped-remote-text": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow printing socket or network text to the terminal without stripping control sequences"
+    },
+    "schema": [],
+    "messages": {
+      "stripControls": "Text from a socket message or network response can hold ANSI or control sequences that rewrite earlier terminal lines or hide output. Strip them first with `util.stripVTControlCharacters(text)` or print `JSON.stringify(text)`."
+    }
+  },
+  "no-untrimmed-request-text": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow request text that reaches a search, filter or lookup without being trimmed, unless the application trims request text in one place"
+    },
+    "schema": [],
+    "messages": {
+      "untrimmed": "{{name}} comes from the request untrimmed and reaches a lookup, so a padded value finds nothing. Call .trim() on it, or trim in one place: a global pipe, interceptor or middleware, a zod schema that trims (z.string().trim()), or a @Transform that trims the DTO field."
+    }
+  },
+  "no-unversioned-orm-entity": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow ORM entities that are loaded and saved again without an optimistic-lock version column",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "typeorm": "`{{entity}}` is loaded and saved again without a version column, so two requests that update the same row both succeed and the later one silently overwrites the earlier one. Add `@VersionColumn() version!: number` to the entity: TypeORM then fails the stale save with an error. An exception fits only when concurrent writers of the table are ruled out another way, such as a pessimistic lock or a single writer.",
+      "mikro": "`{{entity}}` is loaded and saved again without a version property, so two requests that update the same row both succeed and the later one silently overwrites the earlier one. Add `@Property({ version: true }) version!: number` to the entity: MikroORM then fails the stale flush with an OptimisticLockError. An exception fits only when concurrent writers of the table are ruled out another way, such as a pessimistic lock or a single writer.",
+      "sequelize": "`{{entity}}` is loaded and saved again without a version column, so two requests that update the same row both succeed and the later one silently overwrites the earlier one. Set `version: true` in the model options (`Model.init(attributes, { sequelize, version: true })`, or `@Table({ version: true })`): Sequelize then fails the stale save with an OptimisticLockError. An exception fits only when concurrent writers of the table are ruled out another way, such as a pessimistic lock or a single writer."
+    }
+  },
+  "no-use-after-await-when-disposed": {
+    "type": "problem",
+    "docs": {
+      "description": "Report an async method of a disposable class that fires an event or starts a resource after an await without checking the disposed flag"
+    },
+    "schema": [],
+    "messages": {
+      "afterAwait": "This async method of a class with `{{flag}}` {{kind}} after an `await` without checking it, so it can run on an object disposed while it waited. Check `if (this.{{flag}}) return;` after the await, before this use. An exception fits only when dispose waits for the method."
+    }
+  },
+  "no-utc-date-as-local-date": {
+    "type": "problem",
+    "docs": {
+      "description": "Report the UTC date cut out of toISOString() where it is used as the calendar date of the user"
+    },
+    "schema": [],
+    "messages": {
+      "utcDate": "`toISOString()` is in UTC, so this is the calendar date in UTC, used here as {{use}}: for part of every day it is yesterday or tomorrow for the person who reads or enters the date (already tomorrow in the evening in the Americas, still yesterday in the morning in Asia). Format the date in their time zone instead: `new Intl.DateTimeFormat(\"en-CA\").format(new Date())` gives the local `YYYY-MM-DD` in a browser or command line tool (pass `timeZone` on a server), or use `format(new Date(), \"yyyy-MM-dd\")` of the date library in use. An exception fits only when the day is meant to change at midnight UTC."
+    }
+  },
+  "no-wall-clock-elapsed": {
+    "type": "problem",
+    "docs": {
+      "description": "Measure elapsed time and timeouts with a monotonic clock"
+    },
+    "schema": [],
+    "messages": {
+      "wallClockElapsed": "`{{name}}` is read from the wall clock and the elapsed time is compared or recorded, but the clock jumps with NTP corrections, so a timeout fires early or never and a duration turns negative; use `performance.now()`."
+    }
+  },
+  "no-wrapper-only-timeout": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow a subprocess deadline that stops only a shell or launcher and leaves its children running"
+    },
+    "schema": [],
+    "messages": {
+      "wrapperOnlyTimeout": "The deadline of this call stops only the process it started, and that process is {{wrapper}}: a shell, a launcher or a script whose real work runs in a child of it. When the time runs out the wrapper dies, the call returns, and the child keeps running, holding CPU, memory, files and ports, and may still write into a folder the caller is deleting. Start the command without the wrapper (the executable and its arguments), or start it with detached: true and kill the whole group on timeout (process.kill(-child.pid) on POSIX, taskkill /T /F on Windows)."
+    }
+  },
+  "react-controlled-input": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow form fields that are both controlled and uncontrolled, or read-only by accident"
+    },
+    "schema": [],
+    "messages": {
+      "bothValues": "Pass either `value` (controlled, with `onChange`) or `defaultValue` (uncontrolled), not both. An exception fits only when a form library needs both on this field.",
+      "noHandler": "A field with `value` or `checked` and no `onChange` cannot be edited. Add `onChange`, use `defaultValue`, or mark it `readOnly`. An exception fits only when a form library handles the change events."
+    }
+  },
+  "react-effect-needs-dependencies": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow an effect without a dependency array that sets state"
+    },
+    "schema": [],
+    "messages": {
+      "noDependencies": "This effect has no dependency array, so it runs after every render, and it calls `{{name}}`, which renders again. List what the effect reads (`}, [filter]);`), or `[]` to run once."
+    }
+  },
+  "react-field-has-label": {
+    "type": "problem",
+    "docs": {
+      "description": "Require a label for form fields"
+    },
+    "schema": [],
+    "messages": {
+      "unlabelled": "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere."
+    }
+  },
+  "react-i18next-escape-value": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow i18next interpolation values that React escapes a second time"
+    },
+    "schema": [],
+    "messages": {
+      "doubleEscaped": "i18next escapes interpolation values and React escapes the rendered text again, so `&`, `<` and quotes in a value show as `&amp;` and `&#39;`. Set `interpolation: { escapeValue: false }` once where i18next is initialised (react-i18next escapes through React) or in this call; keep escaping for `dangerouslySetInnerHTML`."
+    }
+  },
+  "react-mutation-drops-failure": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow React Query mutations that handle success but drop failure"
+    },
+    "schema": [],
+    "messages": {
+      "dropsFailure": "This mutation reports success but drops failures: pass `onError` (`onError: (error) => toast.error(error.message)`), `throwOnError`, or show `error` / `isError` from the mutation. An exception fits when `MutationCache` `onError` is set for every mutation."
+    }
+  },
+  "react-no-direct-dom": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow changing the DOM directly from a component"
+    },
+    "schema": [],
+    "messages": {
+      "directDom": "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download."
+    }
+  },
+  "react-no-eager-initial-value": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow state, ref and store initial values built on every render"
+    },
+    "schema": [],
+    "messages": {
+      "eagerInitial": "`{{hook}}` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+      "recreated": "`{{name}}` runs on every render of this component and the result is thrown away or replaces the last one. Create it once: `useState(() => {{name}}(...))[0]`, `useMemo`, or at module level."
+    }
+  },
+  "react-no-effect-data-fetching": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow fetching data inside useEffect"
+    },
+    "schema": [],
+    "messages": {
+      "fetchInEffect": "Do not fetch data in `useEffect`: it races and caches nothing. Use `useQuery` or a route loader. An exception fits only when this request is not data for rendering (an analytics beacon).",
+      "asyncInEffect": "Do not load state asynchronously in `useEffect` (a state setter after `await` or in a `.then` callback): it races the render and nothing caches the result. Load data with `useQuery` or a route loader; run an action (a save, a clipboard write) in the event handler that causes it; redirect by rendering `<Navigate />`. An exception fits only when this effect only synchronizes with an external system."
+    }
+  },
+  "react-no-effect-event-handling": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow calling a prop callback from an effect that reacts to a change"
+    },
+    "schema": [],
+    "messages": {
+      "effectEvent": "Do not call `{{name}}` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system."
+    }
+  },
+  "react-no-hydration-mismatch": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow rendered output that branches on browser-only values in a server-rendered app"
+    },
+    "schema": [],
+    "messages": {
+      "mismatch": "This renders different markup on the server, where `window`, `document` and `navigator` do not exist, than in the first client render, so React reports a hydration mismatch and renders this part again on the client. Render the same output on both and switch after mounting: read the browser value with `useSyncExternalStore(subscribe, getSnapshot, () => serverValue)`, or set it in an effect. An exception fits only when this component never renders on the server (loaded with `ssr: false`).",
+      "initial": "The initial value of `{{name}}` reads a browser-only value while rendering and `{{name}}` is rendered, so the server renders it with one value and the first client render with another. React reports a hydration mismatch and renders this part again on the client. Start with the value the server has and set the browser value in an effect, or read it with `useSyncExternalStore(subscribe, getSnapshot, () => serverValue)`. An exception fits only when this component never renders on the server (loaded with `ssr: false`)."
+    }
+  },
+  "react-no-literal-id-in-list-component": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow a literal DOM id in a component rendered once per item"
+    },
+    "schema": [],
+    "messages": {
+      "literalId": "This component is rendered once per item, so the literal id `{{id}}` repeats on the page and its label or `aria-*` reference points at the first copy. Use `useId()` (`const id = useId();`), an id built from the item (`${prefix}-${item.id}`), or an id passed in by the parent."
+    }
+  },
+  "react-no-out-of-order-response": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow showing the answer of a request started on each change without checking that it is still the latest one"
+    },
+    "schema": [],
+    "messages": {
+      "outOfOrder": "Each change starts another `{{reader}}`, and answers can arrive in another order than they were asked for: when an older one comes last, `{{setter}}` shows results for an earlier value. Drop answers that are not for the latest value: abort the previous request, or compare a request number kept in a ref before `{{setter}}`."
+    }
+  },
+  "react-no-random-key": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow keys generated from randomness or the clock"
+    },
+    "schema": [],
+    "messages": {
+      "randomKey": "Do not build a `key` from `{{call}}()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended."
+    }
+  },
+  "react-no-render-side-effect": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow navigation, document listeners and title writes while rendering"
+    },
+    "schema": [],
+    "messages": {
+      "navigation": "`{{call}}` navigates while the component renders, which may run more than once, so the router ignores the call or repeats it. Navigate in the event handler or effect that causes it, or render a redirect (`<Navigate to=\"...\" />`, `redirect()`).",
+      "listener": "`{{call}}` adds one more listener on every render and none is removed. Add it in `useEffect` and remove it in the cleanup, or read the value with `useSyncExternalStore`.",
+      "title": "`document.title` is assigned while the component renders, also for renders React throws away. Set it in `useEffect`, or render `<title>` (React 19)."
+    }
+  },
+  "react-no-stale-state-update": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow state updates built from a state value that is already out of date"
+    },
+    "schema": [],
+    "messages": {
+      "afterAwait": "`{{state}}` still holds the value from the render that created this function, but the function has waited on an `await` since: an update made in the meantime is overwritten. Pass an updater, which receives the current value: `{{setter}}((current) => ...)`.",
+      "repeated": "`{{setter}}` was already called earlier in this block, and `{{state}}` does not change until the next render, so this call overwrites that update. Make one call, or pass an updater that receives the pending value: `{{setter}}((current) => ...)`."
+    }
+  },
+  "react-no-uncached-use-promise": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow passing `use` a promise created during the same render"
+    },
+    "schema": [],
+    "messages": {
+      "uncached": "{{source}} a new promise on every render, so `use` suspends again each time one settles: the component never finishes rendering or repeats the request. Create the promise outside render: pass it in as a prop (from a parent, a loader or a Server Component), wrap the function in `cache`, or read it through a data library."
+    }
+  },
+  "react-no-unstable-selector-result": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow store selectors that return a new object or array on every call"
+    },
+    "schema": [],
+    "messages": {
+      "reduxSelector": "This `useSelector` selector returns {{what}}, made anew on each call that reaches it (a fallback is reached whenever the value is missing), so the component then renders again after every dispatched action, whatever it changed. Select each stored value with its own `useSelector` call, move the work into a `createSelector` selector, or pass `shallowEqual` as the second argument. An exception fits only when the component must render on every action.",
+      "zustandSelector": "This store selector returns {{what}}, made anew on each call that reaches it (a fallback is reached whenever the value is missing): Zustand 5 then throws \"Maximum update depth exceeded\" and Zustand 4 renders the component on every store change. Select each stored value with its own call or wrap the selector in `useShallow(...)`. An exception fits only when the component must render on every store change.",
+      "connectSelector": "`{{prop}}` is {{what}}, made anew on each call of this function for `connect` that reaches it (a fallback is reached whenever the value is missing), so the component then renders again after every dispatched action, whatever it changed. Pick the stored value and work the rest out in the component with `useMemo`, or move the work into a `createSelector` selector made once for each component."
+    }
+  },
+  "react-no-unstable-store-subscribe": {
+    "type": "problem",
+    "docs": {
+      "description": "Require a stable subscribe function and a cached snapshot for useSyncExternalStore"
+    },
+    "schema": [],
+    "messages": {
+      "recreatedSubscribe": "This `subscribe` function is created again on every render, so `useSyncExternalStore` unsubscribes and subscribes again each time. Declare it outside the component, or wrap it in `useCallback` when it depends on props or state. An exception fits only when resubscribing on every render is intended.",
+      "freshSnapshot": "This snapshot function returns {{what}} on every call. `useSyncExternalStore` compares snapshots with `Object.is`, so a value that is never the same twice renders in a loop (\"The result of getSnapshot should be cached\"). Return a value the store keeps and replaces only when it changes."
+    }
+  },
+  "react-pure-state-updater": {
+    "type": "problem",
+    "docs": {
+      "description": "Require state updater functions and reducers to be pure"
+    },
+    "schema": [],
+    "messages": {
+      "nestedUpdate": "`{{name}}` is called inside {{where}}, which React may run more than once (twice under StrictMode), so the inner update repeats. Compute the next value first, then call each setter in the handler, one after the other.",
+      "propCallback": "`{{name}}` is a prop callback called inside {{where}}, which React may run more than once (twice under StrictMode) and while it renders. Compute the next value first, then call the setter and `{{name}}` in the handler.",
+      "mutation": "This changes `{{name}}`, the previous state, in place inside {{where}}, so React sees the same reference or applies the change twice. Return a new value: `[...{{name}}, item]`, `{ ...{{name}}, key: value }`, `new Set({{name}}).add(item)`."
+    }
+  },
+  "require-abort-signal-forwarding": {
+    "type": "problem",
+    "docs": {
+      "description": "Report an awaited call that is not given the AbortSignal in scope, and an endless loop that never reads it",
+      "requiresTypeChecking": false
+    },
+    "schema": [],
+    "messages": {
+      "notForwarded": "This function has an AbortSignal, but `{{callee}}` accepts one (`{{parameter}}`) and does not get it, so the work goes on after cancellation. Pass the signal on: `{{callee}}(..., { signal })`. An exception fits only when the call must finish even after cancellation.",
+      "loopIgnoresSignal": "This endless loop awaits but never reads the AbortSignal `{{name}}` in scope, so it keeps running after cancellation. Pass the signal to the awaited calls, or test `{{name}}.aborted` in the loop condition (or call `{{name}}.throwIfAborted()`)."
+    }
+  },
+  "require-atomic-updates": {
+    "type": "problem",
+    "defaultOptions": [
+      {
+        "allowProperties": false
+      }
+    ],
+    "docs": {
+      "description": "Disallow assignments that can lead to race conditions due to usage of `await` or `yield`",
+      "recommended": false,
+      "url": "https://eslint.org/docs/latest/rules/require-atomic-updates"
+    },
+    "fixable": null,
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "allowProperties": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "nonAtomicUpdate": "Possible race condition: `{{value}}` might be reassigned based on an outdated value of `{{value}}`.",
+      "nonAtomicObjectUpdate": "Possible race condition: `{{value}}` might be assigned based on an outdated state of `{{object}}`."
+    }
+  },
+  "require-compiler-file-name": {
+    "type": "problem",
+    "docs": {
+      "description": "Require the TypeScript compiler API to be given the real file name of its input"
+    },
+    "schema": [],
+    "messages": {
+      "fixedName": "This call to the TypeScript compiler leaves the file name out or fixes it to a literal, while the enclosing function has the real name. The compiler then treats every input as the same file: relative imports resolve against it (a file importing \"./module\" imports itself), and its extension picks TSX or the module format. Pass the real file name."
+    }
+  },
+  "require-moved-tsconfig-type-roots": {
+    "type": "problem",
+    "docs": {
+      "description": "Require a tsconfig that extends another and is written to a temporary folder to set typeRoots"
+    },
+    "schema": [],
+    "messages": {
+      "typeRoots": "This tsconfig extends another config but is written to a temporary folder. TypeScript derives the default typeRoots from the folder of the config it opens (the node_modules/@types folders above it), so from here they are not the project's and global types such as jest are not found. Write the type roots of the original config into compilerOptions.typeRoots."
+    }
+  },
+  "require-staged-parent-node-modules": {
+    "type": "problem",
+    "docs": {
+      "description": "Require a project staged in a temporary folder to carry the node_modules of its parent folders"
+    },
+    "schema": [],
+    "messages": {
+      "stagedModules": "This links or copies the entries of a folder into a temporary folder and then runs a tool or writes a config there. Module resolution in the copy walks up from the temporary folder, not from the project, so packages installed in a parent node_modules (a hoisted workspace) are not found. Link each parent node_modules at the matching level above the copy, or run the tool in the project."
+    }
+  },
+  "require-tree-sitter-error-check": {
+    "type": "problem",
+    "docs": {
+      "description": "Require tree-sitter walkers to decide what happens with parser error nodes"
+    },
+    "schema": [],
+    "messages": {
+      "unhandledErrorNodes": "Parsers that recover from errors put an ERROR node (or a MISSING one) in place of any expected child, and the rest of the tree looks normal. This reads the children by position or by field without checking hasError, isError, isMissing or the type \"ERROR\" here or in a caller of this file. Decide: skip the unit that has an error, or read the error node on purpose."
+    }
+  },
+  "strict-boolean-expressions": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow testing a number for truthiness, where 0 reads as false or missing",
+      "requiresTypeChecking": true,
+      "url": "https://typescript-eslint.io/rules/strict-boolean-expressions"
+    },
+    "hasSuggestions": true,
+    "messages": {
+      "conditionErrorAny": "Unexpected any value in {{context}}. An explicit comparison or type conversion is required.",
+      "conditionErrorNullableBoolean": "Unexpected nullable boolean value in {{context}}. Please handle the nullish case explicitly.",
+      "conditionErrorNullableEnum": "Unexpected nullable enum value in {{context}}. Please handle the nullish/zero/NaN cases explicitly. Test the missing case and the number apart: `value !== undefined`, `value !== undefined && value > 0`, or `value ?? fallback` for a default. An exception fits only when 0 must take the same path as a missing value.",
+      "conditionErrorNullableNumber": "Unexpected nullable number value in {{context}}: 0 reads as missing. Test the missing case and the number apart: `value !== undefined`, `value !== undefined && value > 0`, or `value ?? fallback` for a default. An exception fits only when 0 must take the same path as a missing value.",
+      "conditionErrorNullableObject": "Unexpected nullable object value in {{context}}. An explicit null check is required.",
+      "conditionErrorNullableString": "Unexpected nullable string value in {{context}}. Please handle the nullish/empty cases explicitly.",
+      "conditionErrorNullish": "Unexpected nullish value in conditional. The condition is always false.",
+      "conditionErrorNumber": "Unexpected number value in {{context}}: 0 and NaN read as false. Compare it instead: `count > 0`, `index !== -1`, `items.length > 0`; for a default write `value ?? fallback`. An exception fits only when 0 must take the same path as a missing value.",
+      "conditionErrorObject": "Unexpected object value in {{context}}. The condition is always true.",
+      "conditionErrorOther": "Unexpected value in conditional. A boolean expression is required. Compare the value instead: `value !== undefined`, `count > 0`, `name !== ''`. An exception fits only when every falsy member must take the same path.",
+      "conditionErrorString": "Unexpected string value in {{context}}. An explicit empty string check is required.",
+      "conditionFixCastBoolean": "Explicitly convert value to a boolean (`Boolean(value)`)",
+      "conditionFixCompareArrayLengthNonzero": "Change condition to check array's length (`value.length > 0`)",
+      "conditionFixCompareArrayLengthZero": "Change condition to check array's length (`value.length === 0`)",
+      "conditionFixCompareEmptyString": "Change condition to check for empty string (`value !== \"\"`)",
+      "conditionFixCompareFalse": "Change condition to check if false (`value === false`)",
+      "conditionFixCompareNaN": "Change condition to check for NaN (`!Number.isNaN(value)`)",
+      "conditionFixCompareNullish": "Change condition to check for null/undefined (`value != null`)",
+      "conditionFixCompareStringLength": "Change condition to check string's length (`value.length !== 0`)",
+      "conditionFixCompareTrue": "Change condition to check if true (`value === true`)",
+      "conditionFixCompareZero": "Change condition to check for 0 (`value !== 0`)",
+      "conditionFixDefaultEmptyString": "Explicitly treat nullish value the same as an empty string (`value ?? \"\"`)",
+      "conditionFixDefaultFalse": "Explicitly treat nullish value the same as false (`value ?? false`)",
+      "conditionFixDefaultZero": "Explicitly treat nullish value the same as 0 (`value ?? 0`)",
+      "explicitBooleanReturnType": "Add an explicit `boolean` return type annotation.",
+      "noStrictNullCheck": "This rule requires the `strictNullChecks` compiler option to be turned on to function correctly.",
+      "predicateCannotBeAsync": "Predicate function should not be 'async'; expected a boolean return type."
+    },
+    "schema": [
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "allowAny": {
+            "type": "boolean",
+            "description": "Whether to allow `any`s in a boolean context."
+          },
+          "allowNullableBoolean": {
+            "type": "boolean",
+            "description": "Whether to allow nullable `boolean`s in a boolean context."
+          },
+          "allowNullableEnum": {
+            "type": "boolean",
+            "description": "Whether to allow nullable `enum`s in a boolean context."
+          },
+          "allowNullableNumber": {
+            "type": "boolean",
+            "description": "Whether to allow nullable `number`s in a boolean context."
+          },
+          "allowNullableObject": {
+            "type": "boolean",
+            "description": "Whether to allow nullable `object`s, `symbol`s, and functions in a boolean context."
+          },
+          "allowNullableString": {
+            "type": "boolean",
+            "description": "Whether to allow nullable `string`s in a boolean context."
+          },
+          "allowNumber": {
+            "type": "boolean",
+            "description": "Whether to allow `number`s in a boolean context."
+          },
+          "allowRuleToRunWithoutStrictNullChecksIKnowWhatIAmDoing": {
+            "type": "boolean",
+            "description": "Unless this is set to `true`, the rule will error on every file whose `tsconfig.json` does _not_ have the `strictNullChecks` compiler option (or `strict`) set to `true`."
+          },
+          "allowString": {
+            "type": "boolean",
+            "description": "Whether to allow `string`s in a boolean context."
+          }
+        }
+      }
+    ]
+  },
+  "time-unit-mismatch": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow time values in different units mixed without a conversion, and epoch times cut to 32 bits"
+    },
+    "schema": [],
+    "messages": {
+      "mixedUnits": "`{{ left }}` is in {{ leftUnit }} and `{{ right }}` is in {{ rightUnit }}, so the result is off by {{ factor }}x. Bring both sides to one unit first: convert the value once where it enters (`{{ example }}`), and name the result with its unit.",
+      "assignedUnit": "`{{ target }}` is named in {{ targetUnit }} but gets `{{ value }}`, which is in {{ valueUnit }} (off by {{ factor }}x). Convert the value once where it enters (`{{ example }}`); or, if the name is wrong, rename it to its real unit.",
+      "argumentUnit": "`{{ callee }}` takes {{ targetUnit }} for `{{ parameter }}`, but `{{ value }}` is in {{ valueUnit }} (off by {{ factor }}x). Convert the argument once where it enters (`{{ example }}`).",
+      "epochNarrowed": "`{{ value }}` is an epoch time, and `{{ operator }}` cuts it to a 32-bit integer, which overflows (epoch milliseconds already, epoch seconds in 2038). Keep the full number: `Math.trunc({{ value }})`."
+    }
+  }
+}

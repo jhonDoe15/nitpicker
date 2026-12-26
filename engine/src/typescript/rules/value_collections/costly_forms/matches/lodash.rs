@@ -1,4 +1,4 @@
-//! `lodash.mts`: a keyed search written with lodash.
+//! A keyed search written with lodash.
 use super::comparison::{Comparison, callback_comparison, is_constant_value};
 use crate::typescript::rules::repeated_runs::{member_name, unwrapped};
 use crate::typescript::rules::repeated_work::first_def;

@@ -1,7 +1,5 @@
 import { afterAll } from 'vitest';
 import { typedCases } from '../../test-support/typed-cases.mts';
-import { rule as btoaRule } from './no-btoa-on-runtime-text.mts';
-import { rule as headerRule } from './no-non-latin1-header-value.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-value-kinds-', { lib: ['ES2022', 'DOM'] });
 afterAll(cleanup);
@@ -16,7 +14,7 @@ function flagged(params: string, value: string) {
   return { ...quiet(params, value), errors: [{ messageId: 'encodeHeader' }] };
 }
 
-tester.run('no-non-latin1-header-value with types', headerRule, {
+tester.run('no-non-latin1-header-value with types', {
   valid: [
     quiet('filename: "a.txt" | "b.txt"', 'filename'),
     quiet('filename: "a.txt"', 'filename'),
@@ -30,7 +28,7 @@ tester.run('no-non-latin1-header-value with types', headerRule, {
   ],
 });
 
-tester.run('no-btoa-on-runtime-text with types', btoaRule, {
+tester.run('no-btoa-on-runtime-text with types', {
   valid: [
     typed('export function f(count: number) { return btoa(count as never); }'),
     typed('export function f(name: "a" | "b") { return btoa(name); }'),

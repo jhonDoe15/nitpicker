@@ -11,9 +11,10 @@ export type EngineNotice = {
   readonly reason: string;
   readonly failed: boolean;
   readonly ranInstead?: true;
+  readonly advice?: string;
 };
 
-const ENGINE_UNAVAILABLE_RULE = 'engine-unavailable';
+export const ENGINE_UNAVAILABLE_RULE = 'engine-unavailable';
 export const ENGINE_ABSENT = 'is off (NITPICKER_ENGINE=off) or has no binary for this platform';
 export const NO_ENGINE_REASON = `the engine ${ENGINE_ABSENT}`;
 const DID_NOT_RUN = ' did not run: ';
@@ -42,7 +43,7 @@ export function noJdkReason(javaHome: string): string {
   return `the engine cannot read the JDK's own classes (no jmods or lib/modules under ${javaHome})`;
 }
 
-export type NoticeStep = Pick<EngineNotice, 'step' | 'tool' | 'label' | 'unchecked'>;
+export type NoticeStep = Pick<EngineNotice, 'step' | 'tool' | 'label' | 'unchecked' | 'advice'>;
 
 export function noticeFor(step: NoticeStep, reason: string, failed = false): EngineNotice {
   return { ...step, reason, failed };
@@ -64,6 +65,10 @@ function noticeOf(file: string): EngineNotice | undefined {
   return read.kind === 'unreadable' ? undefined : storedNoticeOf(read.value);
 }
 
+function adviceOf(value: unknown): Pick<EngineNotice, 'advice'> {
+  return typeof value === 'string' ? { advice: value } : {};
+}
+
 export function storedNoticeOf(value: unknown): EngineNotice | undefined {
   const step = optionalText(fieldOf(value, 'step')) ?? '';
   return step === ''
@@ -76,6 +81,7 @@ export function storedNoticeOf(value: unknown): EngineNotice | undefined {
         reason: textOf(fieldOf(value, 'reason')),
         failed: fieldOf(value, 'failed') === true,
         ...(fieldOf(value, 'ranInstead') === true ? { ranInstead: true } : {}),
+        ...adviceOf(fieldOf(value, 'advice')),
       };
 }
 
@@ -115,7 +121,8 @@ export function engineNoticeMessage(notice: EngineNotice): string {
     return `${unchecked} ran in ${label} instead: ${why}.`;
   }
   const instead = `nitpicker does not start ${label} in their place`;
-  return `${unchecked}${DID_NOT_RUN}${why}. ${instead}; install or fix the engine to check them.`;
+  const advice = notice.advice ?? `${instead}; install or fix the engine to check them.`;
+  return `${unchecked}${DID_NOT_RUN}${why}. ${advice}`;
 }
 
 /** What a message says did not run because no engine could be started; nothing for any other message. */

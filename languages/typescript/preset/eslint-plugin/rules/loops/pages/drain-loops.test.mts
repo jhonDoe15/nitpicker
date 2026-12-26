@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule as ioInLoop } from '../no-io-in-loop.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function reported(messageId: string) {
   return (code: string) => ({ code, errors: [{ messageId }] });
 }
 
-ruleTester.run('no-io-in-loop drain loops', ioInLoop, {
+ruleTester.run('no-io-in-loop drain loops', {
   valid: cases([
     'for (;;) { const rows = await repo.find({ take: 500 }); if (rows.length === 0) break; await repo.remove(rows); }',
     'for (;;) { const rows = await repo.find({ take: 500 }); if (!rows.length) return; await repo.remove(rows); }',

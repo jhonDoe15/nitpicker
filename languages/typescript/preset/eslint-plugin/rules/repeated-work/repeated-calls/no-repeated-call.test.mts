@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-repeated-call.mts';
 
 const tester = typescriptRuleTester();
 
@@ -10,7 +9,7 @@ const RECURSION = (call: string, name: string) => ({
 });
 const LOOKUP = '\ndeclare function lookup(key: string): { enabled: boolean } | undefined;';
 
-tester.run('no-repeated-call', rule, {
+tester.run('no-repeated-call', {
   valid: [
     'export async function f(path: string) { return (await stat(path)).size > 0 && (await stat(path)).isFile(); }\ndeclare function stat(path: string): Promise<{ size: number; isFile(): boolean }>;',
     'import { statSync } from "node:fs";\nexport function f(p: string) { if (statSync(p)) return statSync(p).size; return 0; }',

@@ -1,6 +1,5 @@
 //! `reusable-object-per-call`: an `Intl` formatter, an Ajv instance, a schema or a template built again on every
-//! call. Ported
-//! from `reuse/reusable-object-per-call.mts`.
+//! call.
 mod constants;
 mod fixed_values;
 mod hoist;

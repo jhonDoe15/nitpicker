@@ -1,7 +1,6 @@
 import { rmSync } from 'node:fs';
 import { afterAll } from 'vitest';
 import { typescriptRuleTester, type TypedRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-multiple-collection-joins.mts';
 import {
   caseIn,
   crossed,
@@ -88,7 +87,7 @@ function suggested(
   return errors.map((error) => ({ ...error, suggestions: [{ messageId, output: text }] }));
 }
 
-tester.run('no-multiple-collection-joins', rule, {
+tester.run('no-multiple-collection-joins', {
   valid: [
     typed(
       TYPEORM,
@@ -264,7 +263,7 @@ for (const [name, projectRoot] of [
   ['a project on MikroORM 7, which balances by default', version7],
   ['a project whose MikroORM version cannot be read', noVersion],
 ] satisfies [string, string][]) {
-  typedTester(projectRoot).run(`no-multiple-collection-joins: ${name}`, rule, {
+  typedTester(projectRoot).run(`no-multiple-collection-joins: ${name}`, {
     valid: [
       caseIn(projectRoot, {
         header: MIKRO,
@@ -281,7 +280,7 @@ for (const [name, projectRoot] of [
   });
 }
 
-typedTester(joinedConfig).run('no-multiple-collection-joins: MikroORM 7 joining by default', rule, {
+typedTester(joinedConfig).run('no-multiple-collection-joins: MikroORM 7 joining by default', {
   valid: [
     caseIn(joinedConfig, {
       header: MIKRO,
@@ -302,7 +301,7 @@ typedTester(joinedConfig).run('no-multiple-collection-joins: MikroORM 7 joining 
   ],
 });
 
-typedTester(mongo).run('no-multiple-collection-joins: MikroORM 6 on MongoDB', rule, {
+typedTester(mongo).run('no-multiple-collection-joins: MikroORM 6 on MongoDB', {
   valid: [
     "return em.find(Author, {}, { populate: ['books', 'prizes'] });",
     "return em.find(Author, {}, { populate: ['books', 'prizes'], strategy: 'joined' });",
@@ -310,7 +309,7 @@ typedTester(mongo).run('no-multiple-collection-joins: MikroORM 6 on MongoDB', ru
   invalid: [],
 });
 
-typescriptRuleTester().run('no-multiple-collection-joins without types', rule, {
+typescriptRuleTester().run('no-multiple-collection-joins without types', {
   valid: ["em.find(Author, {}, { populate: ['books', 'prizes'], strategy: 'joined' });"],
   invalid: [],
 });

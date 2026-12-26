@@ -2,8 +2,9 @@ import { Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
 import type { RunnerName } from '../../../test-runner/typed/command-types.mts';
 import { DEFAULT_TEST_RUNNER, TEST_RUNNERS } from '../../../test-runner/runners.mts';
-import { ruleModule } from '../../test-support/rule-tester.mts';
-import { rule } from '../../rules/test-runtime/assertions/no-partial-output-assertion.mts';
+import { askedRule } from '../../test-support/engine-cases/asked/asked-rule.mts';
+
+const rule = askedRule('no-partial-output-assertion');
 
 const EXCEPTION_FOR_OUTPUT =
   'An exception fits only when the output is too large or unordered to pin.';
@@ -58,7 +59,7 @@ function messagesFor(code: string, runner: RunnerName): string[] {
     .verify(code, [
       {
         files: ['**/*.js'],
-        plugins: { nitpicker: { rules: { 'no-partial-output-assertion': ruleModule(rule) } } },
+        plugins: { nitpicker: { rules: { 'no-partial-output-assertion': rule } } },
         languageOptions: { sourceType: 'module' },
         rules: { 'nitpicker/no-partial-output-assertion': ['error', { runner }] },
       },

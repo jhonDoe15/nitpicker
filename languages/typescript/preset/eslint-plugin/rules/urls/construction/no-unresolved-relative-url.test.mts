@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-unresolved-relative-url.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function flagged(code: string, messageId: 'location' | 'redirect' | 'relative') 
   return { code, errors: [{ messageId }] };
 }
 
-tester.run('no-unresolved-relative-url', rule, {
+tester.run('no-unresolved-relative-url', {
   valid: [
     'const next = new URL(res.headers.location, url);',
     'const next = new URL(res.headers.get("location"), request.url);',

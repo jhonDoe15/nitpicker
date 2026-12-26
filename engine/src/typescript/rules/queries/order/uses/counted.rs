@@ -1,5 +1,5 @@
-//! `counted-rows.mts`: every use of a query's result reads how many rows there are, whether there
-//! is one, or all rows that the filter finds.
+//! Every use of a query's result reads how many rows there are, whether there is one, or all rows that the filter
+//! finds.
 use super::sites::{
     Cap, Subject, called_name, carrier_call, is_counted_source, is_passed_on, is_settled_list, is_wait,
     is_whole_result, mapping_callback, parallel_pattern, then_call,

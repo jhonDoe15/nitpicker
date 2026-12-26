@@ -1,5 +1,4 @@
 import { createReactRuleTester, filename } from '../test-support/tester.mts';
-import { rule } from './react-no-leaked-effect-resource.mts';
 
 const tester = createReactRuleTester();
 
@@ -25,7 +24,7 @@ function looping(body: string) {
   return { filename, code: inPanel(body), errors: [{ messageId: 'endlessFrameLoop' as const }] };
 }
 
-tester.run('react-no-leaked-effect-resource', rule, {
+tester.run('react-no-leaked-effect-resource', {
   valid: [
     'useEffect(() => { const socket = new WebSocket(url); socket.onmessage = onMessage; return () => { socket.close(); }; }, [url]);',
     'useEffect(() => { const socket = new WebSocket(url); return () => socket.close(); }, [url]);',
@@ -167,7 +166,7 @@ tester.run('react-no-leaked-effect-resource', rule, {
   ],
 });
 
-tester.run('react-no-leaked-effect-resource with dropped and unusual loops', rule, {
+tester.run('react-no-leaked-effect-resource with dropped and unusual loops', {
   valid: [
     'useEffect(() => { const start = () => requestAnimationFrame(draw); start(); }, []);',
     'useEffect(() => { let tick = () => { requestAnimationFrame(tick); }; tick(); }, []);',

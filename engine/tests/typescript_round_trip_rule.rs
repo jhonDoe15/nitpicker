@@ -1,6 +1,7 @@
-//! Runs the engine's `untested-round-trip` rule on fixtures, one case per file, with the fixtures folder as the project
-//! root, and compares the findings with what the ESLint-plugin rule reported for the same files from that root. The
-//! folder has no tests, so every pair the engine finds is untested; each finding asks the caller about its pair.
+//! Runs the engine's `untested-round-trip` rule on fixtures, one case per file, with the fixtures folder as the
+//! project root, and compares the findings with what the ESLint version of the rule reported for the same files from
+//! that root. The folder has no tests, so every pair the engine finds is untested; each finding asks the caller about
+//! its pair.
 mod lint_rows;
 use std::path::Path;
 use std::process::Command;

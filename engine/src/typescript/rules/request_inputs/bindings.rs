@@ -1,5 +1,5 @@
-//! `import-bindings.mts` and `ts-nodes.mts`: imports, top-level declarations and decorators, by name and syntax, and
-//! the declarations in other files that the compiler finds.
+//! Imports, top-level declarations and decorators, by name and syntax, and the declarations in other files that the
+//! compiler finds.
 use super::tree::{T, Tree, is_pa, member_text, name_of, string_literal};
 use crate::typescript::rules::support::view::Node;
 use std::borrow::Cow;

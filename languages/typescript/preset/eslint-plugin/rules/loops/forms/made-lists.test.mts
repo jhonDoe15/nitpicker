@@ -1,11 +1,10 @@
-import { rule as ioInLoop } from '../no-io-in-loop.mts';
 import { loopCases } from '../../../test-support/queries/loop-cases.mts';
 
 const { tester, silent, reported } = loopCases('made-lists');
 
 const CHUNKS = 'for (const part of chunk(ids, 500)) {';
 
-tester.run('no-io-in-loop leaves a list made from a part alone', ioInLoop, {
+tester.run('no-io-in-loop leaves a list made from a part alone', {
   valid: [
     silent(
       'an inner loop fills the list from the part',

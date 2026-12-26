@@ -1,5 +1,4 @@
 import { typedTsProject } from '../../../test-support/projects/typed-ts-project.mts';
-import { rule } from '../no-parameter-mutation.mts';
 
 const project = typedTsProject('nitpicker-parameter-exemptions-', { typeScriptOnly: true });
 
@@ -23,7 +22,7 @@ const nested = (helper: string) =>
     '}',
   );
 
-project.tester.run('no-parameter-mutation exemptions and near misses', rule, {
+project.tester.run('no-parameter-mutation exemptions and near misses', {
   valid: [
     lines(
       'class Repo { rows: string[] = []; }',

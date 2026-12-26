@@ -1,5 +1,4 @@
 import { typedTsProject } from '../../../test-support/projects/typed-ts-project.mts';
-import { rule } from './react-no-dropped-effect-handle.mts';
 
 const { tester, write } = typedTsProject('nitpicker-effect-handle-');
 
@@ -36,7 +35,7 @@ function bad(body: string, messageId: 'dropped' | 'unused', name: string, handle
   return { filename: write(code, 'ts'), code, errors: [{ messageId, data: { name, handle } }] };
 }
 
-tester.run('react-no-dropped-effect-handle', rule, {
+tester.run('react-no-dropped-effect-handle', {
   valid: [
     ok('return store.subscribe(() => {});'),
     ok('const off = store.subscribe(() => {}); return () => off();'),

@@ -1,5 +1,5 @@
-//! `importingName` and `importingDefault` (`fixes/edits/imports.mts`): the edit that makes an import of a package
-//! available at the sites that use it, by adding it to an import of the package or adding a new import statement.
+//! The edit that makes an import of a package available at the sites that use it, by adding it to an import of the
+//! package or adding a new import statement.
 use super::Edit;
 use super::edits::text_of;
 use crate::typescript::rules::Context;

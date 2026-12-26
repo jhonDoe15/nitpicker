@@ -1,5 +1,4 @@
-//! `no-per-call-debounce`: a debounced or throttled function created per call or per render, so nothing is
-//! debounced. Ported from `no-per-call-debounce.mts`.
+//! `no-per-call-debounce`: a debounced or throttled function created per call or per render, so nothing is debounced.
 use super::calls::debounce_name;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::runtime::lifecycles::close::function_name;

@@ -15,5 +15,5 @@ export function remainingFindings(
     read: (file: string) => result.tree[file],
     accepts: () => true,
   };
-  return withProject(context, (project) => lintRule(project, name, lint));
+  return withProject(context, (project) => [...(lintRule(project, [name], lint).get(name) ?? [])]);
 }

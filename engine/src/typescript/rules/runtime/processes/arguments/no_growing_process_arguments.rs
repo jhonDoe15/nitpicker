@@ -1,5 +1,4 @@
-//! `no-growing-process-arguments`: a list that grows with the project, passed as process arguments. Ported from
-//! `no-growing-process-arguments.mts`.
+//! `no-growing-process-arguments`: a list that grows with the project, passed as process arguments.
 use super::list_sources::{is_listing, is_path_delimiter, joined_list, resolved_value};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;

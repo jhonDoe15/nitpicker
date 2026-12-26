@@ -1,6 +1,6 @@
 import { MessageChannel, type MessagePort, Worker, type WorkerOptions } from 'node:worker_threads';
 
-export type SignalledWorker = { readonly worker: Worker; readonly replies: MessagePort };
+type SignalledWorker = { readonly worker: Worker; readonly replies: MessagePort };
 
 export function signalledWorker(
   script: URL,

@@ -1,4 +1,4 @@
-//! Whether a call's arguments are fixed values. Ported from `reuse/constant-arguments.mts`.
+//! Whether a call's arguments are fixed values.
 use super::kinds::global_name;
 use crate::typescript::rules::patterns::syntax::resolve_constant;
 use crate::typescript::rules::support::scope::Scopes;

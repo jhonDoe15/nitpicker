@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-unmapped-exception.mts';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-unmapped-exception-')));
 
@@ -134,7 +133,7 @@ const unmapped = (handler: string, error: string, through = ''): ExpectedError =
   data: { handler, error, path: through },
 });
 
-tester.run('no-unmapped-exception', rule, {
+tester.run('no-unmapped-exception', {
   valid: [
     typed('@Controller() export class A { @Get() a() { throw new errors.ProductMissing(); } }'),
     typed('@Controller() export class B { @Get() b() { throw new Error("plain"); } }'),
@@ -232,14 +231,14 @@ tester.run('no-unmapped-exception', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-unmapped-exception without type information', rule, {
+typescriptRuleTester().run('no-unmapped-exception without type information', {
   valid: ['class A { a() { throw new Denied(); } }'],
   invalid: [],
 });
 
 const LONG_CALL_LIST = Array.from({ length: 201 }, (_, at) => `step${String(at)}`);
 
-tester.run('no-unmapped-exception: a handler that calls very many functions', rule, {
+tester.run('no-unmapped-exception: a handler that calls very many functions', {
   valid: [
     typed(
       `${LONG_CALL_LIST.map((name) => `function ${name}() { ${name === 'step200' ? 'throw new errors.PermissionDenied();' : ''} }`).join('\n')}\n@Controller() export class AD { @Get() a() { ${LONG_CALL_LIST.map((name) => `${name}();`).join(' ')} } }`,

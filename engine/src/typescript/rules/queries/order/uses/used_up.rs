@@ -1,4 +1,4 @@
-//! `used-up-batch.mts`: the ids of the rows go to a delete or an update of the same table, and the rows go nowhere.
+//! The ids of the rows go to a delete or an update of the same table, and the rows go nowhere.
 use super::filters::{Filtered, changes_filter};
 use super::{first_argument, is_text_in, later_references, named, tables};
 use crate::typescript::rules::database::modules::ModuleScope;

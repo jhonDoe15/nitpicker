@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { nitpickerRules } from '../index.mts';
 import * as regexp from '../../eslint-config/regexp/regexp-engine.mts';
 import * as accessibility from '../../eslint-config/react/rules/accessibility/accessibility-engine.mts';
 import { domainTypeAwareFunctionalRules } from '../../eslint-config/strict/strict-domain.mts';
@@ -23,7 +22,6 @@ import {
   conditionsHold,
   engineRuleName,
   engineSettings,
-  fixesOnEngine,
   formatjsRulesOnEngine,
   formatjsSettings,
   isBrowserTestRuleOnEngine,
@@ -130,16 +128,6 @@ describe('requests for plugin rules on the engine', () => {
     expect(isReactXRuleOnEngine('react-x/no-unused-state')).toBe(false);
     expect(isTypedOnEngine('react-x/no-leaked-conditional-rendering')).toBe(true);
     expect(isTypedOnEngine('react-x/no-missing-key')).toBe(false);
-  });
-
-  it('fixes every rule of ours that offers a fix or a suggestion on the engine', () => {
-    const offering = Object.entries(nitpickerRules.rules).flatMap(([name, { meta }]) =>
-      meta?.fixable !== undefined || meta?.hasSuggestions === true ? [`nitpicker/${name}`] : [],
-    );
-
-    expect(offering).toContain('nitpicker/no-comments');
-    expect(offering.filter((ruleId) => !fixesOnEngine(ruleId))).toEqual([]);
-    expect(fixesOnEngine('no-useless-escape')).toBe(false);
   });
 
   it('knows which engine rules need types', () => {

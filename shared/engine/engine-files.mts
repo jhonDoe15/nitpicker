@@ -94,7 +94,7 @@ export function engineOutput<Result>(
 
 export function engineStepOutput<Result>(
   command: string,
-  { files, environment, step }: Run & { readonly step: NoticeStep },
+  { files, environment, flags, step }: Run & { readonly step: NoticeStep },
   read: (out: string) => Result,
 ): Result | typeof UNANSWERED | undefined {
   const engine = located(environment);
@@ -105,7 +105,7 @@ export function engineStepOutput<Result>(
   if (files.length === 0) {
     return undefined;
   }
-  const ran = ranEngine(command, { files, environment, binary: engine.binary }, read);
+  const ran = ranEngine(command, { files, environment, flags, binary: engine.binary }, read);
   if ('result' in ran) {
     return ran.result;
   }

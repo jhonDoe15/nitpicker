@@ -1,7 +1,7 @@
 //! The URL, header, file path, secret, escaping, wildcard, response, hash, deserialization, redirect, encoding,
 //! selector, HTML, TLS, request-input, SQL, timeout, existence-check and route-auth rules on the engine against what
-//! their ESLint-plugin rules report for the same files, with the rule options of each variant in `settings.tsv` for the
-//! option fixtures. The expected rows come from `parity/typescript-lint-expected.mts <list> <out> <rules>`.
+//! the ESLint version of the rules reported for the same files, with the rule options of each variant in
+//! `settings.tsv` for the option fixtures.
 mod lint_rows;
 use std::path::Path;
 use std::process::Command;

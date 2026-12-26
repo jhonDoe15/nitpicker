@@ -1,4 +1,3 @@
-import { rule as ioInLoop } from '../../../../rules/loops/no-io-in-loop.mts';
 import { ormProject } from '../../../../test-support/projects/orm-project.mts';
 import {
   IOREDIS_HEAD,
@@ -9,7 +8,7 @@ import {
 const ioredis = redisCases(ormProject('ioredis-mget'), IOREDIS_HEAD);
 const nodeRedis = redisCases(ormProject('node-redis-mget'), NODE_REDIS_HEAD);
 
-ioredis.project.tester.run('no-io-in-loop: ioredis get in a loop', ioInLoop, {
+ioredis.project.tester.run('no-io-in-loop: ioredis get in a loop', {
   valid: [
     ioredis.clean(`export async function run() {
   const valueByKey = new Map<string, string | null>();
@@ -343,7 +342,7 @@ ioredis.project.tester.run('no-io-in-loop: ioredis get in a loop', ioInLoop, {
   ],
 });
 
-nodeRedis.project.tester.run('no-io-in-loop: node-redis get in a loop', ioInLoop, {
+nodeRedis.project.tester.run('no-io-in-loop: node-redis get in a loop', {
   valid: [],
   invalid: [
     nodeRedis.pair(

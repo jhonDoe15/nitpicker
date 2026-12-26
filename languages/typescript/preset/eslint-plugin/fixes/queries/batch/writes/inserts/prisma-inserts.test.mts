@@ -1,4 +1,3 @@
-import { rule as ioInLoop } from '../../../../../rules/loops/no-io-in-loop.mts';
 import { ormProject } from '../../../../../test-support/projects/orm-project.mts';
 import {
   PRISMA_INSERT_HEAD,
@@ -37,7 +36,7 @@ const mongo = insertCases(
   PRISMA_INSERT_HEAD,
 );
 
-postgres.project.tester.run('no-io-in-loop: prisma creates per item', ioInLoop, {
+postgres.project.tester.run('no-io-in-loop: prisma creates per item', {
   valid: [],
   invalid: [
     postgres.pair(
@@ -146,7 +145,7 @@ postgres.project.tester.run('no-io-in-loop: prisma creates per item', ioInLoop, 
   ],
 });
 
-postgres.project.tester.run('no-io-in-loop: prisma creates that stay as they are', ioInLoop, {
+postgres.project.tester.run('no-io-in-loop: prisma creates that stay as they are', {
   valid: [],
   invalid: [
     postgres.declines(`export async function run() {
@@ -227,7 +226,7 @@ postgres.project.tester.run('no-io-in-loop: prisma creates that stay as they are
   ],
 });
 
-mysql.project.tester.run('no-io-in-loop: prisma creates on MySQL', ioInLoop, {
+mysql.project.tester.run('no-io-in-loop: prisma creates on MySQL', {
   valid: [],
   invalid: [
     mysql.pair(
@@ -243,27 +242,27 @@ mysql.project.tester.run('no-io-in-loop: prisma creates on MySQL', ioInLoop, {
   ],
 });
 
-sqlite.project.tester.run('no-io-in-loop: prisma creates on SQLite', ioInLoop, {
+sqlite.project.tester.run('no-io-in-loop: prisma creates on SQLite', {
   valid: [],
   invalid: [sqlite.declines(body)],
 });
 
-sqlServer.project.tester.run('no-io-in-loop: prisma creates on SQL Server', ioInLoop, {
+sqlServer.project.tester.run('no-io-in-loop: prisma creates on SQL Server', {
   valid: [],
   invalid: [sqlServer.declines(body)],
 });
 
-mongo.project.tester.run('no-io-in-loop: prisma creates on MongoDB', ioInLoop, {
+mongo.project.tester.run('no-io-in-loop: prisma creates on MongoDB', {
   valid: [],
   invalid: [mongo.declines(body)],
 });
 
-prisma5.project.tester.run('no-io-in-loop: prisma creates before Prisma 6', ioInLoop, {
+prisma5.project.tester.run('no-io-in-loop: prisma creates before Prisma 6', {
   valid: [],
   invalid: [prisma5.declines(body)],
 });
 
-unversioned.project.tester.run('no-io-in-loop: creates, unknown Prisma version', ioInLoop, {
+unversioned.project.tester.run('no-io-in-loop: creates, unknown Prisma version', {
   valid: [],
   invalid: [unversioned.declines(body)],
 });

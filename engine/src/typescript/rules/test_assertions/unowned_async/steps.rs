@@ -1,5 +1,5 @@
-//! `later-steps.mts`: the steps of a test that run after a host (later siblings on the way up to the test, through
-//! the uses of a named function holding it, and the helpers they call), and whether they own its callback.
+//! The steps of a test that run after a host (later siblings on the way up to the test, through the uses of a named
+//! function holding it, and the helpers they call), and whether they own its callback.
 use super::facts::{Facts, UNKNOWN_DELAY, is_call_like, literal_delay, node_facts};
 use super::hosts::{Host, Kind, host_shape};
 use super::nodes::{Env, nodes_in, uses};

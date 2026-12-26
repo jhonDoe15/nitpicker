@@ -1,5 +1,4 @@
 //! `no-repeated-keyed-scan`: the same scan of a collection read by key, repeated for every element with that key.
-//! Ported from `no-repeated-keyed-scan.mts`.
 use super::key_loops::{changed_inside, runs_once_per_key};
 use super::{is_repeating_key, keyed_read, reads_loop_state};
 use crate::typescript::rules::Context;

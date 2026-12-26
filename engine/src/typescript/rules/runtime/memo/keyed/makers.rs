@@ -1,4 +1,4 @@
-//! Ported from `keyed/makers.mts`: whether what holds a map lives longer than one call.
+//! Whether what holds a map lives longer than one call.
 use super::owners::creations::{function_binding, is_made_in_calls};
 use super::owners::one_operation::{is_class_for_one_operation, is_given_one_operation};
 use crate::typescript::rules::lifecycles::close_scopes::function_name;

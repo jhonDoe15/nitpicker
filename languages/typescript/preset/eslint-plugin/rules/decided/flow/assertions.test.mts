@@ -1,10 +1,9 @@
-import { rule } from '../no-decided-condition.mts';
 import { decidedTester } from '../test-support/decided-tester.mts';
 
 const { tester, typed, error } = decidedTester();
 const ALWAYS_FALSE = 'alwaysFalse';
 
-tester.run('no-decided-condition assertions', rule, {
+tester.run('no-decided-condition assertions', {
   valid: [
     'declare function assert(c: unknown): void; export function f(n: number) { assert(n > 0); return n <= 0 ? 1 : 2; }',
     'declare const console: { assert(c: unknown): void }; export function f(n: number) { console.assert(n > 0); return n <= 0 ? 1 : 2; }',

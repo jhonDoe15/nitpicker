@@ -1,12 +1,11 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-send-without-return.mts';
 
 const tester = typescriptRuleTester();
 const FALLS = [{ messageId: 'fallsThrough' }];
 const handler = (body: string) =>
   `async function create(req, res, next) { ${body} await save(); res.status(201).json({}); }`;
 
-tester.run('no-send-without-return', rule, {
+tester.run('no-send-without-return', {
   valid: [
     handler('if (!ok) { res.status(400).json({}); return; }'),
     handler('if (!ok) { return res.status(400).json({}); }'),
@@ -93,7 +92,7 @@ tester.run('no-send-without-return', rule, {
   ],
 });
 
-tester.run('no-send-without-return branch shapes', rule, {
+tester.run('no-send-without-return branch shapes', {
   valid: [
     'function f(req, res) { for (;;) if (!ok) res.send("x"); }',
     handler('if (!ok) {}'),
@@ -113,7 +112,7 @@ const OPEN_REFUSAL = 'function g(req, res) { if (!ok) { res.status(400).json({})
 
 const FOLLOWED_BEFORE_THE_LIMIT = 26;
 
-tester.run('no-send-without-return in a function with too many ways', rule, {
+tester.run('no-send-without-return in a function with too many ways', {
   valid: [],
   invalid: [
     {
@@ -127,7 +126,7 @@ tester.run('no-send-without-return in a function with too many ways', rule, {
 
 const markup = { parserOptions: { ecmaFeatures: { jsx: true } } };
 
-tester.run('no-send-without-return with markup in the condition', rule, {
+tester.run('no-send-without-return with markup in the condition', {
   valid: [
     {
       code: 'function f(req, res) { if (shows(<a:res />)) { res.status(400).json({}); } save(); }',

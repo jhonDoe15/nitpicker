@@ -7,8 +7,12 @@ import { defaultResolvedLayout, resolveLayout } from '../../layout.mts';
 import { applyJavascriptDialect } from '../../../../javascript/preset/eslint-dialect.mts';
 import { applyRuleExceptions } from '../exceptions.mts';
 import { atomicUpdateConfigFor } from './atomic-updates.mts';
+import { verifyOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
+import { ruleMessages } from '../../eslint-plugin/test-support/engine-cases/asked/asked-rule.mts';
+import { namedMessage } from '../../eslint-plugin/test-support/engine-cases/message-ids.mts';
 
 const rule = 'nitpicker/require-atomic-updates';
+const texts = ruleMessages('require-atomic-updates');
 const parser = { languageOptions: { parser: tseslint.parser } };
 const config = [{ ...atomicUpdateConfigFor(defaultResolvedLayout), ...parser }];
 const javascriptLayout = resolveLayout({}, [], { javascript: true });
@@ -22,9 +26,12 @@ function messages(
   entries: Linter.Config[] = config,
   filename = 'src/main/update.ts',
 ) {
-  return new Linter()
-    .verify(code, entries, { filename })
-    .map(({ ruleId, messageId }) => ({ ruleId, messageId }));
+  return verifyOnEngine(new Linter(), { code, config: entries, filename }).map(
+    ({ ruleId, message }) => ({
+      ruleId,
+      messageId: namedMessage(texts, message)?.messageId,
+    }),
+  );
 }
 
 const propertyUpdate = 'export async function update(state, load) { state.total += await load(); }';

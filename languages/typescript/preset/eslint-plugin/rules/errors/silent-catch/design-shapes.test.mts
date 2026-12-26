@@ -3,8 +3,9 @@ import path from 'node:path';
 import * as parser from '@typescript-eslint/parser';
 import { Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
-import { ruleModule } from '../../../test-support/rule-tester.mts';
-import { rule as noSilentCatch } from '../no-silent-catch.mts';
+import { askedRule } from '../../../test-support/engine-cases/asked/asked-rule.mts';
+
+const noSilentCatch = askedRule('no-silent-catch');
 
 const fixtures = path.resolve(
   import.meta.dirname,
@@ -18,7 +19,7 @@ function reportedLines(code: string): number[] {
       {
         files: ['**/*.ts'],
         languageOptions: { parser, sourceType: 'module' },
-        plugins: { nitpicker: { rules: { 'no-silent-catch': ruleModule(noSilentCatch) } } },
+        plugins: { nitpicker: { rules: { 'no-silent-catch': noSilentCatch } } },
         rules: { 'nitpicker/no-silent-catch': 'error' },
       },
     ],

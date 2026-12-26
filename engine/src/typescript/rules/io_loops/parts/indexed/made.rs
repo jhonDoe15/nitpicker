@@ -1,4 +1,4 @@
-//! `made-parts.mts`: the list an inner loop fills from a part, and the rows a query of a part returned.
+//! The list an inner loop fills from a part, and the rows a query of a part returned.
 use crate::typescript::rules::collections::loops::Site;
 use crate::typescript::rules::io_loops::parts::queries_part;
 use crate::typescript::rules::io_loops::parts::values::Values;

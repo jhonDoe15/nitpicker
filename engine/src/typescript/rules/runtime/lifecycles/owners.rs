@@ -1,5 +1,4 @@
-//! Ported from `closeScope` of `scope/close-owners.mts`: the long-lived scope a field or a variable belongs to, when
-//! it has a close function.
+//! The long-lived scope a field or a variable belongs to, when it has a close function.
 use super::close::closers_of;
 use crate::typescript::rules::runtime::catch_names::defs_of;
 use crate::typescript::rules::runtime::globals::{arguments_owner, is_built_in};

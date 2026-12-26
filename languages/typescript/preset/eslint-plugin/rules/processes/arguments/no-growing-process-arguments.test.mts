@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-growing-process-arguments.mts';
 
 const tester = typescriptRuleTester();
 const CP =
@@ -9,7 +8,7 @@ function invalid(code: string, messageId = 'joinedList') {
   return { code, errors: [{ messageId }] };
 }
 
-tester.run('no-growing-process-arguments', rule, {
+tester.run('no-growing-process-arguments', {
   valid: [
     `${CP} spawnSync('eslint', ['--format', 'json', ...changedFiles], { timeout: 1 });`,
     `${CP} spawnSync('tool', ['--dirs', dirs.join(',')]);`,
@@ -51,7 +50,7 @@ tester.run('no-growing-process-arguments', rule, {
 
 const growing = (code: string) => invalid(`${CP} ${code}`, 'spreadListing');
 
-tester.run('no-growing-process-arguments list sources', rule, {
+tester.run('no-growing-process-arguments list sources', {
   valid: [
     `${CP} spawnSync('tool', args);`,
     `${CP} execSync('ls');`,

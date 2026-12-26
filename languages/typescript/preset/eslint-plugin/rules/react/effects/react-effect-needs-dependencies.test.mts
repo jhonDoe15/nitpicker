@@ -1,5 +1,4 @@
 import { createReactRuleTester, filename } from '../test-support/tester.mts';
-import { rule } from './react-effect-needs-dependencies.mts';
 
 const tester = createReactRuleTester();
 
@@ -26,7 +25,7 @@ function invalid(body: string, name: string, params?: string) {
   };
 }
 
-tester.run('react-effect-needs-dependencies', rule, {
+tester.run('react-effect-needs-dependencies', {
   valid: [
     'const { setPage } = loadParams(); useEffect(() => { setPage(1); });',
     'const { page } = useListParams(); useEffect(() => { console.log(page); });',
@@ -73,7 +72,7 @@ tester.run('react-effect-needs-dependencies', rule, {
   ],
 });
 
-tester.run('react-effect-needs-dependencies with setters from unusual places', rule, {
+tester.run('react-effect-needs-dependencies with setters from unusual places', {
   valid: [
     'const { setPage } = build()(); useEffect(() => { setPage(1); });',
     'const { setPage } = store; useEffect(() => { setPage(1); });',

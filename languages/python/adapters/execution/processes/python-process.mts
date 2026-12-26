@@ -16,6 +16,7 @@ import type {
   SpawnResult,
 } from '../typed/process-types.mts';
 import { processEnvironment } from '../process-environment.config.mts';
+import { withoutEngineLog } from '../../../../../shared/engine/notices/crashes/crash-log.mts';
 
 type ToolRun = {
   readonly context: ProcessContext;
@@ -56,7 +57,13 @@ function spawnCall(
     args: launch.args,
     options: {
       cwd: cwd ?? context.projectRoot,
-      env: { ...defaultEnv, ...processEnvironment(), ...launch.env, ...context.env, ...env },
+      env: withoutEngineLog({
+        ...defaultEnv,
+        ...processEnvironment(),
+        ...launch.env,
+        ...context.env,
+        ...env,
+      }),
       encoding: 'utf8',
       maxBuffer: MAX_OUTPUT_BYTES,
       timeout,

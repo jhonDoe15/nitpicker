@@ -1,5 +1,5 @@
-//! `rules/react/state/state-collections.mts`: which in-place methods a state value or a reducer's state parameter
-//! has, from its type annotation or its initial value.
+//! Which in-place methods a state value or a reducer's state parameter has, from its type annotation or its initial
+//! value.
 use crate::typescript::rules::support::nodes::{unparenthesized_type, unwrap};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;

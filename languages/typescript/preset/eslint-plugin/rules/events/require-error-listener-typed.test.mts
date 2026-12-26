@@ -5,7 +5,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './require-error-listener.mts';
 
 const typeRoot = fileURLToPath(new URL('../../../../../../node_modules/@types', import.meta.url));
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-error-listener-')));
@@ -100,7 +99,7 @@ const MAILER =
 const PROJECT_SOCKET =
   'import { Socket } from "node:net"; class Link extends Socket {} export function open(port: number) { const link = new Link(); link.connect(port); }';
 
-tester.run('require-error-listener with types', rule, {
+tester.run('require-error-listener with types', {
   valid: [
     typed(
       'import { createReadStream } from "node:fs"; import { drain } from "./guards"; export async function read(path: string) { const stream = createReadStream(path); await drain(stream); }',

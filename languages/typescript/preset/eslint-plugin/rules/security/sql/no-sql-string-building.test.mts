@@ -1,5 +1,5 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule as noSqlStringBuilding, taggedForm } from './no-sql-string-building.mts';
+import { taggedForm } from './test-support/tagged-form.mts';
 
 const tester = typescriptRuleTester();
 const built = (kind: string) => [{ messageId: 'sqlBuilt', data: { kind, tagged: taggedForm() } }];
@@ -16,7 +16,7 @@ const sharedInertParts = [
   `export const find = () => pool.query(\`SELECT * FROM t WHERE x = \${part${String(DIAMONDS)}}\`);`,
 ].join('\n');
 
-tester.run('no-sql-string-building', noSqlStringBuilding, {
+tester.run('no-sql-string-building', {
   valid: [
     sharedInertParts,
     'export const f = (box, n) => { box.sql += "x"; n -= 1; return n; };',
@@ -171,7 +171,7 @@ const marked = (body: string) => `export const find = (ids) => { ${body} };`;
 const inList = (list: string) => `pool.query(\`${statement} id IN (\${${list}})\`)`;
 const filtered = (list: string) => `pool.query(\`${statement} \${${list}.join(" AND ")}\`)`;
 
-tester.run('no-sql-string-building on lists built in code', noSqlStringBuilding, {
+tester.run('no-sql-string-building on lists built in code', {
   valid: [
     marked(
       `return ${inList('Array.from({ length: ids.length }, (_, i) => `$${i + 1}`).join(", ")')};`,
@@ -218,7 +218,7 @@ tester.run('no-sql-string-building on lists built in code', noSqlStringBuilding,
   ].map((code) => ({ code, errors: template })),
 });
 
-tester.run('no-sql-string-building on builders and appended text', noSqlStringBuilding, {
+tester.run('no-sql-string-building on builders and appended text', {
   valid: [],
   invalid: [
     'export const find = (clause, id) => { clause += id; return knex.whereRaw(clause); };',
@@ -232,14 +232,14 @@ tester.run('no-sql-string-building on builders and appended text', noSqlStringBu
   })),
 });
 
-tester.run('no-sql-string-building on a clause with two values', noSqlStringBuilding, {
+tester.run('no-sql-string-building on a clause with two values', {
   valid: [],
   invalid: [
     { code: 'export const find = (a, b) => qb.where(`a = ${a} AND b = ${b}`);', errors: template },
   ],
 });
 
-tester.run('no-sql-string-building: formatted starts and unary values', noSqlStringBuilding, {
+tester.run('no-sql-string-building: formatted starts and unary values', {
   valid: [
     'import mysql from "mysql2"; export function f(id) { let sql = mysql.format("SELECT * FROM t WHERE a = ?", [id]); sql += " LIMIT 1"; return pool.query(sql); }',
     'export const f = async (id) => pool.query(`SELECT * FROM t WHERE a = ${typeof id}`);',

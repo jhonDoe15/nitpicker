@@ -1,10 +1,9 @@
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
-import { rule } from '../no-costly-collection-form.mts';
 import { group, lookup, reported, silent } from './test-support/marked-cases.mts';
 
 const tester = typescriptRuleTester();
 
-tester.run('no-costly-collection-form: few items or few turns', rule, {
+tester.run('no-costly-collection-form: few items or few turns', {
   valid: [
     silent(
       'a short list written out in the file, read in forEach',
@@ -97,7 +96,7 @@ export function leads(users: User[]) {
   ],
 });
 
-tester.run('no-costly-collection-form: lists that may differ on every turn', rule, {
+tester.run('no-costly-collection-form: lists that may differ on every turn', {
   valid: [
     silent(
       'the element has its own list',
@@ -185,7 +184,7 @@ tester.run('no-costly-collection-form: lists that may differ on every turn', rul
   invalid: [],
 });
 
-tester.run('no-costly-collection-form: comparisons a map cannot answer', rule, {
+tester.run('no-costly-collection-form: comparisons a map cannot answer', {
   valid: [
     silent(
       'a key and a range',
@@ -235,7 +234,7 @@ export function main(orders: Order[]) {
   invalid: [],
 });
 
-tester.run('no-costly-collection-form: good and bad code in one file', rule, {
+tester.run('no-costly-collection-form: good and bad code in one file', {
   valid: [],
   invalid: [
     reported(

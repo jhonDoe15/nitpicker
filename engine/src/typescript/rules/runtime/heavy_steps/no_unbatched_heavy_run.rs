@@ -1,5 +1,4 @@
-//! `no-unbatched-heavy-run`: a whole, unbounded file list handed to one memory-heavy type-aware run. Ported from
-//! `no-unbatched-heavy-run.mts`.
+//! `no-unbatched-heavy-run`: a whole, unbounded file list handed to one memory-heavy type-aware run.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::child_heaps::child_calls::{argument_texts, child_call, child_start_calls};

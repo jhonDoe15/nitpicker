@@ -1,6 +1,5 @@
 //! Runs `simpler-boolean-logic` on a fixture project against a real TypeScript 7 compiler when one is installed, and
-//! compares the findings and fixes with what the ESLint-plugin rule gave with the JavaScript compiler
-//! (`NITPICKER_PARITY_FIXES=1 node engine/parity/typescript-typed-rule-expected.mts`).
+//! compares the findings and fixes with what the ESLint version of the rule reported with the JavaScript compiler.
 mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;

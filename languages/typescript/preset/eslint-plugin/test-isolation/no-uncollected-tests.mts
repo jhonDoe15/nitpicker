@@ -1,16 +1,9 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { AST_NODE_TYPES, type TSESLint } from '@typescript-eslint/utils';
 import { moduleReferencesOf } from '../../modules/module-sources.mts';
 import { resolveModuleSpecifier } from '../../modules/module-resolution.mts';
 import { perLayout } from '../../head-policy.mts';
-import { isTestFunctionChain } from '../test-quality/test-calls.mts';
-import {
-  RUNNER_OPTION_SCHEMA,
-  isCollectedByRunner,
-  runnerOf,
-  vocabularyOf,
-} from '../rules/runner-apis/runner-option.mts';
+import { isCollectedByRunner, runnerOf } from '../rules/runner-apis/runner-option.mts';
 import { folderRelativePaths, isCollectedByNestedRunner } from './collected-elsewhere.mts';
 import { TYPE_TEST_FILE } from '../../../../../shared/patterns/file-patterns.mts';
 
@@ -70,34 +63,3 @@ export function isCollected(context: CollectionContext, followImports = true): b
       importedTests()(context).has(path.resolve(context.filename)))
   );
 }
-
-export const rule: TSESLint.RuleModule<'neverRuns'> = {
-  meta: {
-    type: 'problem',
-    docs: { description: 'Report test calls in a file the test runner never collects' },
-    schema: RUNNER_OPTION_SCHEMA,
-    messages: {
-      neverRuns:
-        'This file defines tests but the test runner does not collect it, so they never run. {{collectIt}} An exception fits only when another test file runs it on purpose.',
-    },
-  },
-  create(context) {
-    return {
-      Program(program) {
-        const [first] = program.body.filter(
-          (statement) =>
-            statement.type === AST_NODE_TYPES.ExpressionStatement &&
-            statement.expression.type === AST_NODE_TYPES.CallExpression &&
-            isTestFunctionChain(statement.expression.callee),
-        );
-        if (first !== undefined && !isCollected(context)) {
-          context.report({
-            node: first,
-            messageId: 'neverRuns',
-            data: { collectIt: vocabularyOf(context).collectIt },
-          });
-        }
-      },
-    };
-  },
-};

@@ -1,6 +1,6 @@
-//! Runs the contract and handler rules on a fixture project that has fake framework packages in its
-//! `node_modules` (copied from `libraries` for the run, since `node_modules` is never committed), and compares
-//! with what the ESLint-plugin rules reported for the same files with the JavaScript compiler.
+//! Runs the contract and handler rules on a fixture project that has fake framework packages in its `node_modules`
+//! (copied from `libraries` for the run, since `node_modules` is never committed), and compares with what the ESLint
+//! version of the rules reported for the same files with the JavaScript compiler.
 mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;

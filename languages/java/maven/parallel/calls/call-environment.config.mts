@@ -1,3 +1,5 @@
+import { withoutEngineLog } from '../../../../../shared/engine/notices/crashes/crash-log.mts';
+
 const CALLS_OFF_VARIABLE = 'NITPICKER_NODE_CALLS_OFF';
 
 export function callsAreOff(variables: NodeJS.ProcessEnv = process.env): boolean {
@@ -5,5 +7,5 @@ export function callsAreOff(variables: NodeJS.ProcessEnv = process.env): boolean
 }
 
 export function runnerEnvironment(variables: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
-  return { ...variables };
+  return withoutEngineLog(variables);
 }

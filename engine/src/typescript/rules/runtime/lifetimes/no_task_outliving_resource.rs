@@ -1,5 +1,5 @@
 //! `no-task-outliving-resource`: a task that uses a resource and is not awaited before the block that disposes the
-//! resource ends. Ported from `no-task-outliving-resource.mts`.
+//! resource ends.
 use super::forms::{Message, detached_form};
 use super::regions::{ResourceRegion, finally_regions, references_in, using_regions};
 use crate::typescript::rules::Context;

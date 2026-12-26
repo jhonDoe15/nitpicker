@@ -1,4 +1,4 @@
-//! `text-base.mts`: the value a piece of text is made from, through `String(...)`, `toString()` and `trim()`.
+//! The value a piece of text is made from, through `String(...)`, `toString()` and `trim()`.
 use crate::typescript::rules::runtime::processes::resolve::wrapped_expression;
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::view::Node;

@@ -2,7 +2,7 @@ import { isInRootFolder } from '../../../layout/source-root/root-paths.mts';
 import { readFileSync, statSync } from 'node:fs';
 import { vocabularyOf } from '../../rules/runner-apis/runner-option.mts';
 import { readLayout } from '../../../head-policy.mts';
-import { isProductionModule } from '../../rules/test-runtime/assertions/no-mocking-subject-under-test.mts';
+import path from 'node:path';
 import { isCollected } from '../../test-isolation/no-uncollected-tests.mts';
 import { productionModulePath } from '../../test-isolation/production-source.mts';
 import type { RunnerVocabulary } from '../../../test-runner/typed/vocabulary-types.mts';
@@ -11,6 +11,15 @@ import { TIMEOUT_ENGINE_RULES } from './timeout-facts.mts';
 import { isOutsideTests } from '../../test-assertions/dropped-callback/declaration-paths.mts';
 import type { EngineRule, FileFacts } from '../typed/rule-facts.mts';
 import { domEnvironmentConditions, domEnvironmentFacts } from './dom-environment-facts.mts';
+
+function isProductionModule(filename: string, source: string): boolean {
+  if (!source.startsWith('.')) {
+    return readLayout().sourceRootOf(source) !== undefined;
+  }
+  const resolved = path.resolve(path.dirname(filename), source).replaceAll('\\', '/');
+  const projectRelative = readLayout().sourcePathOf(resolved);
+  return projectRelative !== undefined && !readLayout().isTestFile(projectRelative);
+}
 
 const TOP_LEVEL_TEST_CALL = /^\s*(?:describe|suite|context|it|test|specify|xit|fit|xtest)\b/mu;
 

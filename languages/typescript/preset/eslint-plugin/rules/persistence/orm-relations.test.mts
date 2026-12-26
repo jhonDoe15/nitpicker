@@ -1,6 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule as noEagerRelation } from './no-eager-relation.mts';
-import { rule as noManyToManyCascadeRemove } from './no-many-to-many-cascade-remove.mts';
 
 const tester = typescriptRuleTester();
 const typeorm =
@@ -14,7 +12,7 @@ function flagged(code: string, messageId: string, count = 1) {
   return { code, errors: Array.from({ length: count }, () => ({ messageId })) };
 }
 
-tester.run('no-eager-relation', noEagerRelation, {
+tester.run('no-eager-relation', {
   valid: [
     `${typeorm}@Entity() class Order { @ManyToOne(() => Customer) customer: Customer; }`,
     `${typeorm}@Entity() class Order { @ManyToOne(() => Customer, { eager: false }) customer: Customer; }`,
@@ -160,7 +158,7 @@ tester.run('no-eager-relation', noEagerRelation, {
   ],
 });
 
-tester.run('no-many-to-many-cascade-remove', noManyToManyCascadeRemove, {
+tester.run('no-many-to-many-cascade-remove', {
   valid: [
     `${typeorm}class Post { @ManyToMany(() => Tag, { cascade: ['insert', 'update'] }) tags: Tag[]; }`,
     `${typeorm}class Post { @ManyToMany(() => Tag) tags: Tag[]; }`,

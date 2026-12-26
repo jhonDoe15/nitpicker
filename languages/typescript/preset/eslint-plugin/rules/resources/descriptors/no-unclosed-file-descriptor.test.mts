@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-unclosed-file-descriptor.mts';
 
 const tester = typescriptRuleTester();
 const FS = "import fs from 'node:fs';";
@@ -11,7 +10,7 @@ function invalid(code: string, messageId: 'discarded' | 'neverClosed') {
   return { code, errors: [{ messageId }] };
 }
 
-tester.run('no-unclosed-file-descriptor', rule, {
+tester.run('no-unclosed-file-descriptor', {
   valid: [
     `${FS} export function run(file) { const fd = fs.openSync(file, 'a'); process.stdout.write = (chunk) => { fs.writeSync(fd, chunk); return true; }; }`,
     `${FS} export function run(file) { const fd = fs.openSync(file, 'a'); try { fs.writeSync(fd, 'x'); } finally { fs.closeSync(fd); } }`,

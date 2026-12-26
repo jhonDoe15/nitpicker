@@ -1,12 +1,11 @@
 import { namedErrorProject } from '../../../test-support/projects/typed-ts-project.mts';
-import { rule } from '../../signatures/no-parameter-mutation.mts';
 
 const { tester, typed } = namedErrorProject('nitpicker-caller-objects-', 'parameterMutation');
 const assigned = namedErrorProject('nitpicker-caller-assigned-', 'propertyWrite');
 
 const BUFFER = 'declare class Buffer { write(text: string): void; toString(): string; }\n';
 
-tester.run('no-parameter-mutation with caller object types', rule, {
+tester.run('no-parameter-mutation with caller object types', {
   valid: [
     typed('export function set<T>(value: T) { Object.assign(value as T & object, { id: 1 }); }'),
     typed('export function set<T>(value: T) { Object.assign(value, { id: 1 }); }'),
@@ -21,7 +20,7 @@ tester.run('no-parameter-mutation with caller object types', rule, {
   ],
 });
 
-assigned.tester.run('no-parameter-mutation assigning into caller objects', rule, {
+assigned.tester.run('no-parameter-mutation assigning into caller objects', {
   valid: [],
   invalid: [
     assigned.typed(

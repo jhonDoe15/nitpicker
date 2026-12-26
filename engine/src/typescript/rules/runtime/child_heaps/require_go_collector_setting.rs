@@ -1,5 +1,4 @@
-//! `require-go-collector-setting`: a long-running Go-built server or checker started without `GOGC` or
-//! `GOMEMLIMIT`. Ported from `require-go-collector-setting.mts`.
+//! `require-go-collector-setting`: a long-running Go-built server or checker started without `GOGC` or `GOMEMLIMIT`.
 use super::child_calls::{Patterns, argument_texts, child_call, child_start_calls, is_command};
 use super::env::{EnvKeys, env_keys};
 use crate::typescript::rules::Context;

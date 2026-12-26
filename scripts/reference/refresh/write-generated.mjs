@@ -1,6 +1,5 @@
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { ESLINT_REGISTRY_PART_FOLDERS } from '../eslint-registry.mjs';
 
 export function replaceFile(temporary, target, rename = renameSync) {
   try {
@@ -9,16 +8,6 @@ export function replaceFile(temporary, target, rename = renameSync) {
     rmSync(temporary, { force: true });
     if (error.code !== 'EPERM' || !existsSync(target)) {
       throw error;
-    }
-  }
-}
-
-export function removeStaleParts(root, generated) {
-  for (const parts of ESLINT_REGISTRY_PART_FOLDERS) {
-    const folder = path.resolve(root, parts);
-    mkdirSync(folder, { recursive: true });
-    for (const name of readdirSync(folder).filter((each) => !generated.has(`${parts}/${each}`))) {
-      rmSync(insideRoot(folder, name, name));
     }
   }
 }

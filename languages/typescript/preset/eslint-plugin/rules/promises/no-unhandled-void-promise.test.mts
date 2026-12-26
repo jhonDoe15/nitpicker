@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-unhandled-void-promise.mts';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-void-promise-')));
 writeFileSync(
@@ -95,7 +94,7 @@ function typed(
 const catching = (body: string) =>
   `async function send(id: string) { try { ${body} } catch (error) { logger.error(error); } }`;
 
-tester.run('no-unhandled-void-promise', rule, {
+tester.run('no-unhandled-void-promise', {
   valid: [
     typed(
       `class Reports { ${catching('await report(id);').replace('async function', 'async')} }\nexport function start(reports: Reports | undefined) { void reports?.send('a'); void reports?.['send']('a'); void reports?.['send' as const]('a'); }`,
@@ -263,7 +262,7 @@ tester.run('no-unhandled-void-promise', rule, {
   ],
 });
 
-tester.run('no-unhandled-void-promise function shapes', rule, {
+tester.run('no-unhandled-void-promise function shapes', {
   valid: [
     typed(
       'const send = (async <T,>(id: T) => { try { await report(String(id)); } catch (error) { logger.error(error); } })<string>;\nvoid send("a");\nexport {};',
@@ -288,7 +287,7 @@ tester.run('no-unhandled-void-promise function shapes', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-unhandled-void-promise without types', rule, {
+typescriptRuleTester().run('no-unhandled-void-promise without types', {
   valid: [{ code: 'export function start(report) { void report(); }' }],
   invalid: [],
 });

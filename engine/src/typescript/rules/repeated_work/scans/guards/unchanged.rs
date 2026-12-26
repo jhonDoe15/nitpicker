@@ -1,4 +1,4 @@
-//! `guards/unchanged-lists.mts`: whether a list may have changed since a place in the code.
+//! Whether a list may have changed since a place in the code.
 
 use crate::typescript::rules::repeated_runs::{is_function, member_name};
 use crate::typescript::rules::support::changed_uses::is_written;

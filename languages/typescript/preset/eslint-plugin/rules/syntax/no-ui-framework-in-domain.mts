@@ -1,17 +1,6 @@
-import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
-import path from 'node:path';
 import { packageSpecifierPattern, uiFrameworks } from '../../../architecture/domain-packages.mts';
 import { reachableModules, resolveModuleSpecifier } from '../../../modules/module-resolution.mts';
-import { moduleSourceOf, moduleSourcesOf } from '../../../modules/module-sources.mts';
-
-type MessageIds = 'uiFramework' | 'jsxInDomain' | 'uiFrameworkThroughShared';
-type ModuleSourceNode =
-  | TSESTree.ImportDeclaration
-  | TSESTree.ImportExpression
-  | TSESTree.ExportNamedDeclaration
-  | TSESTree.ExportAllDeclaration
-  | TSESTree.TSImportEqualsDeclaration
-  | TSESTree.CallExpression;
+import { moduleSourcesOf } from '../../../modules/module-sources.mts';
 
 export const UI_FRAMEWORK = packageSpecifierPattern(uiFrameworks);
 const SHARED_MODULE = /(?:^|\/)main\/shared\//u;
@@ -46,56 +35,3 @@ export function frameworkReachedThroughShared(
   }
   return undefined;
 }
-
-export const rule: TSESLint.RuleModule<MessageIds> = {
-  meta: {
-    type: 'problem',
-    docs: { description: 'Keep UI frameworks and UI state libraries out of domain/' },
-    schema: [],
-    messages: {
-      uiFramework:
-        'domain/ does not import a UI framework or UI state library (`{{source}}`): components, hooks and stores live in adapters/ (or shared/ui) and call the logic in domain/, which takes and returns plain values. An exception fits only when a framework requires this file in domain/.',
-      jsxInDomain:
-        'domain/ does not render: JSX belongs to a component in adapters/ (or shared/ui), which calls the logic in domain/ and renders its plain result. An exception fits only when a framework requires this file in domain/.',
-      uiFrameworkThroughShared:
-        'domain/ does not import a UI framework or UI state library, here `{{framework}}` through `{{source}}`: components, hooks and stores live in adapters/ (or shared/ui) and call the logic in domain/, which takes and returns plain values. An exception fits only when a framework requires this file in domain/.',
-    },
-  },
-  create(context) {
-    function check(node: ModuleSourceNode): void {
-      const source = moduleSourceOf(node);
-      if (source === undefined) {
-        return;
-      }
-      if (UI_FRAMEWORK.test(source)) {
-        context.report({ node, messageId: 'uiFramework', data: { source } });
-        return;
-      }
-      const framework = path.isAbsolute(context.filename)
-        ? frameworkReachedThroughShared(source, context.filename)
-        : undefined;
-      if (framework !== undefined) {
-        context.report({
-          node,
-          messageId: 'uiFrameworkThroughShared',
-          data: { framework, source },
-        });
-      }
-    }
-    function checkJsx(node: TSESTree.JSXElement | TSESTree.JSXFragment): void {
-      if (!node.parent.type.startsWith('JSX')) {
-        context.report({ node, messageId: 'jsxInDomain' });
-      }
-    }
-    return {
-      JSXElement: checkJsx,
-      JSXFragment: checkJsx,
-      ImportDeclaration: check,
-      ImportExpression: check,
-      ExportNamedDeclaration: check,
-      ExportAllDeclaration: check,
-      TSImportEqualsDeclaration: check,
-      CallExpression: check,
-    };
-  },
-};

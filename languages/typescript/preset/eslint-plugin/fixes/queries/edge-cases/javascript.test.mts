@@ -1,6 +1,5 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { rule as ioInLoop } from '../../../rules/loops/no-io-in-loop.mts';
 import { ormProject } from '../../../test-support/projects/orm-project.mts';
 
 const project = ormProject('edge-javascript');
@@ -114,7 +113,7 @@ const held = run(
   '  }',
 );
 
-project.tester.run('no-io-in-loop: typeorm lookups in JavaScript carry no types', ioInLoop, {
+project.tester.run('no-io-in-loop: typeorm lookups in JavaScript carry no types', {
   valid: [],
   invalid: [
     {
@@ -124,7 +123,7 @@ project.tester.run('no-io-in-loop: typeorm lookups in JavaScript carry no types'
   ],
 });
 
-project.tester.run('no-io-in-loop: batched suggestions in JavaScript carry no types', ioInLoop, {
+project.tester.run('no-io-in-loop: batched suggestions in JavaScript carry no types', {
   valid: [],
   invalid: [
     {

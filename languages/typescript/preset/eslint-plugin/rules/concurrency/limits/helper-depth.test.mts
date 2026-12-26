@@ -1,7 +1,6 @@
 import { copyFileSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { typedTsProject } from '../../../test-support/projects/typed-ts-project.mts';
-import { rule } from '../unbounded-fan-out.mts';
 
 const CASES = path.resolve(
   import.meta.dirname,
@@ -33,7 +32,7 @@ function starts(operation: string, via: string) {
   return { messageId: 'unbounded', data };
 }
 
-tester.run('unbounded-fan-out follows helpers up to three calls deep', rule, {
+tester.run('unbounded-fan-out follows helpers up to three calls deep', {
   valid: [written('four-calls-deep'), written('waits-for-a-turn'), written('fields-of-a-form')],
   invalid: [
     { ...written('three-calls-deep'), errors: [starts('third()', ' (which calls `fetch()`)')] },

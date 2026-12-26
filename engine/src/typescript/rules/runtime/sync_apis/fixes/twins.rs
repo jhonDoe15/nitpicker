@@ -1,4 +1,4 @@
-//! `fs-twins.mts`: the promise version of each synchronous file system call, and which arguments fit it.
+//! The promise version of each synchronous file system call, and which arguments fit it.
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum First {

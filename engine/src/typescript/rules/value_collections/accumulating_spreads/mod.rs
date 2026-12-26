@@ -1,5 +1,4 @@
 //! `no-accumulating-spread`: spreading a reduce accumulator or a loop accumulator into its own next value.
-//! Ported from `no-accumulating-spread.mts`.
 mod fixes;
 mod loops;
 mod messages;

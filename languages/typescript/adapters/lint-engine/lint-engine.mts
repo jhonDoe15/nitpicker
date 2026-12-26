@@ -17,6 +17,7 @@ import { type LintEngineOptions, projectLayerValue } from './typed/tools.mts';
 import { readHeadPolicy } from '../../preset/head-policy.mts';
 import { type CollectedRun, spawnCollected } from '../oxlint/oxlint-process.mts';
 import { lintWithOxlint } from '../oxlint/oxlint-runner.mts';
+import { lintWithEslint } from '../oxlint/run/replay/eslint-replay.mts';
 import { withRejectionsTraced } from '../oxlint/run/compiler-rejections.mts';
 import type { Trace } from '../../../../shared/engine/engine-rows.mts';
 import {
@@ -71,27 +72,25 @@ export async function runLintEngine({
     policyConfigPath,
     testEnvironments,
   });
-  if (lintEngine(options) === ESLINT) {
+  if (options.eslintCliPath !== undefined) {
     return {
       results: await runEslintCli(invocation, options.patterns),
       crashes: invocation.crashes,
     };
   }
-  const linted = await lintWithOxlint({
+  const lint = {
     options,
     environment: invocation.environment,
     projectConfigPath,
     trace,
-    runEslintCli: (patterns, extraEnvironment) =>
-      runEslintCli(invocation, patterns, extraEnvironment),
-  });
+    runEslintCli: (patterns: readonly string[], extra?: Readonly<Record<string, string>>) =>
+      runEslintCli(invocation, patterns, extra),
+  };
+  if (readHeadPolicy().tools.eslint?.engine === ESLINT) {
+    return { results: await lintWithEslint(lint), crashes: invocation.crashes };
+  }
+  const linted = await lintWithOxlint(lint);
   return { results: withRejectionsTraced(linted, trace), crashes: invocation.crashes };
-}
-
-function lintEngine(options: LintEngineOptions): string {
-  return options.eslintCliPath === undefined
-    ? (readHeadPolicy().tools.eslint?.engine ?? 'oxlint')
-    : ESLINT;
 }
 
 function eslintInvocation({

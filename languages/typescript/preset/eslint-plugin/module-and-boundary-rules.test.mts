@@ -1,19 +1,12 @@
 import tseslint from 'typescript-eslint';
 import { configuredRuleTester } from './test-support/rule-tester.mts';
-import { rule as noModuleLevelLet } from './rules/modules/no-module-level-let.mts';
-import { rule as noProductionConsole } from './rules/modules/no-production-console.mts';
-import { rule as reportModuleLoadEffects } from './rules/modules/report-module-load-effects.mts';
-import { rule as noUnvalidatedSchemaField } from './rules/boundaries/no-unvalidated-schema-field.mts';
-import { rule as noBranchInCompositionRoot } from './rules/boundaries/no-branch-in-composition-root.mts';
-import { rule as noProcessGlobalsOutsideMainGuard } from './rules/modules/no-process-globals-outside-main-guard.mts';
-import { rule as noManagedResourceConstructionOutsideCompositionRoots } from './rules/boundaries/no-managed-resource-construction-outside-composition-roots.mts';
 
 const ruleTester = configuredRuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'module', parser: tseslint.parser },
 });
 
 const lines = (...parts: string[]) => parts.join('\n');
-ruleTester.run('no-unvalidated-schema-field', noUnvalidatedSchemaField, {
+ruleTester.run('no-unvalidated-schema-field', {
   valid: [
     "import { z } from 'zod'; const s = z.object({ name: z.string().trim().min(1), email: z.email() });",
     "import { z } from 'zod'; const s = z.array(z.unknown());",
@@ -71,7 +64,7 @@ ruleTester.run('no-unvalidated-schema-field', noUnvalidatedSchemaField, {
     },
   ],
 });
-ruleTester.run('no-production-console', noProductionConsole, {
+ruleTester.run('no-production-console', {
   valid: [
     {
       filename: '/repo/src/main/feature.ts',
@@ -91,7 +84,7 @@ ruleTester.run('no-production-console', noProductionConsole, {
     },
   ],
 });
-ruleTester.run('report-module-load-effects', reportModuleLoadEffects, {
+ruleTester.run('report-module-load-effects', {
   valid: [
     {
       filename: '/repo/src/main/feature.ts',
@@ -130,7 +123,7 @@ ruleTester.run('report-module-load-effects', reportModuleLoadEffects, {
     },
   ],
 });
-ruleTester.run('no-process-globals-outside-main-guard', noProcessGlobalsOutsideMainGuard, {
+ruleTester.run('no-process-globals-outside-main-guard', {
   valid: [
     {
       filename: '/repo/tests/fixtures/fake-analyzer.ts',
@@ -185,7 +178,7 @@ ruleTester.run('no-process-globals-outside-main-guard', noProcessGlobalsOutsideM
     },
   ],
 });
-ruleTester.run('no-branch-in-composition-root', noBranchInCompositionRoot, {
+ruleTester.run('no-branch-in-composition-root', {
   valid: [
     {
       filename: '/repo/src/main/composition-root.ts',
@@ -281,55 +274,51 @@ ruleTester.run('no-branch-in-composition-root', noBranchInCompositionRoot, {
     },
   ],
 });
-ruleTester.run(
-  'no-managed-resource-construction-outside-composition-roots',
-  noManagedResourceConstructionOutsideCompositionRoots,
-  {
-    valid: [
-      {
-        filename: '/repo/src/main/composition-root.ts',
-        code: 'const cache = new WidgetCache();',
-      },
-      {
-        filename: '/repo/src/main/features/handler.ts',
-        code: 'const command = new RefreshCommand(); const values = new Map();',
-      },
-      {
-        filename: '/repo/src/main/wiring/registry.ts',
-        code: 'const registry = new RegistryService();',
-        options: [{ compositionRootPattern: '/wiring/' }],
-      },
-      {
-        filename: '/repo/src/main/server.ts',
-        code: 'const client = new WidgetClient();',
-        options: [{ compositionRootPattern: '/wiring/' }],
-      },
-      {
-        filename: '/repo/src/main/features/handler.ts',
-        code: 'const made = factories[kind](); const other = makeFactory()(); (async () => {})(); [make][0]();',
-      },
-    ],
-    invalid: [
-      {
-        filename: '/repo/src/main/widget-factory.ts',
-        code: 'const client = new WidgetClient();',
-        errors: [{ messageId: 'outsideRoot', data: { name: 'WidgetClient' } }],
-      },
-      {
-        filename: '/repo/src/main/features/handler.ts',
-        code: 'const client = new WidgetClient();',
-        errors: [{ messageId: 'outsideRoot', data: { name: 'WidgetClient' } }],
-      },
-      {
-        filename: '/repo/src/main/features/handler.ts',
-        code: 'const client = new WidgetClient();',
-        options: [{ compositionRootPattern: '/wiring/' }],
-        errors: [{ messageId: 'outsideRoot', data: { name: 'WidgetClient' } }],
-      },
-    ],
-  },
-);
-ruleTester.run('no-module-level-let', noModuleLevelLet, {
+ruleTester.run('no-managed-resource-construction-outside-composition-roots', {
+  valid: [
+    {
+      filename: '/repo/src/main/composition-root.ts',
+      code: 'const cache = new WidgetCache();',
+    },
+    {
+      filename: '/repo/src/main/features/handler.ts',
+      code: 'const command = new RefreshCommand(); const values = new Map();',
+    },
+    {
+      filename: '/repo/src/main/wiring/registry.ts',
+      code: 'const registry = new RegistryService();',
+      options: [{ compositionRootPattern: '/wiring/' }],
+    },
+    {
+      filename: '/repo/src/main/server.ts',
+      code: 'const client = new WidgetClient();',
+      options: [{ compositionRootPattern: '/wiring/' }],
+    },
+    {
+      filename: '/repo/src/main/features/handler.ts',
+      code: 'const made = factories[kind](); const other = makeFactory()(); (async () => {})(); [make][0]();',
+    },
+  ],
+  invalid: [
+    {
+      filename: '/repo/src/main/widget-factory.ts',
+      code: 'const client = new WidgetClient();',
+      errors: [{ messageId: 'outsideRoot', data: { name: 'WidgetClient' } }],
+    },
+    {
+      filename: '/repo/src/main/features/handler.ts',
+      code: 'const client = new WidgetClient();',
+      errors: [{ messageId: 'outsideRoot', data: { name: 'WidgetClient' } }],
+    },
+    {
+      filename: '/repo/src/main/features/handler.ts',
+      code: 'const client = new WidgetClient();',
+      options: [{ compositionRootPattern: '/wiring/' }],
+      errors: [{ messageId: 'outsideRoot', data: { name: 'WidgetClient' } }],
+    },
+  ],
+});
+ruleTester.run('no-module-level-let', {
   valid: [
     { code: 'const limit = 1;' },
     { code: 'export const limit = 1;' },

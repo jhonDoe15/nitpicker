@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-shrinking-worklist-join.mts';
 
 const tester = typescriptRuleTester();
 
@@ -23,7 +22,7 @@ const TRANSFER_PATTERN =
 const SOLVE =
   'export function solve(entry, input) { const work = [entry]; while (work.length > 0) { const node = work.pop(); const out = transfer(node, input.get(node)); for (const next of node.successors) { if (JOINED) work.push(next); } } }';
 
-tester.run('no-shrinking-worklist-join', rule, {
+tester.run('no-shrinking-worklist-join', {
   valid: [
     `${TRANSFER_ADDS}export function solve(entry, input) { const work = [entry]; while (work.length > 0) { const node = work.pop(); const out = transfer(node, input.get(node)); for (const next of node.successors) { if (join(input.get(next), out)) work.push(next); } } }`,
     `${TRANSFER_DROPS}export function solve(entry, sent) { const work = [entry]; while (work.length > 0) { const node = work.pop(); const out = transfer(node, inputOf(node, sent)); for (const next of node.successors) { if (changed(sent, node, next, out)) work.push(next); } } }`,

@@ -1,4 +1,4 @@
-//! `keys/helper-filters.mts`: a filter or a value that a function of the project returns.
+//! A filter or a value that a function of the project returns.
 use super::{Column, Passed, Tables};
 use crate::typescript::rules::queries::in_memory::rows::returned_expression;
 use crate::typescript::rules::security_values::{is_function_node, static_key, string_value, unwrapped};

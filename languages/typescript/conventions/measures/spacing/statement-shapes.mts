@@ -140,9 +140,6 @@ function isBinding({ shape, multiline }: Statement): boolean {
 }
 
 function nestedBoundary(previous: Statement, next: Statement): Boundary | undefined {
-  if (isOverloadPair(previous, next)) {
-    return undefined;
-  }
   return [previous, next].some(isBinding) ? 'multilineBinding' : flowBoundary(previous, next);
 }
 

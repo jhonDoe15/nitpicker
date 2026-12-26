@@ -321,7 +321,9 @@ describe('the Error Prone compile of the sets the engine handed back', () => {
     );
     vi.stubEnv('HOME', path.join(context.module.basedir, 'home'));
     const report = path.join(context.module.basedir, 'errorprone.json');
-    const spawn: JavaSpawn = (_command, args) => {
+    const environments: (Readonly<Record<string, string | undefined>> | undefined)[] = [];
+    const spawn: JavaSpawn = (_command, args, options) => {
+      environments.push(options?.env);
       if (args.includes('-XshowSettings:properties')) {
         return spawnResult({ status: 0, stderr: 'java.vendor = Fake\njava.version = 21\n' });
       }
@@ -333,6 +335,7 @@ describe('the Error Prone compile of the sets the engine handed back', () => {
     const argumentFiles = [path.join(context.module.basedir, 'set.args')];
     return {
       report,
+      environments,
       finish: () => {
         finishErrorProne({ ...context, spawn }, { report, argumentFiles, java: '/jdk/bin/java' });
       },
@@ -347,6 +350,16 @@ describe('the Error Prone compile of the sets the engine handed back', () => {
     expect(finishing({ writesReport: false }).finish).toThrow(
       'Error Prone failed with exit code 0',
     );
+  });
+
+  it("keeps the engine's log from the annotation processors of the project", () => {
+    vi.stubEnv('NITPICKER_ENGINE_CRASHES', '/log');
+    const { environments, finish } = finishing({ writesReport: true });
+    finish();
+    const passed = environments.at(-1);
+
+    expect(passed?.['HOME']).toBe(process.env['HOME']);
+    expect(passed).not.toHaveProperty('NITPICKER_ENGINE_CRASHES');
   });
 
   it('writes an empty report when the engine took every set', () => {

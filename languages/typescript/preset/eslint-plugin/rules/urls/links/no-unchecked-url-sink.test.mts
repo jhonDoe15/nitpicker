@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-unchecked-url-sink.mts';
 
 const tester = typescriptRuleTester({ ecmaFeatures: { jsx: true } });
 
@@ -7,7 +6,7 @@ function flagged(code: string) {
   return { code, errors: [{ messageId: 'unchecked' as const }] };
 }
 
-tester.run('no-unchecked-url-sink', rule, {
+tester.run('no-unchecked-url-sink', {
   valid: [
     'const a = <a href="https://example.test">x</a>;',
     `const a = <a href={\`/items/\${id}\`}>x</a>;`,

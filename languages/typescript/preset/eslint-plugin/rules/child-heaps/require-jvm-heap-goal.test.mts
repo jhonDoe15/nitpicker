@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './require-jvm-heap-goal.mts';
 
 const tester = typescriptRuleTester();
 const CP = "import { spawn, spawnSync } from 'node:child_process';";
@@ -8,7 +7,7 @@ function invalid(code: string) {
   return { code: `${CP} ${code}`, errors: [{ messageId: 'ceilingWithoutGoal' }] };
 }
 
-tester.run('require-jvm-heap-goal', rule, {
+tester.run('require-jvm-heap-goal', {
   valid: [
     `${CP} for (const m of modules) spawn('java', [\`-XX:MaxRAMPercentage=\${share}\`, '-XX:GCTimeRatio=4', '-cp', cp, main, m]);`,
     `${CP} spawn('java', ['-Xmx2g', '-cp', cp, main]);`,

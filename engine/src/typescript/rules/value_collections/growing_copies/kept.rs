@@ -1,4 +1,4 @@
-//! `kept-short.mts`: why a copy made on every pass does not grow without bound.
+//! Why a copy made on every pass does not grow without bound.
 use crate::typescript::rules::repeated_runs::{member_name, some_node, unwrapped};
 use crate::typescript::rules::repeated_work::{first_def, reads_name, text_of};
 use crate::typescript::rules::support::scope::Scopes;

@@ -1,5 +1,5 @@
-//! `stream-sources.mts`: whether the expression a `for await` loop reads is a stream, a generator or a
-//! cursor, as opposed to an array that is already in memory.
+//! Whether the expression a `for await` loop reads is a stream, a generator or a cursor, as opposed to an array that
+//! is already in memory.
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::security_values::defs;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};

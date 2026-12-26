@@ -1,4 +1,4 @@
-//! `no-wrapper-only-timeout.mts`: which commands only start another process.
+//! Which commands only start another process.
 use crate::typescript::rules::runtime::processes::output::growing_commands::base_name;
 use crate::typescript::strings::is_space;
 use regex::Regex;

@@ -1,4 +1,4 @@
-//! `placed` (`fixes/edits/placement.mts`): a rewritten expression in parentheses where its place needs them.
+//! A rewritten expression in parentheses where its place needs them.
 use crate::typescript::rules::support::view::Node;
 
 const STANDALONE: [&str; 9] = [

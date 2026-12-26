@@ -1,5 +1,4 @@
-//! `no-read-all-before-pass`: every input read into memory before one pass over them. Ported from
-//! `no-read-all-before-pass.mts`.
+//! `no-read-all-before-pass`: every input read into memory before one pass over them.
 use super::filled::{push_loop_filler, read_all_init};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::{member_name, outer_of, some_node};

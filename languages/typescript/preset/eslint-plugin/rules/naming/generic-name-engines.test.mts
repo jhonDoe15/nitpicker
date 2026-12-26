@@ -30,11 +30,10 @@ function caseFor(javascript: boolean, extension: string) {
 
 describeEngineParity({
   title: 'generic names',
-  itTitle: 'reports files, folders and types in production code only, on both engines',
+  itTitle: 'reports files, folders and types in production code only',
   rule: 'nitpicker/no-generic-name',
   prefix: 'nitpicker-generic-name-',
   policy: 'production-layout',
   environment: process.env,
-  typeAwareFallback: false,
   cases: [caseFor(false, 'ts'), caseFor(true, 'mjs')],
 });

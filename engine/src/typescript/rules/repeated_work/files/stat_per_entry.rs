@@ -1,5 +1,4 @@
-//! `no-stat-per-listed-entry`: a stat of every entry of a directory listing only to learn its kind. Ported from
-//! `no-stat-per-listed-entry.mts`.
+//! `no-stat-per-listed-entry`: a stat of every entry of a directory listing only to learn its kind.
 use super::listed::{called_name, listed_entry};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::member_name;

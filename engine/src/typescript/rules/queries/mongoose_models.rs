@@ -1,4 +1,4 @@
-//! `mongoose-models.mts`: the pages of a model that `model(...)` of Mongoose makes, skipped into with no `sort`.
+//! The pages of a model that `model(...)` of Mongoose makes, skipped into with no `sort`.
 use super::chains::{Step, expanded_chain, step_names};
 use crate::typescript::rules::database::modules::{ModuleScope, root_name};
 use crate::typescript::rules::patterns::syntax::operands_of;

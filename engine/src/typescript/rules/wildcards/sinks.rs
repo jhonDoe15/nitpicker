@@ -1,5 +1,5 @@
-//! `regex-sinks.mts`: whether a value reaches `RegExp(...)` as its whole pattern or as a part of one, directly or
-//! through the variable it initializes.
+//! Whether a value reaches `RegExp(...)` as its whole pattern or as a part of one, directly or through the variable
+//! it initializes.
 use crate::typescript::rules::security_values::defs;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;

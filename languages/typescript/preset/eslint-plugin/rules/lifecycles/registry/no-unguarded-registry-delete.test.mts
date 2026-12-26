@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-unguarded-registry-delete.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/providers/registry.ts';
@@ -12,7 +11,7 @@ const ok = (code: string) => ({ filename, code });
 const inClass = (body: string) =>
   `class Registry { private readonly providers = new Map<string, P>(); ${body} }`;
 
-tester.run('no-unguarded-registry-delete', rule, {
+tester.run('no-unguarded-registry-delete', {
   valid: [
     ok(
       inClass(

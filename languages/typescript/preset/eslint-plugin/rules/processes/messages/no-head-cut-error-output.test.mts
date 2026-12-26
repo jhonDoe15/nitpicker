@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-head-cut-error-output.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function invalid(code: string) {
   return { code, errors: [{ messageId: 'headCut' }] };
 }
 
-tester.run('no-head-cut-error-output', rule, {
+tester.run('no-head-cut-error-output', {
   valid: [
     `throw new Error(\`build failed: \${result.stderr.slice(-4000)}\`);`,
     `throw new Error(\`build failed: \${stderr.slice(0, 2000)} … \${stderr.slice(-2000)}\`);`,
@@ -37,7 +36,7 @@ tester.run('no-head-cut-error-output', rule, {
   ],
 });
 
-tester.run('no-head-cut-error-output wrapped output', rule, {
+tester.run('no-head-cut-error-output wrapped output', {
   valid: [
     'const head = stderr.slice(0, 500); throw new Error("x");',
     'const { length } = stderr.slice(0, 500); throw new Error(String(length));',

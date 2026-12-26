@@ -1,4 +1,4 @@
-//! `arrays/element-types.mts`: lists whose items have an enum or a union of literals as their type.
+//! Lists whose items have an enum or a union of literals as their type.
 use super::bounds::same_values_source;
 use super::sources::chunks::const_init;
 use crate::typescript::rules::security_values::unwrapped;

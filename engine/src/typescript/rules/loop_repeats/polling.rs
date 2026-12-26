@@ -1,5 +1,5 @@
-//! `polling-loops.mts`: a tested loop that paces itself (a wait, a deadline) and calls the same thing each pass
-//! without per-pass input, and a call in a `catch` that re-reads what the `try` block already called.
+//! A tested loop that paces itself (a wait, a deadline) and calls the same thing each pass without per-pass input,
+//! and a call in a `catch` that re-reads what the `try` block already called.
 use super::chains::is_call;
 use super::names::{
     body_declared_names, callee_name, descendants, is_consuming_call, is_tested_loop, item_names, name_of, never,

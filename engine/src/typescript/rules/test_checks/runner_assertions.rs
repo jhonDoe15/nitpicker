@@ -1,4 +1,4 @@
-//! `runner-assertions.mts`: partial assertions written with `assert` or a chai `expect(...)` chain.
+//! Partial assertions written with `assert` or a chai `expect(...)` chain.
 use super::{is_expect_call, is_fragment_pattern, is_text_argument, member_links};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_assertions::unowned_async::nodes::property_name;

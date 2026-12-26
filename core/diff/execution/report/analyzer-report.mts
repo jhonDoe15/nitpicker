@@ -4,7 +4,8 @@ import {
   troubleshootingError,
   withTroubleshooting,
 } from '../../../../shared/messages/troubleshooting.mts';
-import { asError, textOf } from '../../../../shared/values/readers.mts';
+import { ENGINE_UNAVAILABLE_RULE } from '../../../../shared/engine/notices/engine-notices.mts';
+import { asError, fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import type { AnalyzerTask } from '../tasks.mts';
 import { parseJsonDescriptor } from '../../../../shared/values/json/pieces/json-lines.mts';
 import { MEMORY_ADVICE, isOutOfMemory } from '../../../../shared/processes/memory/node-heap.mts';
@@ -108,7 +109,10 @@ function parseReport(
   }
   const report = parsedReport(rawReport, analyzerName);
   const mismatchedFinding = report.findings.find(
-    (finding) => finding.tool !== analyzerName && !reportedTools.includes(finding.tool),
+    (finding) =>
+      finding.tool !== analyzerName &&
+      !reportedTools.includes(finding.tool) &&
+      fieldOf(finding, 'rule') !== ENGINE_UNAVAILABLE_RULE,
   );
   if (mismatchedFinding !== undefined) {
     throw troubleshootingError(

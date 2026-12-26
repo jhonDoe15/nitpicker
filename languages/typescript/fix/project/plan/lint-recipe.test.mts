@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { memoryContext } from '../test-support/memory-project.mts';
+import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
 import type { Planned } from '../typed/project-types.mts';
 import { lintRecipe } from './lint-recipe.mts';
+
+const scratchTree = scratchTrees('nitpicker-lint-recipe-');
 
 const WRAPPER =
   'declare function target(a: number): number;\nexport function run(a: number) {\n  return target(a);\n}\n';
@@ -16,7 +19,7 @@ function planned(answer: Planned | undefined, names: readonly string[]) {
     planMessage: () => answer,
   });
   const files = Object.fromEntries(names.map((name) => [name, WRAPPER]));
-  return recipe.plan(memoryContext(files));
+  return recipe.plan(memoryContext(files, { projectRoot: scratchTree(files) }));
 }
 
 describe('lintRecipe', () => {

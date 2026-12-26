@@ -1,7 +1,7 @@
-//! Runs the rules that need the shared effects analysis on fixture projects with fake IO packages in each
-//! subproject's `node_modules` (copied for the run from the effects fixture's `libraries`, then the fixture's own,
-//! then the subproject's `installed`, since `node_modules` is never committed), and compares with what the
-//! ESLint-plugin rules reported for the same files with the JavaScript compiler.
+//! Runs the rules that need the shared effects analysis on fixture projects with fake IO packages in each subproject's
+//! `node_modules` (copied for the run from the effects fixture's `libraries`, then the fixture's own, then the
+//! subproject's `installed`, since `node_modules` is never committed), and compares with what the ESLint version of
+//! the rules reported for the same files with the JavaScript compiler.
 mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;

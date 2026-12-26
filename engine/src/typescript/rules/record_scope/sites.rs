@@ -1,5 +1,5 @@
-//! `query-sites.mts` and `project-index.mts`: ORM reads and writes filtered by an object literal, and the owner
-//! fields the project's queries on each model carry.
+//! ORM reads and writes filtered by an object literal, and the owner fields the project's queries on each model
+//! carry.
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::program_index::nodes::{descendants, key_name, member_name};
 use crate::typescript::rules::program_index::{each_file, percent, project_sources};

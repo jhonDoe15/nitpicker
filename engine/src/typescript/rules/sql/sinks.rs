@@ -1,5 +1,5 @@
-//! `sql-sinks.mts`: the call a text goes to, a raw-SQL method, a query builder clause or a query call, read from
-//! where the text is written or from the reads of the variable that holds it.
+//! The call a text goes to, a raw-SQL method, a query builder clause or a query call, read from where the text is
+//! written or from the reads of the variable that holds it.
 
 use crate::typescript::rules::queries::sql_sinks::{callee_name, is_raw_fragment, owner_name};
 use crate::typescript::rules::security_values::{member_name, resolve_constant, unwrapped, variable_of};

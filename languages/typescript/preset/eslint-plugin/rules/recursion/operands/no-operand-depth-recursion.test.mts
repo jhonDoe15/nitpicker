@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-operand-depth-recursion.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function invalid(code: string) {
   return { code, errors: [{ messageId: 'operandRecursion' as const }] };
 }
 
-tester.run('no-operand-depth-recursion', rule, {
+tester.run('no-operand-depth-recursion', {
   valid: [
     'export function size(node) { return node.kind === "binary" ? size(node.right) + 1 : 1; }',
     'export function size(node, depth) { if (depth > 200) throw new Error("too deep"); return node.kind === "binary" ? size(node.left, depth + 1) + size(node.right, depth + 1) : 1; }',

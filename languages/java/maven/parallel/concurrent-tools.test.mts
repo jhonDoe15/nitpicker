@@ -142,3 +142,20 @@ describe('runToolsConcurrently', () => {
     ]);
   });
 });
+
+describe("the engine's log", () => {
+  it('is not passed to a tool process, which runs the code of the project', () => {
+    const file = path.join(trees.tree(), 'log-name');
+    vi.stubEnv('NITPICKER_ENGINE_CRASHES', '/log');
+    const task = {
+      run: writeEnvironmentValue,
+      url: TOOLS_URL,
+      name: 'writeEnvironmentValue',
+      options: { file, name: 'NITPICKER_ENGINE_CRASHES' },
+    };
+
+    callUntyped(runToolsConcurrently, [task, task], {});
+
+    expect(readFileSync(file, 'utf8')).not.toContain('/log');
+  });
+});

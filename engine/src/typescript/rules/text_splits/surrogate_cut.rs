@@ -1,6 +1,5 @@
 //! `no-surrogate-splitting-cut`: text cut to a length-guarded bound in UTF-16 code units, where the cut can split a
-//! surrogate pair. Ported from `no-surrogate-splitting-cut.mts` and `length-guards.mts`.
-//! Where no type is known, only a cut joined with an ellipsis counts as a cut of text.
+//! surrogate pair. Where no type is known, only a cut joined with an ellipsis counts as a cut of text.
 use super::{is_number, plain_member, scope_text, source};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::queries::js_patterns::{Folded, js_pattern};

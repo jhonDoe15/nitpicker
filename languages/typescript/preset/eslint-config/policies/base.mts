@@ -6,7 +6,8 @@ import { applyMatchingRuleExceptions } from '../exceptions.mts';
 import { readHeadPolicy } from '../../head-policy.mts';
 import { linterConfigs } from '../typed/config-types.mts';
 import { carriedPolicyNames, productionPolicy } from '../production/carried-policies.mts';
-import { tseslint, nitpickerRules } from '../registry/policy-plugins.mts';
+import { tseslint } from '../registry/policy-plugins.mts';
+import { nitpickerRules } from '../../eslint-plugin/index.mts';
 
 const MODULE_EFFECTS = 'nitpicker/report-module-load-effects';
 

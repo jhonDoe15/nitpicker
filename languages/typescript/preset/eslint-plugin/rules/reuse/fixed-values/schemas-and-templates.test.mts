@@ -3,13 +3,12 @@ import {
   reported,
   silent,
 } from '../../collections/costly-forms/forms/test-support/marked-cases.mts';
-import { rule } from '../reusable-object-per-call.mts';
 
 const tester = typescriptRuleTester();
 const ZOD = "import { z } from 'zod';";
 const built = (type: string) => ({ messageId: 'builtPerCall', data: { type } });
 
-tester.run('reusable-object-per-call: schemas made of fixed parts', rule, {
+tester.run('reusable-object-per-call: schemas made of fixed parts', {
   valid: [
     silent(
       'the schema is a constant of the file',
@@ -109,7 +108,7 @@ export function read(body: unknown) {
   invalid: [],
 });
 
-tester.run('reusable-object-per-call: templates and parsers', rule, {
+tester.run('reusable-object-per-call: templates and parsers', {
   valid: [
     silent(
       'the template is a parameter',

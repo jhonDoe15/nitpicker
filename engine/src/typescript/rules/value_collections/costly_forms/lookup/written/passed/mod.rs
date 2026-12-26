@@ -1,5 +1,5 @@
-//! `written/passed-values.mts`: a list followed back to where it is written: through constants of this file and of
-//! others, the items of a list, the members of an object, and the arguments that every caller gives.
+//! A list followed back to where it is written: through constants of this file and of others, the items of a list,
+//! the members of an object, and the arguments that every caller gives.
 mod names;
 
 use super::growth::is_grown_anywhere;

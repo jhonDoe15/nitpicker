@@ -1,10 +1,9 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../../../rules/async/no-sync-node-api-in-async.mts';
 import { declines, fixes, FS } from '../test-support/sync-fs-cases.mts';
 
 const PATH = "import path from 'node:path';\n";
 
-typescriptRuleTester().run('no-sync-node-api-in-async: descriptor arguments without types', rule, {
+typescriptRuleTester().run('no-sync-node-api-in-async: descriptor arguments without types', {
   valid: [],
   invalid: [
     declines(

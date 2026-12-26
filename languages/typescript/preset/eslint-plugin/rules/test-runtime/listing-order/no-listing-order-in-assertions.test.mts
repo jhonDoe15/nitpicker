@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-listing-order-in-assertions.mts';
 
 const tester = typescriptRuleTester();
 
@@ -11,7 +10,7 @@ const GLOB =
 const withFs = (body: string) => `${FS} it("lists", async () => { ${body} });`;
 const withGlob = (body: string) => `${GLOB} it("lists", async () => { ${body} });`;
 
-tester.run('no-listing-order-in-assertions', rule, {
+tester.run('no-listing-order-in-assertions', {
   valid: [
     withFs('expect(readdirSync(dir).sort()).toEqual(["a.txt", "b.txt"]);'),
     withFs('expect(readdirSync(dir).toSorted()).toEqual(["a.txt", "b.txt"]);'),

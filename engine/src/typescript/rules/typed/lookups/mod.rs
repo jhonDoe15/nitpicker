@@ -12,8 +12,8 @@ const ITERABLES: [&str; 6] = [
 ];
 
 impl Types {
-    /// `typedCollection` of `rxjs-calls.mts`: `None` when the node's type is `any` or `unknown`, otherwise whether
-    /// a member of the type (of the union, or the type itself) is array-like or named as an iterable collection.
+    /// `None` when the node's type is `any` or `unknown`, otherwise whether a member of the type (of the union, or
+    /// the type itself) is array-like or named as an iterable collection.
     pub fn reactive_collection(&mut self, start: u32, end: u32) -> Option<bool> {
         let Some(kind) = self.type_at(start, end) else {
             self.refuse("the compiler has no type for an RxJS source");

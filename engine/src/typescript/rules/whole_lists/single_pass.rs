@@ -1,5 +1,5 @@
 //! `no-mapped-copy-for-single-pass`: a list that grows with the input mapped into a new array only to be handed to a
-//! function that walks it once. Ported from `no-mapped-copy-for-single-pass.mts`.
+//! function that walks it once.
 use super::json_text::is_named_member;
 use super::{is_loop, is_unbounded_list, references_of};
 use crate::typescript::rules::Context;

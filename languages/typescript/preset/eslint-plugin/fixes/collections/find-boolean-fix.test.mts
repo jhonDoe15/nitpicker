@@ -1,7 +1,6 @@
 import { afterAll } from 'vitest';
 import { typedCases } from '../../test-support/typed-cases.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from '../../rules/collections/pipelines/no-wasted-collection-step.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-find-boolean-', { lib: ['ES2023'] });
 afterAll(cleanup);
@@ -85,7 +84,7 @@ const unproven = [
   'list',
 ];
 
-tester.run('no-wasted-collection-step: find as boolean fix', rule, {
+tester.run('no-wasted-collection-step: find as boolean fix', {
   valid: [
     typed(program(`users.find(${CB})`)),
     typed(program(`users.find(${CB}) === users[0]`)),
@@ -125,7 +124,7 @@ tester.run('no-wasted-collection-step: find as boolean fix', rule, {
 const shadowed = (head: string, body: string) =>
   `${PRE} export function run(${head}: any): unknown { return ${body}; }`;
 
-tester.run('no-wasted-collection-step: find as boolean fix with shadowed names', rule, {
+tester.run('no-wasted-collection-step: find as boolean fix with shadowed names', {
   valid: [],
   invalid: [
     ['undefined', `users.find(${CB}) !== undefined`],
@@ -135,7 +134,7 @@ tester.run('no-wasted-collection-step: find as boolean fix with shadowed names',
 
 const script = '/repo/src/main/features/billing/domain/totals.ts';
 
-untyped.run('no-wasted-collection-step: find as boolean fix without types', rule, {
+untyped.run('no-wasted-collection-step: find as boolean fix without types', {
   valid: [],
   invalid: [
     'const has = !users.find((u) => u.ok);',

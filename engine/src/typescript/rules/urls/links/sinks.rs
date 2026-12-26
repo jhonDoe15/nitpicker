@@ -1,5 +1,4 @@
-//! `link-sinks.mts` of the ESLint plugin: the attributes, calls and assignments that make a value a link, a frame
-//! source or a navigation target.
+//! The attributes, calls and assignments that make a value a link, a frame source or a navigation target.
 use crate::typescript::rules::support::nodes::{name_or_empty, unwrap};
 use crate::typescript::rules::support::view::Node;
 

@@ -39,6 +39,12 @@ pub(crate) fn token_char_after(context: &Context, end: u32) -> Option<(u32, char
         .map(|character| (at, character))
 }
 
+/// A `)` follows the node, as after the callee in `(rows.reduce)(add)`: an edit that starts or ends at the end of the
+/// node would split the pair.
+pub fn is_closed_after(context: &Context, node: Node) -> bool {
+    matches!(token_char_after(context, node.end()), Some((_, ')')))
+}
+
 /// Where the last token before `start` starts, skipping white space and comments; only one-character tokens are asked.
 pub(crate) fn token_char_before(context: &Context, start: u32) -> Option<(u32, char)> {
     let text = context.file.text;

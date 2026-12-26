@@ -1,4 +1,4 @@
-//! Ported from `keyed/owners/removals.mts`: whether a removal runs only when the owner is closed or reset by a test.
+//! Whether a removal runs only when the owner is closed or reset by a test.
 use crate::typescript::rules::lifecycles::close_scopes::{function_name, is_close_name};
 use crate::typescript::rules::runtime::memo::clears::is_on_rejection_path;
 use crate::typescript::rules::support::nodes::{is_function, name_of, unwrap_expression};

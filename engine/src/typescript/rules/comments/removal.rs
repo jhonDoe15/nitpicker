@@ -1,7 +1,6 @@
-//! The fix of `no-comments` (`fixes/comments/comment-removal.mts`): remove the comment, with its line when it stands
-//! alone, its leading padding when it ends the line, or the spaces after it when it opens one, and a space in its
-//! place when removing it would join two words or two operators. A comment inside JSX braces or spanning lines
-//! in the middle of code is left alone.
+//! The fix of `no-comments`: remove the comment, with its line when it stands alone, its leading padding when it ends
+//! the line, or the spaces after it when it opens one, and a space in its place when removing it would join two words
+//! or two operators. A comment inside JSX braces or spanning lines in the middle of code is left alone.
 use crate::typescript::rules::support::fixes::Edit;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::strings::is_space;

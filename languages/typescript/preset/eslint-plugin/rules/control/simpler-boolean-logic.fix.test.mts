@@ -2,15 +2,16 @@ import { runInNewContext } from 'node:vm';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
-import { ruleModule } from '../../test-support/rule-tester.mts';
-import { rule } from './simpler-boolean-logic.mts';
+import { askedRule } from '../../test-support/engine-cases/asked/asked-rule.mts';
+
+const rule = askedRule('simpler-boolean-logic');
 
 const VALUES = [true, false, 0, 1, '', 'x', null, undefined, Number.NaN];
 const CONFIG = [
   {
     files: ['**/*.ts'],
     languageOptions: { parser: tseslint.parser },
-    plugins: { nitpicker: { rules: { 'simpler-boolean-logic': ruleModule(rule) } } },
+    plugins: { nitpicker: { rules: { 'simpler-boolean-logic': rule } } },
     rules: { 'nitpicker/simpler-boolean-logic': 'error' as const },
   },
 ];

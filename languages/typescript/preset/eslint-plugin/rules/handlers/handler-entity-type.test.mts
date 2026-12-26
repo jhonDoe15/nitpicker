@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './handler-entity-type.mts';
 import { typedProject, writeCustomPrismaClient } from '../contracts/test-support/typed-project.mts';
 
 const { write, tester, folder } = typedProject('nitpicker-handler-entity-');
@@ -59,7 +58,7 @@ function entity(site: string, name: string, orm: string): ExpectedError {
   return { messageId: 'entity', data: { site, entity: name, orm } };
 }
 
-tester.run('handler-entity-type', rule, {
+tester.run('handler-entity-type', {
   valid: [
     source(
       `${ENTITIES}${NEST}@Controller('users')\nexport class UsersController { @Get() list(): Promise<UserView[]> { return Promise.resolve([]); } helper(): UserEntity { return new UserEntity(); } }`,
@@ -157,12 +156,12 @@ tester.run('handler-entity-type', rule, {
   ],
 });
 
-typescriptRuleTester().run('handler-entity-type without type information', rule, {
+typescriptRuleTester().run('handler-entity-type without type information', {
   valid: ['export class Users { list(): UserEntity[] { return []; } }'],
   invalid: [],
 });
 
-tester.run('handler-entity-type shapes that are not routes or responses', rule, {
+tester.run('handler-entity-type shapes that are not routes or responses', {
   valid: [
     source(
       `${ENTITIES}class Response { static json(body: unknown): void { void body; } }\nResponse.json(new UserEntity());`,
@@ -195,7 +194,7 @@ write(
   "import { Entity } from '@mikro-orm/core';\n@Entity()\nexport class Team { name = ''; }\n",
 );
 
-tester.run('handler-entity-type: an ORM split over several packages', rule, {
+tester.run('handler-entity-type: an ORM split over several packages', {
   valid: [],
   invalid: [
     source(

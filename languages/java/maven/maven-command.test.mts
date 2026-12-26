@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { analyzeJavaSnapshot, MAVEN_FAILURE_RULE } from '../adapters/java-runner.mts';
+import { onlyPlainOptions } from '../builds/host/client/host-client.mts';
 import {
   mavenErrorSummary,
   mavenTarget,
@@ -270,5 +271,40 @@ describe('testRerunArguments', () => {
       '-Dsurefire.rerunFailingTestsCount=2',
       '-Dfailsafe.rerunFailingTestsCount=0',
     ]);
+  });
+});
+
+describe("the engine's log", () => {
+  it('is not passed to Maven or to PIT, which run the code of the project', () => {
+    vi.stubEnv('NITPICKER_ENGINE_CRASHES', '/log');
+    const passed: unknown[] = [];
+    const spawn = (
+      _command: string,
+      _args: readonly string[],
+      options?: { env?: Readonly<Record<string, string | undefined>> | undefined },
+    ) => {
+      passed.push(options?.env?.['NITPICKER_ENGINE_CRASHES'] ?? 'none');
+      return { pid: 1, output: [], status: 0, signal: null, stdout: '', stderr: '' };
+    };
+    const cwd = project();
+
+    runMaven({ projectRoot: cwd, args: ['test'], spawn });
+    runJava({ tool: 'PIT', java: 'java', args: [], cwd, runsProjectCode: true, spawn });
+
+    expect(passed).toEqual(['none', 'none']);
+  });
+});
+
+describe('a Java tool that does not run the code of the project', () => {
+  it('gets only options that a shared tool JVM takes', () => {
+    const hosted: boolean[] = [];
+    const spawn = (_command: string, _args: readonly string[], options: object = {}) => {
+      hosted.push(onlyPlainOptions(options));
+      return { pid: 1, output: [], status: 0, signal: null, stdout: '', stderr: '' };
+    };
+
+    runJava({ tool: 'Checkstyle', java: 'java', args: [], cwd: project(), spawn });
+
+    expect(hosted).toEqual([true]);
   });
 });

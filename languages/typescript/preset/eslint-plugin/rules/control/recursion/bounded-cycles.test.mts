@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../no-self-recursion.mts';
 
 function recursive(code: string, ...names: readonly string[]) {
   return {
@@ -8,7 +7,7 @@ function recursive(code: string, ...names: readonly string[]) {
   };
 }
 
-typescriptRuleTester().run('no-self-recursion at a fixed depth', rule, {
+typescriptRuleTester().run('no-self-recursion at a fixed depth', {
   valid: cases([
     'const DEEPEST = 5;\nfunction walk(node, depth) { if (depth > DEEPEST || !node) { return 0; } return walk(node.next, depth + 1); }',
     'const walk = (node, depth = 0) => node && depth < 5 ? walk(node.next, 1 + depth) : 0;',

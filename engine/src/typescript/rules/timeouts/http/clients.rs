@@ -1,5 +1,5 @@
-//! `http-clients.mts` and `http-modules.mts`: the outbound HTTP calls of fetch, node-fetch, undici, axios, got and
-//! Node's `http`, and the options each reads its timeout from.
+//! The outbound HTTP calls of fetch, node-fetch, undici, axios, got and Node's `http`, and the options each reads its
+//! timeout from.
 use super::super::config::{
     Config, config_nodes, config_state, constant_of, is_absent, is_callback, is_local_url, is_page_path, lacks_timeout,
     lacks_timeout_but,

@@ -1,5 +1,4 @@
-//! `subprocessBindings` and `withPromisified` of `subprocess-bindings.mts`: the names a file gives the functions of
-//! the child process modules.
+//! The names a file gives the functions of the child process modules, also behind `promisify`.
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{
     ModuleBindings, imported_callee_name, module_bindings,

@@ -1,4 +1,4 @@
-//! `option-types.mts`: what the options object of a find says, and what the library's types take in it.
+//! What the options object of a find says, and what the library's types take in it.
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::support::fixes::edits::{is_plain_object, key_name};
 use crate::typescript::rules::support::view::Node;

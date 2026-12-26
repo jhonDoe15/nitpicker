@@ -1,4 +1,4 @@
-//! `child-steps.mts`: which calls start a child process, directly or through a function of the file.
+//! Which calls start a child process, directly or through a function of the file.
 use super::super::processes::callees::callee_method;
 use super::super::processes::resolve::wrapped_expression;
 use super::super::walk::walk;

@@ -1,5 +1,4 @@
 //! `no-time-only-unique-name`: a temp directory, file name or record id made unique only by the current time.
-//! Ported from `no-time-only-unique-name.mts`.
 use super::time_values::{has_clock, is_join, is_time_only_text, mentions_tmpdir};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;

@@ -1,4 +1,4 @@
-//! `guards/flags.mts`: a flag that a loop raises for what it leaves out.
+//! A flag that a loop raises for what it leaves out.
 use super::facts::{FALSY, Fact, TRUTHY};
 use super::lengths::list_of;
 use crate::typescript::rules::support::scope::Scopes;

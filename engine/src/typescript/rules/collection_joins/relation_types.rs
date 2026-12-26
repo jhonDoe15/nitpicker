@@ -1,6 +1,6 @@
-//! `relation-types.mts`: what the compiler says about ORM relations. A property is a to-many relation when its
-//! declared type is an array or a `Collection`, looked for through `Ref`, `Reference` and `Promise` wrappers; the
-//! entity a find returns is the element of its awaited list, tuple or `rows`.
+//! What the compiler says about ORM relations. A property is a to-many relation when its declared type is an array or
+//! a `Collection`, looked for through `Ref`, `Reference` and `Promise` wrappers; the entity a find returns is the
+//! element of its awaited list, tuple or `rows`.
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::nodes::parse_handle;

@@ -1,6 +1,5 @@
-//! The React form and effect rules on the engine against what their ESLint-plugin rules report for the same files.
-//! Every rule runs on every fixture folder. The expected rows come from
-//! `parity/typescript-lint-expected.mts <list> <out> <rules>`.
+//! The React form and effect rules on the engine against what the ESLint version of the rules reported for the same
+//! files. Every rule runs on every fixture folder.
 mod lint_rows;
 use std::path::Path;
 use std::process::Command;

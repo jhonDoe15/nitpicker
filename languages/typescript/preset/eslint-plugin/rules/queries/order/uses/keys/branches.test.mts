@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../../../test-support/rule-tester.mts';
-import { rule } from '../../no-unordered-query.mts';
 import { on, query, TABLES } from './test-support/one-row-queries.mts';
 
 const page = [{ messageId: 'page' }];
@@ -11,7 +10,7 @@ const PICKED = 'const picked = (own, id) => (own ? eq(invites.code, id) : eq(inv
 const EITHER = 'const either = (own, id) => (own ? eq(invites.code, id) : eq(invites.key, id));';
 const TESTS = Array.from({ length: 6 }, (_, index) => `other.a${String(index)}`);
 
-typescriptRuleTester().run('no-unordered-query: a filter with a condition', rule, {
+typescriptRuleTester().run('no-unordered-query: a filter with a condition', {
   valid: [
     ...[
       'n ? eq(invites.code, id) : eq(invites.key, id)',
@@ -59,7 +58,7 @@ const plans = pgTable('plans', { team: text('team'), isMain: boolean('is_main') 
   (t) => [uniqueIndex('main_plan').on(t.team).where(sql\`\${t.isMain}\`)]);`;
 const plan = (filter: string) => query(FLAGS, on('plans', filter));
 
-typescriptRuleTester().run('no-unordered-query: a boolean column by itself', rule, {
+typescriptRuleTester().run('no-unordered-query: a boolean column by itself', {
   valid: [plan('and(eq(plans.team, id), plans.isMain)')],
   invalid: [
     plan('plans.isMain'),
@@ -74,7 +73,7 @@ const grouped = (table: string, rest: string) =>
   query(TABLES, `db.select({ id: teams.id }).from(${table})${rest}.limit(1)`);
 const JOINED = '.leftJoin(invites, eq(invites.teamId, teams.id))';
 
-typescriptRuleTester().run('no-unordered-query: groups of one value', rule, {
+typescriptRuleTester().run('no-unordered-query: groups of one value', {
   valid: [
     grouped('teams', `${JOINED}.where(eq(teams.id, id)).groupBy(teams.id)`),
     grouped('teams', `${JOINED}.where(eq(teams.id, id)).groupBy(teams.id, teams.name)`),
@@ -103,7 +102,7 @@ typescriptRuleTester().run('no-unordered-query: groups of one value', rule, {
 const taken = ([taking, filter]: readonly [string, string]) =>
   query(`${TABLES}\n${taking}`, on('invites', filter));
 
-typescriptRuleTester().run('no-unordered-query: a column taken out of its table', rule, {
+typescriptRuleTester().run('no-unordered-query: a column taken out of its table', {
   valid: [
     taken(['const { code } = invites;', 'eq(code, id)']),
     taken(['const { code: wanted } = invites;', 'and(eq(wanted, id), isNull(invites.slot))']),

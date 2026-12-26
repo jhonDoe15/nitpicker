@@ -1,6 +1,5 @@
-//! Runs the engine's case lookup rules (no-case-mismatched-lookup) on fixtures, one case per file, and compares the findings with
-//! what the ESLint-plugin rule reported for the same files. The expected file comes from
-//! `parity/typescript-lint-expected.mts <list> <out> no-case-mismatched-lookup`.
+//! Runs the engine's case lookup rules (no-case-mismatched-lookup) on fixtures, one case per file, and compares the
+//! findings with what the ESLint version of the rule reported for the same files.
 mod lint_rows;
 use std::path::Path;
 use std::process::Command;

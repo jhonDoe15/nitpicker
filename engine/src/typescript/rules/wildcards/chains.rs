@@ -1,4 +1,4 @@
-//! `replace-chains.mts` of the pattern rules: chains of `replace` calls, and the calls and names that escape.
+//! Chains of `replace` calls, and the calls and names that escape.
 
 use crate::typescript::rules::naming::forms::ESCAPE_NAME;
 use crate::typescript::rules::security_values::unwrapped;

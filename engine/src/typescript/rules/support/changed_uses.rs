@@ -1,4 +1,4 @@
-//! `changed-uses.mts`: whether a variable is handed to a call or changed through one of its members.
+//! Whether a variable is handed to a call or changed through one of its members.
 use crate::typescript::rules::security_values::variable_of;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;

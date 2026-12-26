@@ -1,5 +1,5 @@
-//! `no-case-mismatched-lookup`: a case-normalized key looked up in a collection that keeps its keys as written, or the
-//! reverse. Ported from `no-case-mismatched-lookup.mts`.
+//! `no-case-mismatched-lookup`: a case-normalized key looked up in a collection that keeps its keys as written, or
+//! the reverse.
 use super::case_keys::{Casing, has_case, literal_keys, normalized_key};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::patterns::syntax::unwrapped;

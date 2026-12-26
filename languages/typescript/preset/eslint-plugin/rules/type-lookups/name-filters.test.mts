@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-type-lookup-per-node.mts';
 
 const ruleTester = typescriptRuleTester();
 const TS =
@@ -19,7 +18,7 @@ function filtered(codes: readonly string[]) {
   return codes.map((code) => ({ code, errors: [{ messageId: 'beforeNameFilter' as const }] }));
 }
 
-ruleTester.run('no-type-lookup-per-node collection filters', rule, {
+ruleTester.run('no-type-lookup-per-node collection filters', {
   valid: cases([
     listener(`const symbol = ${LOOKUP}; if (symbol) report(symbol);`),
     listener(`const symbol = ${LOOKUP}; if (wanted.has(symbol)) use(symbol);`),

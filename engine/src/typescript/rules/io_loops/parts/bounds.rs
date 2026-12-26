@@ -1,5 +1,4 @@
-//! `slice-bounds.mts`: a slice bound that is computed anew from the item of the pass, so that the slice doesn't move
-//! along the list.
+//! A slice bound that is computed anew from the item of the pass, so that the slice doesn't move along the list.
 use crate::typescript::rules::collections::loops::Site;
 use crate::typescript::rules::loop_repeats::bounded::pass_changes::{pass_nodes, target_names, written_target};
 use crate::typescript::rules::loop_repeats::followed::picked_items::{

@@ -1,5 +1,4 @@
-//! `no-accumulating-group-spread`: a group of a Map or object copied into a new array on every pass that adds to
-//! it. Ported from `no-accumulating-group-spread.mts`.
+//! `no-accumulating-group-spread`: a group of a Map or object copied into a new array on every pass that adds to it.
 use super::invariance::open_repeat;
 use super::keyed_loop::is_once_per_map_key;
 use super::{called_member, member_name, unwrapped};

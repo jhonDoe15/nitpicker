@@ -3,7 +3,6 @@ import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../../../rules/joins/no-multiple-collection-joins.mts';
 import { ormProject } from '../../../rules/joins/test-support/orm-stubs.mts';
 
 const MANIFEST = JSON.stringify({ dependencies: { '@mikro-orm/core': '^6.0.0' } });
@@ -142,7 +141,7 @@ function run(project: Project, name: string, invalid: ReturnType<typeof reported
     project: './tsconfig.json',
     tsconfigRootDir: roots[project],
     disallowAutomaticSingleRunInference: true,
-  }).run(name, rule, { valid: [], invalid });
+  }).run(name, { valid: [], invalid });
 }
 
 run('current', 'no-multiple-collection-joins TypeORM suggestion', [

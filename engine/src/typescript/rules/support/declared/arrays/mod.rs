@@ -1,5 +1,5 @@
-//! `analysis/imported/declared-arrays.mts`: whether an expression is a list by the types, constants and functions it
-//! names, in this file or in the ones it imports from.
+//! Whether an expression is a list by the types, constants and functions it names, in this file or in the ones it
+//! imports from.
 mod function_lists;
 
 use super::members::{Step, is_const_assertion, key_of, member_step, property_value};

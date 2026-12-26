@@ -1,4 +1,4 @@
-//! `part-lists.mts`: a value whose items are parts of a list, judged by the name of the helper that made it.
+//! A value whose items are parts of a list, judged by the name of the helper that made it.
 use crate::typescript::rules::effects::tags::words_of;
 use crate::typescript::rules::loop_repeats::names::callee_name;
 use crate::typescript::rules::support::nodes::{TYPE_WRAPPERS, unwrap};

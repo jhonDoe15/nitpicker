@@ -1,4 +1,4 @@
-//! `timeout-entries.mts`: the entries of a race that are timers, and whether they reject.
+//! The entries of a race that are timers, and whether they reject.
 use super::entries::returned_values;
 use super::syntax::{global_member_call, is_global_timer_call, is_promise_construction, nodes_in, own_nodes_in};
 use crate::typescript::rules::fan_out::resolve::Env;

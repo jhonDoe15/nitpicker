@@ -1,9 +1,8 @@
 import path from 'node:path';
-import type { JSONSchema } from '@typescript-eslint/utils';
 import { messageOf } from '../../../../../../shared/values/readers.mts';
 import { compositionRootRegExp } from '../boundaries/composition/composition-root-files.mts';
 
-export type RootFileOptions = {
+type RootFileOptions = {
   readonly compositionRootPattern?: string;
   readonly entryPoints?: readonly string[];
 };
@@ -26,17 +25,6 @@ const ENTRY_STEMS = [
 const ENTRY_FILE = new RegExp(`(?:^|/)(?:${ENTRY_STEMS.join('|')})\\.[cm]?[jt]sx?$`, 'u');
 const DOMAIN_DIRECTORY = /(?:^|\/)domain\//u;
 
-export const rootFileOptionsSchema: JSONSchema.JSONSchema4[] = [
-  {
-    type: 'object',
-    properties: {
-      compositionRootPattern: { type: 'string' },
-      entryPoints: { type: 'array', items: { type: 'string' } },
-    },
-    additionalProperties: false,
-  },
-];
-
 function rootPattern(userPattern: string | undefined): RegExp {
   try {
     return compositionRootRegExp(userPattern);
@@ -48,9 +36,7 @@ function rootPattern(userPattern: string | undefined): RegExp {
   }
 }
 
-export function rootFileMatcher(
-  options: RootFileOptions | undefined,
-): (fileName: string) => boolean {
+function rootFileMatcher(options: RootFileOptions | undefined): (fileName: string) => boolean {
   const entryPoints = options?.entryPoints ?? [];
   const pattern = rootPattern(options?.compositionRootPattern);
   return (fileName: string): boolean => {

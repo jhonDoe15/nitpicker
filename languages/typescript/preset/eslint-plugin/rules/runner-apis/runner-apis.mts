@@ -10,7 +10,7 @@ type ImportSpec = {
   readonly functions?: readonly string[];
 };
 type Binding = { readonly local: string; readonly kind: string; readonly method?: string };
-export type CalledMethod = {
+type CalledMethod = {
   readonly kind: string | undefined;
   readonly method?: string | undefined;
 };
@@ -164,7 +164,7 @@ function requiredSpec(init: TSESTree.Node | undefined): ImportSpec | undefined {
   return chained !== undefined && CHAINED_KINDS.has(chained.kind) ? chained : undefined;
 }
 
-export function createRunnerApis(): RunnerApis {
+function createRunnerApis(): RunnerApis {
   return { kinds: new Map(GLOBAL_KINDS), functions: new Map() };
 }
 
@@ -185,7 +185,7 @@ function importedFunction(
   return callee.type === AST_NODE_TYPES.Identifier ? apis.functions.get(callee.name) : undefined;
 }
 
-export function calledMethod(apis: RunnerApis, callee: TSESTree.Node): CalledMethod | undefined {
+function calledMethod(apis: RunnerApis, callee: TSESTree.Node): CalledMethod | undefined {
   const imported = importedFunction(apis, callee);
   if (imported !== undefined) {
     return imported;
@@ -256,7 +256,7 @@ function rememberProduced(
   }
 }
 
-export function runnerApiVisitors(apis: RunnerApis): Visitors {
+function runnerApiVisitors(apis: RunnerApis): Visitors {
   return {
     ImportDeclaration(node) {
       const spec = specFor(node.source.value);

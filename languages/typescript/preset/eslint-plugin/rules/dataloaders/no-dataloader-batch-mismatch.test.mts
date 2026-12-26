@@ -1,9 +1,8 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-dataloader-batch-mismatch.mts';
 
 const head = "import DataLoader from 'dataloader';\n";
 
-typescriptRuleTester().run('no-dataloader-batch-mismatch', rule, {
+typescriptRuleTester().run('no-dataloader-batch-mismatch', {
   valid: cases([
     `${head}new DataLoader(async (keys) => { const unique = [...new Set(keys)]; if (unique.length === 0) { return []; } const byId = await load(unique); return keys.map((key) => byId.get(key) ?? null); });`,
     `${head}new DataLoader(async (keys) => db.query('select * from t where id = any($1)', [keys]));`,
@@ -76,7 +75,7 @@ typescriptRuleTester().run('no-dataloader-batch-mismatch', rule, {
 
 const loader = (body: string) => `${head}new DataLoader(async (keys) => { ${body} });`;
 
-typescriptRuleTester().run('no-dataloader-batch-mismatch with other shapes', rule, {
+typescriptRuleTester().run('no-dataloader-batch-mismatch with other shapes', {
   valid: cases([
     `${head}new DataLoader();`,
     `${head}new DataLoader(unknownBatch);`,

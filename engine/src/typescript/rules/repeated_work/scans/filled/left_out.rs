@@ -1,5 +1,5 @@
-//! `filled/left-out.mts`: whether every pass of a loop adds an entry, or writes down what it left out in a list that
-//! ends the code before the pairing when anything is in it.
+//! Whether every pass of a loop adds an entry, or writes down what it left out in a list that ends the code before
+//! the pairing when anything is in it.
 use super::super::guards::facts::{Fact, ends_here, facts_at};
 use super::super::guards::flags::raised_flag;
 use super::super::guards::lengths::{is_known_empty, list_of};

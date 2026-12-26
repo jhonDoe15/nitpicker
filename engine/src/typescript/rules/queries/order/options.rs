@@ -1,5 +1,5 @@
-//! `order/query-options.mts`: the page keys (`take`, `skip`, `cursor`, `limit`, `offset`) of a find call's
-//! options, and of the relations it loads, that have no order key beside them.
+//! The page keys (`take`, `skip`, `cursor`, `limit`, `offset`) of a find call's options, and of the relations it
+//! loads, that have no order key beside them.
 use super::uses::{is_one_related_row, is_order_free_find, named_options};
 use crate::typescript::rules::queries::libraries::{Library, QueryScope};
 use crate::typescript::rules::queries::mongoose_models::unsorted_model_option;

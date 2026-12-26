@@ -1,7 +1,4 @@
 import { typedCaseProject } from '../../../test-support/projects/typed-ts-project.mts';
-import { ruleModule } from '../../../test-support/rule-tester.mts';
-import { rule } from './require-http-timeout.mts';
-import { withoutFixes } from '../../../../eslint-config/rule-hints.mts';
 
 type Errors = { messageId: string; data: Record<string, string> }[];
 
@@ -11,7 +8,7 @@ const { tester, typed } = typedCaseProject<Errors>({
   header: 'import https from "node:https";\nimport type { RequestOptions } from "node:https";\n',
 });
 
-tester.run('require-http-timeout with types', withoutFixes(ruleModule(rule)), {
+tester.runWithoutFixes('require-http-timeout with types', {
   valid: [
     typed(
       'export const get = (options: RequestOptions) => https.get(options, (res) => res.resume());',

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-double-decode.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function flagged(code: string) {
   return { code, errors: [{ messageId: 'decoded' as const }] };
 }
 
-tester.run('no-double-decode', rule, {
+tester.run('no-double-decode', {
   valid: [
     'const text = decodeURIComponent(location.search.slice(1));',
     'const hash = decodeURIComponent(location.hash);',

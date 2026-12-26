@@ -1,5 +1,4 @@
-//! `no-repeated-parse-per-item`: a shared text field of every item parsed again instead of once per value. Ported
-//! from `no-repeated-parse-per-item.mts`.
+//! `no-repeated-parse-per-item`: a shared text field of every item parsed again instead of once per value.
 use super::parsers::{local_function, parser_verdict};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::repeated_runs::invariance::{Repeat, open_repeat};

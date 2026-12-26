@@ -1,7 +1,6 @@
 //! Runs the engine's ports of our wrapped upstream rules (no-magic-numbers, naming-convention) on fixtures and
-//! compares the findings with what the ESLint-plugin rules reported for the same files with the same options. Each
-//! expected file comes from `parity/typescript-lint-expected.mts <list> <out> <rule> "$(cat options-<set>.json)"`
-//! run for each rule on its fixture, the rows of both rules together.
+//! compares the findings with what the ESLint version of the rules reported for the same files with the same options.
+//! The expected file holds the rows of both rules together.
 mod lint_rows;
 use std::path::{Path, PathBuf};
 use std::process::Command;

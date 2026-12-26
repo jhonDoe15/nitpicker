@@ -6,6 +6,7 @@ import tseslint from 'typescript-eslint';
 import { afterAll, describe, expect, it } from 'vitest';
 import { resolveLayout } from '../../../layout.mts';
 import { reactScopeConfigFor } from '../react-scope.mts';
+import { lintTextOnEngine } from '../../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-react-third-party-'));
 mkdirSync(path.join(root, 'src'));
@@ -26,7 +27,7 @@ writeFileSync(
       lib: ['ES2022', 'DOM'],
       types: [],
     },
-    files: ['placeholder.ts'],
+    include: ['placeholder.ts', 'src'],
   }),
 );
 const eslint = new ESLint({
@@ -38,7 +39,7 @@ const eslint = new ESLint({
       languageOptions: {
         parser: tseslint.parser,
         parserOptions: {
-          projectService: { allowDefaultProject: ['src/*.tsx'], defaultProject: 'tsconfig.json' },
+          projectService: true,
           tsconfigRootDir: root,
         },
       },
@@ -51,9 +52,15 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
+function lintPanel(code: string) {
+  const filename = path.join(root, 'src/panel.tsx');
+  writeFileSync(filename, code);
+  return lintTextOnEngine(eslint, { cwd: root, code, filename });
+}
+
 async function ruleIdsFor(code: string) {
-  const [result] = await eslint.lintText(code, { filePath: path.join(root, 'src/panel.tsx') });
-  return (result?.messages ?? []).map(({ ruleId, message }) => ruleId ?? message);
+  const messages = await lintPanel(code);
+  return messages.map(({ ruleId, message }) => ruleId ?? message);
 }
 
 describe('rules from the React plugins', () => {
@@ -112,9 +119,9 @@ describe('rules from the React plugins', () => {
   it('reports a ref read during render after the lazy init', async () => {
     const code = `import { useRef } from 'react'; export function Panel() { const seen = useRef<Set<number> | null>(null); if (seen.current === null) { seen.current = new Set(); } return <p>{seen.current.size}</p>; }`;
 
-    const [result] = await eslint.lintText(code, { filePath: path.join(root, 'src/panel.tsx') });
+    const messages = await lintPanel(code);
 
-    expect((result?.messages ?? []).map(({ ruleId, message }) => ({ ruleId, message }))).toEqual([
+    expect(messages.map(({ ruleId, message }) => ({ ruleId, message }))).toEqual([
       {
         ruleId: 'react-x/refs',
         message:
@@ -137,12 +144,12 @@ describe('rules from the React plugins', () => {
   it('reports a number rendered with && and names the comparison', async () => {
     const code =
       'export function Badge({ count }: { count: number }) { return <div>{count && <p>{count}</p>}</div>; }';
-    const [result] = await eslint.lintText(code, { filePath: path.join(root, 'src/badge.tsx') });
+    const messages = await lintPanel(code);
 
-    expect((result?.messages ?? []).map(({ ruleId }) => ruleId)).toEqual([
+    expect(messages.map(({ ruleId }) => ruleId)).toEqual([
       'react-x/no-leaked-conditional-rendering',
     ]);
-    expect(result?.messages[0]?.message).toBe(
+    expect(messages[0]?.message).toBe(
       'Potential leaked value count that might cause unintentionally rendered values or rendering crashes. Compare explicitly (`count > 0 && <Badge />`) or use a ternary.',
     );
   });

@@ -1,4 +1,4 @@
-//! `cursor-holders.mts`: a loop that keeps its cursor in a field of an object and ends on that object.
+//! A loop that keeps its cursor in a field of an object and ends on that object.
 use super::last_rows::member_root;
 use super::picked_items::{declared_bindings, picks_item, takes_picked};
 use crate::typescript::rules::loop_repeats::names::{callee_name, descendants, is_function, is_tested_loop, name_of};

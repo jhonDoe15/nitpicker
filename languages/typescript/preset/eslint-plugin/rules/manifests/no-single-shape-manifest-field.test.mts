@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-single-shape-manifest-field.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function invalid(code: string) {
   return { code, errors: [{ messageId: 'singleShape' }] };
 }
 
-tester.run('no-single-shape-manifest-field', rule, {
+tester.run('no-single-shape-manifest-field', {
   valid: [
     'function f(manifest, name) { const b = manifest.bundleDependencies; return Array.isArray(b) && b.includes(name); }',
     'function f(manifest) { return Array.isArray(manifest.workspaces) ? manifest.workspaces.map(String) : []; }',

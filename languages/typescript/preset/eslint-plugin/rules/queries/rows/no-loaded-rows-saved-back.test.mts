@@ -1,6 +1,5 @@
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-loaded-rows-saved-back.mts';
 
 const STORE = [
   "import { Entity, Column, Model, OneToMany } from 'typeorm';",
@@ -51,7 +50,7 @@ const GLOBAL_STORE = [
 
 const everywhere = typedIoProject('rows-saved-back-global', GLOBAL_STORE);
 
-everywhere.tester.run('no-loaded-rows-saved-back with a subscriber for every entity', rule, {
+everywhere.tester.run('no-loaded-rows-saved-back with a subscriber for every entity', {
   valid: [
     everywhere.typed(
       "import { Repository } from 'typeorm';\nimport { Order } from './store';\ndeclare const orderRepo: Repository<Order>;\nexport async function run() { const rows = await orderRepo.find(); await orderRepo.remove(rows); }",
@@ -108,7 +107,7 @@ const expired = (value: string) =>
 
 const LOAD = 'const stale = await orderRepo.find({ where: { status: "pending" } });';
 
-tester.run('no-loaded-rows-saved-back', rule, {
+tester.run('no-loaded-rows-saved-back', {
   valid: [
     'const value = await load(); await save(value);',
     'const value = await 1; await save(value);',
@@ -273,7 +272,7 @@ const drizzle = (body: string) =>
     `import { eq, inArray } from "drizzle-orm";\nexport async function run(db, orders) { ${body} }`,
   );
 
-tester.run('no-loaded-rows-saved-back with drizzle', rule, {
+tester.run('no-loaded-rows-saved-back with drizzle', {
   valid: [
     drizzle(
       'const rows = await db.select().from(orders); await db.delete(tokens).where(inArray(tokens.id, rows.map((row) => row.id)));',
@@ -307,7 +306,7 @@ tester.run('no-loaded-rows-saved-back with drizzle', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-loaded-rows-saved-back without types', rule, {
+typescriptRuleTester().run('no-loaded-rows-saved-back without types', {
   valid: [],
   invalid: [
     {

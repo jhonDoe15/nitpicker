@@ -1,7 +1,6 @@
-//! The coding-standards rules on fixtures, compared with what the ESLint rules reported for the same files
-//! (`parity/typescript-lint-expected.mts` with the rule names). Findings that wait on a policy question of the
-//! caller are left out (side-effect imports among them): the fixtures are not under a source root, so the JavaScript
-//! side answers no to all of them.
+//! The coding-standards rules on fixtures, compared with what the ESLint version of the rules reported for the same
+//! files. Findings that wait on a policy question of the caller are left out (side-effect imports among them): the
+//! fixtures are not under a source root, so the caller answers no to all of them.
 mod lint_rows;
 use std::path::Path;
 use std::process::Command;

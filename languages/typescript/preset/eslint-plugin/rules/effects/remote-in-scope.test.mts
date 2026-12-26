@@ -1,12 +1,10 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
-import { rule as inTransaction } from './no-remote-call-in-transaction.mts';
-import { rule as underLock } from './no-remote-call-under-lock.mts';
 
 const ruleTester = typescriptRuleTester();
 const runner = 'const runner = dataSource.createQueryRunner(); await runner.startTransaction();';
 
-ruleTester.run('no-remote-call-in-transaction', inTransaction, {
+ruleTester.run('no-remote-call-in-transaction', {
   valid: cases([
     `${runner} await runner.manager.save(order); await runner.commitTransaction(); await fetch(url);`,
     'await prisma.$transaction(async () => { await fetch(url); });',
@@ -43,7 +41,7 @@ ruleTester.run('no-remote-call-in-transaction', inTransaction, {
   ].map((code) => ({ code, errors: [{ messageId: 'transaction' }] })),
 });
 
-ruleTester.run('no-remote-call-under-lock', underLock, {
+ruleTester.run('no-remote-call-under-lock', {
   valid: cases([
     'const release = await mutex.acquire(); try { count += 1; } finally { release(); } await fetch(url);',
     'await mutex.runExclusive(async () => { counter.increment(); });',
@@ -105,7 +103,7 @@ function run(body: string) {
 const prismaWrite =
   'await prisma.$transaction(async (db) => { await db.user.create({ data: { id } });';
 
-tester.run('no-remote-call-in-transaction with types', inTransaction, {
+tester.run('no-remote-call-in-transaction with types', {
   valid: [
     run(`${prismaWrite} await publish(id); });`),
     run(`${prismaWrite} format(id); }); await notify(id);`),
@@ -148,7 +146,7 @@ tester.run('no-remote-call-in-transaction with types', inTransaction, {
   ],
 });
 
-tester.run('no-remote-call-under-lock with types', underLock, {
+tester.run('no-remote-call-under-lock with types', {
   valid: [
     run('await mutex.runExclusive(async () => format(id));'),
     run('await Promise.all([id].map((url) => limiter.runExclusive(() => axios.get(url))));'),

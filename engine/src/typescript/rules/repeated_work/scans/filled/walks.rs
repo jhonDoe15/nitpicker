@@ -1,4 +1,4 @@
-//! `filled/walks.mts`: the loop around a `push` that walks a whole list from its start.
+//! The loop around a `push` that walks a whole list from its start.
 use super::super::positional::counted_loop;
 use crate::typescript::rules::repeated_runs::{called_member, is_function, member_name, some_node};
 use crate::typescript::rules::repeated_work::plain;

@@ -1,4 +1,4 @@
-//! `derived-values/connect-props.mts`: the props a `mapState` of `connect` makes anew on every call.
+//! The props a `mapState` of `connect` makes anew on every call.
 use super::fresh_values::{function_of, plain_expression, returned_expressions};
 use crate::typescript::rules::react::memo_props::fallbacks::{fresh_stored, is_empty_literal};
 use crate::typescript::rules::react::variable_scope::variable_scope_block;

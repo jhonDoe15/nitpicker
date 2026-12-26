@@ -1,10 +1,10 @@
-import { rule } from '../no-uncoerced-request-input.mts';
+import { ruleMessages } from '../../../test-support/engine-cases/asked/asked-rule.mts';
 
 function escaped(text: string): string {
   return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, (special) => `\\${special}`);
 }
 
-const messages: Record<string, string> = rule.meta.messages;
+const messages = ruleMessages('no-uncoerced-request-input');
 
 export function expectedError(
   messageId: string,

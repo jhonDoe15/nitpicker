@@ -1,5 +1,5 @@
-//! `walk-sites.mts`: the functions that run for every node of a tree, the recursive functions of a file, and the
-//! walk over the code of a function that leaves nested functions closed.
+//! The functions that run for every node of a tree, the recursive functions of a file, and the walk over the code of
+//! a function that leaves nested functions closed.
 use crate::typescript::rules::support::nodes::{is_function, is_identifier, unwrap};
 use crate::typescript::rules::support::view::Node;
 use regex::Regex;

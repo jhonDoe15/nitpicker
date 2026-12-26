@@ -1,9 +1,11 @@
 import { RuleTester, type Rule } from 'eslint';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from 'vitest';
-import { rule as untypedNoComments } from '../../../typescript/preset/eslint-plugin/rules/modules/no-comments.mts';
-import { rule as untypedNoHandwrittenBoundaryGuard } from '../../../typescript/preset/eslint-plugin/rules/boundaries/no-handwritten-boundary-guard.mts';
-import { rule as untypedNoUnknownInDomain } from '../../../typescript/preset/eslint-plugin/rules/boundaries/no-unknown-in-domain.mts';
-import { rule as untypedReportModuleLoadEffects } from '../../../typescript/preset/eslint-plugin/rules/modules/report-module-load-effects.mts';
+import { askedRule } from '../../../typescript/preset/eslint-plugin/test-support/engine-cases/asked/asked-rule.mts';
+
+const untypedNoComments = askedRule('no-comments');
+const untypedNoHandwrittenBoundaryGuard = askedRule('no-handwritten-boundary-guard');
+const untypedNoUnknownInDomain = askedRule('no-unknown-in-domain');
+const untypedReportModuleLoadEffects = askedRule('report-module-load-effects');
 
 function isRuleModule(candidate: unknown): candidate is Rule.RuleModule {
   return typeof candidate === 'object' && candidate !== null && 'create' in candidate;

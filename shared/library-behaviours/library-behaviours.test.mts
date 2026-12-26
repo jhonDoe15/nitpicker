@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import BEHAVIOURS from './behaviours.json' with { type: 'json' };
 import CASES from './fixtures/range-cases.json' with { type: 'json' };
-import {
-  behaviourAnswer,
-  behavioursOfRule,
-  libraryIn,
-  rangeAnswer,
-  ruledIds,
-} from './library-behaviours.mts';
+import { behaviourAnswer, behavioursOfRule, rangeAnswer, ruledIds } from './library-behaviours.mts';
 
 const FIND_JOINS = 'mikro-orm/find-joins-collections';
 const JOINS_RULE = 'eslint/nitpicker/no-multiple-collection-joins';
@@ -42,8 +36,6 @@ describe('the table of library behaviours', () => {
   });
 
   it('answers for the version of the library', () => {
-    expect(libraryIn('npm', FIND_JOINS)).toBe('@mikro-orm/core');
-    expect(() => libraryIn('pypi', FIND_JOINS)).toThrow('is about npm, not pypi');
     expect(behaviourAnswer(FIND_JOINS, '6.6.21')).toBe('holds');
     expect(behaviourAnswer(FIND_JOINS, '7.2.16')).toBe('differs');
     expect(behaviourAnswer(FIND_JOINS, undefined)).toBe('unknown');

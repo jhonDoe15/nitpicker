@@ -126,8 +126,7 @@
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",
       "paths": [
-        "languages/typescript/preset/eslint-plugin/test-support/engine-cases/answers/engine-answers.mts",
-        "languages/typescript/preset/eslint-plugin/test-support/engine-cases/run-on-engine.mts"
+        "languages/typescript/preset/eslint-plugin/test-support/engine-cases/answers/engine-answers.mts"
       ],
       "reason": "Test support: the engine and its settings are found in the environment of the test process, which has no composition root."
     },
@@ -172,6 +171,11 @@
       "rule": "sibling-copy-edit",
       "paths": ["languages/python/adapters/execution/processes/python-process.mts"],
       "reason": "Its run shares a name and shape with the Go adapter's, but takes other options and another context, so a change to one does not belong in the other."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/typescript/fix/project/model/lint-rule.mts"],
+      "reason": "The fix recipes, which are loaded by rule name and get only the project, ask the engine about one rule here; the engine lookup reads the environment this process was started with."
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",
@@ -403,13 +407,6 @@
       "reason": "Opening the build's sessions sets the sessions variable in the environment the caller passed so the child processes of the build find the folder, and stopping removes it again."
     },
     {
-      "rule": "nitpicker/no-self-recursion",
-      "paths": [
-        "languages/typescript/preset/eslint-plugin/rules/orm-filters/values/value-origins.mts"
-      ],
-      "reason": "Where a filter's value comes from is followed through constants, members, calls and ternaries, mirroring the engine; MAX_DEPTH bounds the depth."
-    },
-    {
       "rule": "nitpicker/no-whole-list-json-text",
       "paths": ["scripts/rule-proof/types/typed-project.mts"],
       "reason": "The compiler reads a tsconfig.json as one JSON object, and the list names the files of one proof case."
@@ -423,28 +420,6 @@
       "rule": "nitpicker/no-self-recursion",
       "paths": ["languages/java/builds/jar-annotations/test-support/annotated-class.mts"],
       "reason": "The test class file writer nests annotations and arrays the way a class file does; the depth is bounded by the specs the tests write."
-    },
-    {
-      "rule": "nitpicker/no-self-recursion",
-      "paths": [
-        "languages/typescript/preset/eslint-plugin/rules/request-inputs/sources/text-sources.mts"
-      ],
-      "reason": "Where the parsed text comes from is followed through constants, members, calls and object literals, mirroring the engine; MAX_SOURCE_DEPTH bounds the depth."
-    },
-    {
-      "rule": "nitpicker/no-self-recursion",
-      "paths": [
-        "languages/typescript/preset/eslint-plugin/rules/clients/retries/built-clients.mts",
-        "languages/typescript/preset/eslint-plugin/rules/clients/retries/failures/failure-paths.mts"
-      ],
-      "reason": "Conditions, constants and nested literals are read as the engine reads them, one inside the other; the step, call and nesting limits in these files bound the depth."
-    },
-    {
-      "rule": "nitpicker/no-unguarded-recursion-entry",
-      "paths": [
-        "languages/typescript/preset/eslint-plugin/rules/clients/retries/failures/failure-paths.mts"
-      ],
-      "reason": "Every turn goes through functionAnswer or answerOf, which count steps and calls against MAX_STEPS and the budget; the EXITS check only ends a statement."
     },
     {
       "rule": "nitpicker/require-promise-reject",
@@ -610,41 +585,8 @@
     },
     {
       "rule": "nitpicker/no-parameter-mutation",
-      "paths": [
-        "languages/typescript/preset/eslint-plugin/rules/deleted-items/including-deleted.mts",
-        "languages/typescript/preset/eslint-plugin/rules/runner-apis/runner-apis.mts"
-      ],
-      "reason": "Each fills a collector that the caller creates for this purpose and reads after the walk."
-    },
-    {
-      "rule": "nitpicker/no-self-recursion",
-      "paths": [
-        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/conditions.mts",
-        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/run/stages.mts",
-        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/run/statements.mts",
-        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/work/work.mts"
-      ],
-      "reason": "The ways through a function are followed along its syntax tree, mirroring the engine; the depth is the nesting of one function's source, and the steps in one function are limited (#6066)."
-    },
-    {
-      "rule": "nitpicker/no-self-recursion",
-      "paths": [
-        "languages/typescript/preset/eslint-plugin/rules/lifecycles/memo/keyed/failing-values.mts"
-      ],
-      "reason": "Whether a promise can fail is followed through the functions and values of one file, mirroring the engine; each function and each assigned value is visited once (#6287)."
-    },
-    {
-      "rule": "nitpicker/no-parameter-mutation",
-      "paths": [
-        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/answers/flags.mts",
-        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/conditions.mts",
-        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/file-view.mts",
-        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/run/run.mts",
-        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/run/stages.mts",
-        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/run/statements.mts",
-        "languages/typescript/preset/eslint-plugin/rules/handlers/fall-through/way/way.mts"
-      ],
-      "reason": "The record of one file and of one run is made for this purpose: it remembers what was already worked out and collects what the run meets, and the rule reads it after the walk (#6066)."
+      "paths": ["languages/typescript/preset/eslint-plugin/rules/runner-apis/runner-apis.mts"],
+      "reason": "It fills a collector that the caller creates for this purpose and reads after the walk."
     },
     {
       "rule": "nitpicker/no-prefix-without-boundary",
@@ -655,13 +597,6 @@
       "rule": "nitpicker/no-known-value-widening",
       "paths": ["languages/typescript/preset/eslint-plugin/test-support/parser-program.mts"],
       "reason": "The parser package types its tree with its own copy of the AST types, which does not assign to ours; the unknown value is narrowed by a guard."
-    },
-    {
-      "rule": "nitpicker/no-known-value-widening",
-      "paths": [
-        "languages/typescript/preset/eslint-plugin/rules/analysis/mutation/mutating-methods.mts"
-      ],
-      "reason": "TypeScript types parent as always present, but a declaration built by the checker has none; the unknown value is narrowed by a guard."
     },
     {
       "rule": "nitpicker/no-unsafe-path-join",
@@ -682,17 +617,6 @@
       "rule": "nitpicker/no-module-level-mutable-state",
       "paths": ["languages/typescript/adapters/oxlint/oxlint-bridge.mts"],
       "reason": "Per-process singleton: oxlint's plugin host loads one stage file per plugin, and the run state those plugins read is shared once per host process, as the ESLint wrapper does when it loads."
-    },
-    {
-      "rule": "nitpicker/report-module-load-effects",
-      "paths": ["languages/typescript/preset/eslint-plugin/index.mts"],
-      "reason": "ESLint takes a plugin as a ready object at import, so the plugin entry awaits its lazily imported rule modules once while it loads."
-    },
-    {
-      "rule": "exports",
-      "paths": ["languages/typescript/preset/eslint-plugin/plugin-rules.mts"],
-      "name": "ruleModulesNamed",
-      "reason": "The engine parity scripts under engine/parity import the raw rule modules by name; they sit outside the source roots, so the dead-code check does not see them."
     },
     {
       "rule": "nitpicker/no-null",
@@ -866,7 +790,6 @@
       "paths": [
         "scripts/typescript/emit.mjs",
         "scripts/typescript/ship-compilers.mjs",
-        "scripts/reference/eslint-registry.mjs",
         "scripts/reference/gen-rules.mjs",
         "scripts/reference/kotlin-scan-registry.mjs",
         "scripts/reference/pmd-rulesets.mjs",
@@ -1144,15 +1067,6 @@
       "rule": "nitpicker/no-tri-state-boolean",
       "paths": ["languages/typescript/preset/defaults/vitest.quality.config.ts"],
       "reason": "The type describes the optional field of the policy JSON that the diff run passes in; absent means the preset default."
-    },
-    {
-      "rule": "nitpicker/no-aggregate-package-for-one-member",
-      "paths": [
-        "languages/typescript/preset/eslint-plugin/rules/wrapped/naming-convention.mts",
-        "languages/typescript/preset/eslint-plugin/rules/wrapped/no-magic-numbers.mts",
-        "languages/typescript/preset/eslint-plugin/rules/wrapped/strict-boolean-expressions.mts"
-      ],
-      "reason": "typescript-eslint is the declared dependency that carries the wrapped rules, and the preset already loads it."
     },
     {
       "rule": "nitpicker/no-copied-constant",

@@ -1,4 +1,4 @@
-//! Ported from `shared/scopes.mts`: the function, class and method around a node, loops, calls and React components.
+//! The function, class and method around a node, loops, calls and React components.
 use crate::typescript::rules::runtime::walk::name_of;
 use crate::typescript::rules::support::nodes::fills;
 pub use crate::typescript::rules::support::nodes::is_function;

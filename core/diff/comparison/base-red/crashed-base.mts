@@ -1,4 +1,5 @@
 import { RULE_CRASHED_RULE } from '../../../../shared/rules/finding-parts.mts';
+import { ENGINE_UNAVAILABLE_RULE } from '../../../../shared/engine/notices/engine-notices.mts';
 import { RULE_IDS } from '../../../../shared/policy.mts';
 import type { AnalyzerReport, Finding } from '../../../../shared/values/findings.mts';
 import type { TouchedCode } from '../model/finding-types.mts';
@@ -14,7 +15,9 @@ const MODULE = 'module ';
 
 function crashesOf(report: AnalyzerReport | undefined): Finding[] {
   return (report?.findings ?? []).filter(
-    ({ rule, classification }) => rule === RULE_CRASHED_RULE && classification === 'tool-error',
+    ({ rule, classification }) =>
+      (rule === RULE_CRASHED_RULE || rule === ENGINE_UNAVAILABLE_RULE) &&
+      classification === 'tool-error',
   );
 }
 
@@ -49,6 +52,9 @@ function coversPlace(path: string, rule: string, finding: Finding): boolean {
 }
 
 function covers(crash: Finding, finding: Finding, renames: Moves | undefined): boolean {
+  if (crash.rule === ENGINE_UNAVAILABLE_RULE) {
+    return finding.tool === crash.tool;
+  }
   const rule = crash.identity.slice(crash.identity.indexOf(':') + 1);
   if (namesNoRule(rule)) {
     return coversTool(crash, rule, finding);

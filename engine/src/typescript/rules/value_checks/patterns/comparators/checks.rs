@@ -1,4 +1,4 @@
-//! `missing-checks.mts`: tests that treat a missing left side and a missing right side alike.
+//! Tests that treat a missing left side and a missing right side alike.
 use super::outcomes::{Comparator, is_non_zero_number, leaves};
 use crate::typescript::rules::support::nodes::{ASSERTION_FORMS, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};

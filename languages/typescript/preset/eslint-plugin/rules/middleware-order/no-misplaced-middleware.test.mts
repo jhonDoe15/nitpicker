@@ -1,7 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-misplaced-middleware.mts';
 
 const fixtures = path.resolve(
   import.meta.dirname,
@@ -17,7 +16,7 @@ function reported(file: string, found: readonly (readonly [number, string])[]) {
   return { ...fixture(file), errors: found.map(([line, messageId]) => ({ line, messageId })) };
 }
 
-typescriptRuleTester().run('no-misplaced-middleware reports what the engine rule reports', rule, {
+typescriptRuleTester().run('no-misplaced-middleware reports what the engine rule reports', {
   valid: readdirSync(fixtures)
     .filter((file) => file === 'fine.js' || file.startsWith('kept-'))
     .map((file) => fixture(file)),

@@ -3,7 +3,6 @@ import {
   silent,
 } from '../../collections/costly-forms/forms/test-support/marked-cases.mts';
 import { createReactRuleTester, filename } from '../test-support/tester.mts';
-import { rule } from './react-no-unstable-memo-props.mts';
 
 const tester = createReactRuleTester();
 const ARRAY = 'array: move it to module level or build it with `useMemo`';
@@ -24,7 +23,7 @@ const unstable = (form: string) => ({
 const inTsx = <Case extends object>(cases: readonly Case[]) =>
   cases.map((example) => ({ ...example, filename }));
 
-tester.run('react-no-unstable-memo-props: fallbacks on what a hook returns', rule, {
+tester.run('react-no-unstable-memo-props: fallbacks on what a hook returns', {
   valid: inTsx([
     silent(
       'a fallback while the data loads',
@@ -66,7 +65,7 @@ tester.run('react-no-unstable-memo-props: fallbacks on what a hook returns', rul
 const rendered = (body: string) => ({ code: page(body), filename });
 const reportedOnce = (body: string) => ({ code: page(body), filename, errors: 1 });
 
-tester.run('react-no-unstable-memo-props: how a hook value reaches a fallback', rule, {
+tester.run('react-no-unstable-memo-props: how a hook value reaches a fallback', {
   valid: [
     rendered(
       'const data = useData();\n  return <Row tags={data === undefined ? [] : data.tags} />;',
@@ -84,14 +83,14 @@ tester.run('react-no-unstable-memo-props: how a hook value reaches a fallback', 
   ],
 });
 
-tester.run('react-no-unstable-memo-props: a guard of two conditions', rule, {
+tester.run('react-no-unstable-memo-props: a guard of two conditions', {
   valid: [
     rendered('const data = useData();\n  return <Row tags={data && data.ok ? data.tags : []} />;'),
   ],
   invalid: [],
 });
 
-tester.run('react-no-unstable-memo-props: a constant with no value in the file', rule, {
+tester.run('react-no-unstable-memo-props: a constant with no value in the file', {
   valid: [rendered('declare const tags: string[];\n  return <Row tags={tags} />;')],
   invalid: [],
 });
@@ -108,14 +107,14 @@ export class Page {
   }
 }`;
 
-tester.run('react-no-unstable-memo-props: which calls on a member count as a hook', rule, {
+tester.run('react-no-unstable-memo-props: which calls on a member count as a hook', {
   valid: [],
   invalid: [
     reportedOnce('return <Row tags={hooks[id]() || []} />;'),
     { code: usesPrivate, filename, errors: 1 },
   ],
 });
-tester.run('react-no-unstable-memo-props: a computed member named like a hook', rule, {
+tester.run('react-no-unstable-memo-props: a computed member named like a hook', {
   valid: [rendered('return <Row tags={hooks[useIt]() || []} />;')],
   invalid: [],
 });

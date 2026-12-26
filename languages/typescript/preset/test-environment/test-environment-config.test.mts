@@ -1,7 +1,7 @@
 import globals from 'globals';
 import { describe, expect, it } from 'vitest';
 import tseslint from 'typescript-eslint';
-import { rule } from '../eslint-plugin/rules/test-runtime/environment/no-unused-dom-environment.mts';
+import { ruleMessages } from '../eslint-plugin/test-support/engine-cases/asked/asked-rule.mts';
 import { failureMessagesFor } from '../failure-messages/test-support/harness.mts';
 import type { Environments } from './typed/environment-types.mts';
 import { resolveLayout } from '../layout.mts';
@@ -15,8 +15,9 @@ const layout = resolveLayout({ sourceRoots: ['src'], testRoots: ['tests'] }, ['*
 const logic = "it('adds', () => { expect(1 + 1).toBe(2); });";
 const directive = ['@vitest', 'environment'].join('-');
 const docblock = (name: string) => `/** ${directive} ${name} */`;
+const ruleText = (id: string) => ruleMessages('no-unused-dom-environment')[id] ?? '';
 const projectMessage = (environment: string) =>
-  rule.meta.messages.unusedProjectEnvironment
+  ruleText('unusedProjectEnvironment')
     .replaceAll('{{environment}}', environment)
     .replaceAll('{{directive}}', directive);
 const unknown = { environment: undefined, scopes: [] };
@@ -56,7 +57,7 @@ describe('testEnvironmentConfigFor', () => {
   it('reports a directive DOM environment even when the project default is unknown', () => {
     const code = `${docblock('jsdom')}\n${logic}`;
     expect(messages(unknown, 'src/a.test.ts', code)).toEqual([
-      rule.meta.messages.unusedDirectiveEnvironment
+      ruleText('unusedDirectiveEnvironment')
         .replace('{{environment}}', 'jsdom')
         .replace('{{directive}}', directive),
     ]);

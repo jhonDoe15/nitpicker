@@ -1,5 +1,5 @@
-//! `io-origin.mts` and `origins/module-refs.mts`: where the value an expression names comes from, followed back
-//! through variables, fields, members and calls to a module of a client spec or an instance one of its makers made.
+//! Where the value an expression names comes from, followed back through variables, fields, members and calls to a
+//! module of a client spec or an instance one of its makers made.
 use super::resolve::{Env, member_name, name_of, skipped};
 use super::specs::{ClientSpec, Entry, Ref, SpecOf, annotation_of, module_entries, type_imports, type_name};
 use crate::typescript::rules::support::scope::DefKind;

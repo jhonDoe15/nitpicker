@@ -1,5 +1,5 @@
-//! `query-texts.mts`: the SQL text a string, template or `sql` tagged template holds, with the values it
-//! interpolates resolved where they are constants or nested `sql` templates, and the order gaps in it.
+//! The SQL text a string, template or `sql` tagged template holds, with the values it interpolates resolved where
+//! they are constants or nested `sql` templates, and the order gaps in it.
 use super::sql_order::{DYNAMIC, SqlGap, sql_order_gaps};
 use crate::typescript::rules::queries::sql_sinks::sink_for;
 use crate::typescript::rules::security_values::{member_name, resolved_value, string_value, unwrapped};

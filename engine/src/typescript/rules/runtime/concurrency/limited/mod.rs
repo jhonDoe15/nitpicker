@@ -1,5 +1,5 @@
-//! `collections/limited-collections.mts`: collections that keep the calls started at once few, although the code does
-//! not fix their size: a part of a list, a page of rows, a configured list, the fields of an object with a closed type.
+//! Collections that keep the calls started at once few, although the code does not fix their size: a part of a list,
+//! a page of rows, a configured list, the fields of an object with a closed type.
 mod config;
 pub mod flushed;
 mod pages;

@@ -1,5 +1,5 @@
-//! `lookupShape` (`lookup-shape.mts`): `list.find((item) => item.key === value)` and its kin, with a plain list name
-//! and a value that is simple to read again.
+//! `list.find((item) => item.key === value)` and its kin, with a plain list name and a value that is simple to read
+//! again.
 use super::super::is_simple_value;
 use crate::typescript::rules::repeated_runs::{called_member, member_name, unwrapped};
 use crate::typescript::rules::repeated_work::reads_name;

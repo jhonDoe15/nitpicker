@@ -1,4 +1,3 @@
-import { rule as ioInLoop } from '../no-io-in-loop.mts';
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
 
 const STORE = [
@@ -79,7 +78,7 @@ function cased([name = '', statements = '']: readonly string[]) {
   return { name, ...typed(`${HEADER}\nexport async function run() { ${statements} }`) };
 }
 
-tester.run('no-io-in-loop with helpers that build a query', ioInLoop, {
+tester.run('no-io-in-loop with helpers that build a query', {
   valid: SILENT.map(cased),
   invalid: REPORTED.map((row) => ({ ...cased(row), errors: [{ messageId: row[2] ?? 'query' }] })),
 });

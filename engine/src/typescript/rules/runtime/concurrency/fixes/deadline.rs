@@ -1,5 +1,4 @@
-//! `isUnderDeadline` (`deadline-guard.mts`): a timeout or a race covers the calls, so waiting for a slot could end
-//! them.
+//! A timeout or a race covers the calls, so waiting for a slot could end them.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::fixes::edits::text_of;
 use crate::typescript::rules::support::nodes::is_function;

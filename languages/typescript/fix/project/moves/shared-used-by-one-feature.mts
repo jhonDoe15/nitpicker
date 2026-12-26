@@ -1,18 +1,23 @@
 import path from 'node:path';
 import { moduleReferences } from '../model/module-references.mts';
-import { withProject } from '../model/project-model.mts';
-import type { FixContext, Planned, Project, ProjectRecipe } from '../typed/project-types.mts';
+import { layoutOf, withProject } from '../model/project-model.mts';
+import type {
+  FixContext,
+  FixLayout,
+  Planned,
+  Project,
+  ProjectRecipe,
+} from '../typed/project-types.mts';
 import { planFileMove } from '../edits/file-move.mts';
 import { recordPlan } from '../plan/record-plan.mts';
-import { fullLayoutOf } from '../typed/reuse-views.mts';
 import { productionFilter } from '../../../preset/coupling/analyze.mts';
 import { projectGraph } from '../model/project-graph.mts';
 import { sharedUsedByOneFeature } from '../../../preset/coupling/shared-usage.mts';
-import type { FullLayout, PlanResult } from '../typed/reuse-views.mts';
+import type { PlanResult } from '../typed/reuse-views.mts';
 
 const RULE = { tool: 'coupling', rule: 'shared-used-by-one-feature' };
 
-function productionImporters(layout: FullLayout, project: Project, target: string): string[] {
+function productionImporters(layout: FixLayout, project: Project, target: string): string[] {
   return project.names.filter(
     (name) =>
       layout.isSourceFile(name) &&
@@ -30,7 +35,7 @@ function planMove({
 }: {
   readonly context: FixContext;
   readonly project: Project;
-  readonly layout: FullLayout;
+  readonly layout: FixLayout;
   readonly entry: { readonly source: string; readonly directory: string };
 }): Planned {
   const outside = productionImporters(layout, project, entry.source).find((importer) =>
@@ -50,7 +55,7 @@ export const sharedUsedByOneFeatureRecipe: ProjectRecipe = {
   scope: 'project',
   safety: 'review',
   plan(context) {
-    const layout = fullLayoutOf(context.inputs);
+    const layout = layoutOf(context.inputs);
     const changed = new Set(context.files.map(({ path: name }) => name));
     return withProject(context, (project) => {
       const graph = projectGraph(project);

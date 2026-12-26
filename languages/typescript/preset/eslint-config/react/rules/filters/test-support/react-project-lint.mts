@@ -1,11 +1,13 @@
 import { ESLint } from 'eslint';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import parser from '@typescript-eslint/parser';
 import { resolveLayout } from '../../../../../layout.mts';
 import { reactScopeConfigFor } from '../../../react-scope.mts';
 import type { ReactScope } from '../../../../typed/config-types.mts';
+import { lintTextOnEngine } from '../../../../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 
 const nodeModules = path.resolve(import.meta.dirname, '../../../../../../../../node_modules');
 
@@ -30,7 +32,7 @@ export function reactProject(dependencies: Readonly<Record<string, string>>): st
   writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'app', dependencies }));
   writeFileSync(
     path.join(root, 'tsconfig.json'),
-    JSON.stringify({ compilerOptions, files: ['placeholder.ts'] }),
+    JSON.stringify({ compilerOptions, include: ['placeholder.ts', 'src'] }),
   );
   return root;
 }
@@ -43,10 +45,7 @@ export async function reactProjectReports(
   root: string,
   react: ReactScope = {},
 ): Promise<(code: string) => Promise<ProjectReport[]>> {
-  const parserOptions = {
-    projectService: { allowDefaultProject: ['src/*.tsx'], defaultProject: 'tsconfig.json' },
-    tsconfigRootDir: root,
-  };
+  const parserOptions = { projectService: true, tsconfigRootDir: root };
   const eslint = new ESLint({
     cwd: root,
     overrideConfigFile: true,
@@ -56,10 +55,10 @@ export async function reactProjectReports(
     ],
   });
   return async (code) => {
-    const results = await eslint.lintText(code, { filePath: path.join(root, 'src/panel.tsx') });
-    return results
-      .flatMap(({ messages }) => messages)
-      .map(({ ruleId, message }) => ({ rule: ruleId ?? message, message }));
+    const filename = path.join(root, 'src/panel.tsx');
+    await writeFile(filename, code);
+    const messages = await lintTextOnEngine(eslint, { cwd: root, code, filename });
+    return messages.map(({ ruleId, message }) => ({ rule: ruleId ?? message, message }));
   };
 }
 

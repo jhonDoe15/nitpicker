@@ -1,6 +1,5 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedTsProject } from '../../test-support/projects/typed-ts-project.mts';
-import { rule } from './no-lossy-json-stringify.mts';
 
 const project = typedTsProject('nitpicker-lossy-json-', { typeScriptOnly: true });
 
@@ -36,7 +35,7 @@ function flagged(code: string, kind: string) {
   return { ...typed(code), errors: [{ messageId: 'lossy', data: { kind } }] };
 }
 
-project.tester.run('no-lossy-json-stringify', rule, {
+project.tester.run('no-lossy-json-stringify', {
   valid: [
     typed('JSON.stringify(text);'),
     typed('JSON.stringify([text, 1]);'),
@@ -74,7 +73,7 @@ project.tester.run('no-lossy-json-stringify', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-lossy-json-stringify without types', rule, {
+typescriptRuleTester().run('no-lossy-json-stringify without types', {
   valid: ['JSON.stringify(new Map());'],
   invalid: [],
 });

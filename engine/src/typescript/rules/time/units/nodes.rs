@@ -1,4 +1,4 @@
-//! `unit-nodes.mts`: wrappers, property names and the dotted text of a callee.
+//! Wrappers, property names and the dotted text of a callee.
 use crate::typescript::rules::support::nodes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::strings::is_space;

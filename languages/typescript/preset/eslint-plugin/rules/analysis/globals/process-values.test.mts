@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../../modules/no-production-console.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/main/features/a/adapters/x.ts';
@@ -14,7 +13,7 @@ const aliases = Array.from(
   (_value, index) => `const a${String(index + 1)} = a${String(index)};`,
 ).join(' ');
 
-tester.run('no-production-console reading the process object', rule, {
+tester.run('no-production-console reading the process object', {
   valid: [
     inAdapter('const { [name]: out } = process; out.write("x");'),
     inAdapter('const { child } = parent; child.stdout.write("x");'),

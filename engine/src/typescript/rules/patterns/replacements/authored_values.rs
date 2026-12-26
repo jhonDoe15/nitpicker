@@ -1,4 +1,4 @@
-//! `authored-values.mts`: a replacement the author wrote, as a `String.raw` literal or an entry of a constant table.
+//! A replacement the author wrote, as a `String.raw` literal or an entry of a constant table.
 use crate::typescript::rules::patterns::syntax::{resolve_constant, string_value, unwrapped};
 use crate::typescript::rules::security_values::defs;
 use crate::typescript::rules::support::changed_uses::is_changed;

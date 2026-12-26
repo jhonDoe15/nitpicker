@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-comments.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ const member = (key: string) => `export type Config = {\n  /** The a b. */\n  ${
 const internal = [{ messageId: 'internalDocComment' }];
 const jsdocTypes = [{ jsdocTypes: true }];
 
-tester.run('no-comments for doc comment positions', rule, {
+tester.run('no-comments for doc comment positions', {
   valid: [{ code: member('1') }, { code: member('[keys.a]') }],
   invalid: [
     {
@@ -28,7 +27,7 @@ tester.run('no-comments for doc comment positions', rule, {
   ],
 });
 
-tester.run('no-comments for JSDoc casts', rule, {
+tester.run('no-comments for JSDoc casts', {
   valid: [
     { options: jsdocTypes, code: '/** @type {Foo} */\nconst a = value;' },
     { options: jsdocTypes, code: 'const a = /** @type {const} */ (value);' },

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-generic-name.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ const file = (name: string) => ({ messageId: 'genericFile', data: { name } });
 const folder = (name: string) => ({ messageId: 'genericFolder', data: { name } });
 const type = (name: string) => ({ messageId: 'genericType', data: { name } });
 
-tester.run('no-generic-name', rule, {
+tester.run('no-generic-name', {
   valid: [
     { filename: '/elsewhere/utils/rates.ts', code: 'export const a = 1;' },
     { filename: 'src/main/orders/user.service.ts', code: 'export const a = 1;' },

@@ -1,4 +1,4 @@
-//! `logging-values.mts`: the value a query-logging option gets in place of one that logs every query.
+//! The value a query-logging option gets in place of one that logs every query.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::loop_repeats::names::is_function;
 use crate::typescript::rules::security_values::{is_true, member_name, unwrapped};

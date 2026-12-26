@@ -1,4 +1,4 @@
-//! Ported from `elsewhere/calls.mts`: what a call does with the values it gets, by its name and its place.
+//! What a call does with the values it gets, by its name and its place.
 use crate::typescript::rules::effects::flow::is_function_like;
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::typed::types::Types;

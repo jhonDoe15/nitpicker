@@ -7,9 +7,9 @@ import { renderedPerItemElsewhere } from '../../rules/react/support/render-sites
 import {
   CLIENT_DIRECTIVE,
   SERVER_COMPONENT_PACKAGES,
-} from '../../rules/react/purity/react-no-uncached-use-promise.mts';
-import { UNESCAPED_SETTING } from '../../rules/react/i18n/react-i18next-escape-value.mts';
-import { serverRendered } from '../../rules/react/hydration/react-no-hydration-mismatch.mts';
+  serverRendered,
+  UNESCAPED_SETTING,
+} from './react-project-facts.mts';
 import { optionFacts } from '../fact-builders.mts';
 import type { EngineRule } from '../typed/rule-facts.mts';
 

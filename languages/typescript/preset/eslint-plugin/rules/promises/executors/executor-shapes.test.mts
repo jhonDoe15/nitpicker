@@ -1,7 +1,5 @@
 import { typedCaseProject } from '../../../test-support/projects/typed-ts-project.mts';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule as deadlineRule } from './promise-wait-deadline.mts';
-import { rule } from './require-promise-reject.mts';
 
 const tester = typescriptRuleTester();
 
@@ -10,7 +8,7 @@ const waits = (body: string) =>
 const listening = (body: string) =>
   `export const read = (peer) => new Promise((resolve, reject) => { ${body} });`;
 
-tester.run('require-promise-reject source shapes', rule, {
+tester.run('require-promise-reject source shapes', {
   valid: [waits('io["o" + "n"]; resolve(1);'), waits('io.stream.pipe(io.target); resolve(1);')],
   invalid: [
     waits('io.on(io.event, resolve);'),
@@ -25,7 +23,7 @@ tester.run('require-promise-reject source shapes', rule, {
 const topLevel = (peer: string) =>
   `new Promise((resolve, reject) => { ${peer}.on("end", resolve); ${peer}.on("error", reject); });`;
 
-tester.run('promise-wait-deadline receiver shapes', deadlineRule, {
+tester.run('promise-wait-deadline receiver shapes', {
   valid: [listening('factory().on("end", resolve); factory().on("error", reject);')],
   invalid: [topLevel('socket'), topLevel('this.socket')].map((code) => ({
     code,
@@ -47,7 +45,7 @@ const { tester: typedTester, typed } = typedCaseProject<{ messageId: string }[]>
 const listen = (peer: string) =>
   `export const read = () => new Promise((resolve, reject) => { ${peer}.on("end", resolve); ${peer}.on("error", reject); });`;
 
-typedTester.run('require-promise-reject untyped callees', rule, {
+typedTester.run('require-promise-reject untyped callees', {
   valid: [
     typed(
       'export const stop = () => new Promise<void>((resolve, reject) => { loose.run(() => undefined, resolve); reject(); });',
@@ -62,7 +60,7 @@ typedTester.run('require-promise-reject untyped callees', rule, {
   invalid: [],
 });
 
-typedTester.run('promise-wait-deadline typed receivers', deadlineRule, {
+typedTester.run('promise-wait-deadline typed receivers', {
   valid: [typed(`declare const text: string & Emitter;\n${listen('text')}`)],
   invalid: [
     typed(`declare const socket: any;\n${listen('socket')}`, [{ messageId: 'noDeadline' }]),

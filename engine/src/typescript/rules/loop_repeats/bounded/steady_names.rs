@@ -1,5 +1,5 @@
-//! `steady-names.mts`: the names a loop writes that still hold the same kind of value on every pass: a constant, the
-//! time, or the awaited result of a call whose own input stays the same (the task a worker claimed).
+//! The names a loop writes that still hold the same kind of value on every pass: a constant, the time, or the awaited
+//! result of a call whose own input stays the same (the task a worker claimed).
 use super::pass_changes::{pass_nodes, target_names, written_target};
 use crate::typescript::rules::collections::loops::Site;
 use crate::typescript::rules::loop_repeats::chains::inner_calls;

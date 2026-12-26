@@ -153,7 +153,7 @@ export function runRustCli({
 }): number {
   try {
     const { projectRoot, policy, part } = parseRustArguments(commandArguments);
-    const result = reportWithEngineNotices(part, () =>
+    const result = reportWithEngineNotices(() =>
       analyzeRustSnapshot({ projectRoot, policy, environment, part }),
     );
     stdout.write(`${JSON.stringify(result)}\n`);

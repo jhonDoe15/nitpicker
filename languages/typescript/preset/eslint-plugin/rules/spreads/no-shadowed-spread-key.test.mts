@@ -1,7 +1,6 @@
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedCases } from '../../test-support/typed-cases.mts';
-import { rule } from './no-shadowed-spread-key.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-spread-key-', { jsx: 'preserve' }, 'tsx');
 afterAll(cleanup);
@@ -17,7 +16,7 @@ function found(key: string, messageId = 'explicitFirst') {
   return [{ messageId, data: { key } }];
 }
 
-tester.run('no-shadowed-spread-key', rule, {
+tester.run('no-shadowed-spread-key', {
   valid: [
     'export function f(id: string, data: Data) { return { ...data, id }; }',
     'export function f(id: string, data: Data) { return { id: "fixed", ...data }; }',
@@ -83,7 +82,7 @@ tester.run('no-shadowed-spread-key', rule, {
   ],
 });
 
-tester.run('no-shadowed-spread-key key and spread shapes', rule, {
+tester.run('no-shadowed-spread-key key and spread shapes', {
   valid: [
     'export function f(a: Data, b: Data) { return <Button {...a} {...b} />; }',
     'export function f(options: RunOptions, name: "mode") { return { ...options, [name]: "fast" }; }',
@@ -114,7 +113,7 @@ tester.run('no-shadowed-spread-key key and spread shapes', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-shadowed-spread-key without types', rule, {
+typescriptRuleTester().run('no-shadowed-spread-key without types', {
   valid: [
     { code: 'export function f(id: string, data: { id?: string }) { return { id, ...data }; }' },
   ],

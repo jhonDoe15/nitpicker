@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-orm-schema-sync.mts';
 
 const tester = typescriptRuleTester();
 const sync = (form: string) => [{ messageId: 'schemaSync', data: { form } }];
@@ -12,7 +11,7 @@ const SEQUELIZE = 'import { Sequelize } from "sequelize";';
 const NEST_SEQUELIZE = 'import { SequelizeModule } from "@nestjs/sequelize";';
 const MIKRO = 'import { MikroORM } from "@mikro-orm/postgresql";';
 
-tester.run('no-orm-schema-sync', rule, {
+tester.run('no-orm-schema-sync', {
   valid: [
     `${TYPEORM} export const db = new DataSource({ type: "postgres", synchronize: false, migrationsRun: true, migrations: ["dist/migrations/*.js"] });`,
     `${TYPEORM} export const db = new DataSource({ type: "postgres", entities, migrations });`,

@@ -1,6 +1,5 @@
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-query-per-parent.mts';
 
 const STORE = [
   "import { Repository } from 'typeorm';",
@@ -68,7 +67,7 @@ const error = (callee: string) => ({
   data: { callee: callee.replaceAll(/`([^`]+)`/gu, '`$1()`'), parent: 'View' },
 });
 
-tester.run('no-query-per-parent', rule, {
+tester.run('no-query-per-parent', {
   valid: [
     nest(
       '@ResolveField() async owner(@Parent() view: View) { return this.prisma.user.findUnique({ where: { id: view.id } }); }',
@@ -212,7 +211,7 @@ const UNTYPED = [
   'const typeDefs = `type Query { views: [View!]! }`;',
 ].join('\n');
 
-typescriptRuleTester().run('no-query-per-parent without types', rule, {
+typescriptRuleTester().run('no-query-per-parent without types', {
   valid: [
     `${UNTYPED}\nconst resolvers = { View: { owner: (view, args, ctx) => ctx.loaders.owner.load(view.ownerId) } };`,
     `${UNTYPED}\nconst resolvers = { Query: { views: () => viewRepository.find() } };`,
@@ -246,7 +245,7 @@ const map = (body: string, suffix = '') =>
 
 const FIND = 'ownerRepository.findOne(view.ownerId)';
 
-typescriptRuleTester().run('no-query-per-parent shapes', rule, {
+typescriptRuleTester().run('no-query-per-parent shapes', {
   valid: [
     fields('() => [View, Owner]', OWNER),
     fields('() => View', OWNER),

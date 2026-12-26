@@ -1,10 +1,4 @@
-import { rule as hermeticGitInTests } from '../rules/test-runtime/processes/hermetic-git-in-tests.mts';
-import { rule as noNodeProcessPerTest } from '../rules/test-runtime/processes/no-node-process-per-test.mts';
-import { rule as noGitRepositoryPerTest } from '../rules/test-runtime/processes/no-git-repository-per-test.mts';
-import { rule as noServerOrWorkerPerTest } from '../rules/test-runtime/processes/no-server-or-worker-per-test.mts';
-import { rule as noExternalExecutables } from '../rules/test-runtime/processes/no-external-executables-in-unit-tests.mts';
-import { withoutFixes } from '../../eslint-config/rule-hints.mts';
-import { typescriptRuleTester, ruleModule } from '../test-support/rule-tester.mts';
+import { typescriptRuleTester } from '../test-support/rule-tester.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -48,7 +42,7 @@ const consumerChecked = lines(
 );
 const hermeticEnvironment =
   "{ ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }";
-ruleTester.run('no-git-repository-per-test', noGitRepositoryPerTest, {
+ruleTester.run('no-git-repository-per-test', {
   valid: [
     {
       filename: testFile,
@@ -86,6 +80,15 @@ ruleTester.run('no-git-repository-per-test', noGitRepositoryPerTest, {
   ],
   invalid: [
     {
+      filename: '/repo/src/a.test.ts',
+      code: lines(
+        childProcess,
+        "function setup() { const seen = new Map(); execFileSync('git', ['init']); }",
+        "it('a', () => setup()); it('b', () => setup());",
+      ),
+      errors: [{ messageId: 'repositoryPerTest' }],
+    },
+    {
       filename: testFile,
       code: diffPolicyRepository,
       errors: [{ messageId: 'repositoryPerTest', line: 5 }],
@@ -117,7 +120,7 @@ ruleTester.run('no-git-repository-per-test', noGitRepositoryPerTest, {
     },
   ],
 });
-ruleTester.run('hermetic-git-in-tests', withoutFixes(ruleModule(hermeticGitInTests)), {
+ruleTester.runWithoutFixes('hermetic-git-in-tests', {
   valid: [
     {
       filename: testFile,
@@ -189,7 +192,7 @@ ruleTester.run('hermetic-git-in-tests', withoutFixes(ruleModule(hermeticGitInTes
     },
   ],
 });
-ruleTester.run('no-node-process-per-test', noNodeProcessPerTest, {
+ruleTester.run('no-node-process-per-test', {
   valid: [
     {
       filename: testFile,
@@ -280,7 +283,7 @@ ruleTester.run('no-node-process-per-test', noNodeProcessPerTest, {
     },
   ],
 });
-ruleTester.run('no-server-or-worker-per-test', noServerOrWorkerPerTest, {
+ruleTester.run('no-server-or-worker-per-test', {
   valid: [
     {
       filename: testFile,
@@ -339,7 +342,7 @@ ruleTester.run('no-server-or-worker-per-test', noServerOrWorkerPerTest, {
     },
   ],
 });
-ruleTester.run('no-external-executables-in-unit-tests: executables', noExternalExecutables, {
+ruleTester.run('no-external-executables-in-unit-tests: executables', {
   valid: [
     "import { readFile } from 'node:fs/promises';",
     'const dependency = { load: async () => value };',

@@ -1,5 +1,4 @@
-//! `no-sequential-independent-reads`: independent reads awaited one after another instead of together. Ported from
-//! `no-sequential-independent-reads.mts`.
+//! `no-sequential-independent-reads`: independent reads awaited one after another instead of together.
 use super::read_calls::{Env, ReadStatement, looks_like_guard, read_statement, reads_earlier, runs_in_transaction};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::is_function_node;

@@ -1,5 +1,5 @@
-//! `relation-shapes.mts`: the relations a decorator, an `EntitySchema` or a MikroORM property builder maps, with
-//! their `eager` and `cascade` options.
+//! The relations a decorator, an `EntitySchema` or a MikroORM property builder maps, with their `eager` and `cascade`
+//! options.
 use super::orm_bindings::{
     Orm, Properties, imported_name, imports_orm, merged_properties, object_of, orm_of, properties_of, static_key_name,
     value_of,

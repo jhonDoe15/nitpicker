@@ -1,5 +1,5 @@
-//! `tls-text.mts` of the ESLint plugin: strings that turn TLS verification off, a connection URL parameter, a
-//! browser flag or `NODE_TLS_REJECT_UNAUTHORIZED=0` given to a shell.
+//! Strings that turn TLS verification off, a connection URL parameter, a browser flag or
+//! `NODE_TLS_REJECT_UNAUTHORIZED=0` given to a shell.
 use crate::typescript::rules::security_values::{call_name, member_name};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::urls::values::{SPACE, quasi_text};

@@ -1,5 +1,5 @@
-//! `logger-origins.mts` and `module-references.mts` without types and with them: the pino, bunyan or winston logger a receiver
-//! comes from, followed through `const` aliases and `.child()` calls to the factory call that made it.
+//! The pino, bunyan or winston logger a receiver comes from, followed through `const` aliases and `.child()` calls to
+//! the factory call that made it.
 use super::formats::{Splat, splat_of};
 use crate::typescript::rules::security_values::{defs, static_key, unwrapped};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};

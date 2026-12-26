@@ -1,5 +1,4 @@
-//! `comparators.mts`: comparators that order two items by the same path read on each, so one pass gives the item the
-//! sort would.
+//! Comparators that order two items by the same path read on each, so one pass gives the item the sort would.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::collections::fixes::reduce::sole_returned_value;
 use crate::typescript::rules::patterns::syntax::operands_of;

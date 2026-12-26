@@ -1,6 +1,5 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedIoProject } from '../../test-support/projects/typed-io-project.mts';
-import { rule } from './no-chunkwise-stream-text.mts';
 
 const STORE = [
   'export interface Buffer extends Uint8Array { toString(encoding?: string): string; includes(value: string): boolean }',
@@ -87,7 +86,7 @@ const INVALID: readonly Invalid[] = [
   },
 ];
 
-tester.run('no-chunkwise-stream-text', rule, {
+tester.run('no-chunkwise-stream-text', {
   valid: [
     'const parts: Buffer[] = []; child.stdout.on("data", (chunk: Buffer) => { parts.push(chunk); }); child.stdout.on("end", () => { Buffer.concat(parts).toString("utf8"); });',
     'let out = ""; child.stdout.setEncoding("utf8"); child.stdout.on("data", (chunk) => { out += chunk; });',
@@ -115,7 +114,7 @@ tester.run('no-chunkwise-stream-text', rule, {
   invalid: INVALID.map(({ code, id }) => ({ ...body(code), errors: [kinds(id)] })),
 });
 
-typescriptRuleTester().run('no-chunkwise-stream-text without types', rule, {
+typescriptRuleTester().run('no-chunkwise-stream-text without types', {
   valid: ['let out = ""; child.stdout.on("data", (chunk) => { out += chunk; });'],
   invalid: [],
 });
@@ -124,7 +123,7 @@ const inAsync = (code: string) => `let out = ""; let chunk; (async () => { ${cod
 const onData = (append: string, declared = 'let out = "";') =>
   `${declared} child.stdout.on("data", (chunk) => { ${append} });`;
 
-tester.run('no-chunkwise-stream-text: loop variables declared outside the loop', rule, {
+tester.run('no-chunkwise-stream-text: loop variables declared outside the loop', {
   valid: [
     inAsync('for await (chunk of messages) { out += chunk; }'),
     inAsync('const stream = messages; for await (chunk of stream) { out += chunk; }'),
@@ -142,7 +141,7 @@ tester.run('no-chunkwise-stream-text: loop variables declared outside the loop',
   ].map((code) => ({ ...body(code), errors: [kinds('collected')] })),
 });
 
-tester.run('no-chunkwise-stream-text: named handlers and other ways to append', rule, {
+tester.run('no-chunkwise-stream-text: named handlers and other ways to append', {
   valid: [
     'let out = ""; child.stdout.on("data", function collect() { out += collect; });',
     onData('missing += chunk;'),
@@ -207,7 +206,7 @@ const SPLITTABLE = [
   ].map(onText),
 ];
 
-tester.run('no-chunkwise-stream-text: a separator of one byte cannot be split', rule, {
+tester.run('no-chunkwise-stream-text: a separator of one byte cannot be split', {
   valid: ONE_BYTE.map(body),
   invalid: SPLITTABLE.map((code) => ({ ...body(code), errors: [kinds('matched')] })),
 });

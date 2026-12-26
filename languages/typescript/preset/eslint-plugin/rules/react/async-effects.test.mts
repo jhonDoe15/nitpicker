@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import tseslint from 'typescript-eslint';
 import { afterAll, describe, expect, it } from 'vitest';
-import { rule } from './react-no-effect-data-fetching.mts';
-import { ruleModule } from '../../test-support/rule-tester.mts';
+import { askedRule } from '../../test-support/engine-cases/asked/asked-rule.mts';
+
+const rule = askedRule('react-no-effect-data-fetching');
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-async-effects-'));
 const ruleName = 'nitpicker/react-no-effect-data-fetching';
@@ -17,7 +18,7 @@ const eslint = new ESLint({
     {
       files: ['**/*.tsx'],
       languageOptions: { parser: tseslint.parser },
-      plugins: { nitpicker: { rules: { 'react-no-effect-data-fetching': ruleModule(rule) } } },
+      plugins: { nitpicker: { rules: { 'react-no-effect-data-fetching': rule } } },
       rules: { [ruleName]: 'error' },
     },
   ],
@@ -36,7 +37,7 @@ const typed = new ESLint({
           tsconfigRootDir: root,
         },
       },
-      plugins: { nitpicker: { rules: { 'react-no-effect-data-fetching': ruleModule(rule) } } },
+      plugins: { nitpicker: { rules: { 'react-no-effect-data-fetching': rule } } },
       rules: { [ruleName]: 'error' },
     },
   ],

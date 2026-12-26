@@ -1,4 +1,4 @@
-//! `manifest-fields.mts`: the package.json fields npm accepts in several shapes, and how a value reads as a manifest.
+//! The package.json fields npm accepts in several shapes, and how a value reads as a manifest.
 use crate::typescript::rules::support::nodes::{NULLISH_WRAPPERS, name_of, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;

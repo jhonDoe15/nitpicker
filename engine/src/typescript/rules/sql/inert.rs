@@ -1,5 +1,5 @@
-//! `sql-inert.mts`: the pieces of SQL text, each a known text or a runtime value, and whether a value can only be
-//! inert text: numbers, escapes, guarded names, placeholder lists built from placeholders.
+//! The pieces of SQL text, each a known text or a runtime value, and whether a value can only be inert text: numbers,
+//! escapes, guarded names, placeholder lists built from placeholders.
 use super::arrays::{Kind, Obligation, Obligations, array_obligations, array_of, is_index_parameter, text_of};
 use super::text::DYNAMIC;
 use crate::typescript::rules::security_values::leaves::leaf_values;

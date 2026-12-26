@@ -1,12 +1,11 @@
 import { typescriptRuleTester, configuredRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from '../../rules/async/no-sync-node-api-in-async.mts';
 import tseslint from 'typescript-eslint';
 import { declines, fixes } from './test-support/sync-fs-cases.mts';
 
 const READ = "import { readFileSync } from 'node:fs';\n";
 const PROMISES = "import { readFile } from 'node:fs/promises';\n";
 
-typescriptRuleTester().run('no-sync-node-api-in-async: named fs import fixes', rule, {
+typescriptRuleTester().run('no-sync-node-api-in-async: named fs import fixes', {
   valid: [],
   invalid: [
     fixes(
@@ -64,7 +63,7 @@ typescriptRuleTester().run('no-sync-node-api-in-async: named fs import fixes', r
   ],
 });
 
-typescriptRuleTester().run('no-sync-node-api-in-async: named fs import declines', rule, {
+typescriptRuleTester().run('no-sync-node-api-in-async: named fs import declines', {
   valid: [],
   invalid: [
     declines(
@@ -105,7 +104,7 @@ typescriptRuleTester().run('no-sync-node-api-in-async: named fs import declines'
 
 configuredRuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'commonjs', parser: tseslint.parser },
-}).run('no-sync-node-api-in-async: named fs fixes in CommonJS', rule, {
+}).run('no-sync-node-api-in-async: named fs fixes in CommonJS', {
   valid: [],
   invalid: [
     declines(

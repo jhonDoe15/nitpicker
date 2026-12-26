@@ -36,12 +36,6 @@ function isInside(inner: VersionSpan, outer: VersionSpan): boolean {
   return JSON.stringify(overlap(inner, outer)) === JSON.stringify(inner);
 }
 
-export function isWithinSpans(release: Release, spans: readonly VersionSpan[]): boolean {
-  return spans.some(
-    (span) => !isEmpty(overlap({ from: release, before: releaseAfter(release, 2) }, span)),
-  );
-}
-
 export function spansAnswer(
   declared: readonly VersionSpan[],
   behaviour: readonly VersionSpan[],

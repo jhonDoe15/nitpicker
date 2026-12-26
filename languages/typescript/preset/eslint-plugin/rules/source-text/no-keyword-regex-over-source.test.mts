@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-keyword-regex-over-source.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function invalid(code: string) {
   return { code, errors: [{ messageId: 'keywordRegex' }] };
 }
 
-tester.run('no-keyword-regex-over-source', rule, {
+tester.run('no-keyword-regex-over-source', {
   valid: [
     'function f(code) { return /\\bimport\\b/.test(code); }',
     'function f(source) { return source.match(/\\bfoo\\b/g); }',

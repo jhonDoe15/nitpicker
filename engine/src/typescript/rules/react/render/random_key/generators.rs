@@ -1,5 +1,4 @@
-//! `render/key-generators.mts`: which calls generate a value that changes on every render, and which exports of an
-//! imported file return one.
+//! Which calls generate a value that changes on every render, and which exports of an imported file return one.
 use crate::typescript::resolve::{note_unread, with_side_parsed};
 use crate::typescript::rules::react::string_of;
 use crate::typescript::rules::support::nodes::name_of;

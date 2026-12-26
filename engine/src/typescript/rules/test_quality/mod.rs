@@ -1,4 +1,4 @@
-//! The test-quality rules of the ESLint plugin and `test-calls.mts`, the suites and cases they find.
+//! The test-quality rules, and the suites and cases they find.
 pub mod copy_pasted;
 pub mod helpers_in_source;
 pub mod no_shared_test_state;

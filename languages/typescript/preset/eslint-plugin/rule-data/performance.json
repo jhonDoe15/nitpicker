@@ -1,0 +1,668 @@
+{
+  "no-accumulating-group-spread": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow copying a whole group of a Map or object into a new array on every step of a loop"
+    },
+    "schema": [],
+    "messages": {
+      "groupCopied": "`{{target}}` gets a new copy of the whole group of `{{key}}` on every pass of this loop or callback, so a group of n items costs n²/2 element copies. Get the group once and push onto it, and create it with `[value]` when it is missing (`const group = groups.get(key); if (group) group.push(value); else groups.set(key, [value]);`). An exception fits only when every group stays a handful of items."
+    }
+  },
+  "no-accumulating-spread": {
+    "type": "problem",
+    "fixable": "code",
+    "hasSuggestions": true,
+    "docs": {
+      "description": "Disallow spreading a reduce accumulator or a loop accumulator into its own next value"
+    },
+    "schema": [],
+    "messages": {
+      "reduceObject": "Spreading the accumulator copies it on every step, which is quadratic: use Object.fromEntries(xs.map((x) => [x.key, x.value])) or Object.fromEntries(parts.flatMap((p) => Object.entries(p))), or fill a const object in a for...of loop. An exception fits only when the input stays small.",
+      "reduceArray": "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or push onto a const array in a for...of loop. An exception fits only when the input stays small.",
+      "reduce": "Spreading the accumulator copies it on every step, which is quadratic: build it with map, flatMap or filter and wrap the result once (new Set, new Map), or fill a const accumulator in a for...of loop. An exception fits only when the input stays small.",
+      "loopObject": "Spreading the accumulator copies it on every step, which is quadratic: use Object.fromEntries(xs.map((x) => [x.key, x.value])) or Object.fromEntries(parts.flatMap((p) => Object.entries(p))), or declare the object const before the loop and set its keys. An exception fits only when the input stays small.",
+      "loopArray": "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter, or declare the array const before the loop and push onto it. An exception fits only when the input stays small.",
+      "domainReduceObject": "Spreading the accumulator copies it on every step, which is quadratic: use Object.fromEntries(xs.map((x) => [x.key, x.value] as const)), new Map(xs.map((x) => [x.key, x] as const)) or Object.fromEntries(parts.flatMap((p) => Object.entries(p))) (drop as const in JavaScript). An exception fits only when the input stays small.",
+      "domainReduceArray": "Spreading the accumulator copies it on every step, which is quadratic: use xs.flatMap((x) => x.items), map or filter. An exception fits only when the input stays small.",
+      "domainReduce": "Spreading the accumulator copies it on every step, which is quadratic: build it with map, flatMap or filter and wrap the result once (new Set, new Map). An exception fits only when the input stays small.",
+      "domainLoopObject": "Spreading the accumulator copies it on every step, which is quadratic, and domain/ has no loops: use Object.fromEntries(xs.map((x) => [x.key, x.value] as const)), new Map(xs.map((x) => [x.key, x] as const)) or Object.fromEntries(parts.flatMap((p) => Object.entries(p))) (drop as const in JavaScript). An exception fits only when the input stays small.",
+      "domainLoopArray": "Spreading the accumulator copies it on every step, which is quadratic, and domain/ has no loops: use xs.flatMap((x) => x.items), map or filter. An exception fits only when the input stays small.",
+      "loopProperty": "Spreading `{{name}}` into its own next value copies it on every pass, which is quadratic: collect the new entries in a const array or object, and write `{{name}}` once after the loop. An exception fits only when the input stays small.",
+      "pushOntoArray": "Declare the array const and push onto it in the loop instead of copying it on every pass. This changes the array in place, so it is offered only when nothing else holds the array during the loop."
+    }
+  },
+  "no-accumulator-concat": {
+    "type": "problem",
+    "fixable": "code",
+    "hasSuggestions": true,
+    "docs": {
+      "description": "Do not concatenate onto or copy an accumulator on every step of reduce or a loop",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "concat": "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
+      "copy": "Copying the accumulator with `{{copy}}` on every step of `reduce` makes the work grow with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or change a fresh accumulator created for this `reduce` in place and return it. An exception fits only when the list is always tiny.",
+      "loopCopy": "This loop copies `{{name}}` with `{{copy}}` on every pass, so the work grows with the square of the list. Create it once before the loop and change it in place. An exception fits only when the list is always tiny.",
+      "joinBytes": "`Buffer.concat` copies all of `{{name}}` again for every chunk, so the work grows with the square of the data. Collect the chunks in an array and join them once at the end. An exception fits only when the data is always tiny.",
+      "pushOntoArray": "Push onto the array in place instead of copying it on every pass. This changes the array in place, so it is offered only when nothing else holds the array during the loop.",
+      "loopConcat": "This loop copies `{{name}}` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny."
+    }
+  },
+  "no-aggregate-package-for-one-member": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow loading a whole tool package to use one member that ships as its own package"
+    },
+    "schema": [],
+    "messages": {
+      "wholePackage": "This loads '{{name}}', which loads every part of the tool, to use only its '{{member}}'. Load '{{replacement}}' instead (resolved from the location of '{{name}}' when it is not a direct dependency); loading the whole package costs about half a CPU second more each time."
+    }
+  },
+  "no-cache-per-inner-unit": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow creating a cache on every pass of a loop when nothing it is built from depends on the pass"
+    },
+    "schema": [],
+    "messages": {
+      "cachePerPass": "This cache is created again on every pass of the loop although nothing it is built from depends on the element of the pass, so each pass starts empty and works out the same answers again. Create it once before the loop (or once per enclosing unit, such as the file or the run) and share it across the passes."
+    }
+  },
+  "no-child-wait-after-local-work": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow waiting on a child process after in-process work it does not depend on"
+    },
+    "schema": [],
+    "messages": {
+      "childAfterLocalWork": "This waits for a child process after in-process work that the child does not read, and the two results are only combined later. The parent keeps the memory that work grew (V8 does not give the pages back) while the child runs, so the machine holds both peaks at once. Run the child step first and the in-process step after it; the result keeps its order."
+    }
+  },
+  "no-collected-stream-rows": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow collecting every item of a stream, generator or cursor into one array that is used only after the loop"
+    },
+    "schema": [],
+    "messages": {
+      "collectedStream": "`{{name}}` collects every item of this stream, generator or cursor and is used only after the loop, so the whole result is held in memory at once, which is what streaming avoids and what runs out of memory on a large input. Flush a fixed-size batch inside the loop (`if (batch.length >= 500) { await save(batch.splice(0)); }`) and the rest once after it. An exception fits only for a source that always stays small."
+    }
+  },
+  "no-constant-lookup-in-loop": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow looking up the same element or parsing the same URL by a constant on every pass of a loop"
+    },
+    "schema": [],
+    "messages": {
+      "domLookup": "`{{call}}` looks up the same element on every pass of this loop or callback: its arguments are constants and nothing in the loop changes the page. Look it up once before the loop and reuse the element.",
+      "urlParse": "`new URL({{argument}})` parses the same constant URL on every pass of this loop or callback, and only its parts are read. Parse it once at module scope or before the loop and read the parts from that object."
+    }
+  },
+  "no-costly-collection-form": {
+    "type": "problem",
+    "hasSuggestions": true,
+    "docs": {
+      "description": "Disallow collection forms that have a cheaper equivalent: an array used as a set, a keyed find, filter or membership scan in a loop, a table built again for every item, and a sort to take one end"
+    },
+    "schema": [],
+    "messages": {
+      "arrayAsSet": "`{{name}}` is appended to and searched with `{{method}}`, so every search scans the whole array. Keep it in a `Set`: `add` to append and `has` to test (`[...set]` gives the items back in insertion order). An exception fits only for a list that always stays a handful of items.",
+      "groupInLoop": "`{{name}}.filter` compares `{{key}}` against every item, once per iteration, item or event. Group the items once, outside the loop, with `Map.groupBy` on what is compared (for two values, one key made of both, as `JSON.stringify([item.a, item.b])`), and use `get` with `?? []`. An exception fits only for a list that always stays a handful of items.",
+      "scanInLoop": "`{{name}}.{{method}}({{value}})` scans the whole array once per iteration or item, and the array does not change in between. Build a `Set` of its items once, before the loop, and use `has` (for `indexOf`, a `Map` from item to position). The cost matters when both lists can be large. An exception fits only for a list that always stays a handful of items.",
+      "listAsMap": "`{{name}}` is appended to and searched by `{{key}}`, so every search scans everything collected so far. Keep the items in a `Map` keyed by `{{key}}`: `get` to find and `set` to add (`[...map.values()]` gives the items back in insertion order). An exception fits only for a list that always stays a handful of items.",
+      "nestedLookup": "This loop walks all of `{{name}}` for every element only to find the items whose `{{key}}` matches. Build a `Map` keyed by `{{key}}` once, before the outer loop (`Map.groupBy` when several items can match), and use `get`. An exception fits only for a list that always stays a handful of items.",
+      "lookupInLoop": "`{{name}}.{{method}}` compares `{{key}}` against every item, once per iteration, item or event. Build a `Map` keyed by `{{key}}` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). An exception fits only for a list that always stays a handful of items.",
+      "rebuiltTable": "`{{table}}` is built again for every item although `{{list}}` stays the same, so every item walks the whole list. Build it once, before the loop, and pass it to the code that searches it. An exception fits only for a list that always stays a handful of items.",
+      "useMap": "Build a `Map` by the key once before the loop and use `get` (a `Set` of keys and `has` for `some`).",
+      "useReduce": "Take the first or last in one `reduce` pass, starting from `undefined`, instead of sorting the whole array.",
+      "useSet": "Keep the items in a `Set`: `new Set<T>()`, `add`, `has` and `size`.",
+      "sortForExtreme": "`{{method}}` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. An exception fits only for a list that always stays a handful of items."
+    }
+  },
+  "no-depth-only-worklist": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow a worklist loop bounded only by a depth limit, with no set of visited items"
+    },
+    "schema": [],
+    "messages": {
+      "depthOnly": "This worklist is bounded only by a depth limit and remembers nothing it has expanded. A depth limit bounds how long one path is, not how many paths there are: when items share children (a graph, not a tree), each item is expanded once per path that reaches it, so the work grows as the fan-out to the power of the depth and can run out of memory. Keep a Set of the items already expanded and skip an item that is in it."
+    }
+  },
+  "no-eager-relation": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow relations mapped to load on every query (TypeORM and MikroORM eager, a Sequelize defaultScope include)"
+    },
+    "schema": [],
+    "messages": {
+      "typeormEager": "eager: true makes TypeORM load this relation with every find of the entity, whether the caller needs it or not. Leave it out and load the relation on the queries that need it: relations: { customer: true } in that find, or leftJoinAndSelect in a query builder. An exception fits only for a small lookup relation that every read needs.",
+      "mikroOrmEager": "eager makes MikroORM populate this relation on every load of the entity, whether the caller needs it or not. Leave it out and populate the relation on the queries that need it: em.find(Order, where, { populate: ['customer'] }). An exception fits only for a small lookup relation that every read needs.",
+      "sequelizeDefaultScope": "An include in the defaultScope joins these associations into every query of the model, whether the caller needs them or not. Put the include in a named scope (Order.scope('withCustomer')) or pass include on the queries that need it. An exception fits only for a small lookup relation that every read needs."
+    }
+  },
+  "no-early-wait-on-started-work": {
+    "type": "problem",
+    "docs": {
+      "description": "Wait for work started earlier where its result is first used, not before independent work",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "early": "`await {{task}}` waits here for work started earlier, but its result is first used after independent work that starts at `{{next}}`. While this waits, nothing else runs. Move the wait to where the result is first used, so that the independent work overlaps with the task. An exception fits only when the later work relies on the task having finished (shared state, a file or row the task writes, a required order)."
+    }
+  },
+  "no-full-list-for-early-answer": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Report a list filtered, mapped or reversed to the end before a question that a few elements answer",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {}
+  },
+  "no-in-memory-query": {
+    "type": "problem",
+    "hasSuggestions": true,
+    "docs": {
+      "description": "Disallow loading query rows only to count, filter, sort or aggregate them in memory, when the database could"
+    },
+    "schema": [],
+    "messages": {
+      "count": "These rows are loaded only to count them or to check that there are none. Ask the database instead: count (TypeORM, Prisma, Sequelize, MikroORM), exists or existsBy (TypeORM), findFirst (Prisma), or select({ value: count() }) in Drizzle. An exception fits only for a small fixed lookup list that is meant to be loaded whole.",
+      "filter": "These rows are loaded and then filtered on their columns in memory. Put the condition in the query: where (TypeORM, Prisma, Sequelize), the filter argument of MikroORM find, or .where() in Drizzle; for some, every or find, an exists, count or findFirst query. An exception fits only for a small fixed lookup list that is meant to be loaded whole.",
+      "sort": "These rows are sorted in memory by their columns. Sort in the query: order (TypeORM, Sequelize), orderBy (Prisma, MikroORM), or .orderBy() in Drizzle. An exception fits only for a small fixed lookup list that is meant to be loaded whole.",
+      "aggregate": "These rows are loaded only to sum, find the largest or smallest, or group them in memory. Let the database aggregate: sum, maximum or minimum (TypeORM), aggregate or groupBy (Prisma), sum, max, min or group (Sequelize), a query builder with groupBy (MikroORM), or sum(), max() and groupBy() in Drizzle. An exception fits only for a small fixed lookup list that is meant to be loaded whole.",
+      "useCount": "Count the rows in the database with {{method}} instead of loading them."
+    }
+  },
+  "no-io-in-loop": {
+    "type": "problem",
+    "docs": {
+      "description": "Do not run a database query or a remote request once per loop item",
+      "requiresTypeChecking": true
+    },
+    "hasSuggestions": true,
+    "schema": [],
+    "messages": {
+      "query": "This runs {{callee}} once per item of a loop, one query per item. Fetch or write them in one query: {{form}}, run before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+      "setQuery": "This runs {{callee}} once per item of a loop, and the call already takes a set of keys, so the cost is the number of iterations of the outer loop. Keep that loop small and bounded (a few workspaces or pages), or collect the keys of all its items and run one such call after it. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items.",
+      "foreignKeyQuery": "This runs {{callee}} once per item of a loop, and its key is a foreign key of a row the loop already holds. Load the related rows with the query that loaded those rows (`relations`, `include` or a join), or fetch all the keys at once before the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a store with no batch form).",
+      "dependentQuery": "This runs {{callee}} once per item of a loop, and its key comes from the previous iteration: the calls depend on each other and cannot be batched, so a call per item is expected. If the chain is long, look for one recursive query or endpoint that returns it whole.",
+      "cacheQuery": "This runs {{callee}} once per item of a loop, one round trip per item. Fetch or write them in one round trip: `mget`/`mset`/`hmget`, or queue the commands on `pipeline()` (or `multi()`) and `exec()` it once after the loop. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (a command with no multi-key form).",
+      "concurrentQuery": "This runs {{callee}} once per item inside a concurrent `Promise.all`: running them concurrently still sends one query per item. Fetch or write them in one query: {{form}}, run before the loop. An exception fits only when a call per item is intended (a store with no batch form).",
+      "request": "This calls {{callee}} once per item of a loop, one request after another. Use the API's batch endpoint when it has one; otherwise run the requests with bounded concurrency: `p-limit`, `p-map` with `{ concurrency }`, or `Promise.all` over fixed-size chunks. Paging, cursor and retry loops are fine, and so is a call that takes a whole chunk of the items. An exception fits only when a call per item is intended (an API with no batch form and a rate limit).",
+      "batchLookup": "Load the rows with one query per 500 keys before the loop, and read them from a `Map` in it. Keys that repeat share one row object: do not change it. The rows are read before the loop starts, so a row that changes while the loop runs is no longer seen.",
+      "batchGroups": "Load the rows of all the keys with one query per 500 keys before the loop, group them in a `Map`, and read each group from it. Keys that repeat share one array: do not change it. The rows are read before the loop starts, so a row that changes while the loop runs is no longer seen.",
+      "batchMget": "Read the values with one `mget` per 500 keys before the loop, and look each one up in a `Map` in it. The values are read before the loop starts, so a key that changes while the loop runs is no longer seen. A key that holds a value of another type makes `get` throw, but `mget` returns `null` for it.",
+      "batchWrite": "Run the statement once per 500 keys instead of once per item. A chunk now succeeds or fails as a whole, and a column that the database sets on write (such as an update date) gets one value for the chunk. Entity listeners and subscribers run once per statement instead of once per item.",
+      "batchInsert": "Insert the rows 100 at a time with one statement instead of one statement per item. A row that fails now fails its whole chunk, and the result of each insert is no longer available."
+    }
+  },
+  "no-key-list-lookup": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Report every key of an object, map or set listed on each pass to test for one",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {}
+  },
+  "no-lazy-relation-in-loop": {
+    "type": "problem",
+    "hasSuggestions": true,
+    "docs": {
+      "description": "Do not load a lazy relation once per item of a query result",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "lazy": "`{{entity}}.{{relation}}` is a lazy relation: awaiting it for each item loaded by `{{origin}}` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { {{relation}}: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+      "lazyHelper": "`{{helper}}` receives each item loaded by `{{origin}}` and awaits `{{access}}`, the lazy relation `{{entity}}.{{relation}}`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { {{relation}}: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
+      "addRelation": "Load `{{relation}}` in the query that loads the items, with `relations`."
+    }
+  },
+  "no-loaded-rows-saved-back": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow loading query rows only to change or delete every one of them the same way, when one statement would do",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "update": "These rows are loaded only to be changed the same way and written back. Update them in one statement: update(criteria, values) (TypeORM), updateMany (Prisma), Model.update(values, { where }) (Sequelize), nativeUpdate (MikroORM), or update().set().where() (Drizzle). An exception fits only when the model has hooks, subscribers, a version column or a cascade that a bulk statement skips.",
+      "delete": "These rows are loaded only to be deleted. Delete them in one statement: delete(criteria) (TypeORM), deleteMany (Prisma), destroy({ where }) (Sequelize), nativeDelete (MikroORM), or delete().where() (Drizzle). An exception fits only when the model has hooks, subscribers, a version column or a cascade that a bulk statement skips."
+    }
+  },
+  "no-lookup-per-element": {
+    "type": "problem",
+    "docs": {
+      "description": "Do not look up a database row or remote resource once per element of an RxJS pipeline",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "lookup": "`{{operator}}` runs {{callee}} once for every element of `{{collection}}`: N elements make N queries or requests, with or without a concurrency limit. Fetch them in one batched query (`findByIds`, `WHERE id IN (...)`, a batch endpoint) before the pipeline and join the rows to the elements in memory. An exception fits only when the collection is always tiny."
+    }
+  },
+  "no-loop-invariant-copy": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow storing a full copy of a value that does not change in a loop on every pass of it"
+    },
+    "schema": [],
+    "messages": {
+      "copyPerPass": "`{{copy}}` stores a new full copy of `{{source}}` on every pass of this loop or callback, although `{{source}}` does not change in it, so memory grows with the number of passes times its size. Share one read-only value (a `readonly` array, one copy made before the loop) instead. The cost only matters when both the loop and `{{source}}` can be large."
+    }
+  },
+  "no-mapped-copy-for-single-pass": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow mapping a list that grows with the input into a new array that is only walked once"
+    },
+    "schema": [],
+    "messages": {
+      "copyForOnePass": "This maps or filters a list that grows with the input into a new array only to hand it to a function that walks it once. The new array and every object in it stay alive next to the original until the walk ends, and survive long enough to reach the old generation. Map each item as it is consumed instead: a generator (function* over the list that yields the mapped item) or the mapping inside the loop."
+    }
+  },
+  "no-multiple-collection-joins": {
+    "type": "problem",
+    "hasSuggestions": true,
+    "docs": {
+      "description": "Disallow joining two or more to-many relations into one query (TypeORM relations and joins, Sequelize include, MikroORM joined populate)",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "typeorm": "{{first}} and {{second}} are both to-many relations joined into one query, so the database returns every {{first}} row once for each {{second}} row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+      "sequelize": "{{first}} and {{second}} are both to-many relations joined into one query, so the database returns every {{first}} row once for each {{second}} row. Load the collections in separate queries: separate: true on the hasMany include, or one query per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+      "mikroOrm": "{{first}} and {{second}} are both to-many relations joined into one query, so the database returns every {{first}} row once for each {{second}} row. Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection. An exception fits only when both relations are known to stay small.",
+      "queryStrategy": "Load the relations with one query each: set relationLoadStrategy to 'query'. The queries do not share a snapshot unless they run in a transaction.",
+      "selectIn": "Load the collections with one query each: set strategy to 'select-in'. The queries do not share a snapshot unless they run in a transaction.",
+      "separate": "Load the collections with one query each: set separate: true on the hasMany includes after the first. The queries do not share a snapshot unless they run in a transaction."
+    }
+  },
+  "no-orm-query-logging": {
+    "type": "problem",
+    "hasSuggestions": true,
+    "docs": {
+      "description": "Disallow ORM options that log every SQL query"
+    },
+    "schema": [],
+    "messages": {
+      "queryLogging": "`{{form}}` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line. A value guarded by an environment check still logs in every other environment. Turn query logging off (`logging: false`) and log slow queries instead: TypeORM `maxQueryExecutionTime`, Sequelize `benchmark: true` with a logging function that keeps only slow queries, Prisma `log: [{ emit: \"event\", level: \"query\" }]` with a handler that filters by duration, or the database's own slow-query log. An exception fits only for a local debugging script.",
+      "quiet": "Turn off query logging and keep the error and warning output."
+    }
+  },
+  "no-overlapping-typescript-programs": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow building a second TypeScript program while the first is still referenced"
+    },
+    "schema": [],
+    "messages": {
+      "overlappingPrograms": "This builds a second TypeScript program while the first one (or its type checker) is still read after this point. The first program, its syntax trees, binder symbols and checker caches cannot be collected, so the process needs room for both at once. Read what you need from the first program before building the second, or build each in its own function that returns plain data."
+    }
+  },
+  "no-package-lookup-per-item": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow looking up an installed package or module file again for every item with inputs that do not change"
+    },
+    "schema": [],
+    "messages": {
+      "repeatedLookup": "`{{lookup}}` runs again for every item, with the same inputs. Look it up once (per process or per folder) and keep the result."
+    }
+  },
+  "no-pair-generator-per-cell": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow a generator that builds a new array or object for every cell of a nested loop to drive a table fill or scan"
+    },
+    "schema": [],
+    "messages": {
+      "pairPerCell": "This generator builds a new `{{pair}}` for every cell of a nested loop. Loop over the two lists directly."
+    }
+  },
+  "no-parse-held-across-project-read": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow a whole-project list of per-file parses kept alive during a second whole-project read"
+    },
+    "schema": [],
+    "messages": {
+      "heldParse": "This per-file parse is still reachable while the same file list is read or parsed again below, and the second read does not use it, so the two peaks add up. Move the parse and the facts taken from it into their own function and run the second read after it returns."
+    }
+  },
+  "no-pattern-compiled-in-loop": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow compiling the same glob again on every pass of a loop or iteration callback"
+    },
+    "schema": [],
+    "messages": {
+      "compiledPerPass": "`{{call}}` compiles the pattern `{{pattern}}` again on every pass of this loop or callback, although the pattern does not change inside it. Compile it once before the loop and reuse the matcher (`picomatch(pattern)`, `new Minimatch(pattern)`, `micromatch.matcher(pattern)`), or test a cheap condition first (a prefix or suffix check) so the matcher runs on few elements."
+    }
+  },
+  "no-per-item-cache-growth": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow a long-lived map that gets one entry per loop item and never lets it go"
+    },
+    "schema": [],
+    "messages": {
+      "perItemCache": "This adds one entry per loop item to a map that outlives the loop, reads it back only for the same item and never removes it, so memory grows with the number of items instead of staying at the size of one. It matters when the loop is long and the cached value is large. Keep the value in a local of the loop body, or delete the entry once the item is done."
+    }
+  },
+  "no-query-per-parent": {
+    "type": "problem",
+    "docs": {
+      "description": "Do not query the database or call a service once per parent in a GraphQL field resolver",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "perParent": "This field resolver runs {{callee}} once per `{{parent}}` object, and `{{parent}}` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `{{parent}}` objects is always tiny."
+    }
+  },
+  "no-read-all-before-pass": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow reading every input into memory before a single pass over them"
+    },
+    "schema": [],
+    "messages": {
+      "readAll": "Every input is read into `{{name}}` before the one pass over it, so all of them sit in memory at once and peak memory grows with the number of inputs. Read and handle one input at a time (read, handle and drop each in one loop), use a bounded pool for parallel reads, or keep only what the pass needs from each input."
+    }
+  },
+  "no-recursive-walk-per-visited-node": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow walking the whole subtree or every ancestor from a function that runs for every node of a tree"
+    },
+    "schema": [],
+    "messages": {
+      "walkPerNode": "This function runs for every node of the tree and calls `{{helper}}`, which walks the whole subtree under the node again, so every level repeats the work of the levels below it: the cost grows with the square of the depth and one deep chain (a long `a + b + c + ...`) can take minutes. Act only at the outermost node (check whether the parent is part of the same chain), keep the answer per node in a map, or pass what the walk already knows down to the children.",
+      "climbPerNode": "This loop climbs from the node to the root, and its function runs for every node of the tree, so every level repeats the climb of the levels above it: the cost grows with the square of the depth. Stop at the first ancestor that answers, pass the depth or the enclosing node down the walk, or keep the answer per node."
+    }
+  },
+  "no-repeated-call": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow calling the same function with the same arguments to test a result and again to use it, and recursion that repeats a sub-result"
+    },
+    "schema": [],
+    "messages": {
+      "repeatedCall": "`{{call}}` runs twice: once to test the result and once more to use it, with nothing in between that could change the answer. Keep the first result in a local and use that (`const found = {{call}}; if (found !== undefined) ...`).",
+      "repeatedRecursion": "`{{call}}` is called twice with the same arguments in one run of `{{name}}`, so every level of the recursion doubles the work and the cost grows exponentially with depth. Call it once and keep the result, or remember the answers per argument in a `Map`."
+    }
+  },
+  "no-repeated-keyed-scan": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow repeating the same scan of a collection looked up by key for every element sharing the key"
+    },
+    "schema": [],
+    "messages": {
+      "scanPerKey": "`{{scan}}` scans the collection of `{{key}}` with a test that reads nothing of the current element, so every element with the same key repeats the same scan. Work the answer out once per key (before the loop, or kept in a `Map` by key) and read it here."
+    }
+  },
+  "no-repeated-parse-per-item": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow parsing the same text field again for every item of a list instead of once per value"
+    },
+    "schema": [],
+    "messages": {
+      "parsePerItem": "`{{call}}` parses the `{{field}}` of every item again, although items usually share a handful of values of `{{field}}`, and each item keeps its own copy of the result. Parse each distinct value once and share the result: keep a `Map` from the value to its parse for the length of the loop."
+    }
+  },
+  "no-scan-per-call-over-fixed-collection": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow scanning an unchanging collection for a parameter in a function called from a loop or many places"
+    },
+    "schema": [],
+    "messages": {
+      "scanPerCall": "This function scans every element of a collection that does not change after it is set up, looking for one that matches its parameter, and it runs from a loop or from many call sites, so each call repeats the whole scan. Build an index once (a Map from the compared value to the element, filled where the collection is filled) and look the parameter up in it."
+    }
+  },
+  "no-sequential-independent-reads": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Start independent reads together instead of awaiting them one after another"
+    },
+    "schema": [
+      {
+        "type": "object",
+        "properties": {
+          "orms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "opensTransactions": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "messages": {
+      "sequential": "These {{count}} reads do not use each other's results but are awaited one after another, so the caller waits for the sum of their times instead of the longest one. Start them together: `const [{{names}}] = await Promise.all([...])`. An exception fits only when the order matters in a way the code does not show (a rate limit, a read that must see an earlier one's side effect, one shared connection)."
+    }
+  },
+  "no-stat-per-listed-entry": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow asking the file system for the kind of every entry a directory listing returned"
+    },
+    "schema": [],
+    "messages": {
+      "statPerEntry": "`{{call}}` asks the file system about every entry of this directory listing, one system call per entry, only to learn its kind. List with `{ withFileTypes: true }` and ask the entry itself (`entry.isDirectory()`, `entry.isFile()`); keep a stat only for a symbolic link you follow on purpose."
+    }
+  },
+  "no-subtree-search-per-ancestor": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow searching every child or the whole subtree at each step of a walk up a parent chain"
+    },
+    "schema": [],
+    "messages": {
+      "searchPerLevel": "This loop climbs from `{{name}}` towards the root and runs `{{search}}` at every level, so one lookup costs depth times width, and near the root that is the whole document or file. Check the kind of the level first and search only the levels that can answer (`closest(selector)` for an element), or keep the answer per level."
+    }
+  },
+  "no-sync-node-api-in-async": {
+    "type": "problem",
+    "hasSuggestions": true,
+    "docs": {
+      "description": "Disallow synchronous Node APIs inside async functions and request handlers"
+    },
+    "schema": [],
+    "messages": {
+      "blocking": "`{{api}}` blocks the event loop inside {{context}}, so every other request and task waits until it returns. Use {{alternative}}.",
+      "awaitTwin": "Await the promise version of this call. It yields to other work, so code that relied on the call finishing before anything else ran can now interleave.",
+      "awaitAccess": "Await an `access` check instead. It yields to other work, so the path can change between the check and its use, as it could before."
+    }
+  },
+  "no-type-lookup-per-node": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Test a node syntax-only before asking the type checker about it in a tree walk"
+    },
+    "schema": [],
+    "messages": {
+      "beforeTest": "`{{method}}` runs in this {{walk}} before a syntax-only test that can skip the node without using the answer, so every node the test skips is type-checked for nothing. Type lookups are lazy, so asking about every node type-checks most of the program. Move the test before the lookup. An exception fits only when nearly every visited node passes the test.",
+      "beforeNameFilter": "`{{method}}` runs for every node this {{walk}} reaches, and its answer is only looked up in a collection built before the walk, so the wanted names are known up front. Type lookups are lazy, so asking about every node type-checks most of the program. Keep a set of the wanted names and test the node's name against it before the lookup. An exception fits only when nearly every visited node has a wanted name."
+    }
+  },
+  "no-unbatched-heavy-run": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow handing a whole unbounded file list to one memory-heavy type-aware run"
+    },
+    "schema": [],
+    "messages": {
+      "unbatchedRun": "This hands a whole file list that grows with the project to one type-aware run (tsc, tsgo, tsgolint, a --type-aware linter). Such a run builds one program over every file it gets, so its memory grows with the project (5.4 GB for 4,400 files). Split the list into bounded batches (for example 500 files, each with the files that change the global scope) and run once per batch. Splitting only to stay under the command line limit does not bound memory."
+    }
+  },
+  "no-unguarded-recursion-entry": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow an entry point into a recursion that skips the re-entry guard its sibling uses"
+    },
+    "schema": [],
+    "messages": {
+      "unguardedEntry": "'{{name}}' enters the same recursion as '{{guarded}}' (both call a function that calls them back), but only '{{guarded}}' checks '{{guard}}' before going on. A turn that comes in through '{{name}}' is never refused, so nested input makes each turn redo the whole recursion and the work grows exponentially. Check the same guard in '{{name}}', or route it through '{{guarded}}'."
+    }
+  },
+  "no-unindexed-foreign-key": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow a many-to-one relation or a Drizzle foreign key with no index that starts with its column, when the schema is not built from migrations"
+    },
+    "hasSuggestions": true,
+    "schema": [],
+    "messages": {
+      "addIndex": "Add an index on the foreign-key column. With schema sync this creates the index on the next start, so check the table size first.",
+      "TypeORM": "The many-to-one relation {{property}} has no index on its join column. Add @Index() to the relation, or a class @Index whose first column is it. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
+      "MikroORM": "The many-to-one relation {{property}} has no index on its foreign-key column. Add index: true to @ManyToOne, @Index() or @Unique() on the property, or a class @Index or @Unique whose first property is it. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small.",
+      "Drizzle": "The foreign key on {{property}} has no index that starts with it. Add index().on({{columns}}) to the table's extra config, or .unique() on a single column. Only MySQL indexes a foreign-key column by itself; PostgreSQL, SQL Server and SQLite do not, so every delete of a referenced row, and every join or lookup by the column, scans the whole table once it grows. An exception fits only when the table is known to stay small."
+    }
+  },
+  "no-wasted-collection-step": {
+    "type": "suggestion",
+    "fixable": "code",
+    "hasSuggestions": true,
+    "docs": {
+      "description": "Disallow collection and promise steps that copy for nothing or walk the data twice, where a single step says the same"
+    },
+    "schema": [],
+    "messages": {
+      "filterFirst": "`filter(...)` builds a whole array here only to take its first item. Use `find(...)`, which stops at the first match.",
+      "findAsBoolean": "`find(...)` is only tested for a match here. Use `some(...)`, which says so and also counts a match whose value is falsy.",
+      "mapFlat": "`map(...).flat()` walks the items twice and builds an array in between. Use `flatMap(...)`.",
+      "uselessSpread": "This spread copies {{what}} into a new array. Drop the spread and use the value itself.",
+      "fallbackInSpread": "Spreading `undefined` or `null` adds nothing, so the `{{operator}} {}` fallback is not needed: spread the value itself.",
+      "lengthCheck": "`{{method}}` already answers {{answer}} for an empty array, so this length check adds nothing. Drop it.",
+      "singlePromise": "`Promise.{{method}}` over one promise only waits for that promise. {{advice}}",
+      "awaitInPromiseMethod": "This `await` waits for its promise before `Promise.{{method}}` sees it, so the promises no longer run together. Pass the promise without `await`.",
+      "dropAwait": "Remove the `await` so this promise starts together with the others.",
+      "awaitPromise": "Await the promise itself instead of wrapping it."
+    }
+  },
+  "no-whole-list-json-text": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow turning a list that grows with the input into one JSON or text string"
+    },
+    "schema": [],
+    "messages": {
+      "wholeWrite": "This turns a list that grows with the input into one string before it is written. A string holds at most about 512 million characters, so the call throws \"Invalid string length\" and the output is lost exactly when it is largest; below that the process holds the whole text next to the objects. Write the list one element per line (JSON Lines) or in batches, and read it back line by line.",
+      "wholeRead": "This reads a file whole and parses it in one piece to get a list that grows with the input. The process holds the whole text next to the parsed objects, and a file past about 512 million characters cannot be read into one string at all. Write the list one element per line (JSON Lines) or in batches, and read it back line by line."
+    }
+  },
+  "no-whole-rows-for-one-value": {
+    "type": "problem",
+    "hasSuggestions": true,
+    "docs": {
+      "description": "Disallow loading whole rows only to read one column or to test that a row exists",
+      "requiresTypeChecking": true
+    },
+    "schema": [],
+    "messages": {
+      "column": "These rows are loaded only to read their `{{field}}` column. Select the column in the query: select: { {{field}}: true } (TypeORM, Prisma), attributes (Sequelize), fields (MikroORM), or db.select({ {{field}}: table.{{field}} }) (Drizzle). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+      "existence": "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+      "selectOneField": "Select only the {{field}} field so the row is not loaded in full.",
+      "useExists": "Ask the database whether a row exists with exists or existsBy."
+    }
+  },
+  "no-work-before-early-exit": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Disallow computing a value right before an early exit that leaves without reading it"
+    },
+    "schema": [],
+    "messages": {
+      "workBeforeExit": "`{{name}}` is worked out before the early exit on the next line, which leaves without reading it, so every call that takes the exit pays for it and throws it away. Move the declaration below the exit; keep it here only if its error must be raised on that path too."
+    }
+  },
+  "react-no-unstable-hook-dependency": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow effect dependencies that a project hook builds anew on every render"
+    },
+    "schema": [],
+    "messages": {
+      "unstableDependency": "`{{hook}}` returns a new {{kind}} on every render, so `{{name}}` changes every time and this effect, which calls `{{action}}`, runs after every render. Wrap the value in `{{stabiliser}}` inside `{{hook}}`, or depend on the fields the effect reads."
+    }
+  },
+  "react-no-unstable-memo-props": {
+    "type": "problem",
+    "docs": {
+      "description": "Disallow props that are new on every render on a memo component"
+    },
+    "schema": [],
+    "messages": {
+      "unstableProps": "`{{component}}` is wrapped in `memo`, but it is given a new value for {{props}} on each render that makes it (a fallback is made whenever the value is missing), so the comparison then fails and `memo` only adds cost. {{advice}} When the component should render every time its parent does, remove `memo` from it."
+    }
+  },
+  "require-go-collector-setting": {
+    "type": "suggestion",
+    "docs": {
+      "description": "Require GOGC or GOMEMLIMIT when starting a long-running Go-built server or checker"
+    },
+    "schema": [],
+    "messages": {
+      "noCollectorSetting": "This starts a Go-built server or checker (tsgo, the TypeScript 7 API server, tsgolint, gopls) without GOGC or GOMEMLIMIT in its environment. With Go's default GOGC=100 the heap grows to twice its live size before each collection, which is gigabytes for a server that keeps a whole program in memory. Pass `env: { ...process.env, GOGC: process.env.GOGC ?? '50' }` (or a GOMEMLIMIT)."
+    }
+  },
+  "reusable-object-per-call": {
+    "type": "suggestion",
+    "hasSuggestions": true,
+    "docs": {
+      "description": "Disallow building an Intl formatter, a validator, a schema or a template again on every call",
+      "requiresTypeChecking": false
+    },
+    "schema": [],
+    "messages": {
+      "perCall": "Build `{{ type }}` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
+      "cacheValidator": "Do not share one `{{ type }}` here: the schema changes per call, so a shared instance would keep every schema it compiles forever and reject a repeated `$id`. Cache the compiled validator by the schema or its key, and build `{{ type }}` once next to that cache.",
+      "builtPerCall": "`{{ type }}` is built again on every call from parts that never change. Keep it in a constant of the module.",
+      "localePerItem": "`{{ method }}` with options builds a new `{{ formatter }}` for every element, which costs far more than formatting. Build one `{{ formatter }}` before the loop, or as a constant when the locale is fixed, and use it for every element.",
+      "hoistFormatter": "Move the formatter to the module constant `{{ name }}`."
+    }
+  },
+  "unbounded-fan-out": {
+    "type": "problem",
+    "hasSuggestions": true,
+    "docs": {
+      "description": "Bound the concurrency of remote calls started per element"
+    },
+    "schema": [],
+    "messages": {
+      "unbounded": "{{combinator}} starts {{operation}}{{via}} for every element of `{{collection}}` at once, so a large collection exhausts the {{target}}'s connections or rate limit. Run each call through a limiter created once outside the loop (`const limit = pLimit(8)`, then `limit(() => send(item))`), await fixed-size chunks, or make one batch call when the API has one. An exception fits only when the collection is always small.",
+      "usePMap": "Run the calls through `pMap` with a limit of 8. The results keep their order, and after a failure no new calls start (`Promise.all` starts them all).",
+      "useLimit": "Create a limiter of 8 in this function and run each call through it. Calls wait for a free slot, so they start later than before, and a callback that throws synchronously now ends up as a rejected result.",
+      "addConcurrency": "Add `{ concurrency: 8 }` so that at most 8 calls run at once. The results keep their order."
+    }
+  },
+  "unbounded-reactive-fan-out": {
+    "type": "problem",
+    "hasSuggestions": true,
+    "docs": {
+      "description": "Bound the concurrency of remote calls that RxJS subscribes per element"
+    },
+    "schema": [],
+    "messages": {
+      "limit": "Add a concurrency limit of {{limit}}.",
+      "operator": "`{{operator}}` without a concurrency argument subscribes to {{operation}}{{via}} for every element of `{{collection}}` at once, so a large collection exhausts the {{target}}'s connections or rate limit. Pass a concurrency limit (`mergeMap((item) => load(item), 8)`), use `concatMap` for one call at a time, or `bufferCount(20)` and make one batch call per chunk. An exception fits only when the collection is always small.",
+      "merge": "`merge` subscribes to {{operation}}{{via}} for every element of `{{collection}}` at once, so a large collection exhausts the {{target}}'s connections or rate limit. Pass a concurrency limit as the last argument (`merge(...items.map((item) => load(item)), 8)`), or make one batch call when the API has one. An exception fits only when the collection is always small.",
+      "forkJoin": "`forkJoin` subscribes to {{operation}}{{via}} for every element of `{{collection}}` at once, so a large collection exhausts the {{target}}'s connections or rate limit. Bound it with `from(items).pipe(mergeMap((item, index) => load(item).pipe(last(), map((value) => [index, value])), 8), toArray())` and sort the pairs by index to keep the input order. That form differs from `forkJoin`: an empty collection emits `[]` where `forkJoin([])` completes without a value, and a source that emits nothing errors in `last()` where `forkJoin` completes without a value. Or make one batch call when the API has one. An exception fits only when the collection is always small."
+    }
+  }
+}

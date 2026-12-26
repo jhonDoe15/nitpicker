@@ -1,7 +1,6 @@
 import path from 'node:path';
 import { scratchTrees } from '../../../../../../../shared/test-support/scratch-trees.mts';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from '../no-ui-framework-in-domain.mts';
 
 const root = scratchTrees('nitpicker-ui-framework-rule-')({
   'src/main/shared/ui/toggle.ts': "import { useState } from 'react';\nexport const t = useState;\n",
@@ -26,7 +25,7 @@ function reported(code: string, messageId: string, data?: Record<string, string>
   return { filename, code, errors: [{ messageId, ...(data === undefined ? {} : { data }) }] };
 }
 
-typescriptRuleTester({ ecmaFeatures: { jsx: true } }).run('no-ui-framework-in-domain', rule, {
+typescriptRuleTester({ ecmaFeatures: { jsx: true } }).run('no-ui-framework-in-domain', {
   valid: [
     { filename, code: "import { plain } from '../../../shared/plain';" },
     { filename, code: "import { local } from './local';" },
@@ -35,6 +34,7 @@ typescriptRuleTester({ ecmaFeatures: { jsx: true } }).run('no-ui-framework-in-do
     { filename, code: 'import Alias = Namespace.Member;' },
     { filename, code: 'run();' },
     { filename: path.join(root, 'domain/total.ts'), code: "import { local } from './local';" },
+    { filename: path.join(root, 'domain/total.ts'), code: "import '../../shared/bridge';" },
     { filename: jsxFilename, code: 'const parts = [1];' },
   ],
   invalid: [

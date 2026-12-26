@@ -1,7 +1,5 @@
-//! `require-atomic-updates` on the engine against what its ESLint-plugin rule reports for the same files, once per
-//! option set. Each expected file comes from `parity/typescript-lint-expected.mts <list> <out> require-atomic-updates
-//! '{"require-atomic-updates":[{"allowProperties":<bool>}]}'` over every file of `fixtures/typescript-atomic-updates`;
-//! the node-globals set also runs with `NITPICKER_PARITY_GLOBALS=node`.
+//! `require-atomic-updates` on the engine against what the ESLint version of the rule reported for the same files,
+//! once per option set. The node-globals set also runs with the globals of Node configured.
 mod lint_rows;
 use std::path::Path;
 use std::process::Command;

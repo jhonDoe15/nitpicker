@@ -1,5 +1,4 @@
-//! `locked-reads.mts`: a query chain that takes a row lock, by a lock step, a lock option or a lock clause in its
-//! SQL text.
+//! A query chain that takes a row lock, by a lock step, a lock option or a lock clause in its SQL text.
 use crate::typescript::rules::queries::js_patterns::member_name;
 use crate::typescript::rules::queries::js_patterns::{Folded, js_pattern};
 use crate::typescript::rules::security_values::unwrapped;

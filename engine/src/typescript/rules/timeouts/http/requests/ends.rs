@@ -1,5 +1,5 @@
-//! `forms/request-ends.mts`: whether a request that is never answered still ends: a limit on its socket, or code that
-//! destroys it and does not wait for the answer.
+//! Whether a request that is never answered still ends: a limit on its socket, or code that destroys it and does not
+//! wait for the answer.
 use crate::typescript::rules::security_values::{is_function_node, member_name, variable_of};
 use crate::typescript::rules::support::nodes::function_binding;
 use crate::typescript::rules::support::scope::Scopes;

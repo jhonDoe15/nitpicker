@@ -1,4 +1,4 @@
-//! `last-rows.mts`: a query that starts after the last row of the page before it.
+//! A query that starts after the last row of the page before it.
 use super::picked_items::{assigned_bindings, declared_bindings, picks_item, takes_picked};
 use crate::typescript::rules::loop_repeats::chains::chain_arguments;
 use crate::typescript::rules::loop_repeats::names::{callee_name, name_of};

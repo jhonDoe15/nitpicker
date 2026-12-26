@@ -1,4 +1,4 @@
-//! `tables/callers.mts`: whether the code that builds a table runs once per item with the same list.
+//! Whether the code that builds a table runs once per item with the same list.
 use super::super::runs::eslint_references;
 use super::super::scans::fixed::iterates_fixed_list;
 use super::super::scans::repetition::runs_once;

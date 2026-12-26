@@ -1,5 +1,4 @@
-//! `usesOf` and `intlOnlyConstructed` (`fixes/reuse/hoist-uses.mts`): where a formatter is read, and whether the file
-//! only ever builds formatters with `Intl`.
+//! Where a formatter is read, and whether the file only ever builds formatters with `Intl`.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::changed_uses::is_written;
 use crate::typescript::rules::support::fixes::Edit;

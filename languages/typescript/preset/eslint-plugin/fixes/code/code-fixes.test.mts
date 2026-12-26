@@ -1,5 +1,4 @@
 import { typedCaseProject } from '../../test-support/projects/typed-ts-project.mts';
-import { rule as noFalsyDefault } from '../../rules/signatures/no-falsy-default.mts';
 
 const { tester, typed } = typedCaseProject<never[]>({
   prefix: 'nitpicker-code-fixes-',
@@ -16,7 +15,7 @@ const nullish = (name: string, output: string) => [
 ];
 const noSuggestion = (name: string) => [{ messageId: 'falsyDefault', data: { name } }];
 
-tester.run('no-falsy-default suggestions', noFalsyDefault, {
+tester.run('no-falsy-default suggestions', {
   valid: [],
   invalid: [
     {

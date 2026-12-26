@@ -1,5 +1,4 @@
 import { createReactRuleTester, filename } from '../test-support/tester.mts';
-import { rule } from './react-no-render-side-effect.mts';
 
 const tester = createReactRuleTester();
 const head = `import { useEffect, useState } from 'react';
@@ -24,7 +23,7 @@ function invalid(body: string, messageId: 'navigation' | 'listener' | 'title', c
   return { filename, code: inPanel(body), errors: [{ messageId, data: { call } }] };
 }
 
-tester.run('react-no-render-side-effect', rule, {
+tester.run('react-no-render-side-effect', {
   valid: [
     "useEffect(() => { if (!user) { navigate('/login'); } }, [user, navigate]);",
     "const open = () => { navigate('/next'); router.push('/next'); document.title = title; };",
@@ -76,7 +75,7 @@ tester.run('react-no-render-side-effect', rule, {
   ],
 });
 
-tester.run('react-no-render-side-effect scope', rule, {
+tester.run('react-no-render-side-effect scope', {
   valid: [
     {
       filename,
@@ -144,7 +143,7 @@ export const Panel = memo(({ title }) => { document.title = title; return <div>{
   ],
 });
 
-tester.run('react-no-render-side-effect on calls it cannot resolve', rule, {
+tester.run('react-no-render-side-effect on calls it cannot resolve', {
   valid: [
     valid('build().push("/home");'),
     valid('handlers[0]();'),

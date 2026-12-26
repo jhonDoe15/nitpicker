@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
-import { rule } from '../no-costly-collection-form.mts';
 
 const tester = typescriptRuleTester();
 
@@ -18,7 +17,7 @@ const found = <T extends object>(testCase: T) => ({
   errors: [{ messageId: 'lookupInLoop' as const }],
 });
 
-tester.run('no-costly-collection-form: edge shapes', rule, {
+tester.run('no-costly-collection-form: edge shapes', {
   valid: [
     rows('another object compared', 'return rows.map((r) => users.find(() => o.x === r.id));'),
     {
@@ -123,7 +122,7 @@ tester.run('no-costly-collection-form: edge shapes', rule, {
   ],
 });
 
-tester.run('no-costly-collection-form: more edge shapes', rule, {
+tester.run('no-costly-collection-form: more edge shapes', {
   valid: [
     {
       name: 'a value on this compared',
@@ -197,7 +196,7 @@ tester.run('no-costly-collection-form: more edge shapes', rule, {
   ],
 });
 
-tester.run('no-costly-collection-form: lodash behind a namespace or an alias', rule, {
+tester.run('no-costly-collection-form: lodash behind a namespace or an alias', {
   valid: [],
   invalid: [
     {
@@ -213,7 +212,7 @@ tester.run('no-costly-collection-form: lodash behind a namespace or an alias', r
   ],
 });
 
-tester.run('no-costly-collection-form: positions and spread constants', rule, {
+tester.run('no-costly-collection-form: positions and spread constants', {
   valid: [],
   invalid: [
     {

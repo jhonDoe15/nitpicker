@@ -1,4 +1,4 @@
-//! `held-parts.mts`: a part picked by the index of a loop over the parts, or taken off a list that the loop empties.
+//! A part picked by the index of a loop over the parts, or taken off a list that the loop empties.
 use crate::typescript::rules::collections::loops::Site;
 use crate::typescript::rules::io_loops::parts::lists::holds_parts;
 use crate::typescript::rules::io_loops::parts::values::Values;

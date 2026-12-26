@@ -1,5 +1,4 @@
 //! `no-inconsistent-comparator`: sort comparators that never return 0 or treat a missing `a` and a missing `b` alike.
-//! Ported from `no-inconsistent-comparator.mts`.
 mod both_orders;
 mod checks;
 mod outcomes;

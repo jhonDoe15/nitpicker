@@ -1,16 +1,12 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { ESLint } from 'eslint';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { nativeConfigFlags } from '../../../typescript/adapters/lint-engine/compatibility/native-config.mts';
+import { lintWithOxlint } from '../../../typescript/adapters/oxlint/oxlint-runner.mts';
+import { oxlintOptions } from '../../../typescript/adapters/oxlint/test-support/oxlint-runs.mts';
 
 const checkout = path.join(import.meta.dirname, '../../../..');
 const POLICY_CONFIG = path.join(checkout, 'languages/typescript/preset/defaults/eslint.config.mts');
-const WRAPPER_CONFIG = path.join(
-  checkout,
-  'languages/typescript/adapters/eslint-wrapper.config.mts',
-);
 const EXECUTABLES = 'nitpicker/no-external-executables-in-unit-tests';
 const SETUP_IMPORTS = 'nitpicker/no-production-imports-in-setup-files';
 const RUN_GIT = [
@@ -46,7 +42,7 @@ const FILES = {
 };
 
 let root: string;
-let ruleIdsByFile: Map<string, string[]>;
+const ruleIdsByFile = new Map<string, string[]>();
 
 beforeAll(async () => {
   root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-javascript-tests-')));
@@ -58,18 +54,18 @@ beforeAll(async () => {
   vi.stubEnv('NITPICKER_DIFF_ESLINT_PROJECT_ROOT', root);
   vi.stubEnv('NITPICKER_DIFF_ESLINT_PROJECT_CONFIG', '');
   vi.stubEnv('NITPICKER_POLICY', path.join(root, 'nitpicker.config.json'));
-  const eslint = new ESLint({
-    cwd: root,
-    overrideConfigFile: WRAPPER_CONFIG,
-    flags: nativeConfigFlags(WRAPPER_CONFIG),
+  const results = await lintWithOxlint({
+    options: oxlintOptions(root, ['test/**/*.js']),
+    projectConfigPath: path.join(root, 'tsconfig.quality.json'),
+    environment: process.env,
+    runEslintCli: () => Promise.resolve([]),
   });
-  const results = await eslint.lintFiles(['test/**/*.js']);
-  ruleIdsByFile = new Map(
-    results.map(({ filePath, messages }) => [
+  for (const { filePath, messages } of results) {
+    ruleIdsByFile.set(
       path.relative(root, filePath),
-      messages.flatMap(({ ruleId }) => (ruleId === null ? [] : [ruleId])),
-    ]),
-  );
+      messages.flatMap(({ ruleId }) => ruleId ?? []),
+    );
+  }
 });
 
 afterAll(() => {

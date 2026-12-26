@@ -1,5 +1,5 @@
-//! `assertion-sites.mts`: the nodes a test function runs (without nested tests and detached functions), the
-//! functions it calls, and whether a helper asserts, directly or through the helpers it calls.
+//! The nodes a test function runs (without nested tests and detached functions), the functions it calls, and whether
+//! a helper asserts, directly or through the helpers it calls.
 use super::loops::{is_inline, is_iteration_argument};
 use super::subtests::{is_test_boundary, subtest_callback};
 use crate::typescript::rules::security_values::is_function_node;

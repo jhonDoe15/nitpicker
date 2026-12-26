@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-unanchored-affix-replace.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function failing(messageId: 'suffix' | 'prefix', codes: readonly string[]) {
   return codes.map((code) => ({ code, errors: [{ messageId }] }));
 }
 
-ruleTester.run('no-unanchored-affix-replace', rule, {
+ruleTester.run('no-unanchored-affix-replace', {
   valid: cases([
     "const repo = name.replace(/\\.git$/i, '');",
     "const repo = name.endsWith('.git') ? name.slice(0, -4) : name;",
@@ -53,7 +52,7 @@ ruleTester.run('no-unanchored-affix-replace', rule, {
   ],
 });
 
-ruleTester.run('no-unanchored-affix-replace with a pattern held in a constant', rule, {
+ruleTester.run('no-unanchored-affix-replace with a pattern held in a constant', {
   valid: cases([
     "const TEST_ROOT = /src\\/test\\/java$/u; root.replace(TEST_ROOT, 'src/test/kotlin');",
     "const FILE_PATH = /\\/.*$/u; const out = text.replace(FILE_PATH, 'this file');",

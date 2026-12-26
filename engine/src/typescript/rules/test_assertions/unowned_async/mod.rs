@@ -1,5 +1,5 @@
-//! `no-unowned-async-assertion`: an assertion in a timer, microtask, listener or Node callback that the test does
-//! not wait for. The plan and `done` checks of `plans.mts` sit here too.
+//! `no-unowned-async-assertion`: an assertion in a timer, microtask, listener or Node callback that the test does not
+//! wait for. The plan and `done` checks sit here too.
 mod completion;
 mod facts;
 pub mod hosts;

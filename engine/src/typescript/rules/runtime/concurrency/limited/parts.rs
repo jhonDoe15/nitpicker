@@ -1,4 +1,4 @@
-//! `part-variables.mts`: a part of a list that a helper splits by a written size, read one after another in a loop.
+//! A part of a list that a helper splits by a written size, read one after another in a loop.
 use crate::typescript::rules::fan_out::resolve::{is_function_node, member_name, skipped};
 use crate::typescript::rules::lookups::fixed::{CHUNKERS, Fixed, called_name, explicit_size};
 use crate::typescript::rules::secrets::words::words_of;

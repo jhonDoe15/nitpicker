@@ -1,5 +1,5 @@
-//! `failing-operations.mts`: calls in a batch callback that read a file or parse text and can fail for one
-//! input. The calls are matched by name; no file is read.
+//! Calls in a batch callback that read a file or parse text and can fail for one input. The calls are matched by
+//! name; no file is read.
 use super::inputs::callee_name;
 use crate::typescript::rules::runtime::walk::{name_of, walk};
 use crate::typescript::rules::support::nodes::imported_name;

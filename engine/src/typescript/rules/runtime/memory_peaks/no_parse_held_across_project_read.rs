@@ -1,5 +1,5 @@
 //! `no-parse-held-across-project-read`: a whole-project list of per-file parses kept alive during a second
-//! whole-project read. Ported from `no-parse-held-across-project-read.mts`.
+//! whole-project read.
 use crate::typescript::rules::Context;
 use crate::typescript::rules::fan_out::resolve::Env;
 use crate::typescript::rules::runtime::catch_names::{declared_symbol, variable_references};

@@ -1,4 +1,4 @@
-//! `growing-commands.mts`: which commands print output that grows with the project.
+//! Which commands print output that grows with the project.
 use crate::typescript::rules::test_runtime::per_test::subprocess::{Subprocess, git_subcommand};
 use regex::Regex;
 use std::sync::LazyLock;

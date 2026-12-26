@@ -1,5 +1,5 @@
-//! `timeout-abandons-operation`: an operation raced against a timeout that is never told to stop. Ported from
-//! `timeout-abandons-operation.mts`. The `fetch` and `node-fetch-timeout` settings carry the rule's options.
+//! `timeout-abandons-operation`: an operation raced against a timeout that is never told to stop. The `fetch` and
+//! `node-fetch-timeout` settings carry the rule's options.
 use super::entries::{combined_entries, operations_in};
 use super::lifetime::{Race, cleans_up, closes_over_signal, passes_lifetime_owner, signal_parameter_of};
 use super::syntax::{global_member_call, is_global_timer_call};

@@ -1,4 +1,4 @@
-//! `mock-sites.mts`: where a test file creates, clears and counts the calls of its mocks.
+//! Where a test file creates, clears and counts the calls of its mocks.
 use crate::typescript::rules::support::nodes::called_on;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_quality::test_calls::chain_of;

@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
-import { rule } from '../no-unbounded-query-array.mts';
 
 const DRIZZLE = `import { eq, inArray } from 'drizzle-orm';
 import { db, orders, users } from './db.ts';`;
@@ -17,7 +16,7 @@ const valid = (codes: readonly string[]) => codes.map((code) => ({ code }));
 const invalid = (name: string, codes: readonly string[]) =>
   codes.map((code) => ({ code, errors: [{ messageId: 'inList' as const, data: { name } }] }));
 
-typescriptRuleTester().run('no-unbounded-query-array: lists of a query with a limit', rule, {
+typescriptRuleTester().run('no-unbounded-query-array: lists of a query with a limit', {
   valid: valid([
     drizzle(`const rows = await ${ROWS}.limit(n); ${FIND('rows.map((row) => row.id)')}`),
     drizzle(`const query = ${ROWS}.limit(5); const rows = await query; ${FIND('rows.map(idOf)')}`),
@@ -57,7 +56,7 @@ typescriptRuleTester().run('no-unbounded-query-array: lists of a query with a li
   ],
 });
 
-typescriptRuleTester().run('no-unbounded-query-array: lists that a schema limits', rule, {
+typescriptRuleTester().run('no-unbounded-query-array: lists that a schema limits', {
   valid: valid([
     zod(
       'const Ids = z.array(z.string()).length(3);',
@@ -110,7 +109,7 @@ typescriptRuleTester().run('no-unbounded-query-array: lists that a schema limits
   ],
 });
 
-typescriptRuleTester().run('no-unbounded-query-array: lists that the code fixes', rule, {
+typescriptRuleTester().run('no-unbounded-query-array: lists that the code fixes', {
   valid: valid([
     drizzle(`const ids = n ? ['a'] : id ? ['b'] : ['a', 'b']; ${FIND('ids')}`),
     drizzle(FIND('[...lists.ADMIN_ROLES]')),
@@ -131,7 +130,7 @@ typescriptRuleTester().run('no-unbounded-query-array: lists that the code fixes'
   ],
 });
 
-typescriptRuleTester().run('no-unbounded-query-array: functions that only get chunks', rule, {
+typescriptRuleTester().run('no-unbounded-query-array: functions that only get chunks', {
   valid: valid([
     local(PART, 'for (const some of chunk(ids, 9)) await part(db, some);'),
     local(PART, 'await part(db, ids.slice(0, 9)); await part(db, ["a", "b"]);'),

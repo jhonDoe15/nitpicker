@@ -1,5 +1,4 @@
-//! `values.mts`, `expect-forms.mts` and `assert-forms.mts` of `no-weak-assertion`: the expectations and `assert`
-//! calls that check only presence, non-emptiness or that a call happened.
+//! The expectations and `assert` calls that check only presence, non-emptiness or that a call happened.
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::property_name;
 use crate::typescript::rules::test_checks::{is_expect_call, member_links};

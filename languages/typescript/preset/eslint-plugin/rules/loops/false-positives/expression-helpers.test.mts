@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule as ioInLoop } from '../no-io-in-loop.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -10,7 +9,7 @@ function inLoop(statement: string, header = DRIZZLE) {
   return `${header}for (const id of ids) { ${statement} }`;
 }
 
-ruleTester.run('no-io-in-loop expression helpers', ioInLoop, {
+ruleTester.run('no-io-in-loop expression helpers', {
   valid: cases([
     inLoop('conditions.push(eq(table.id, id));'),
     inLoop('conditions.push(and(eq(table.id, id), isNull(table.deletedAt)));'),

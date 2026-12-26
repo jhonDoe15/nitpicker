@@ -1,4 +1,4 @@
-//! Whether a call only runs while a counter is below a fixed limit: `recursion/fixed-limit.mts`.
+//! Whether a call only runs while a counter is below a fixed limit.
 use crate::typescript::rules::patterns::syntax::resolve_constant;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};

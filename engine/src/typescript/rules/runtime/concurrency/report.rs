@@ -1,5 +1,5 @@
-//! `reportSites` of `unbounded-fan-out.mts`: one report for each distinct remote call and collection a group's sites
-//! start, unless the collection has a fixed size.
+//! One report for each distinct remote call and collection a group's sites start, unless the collection has a fixed
+//! size.
 use super::limited::Limited;
 use super::sites::Site;
 use crate::typescript::rules::Context;

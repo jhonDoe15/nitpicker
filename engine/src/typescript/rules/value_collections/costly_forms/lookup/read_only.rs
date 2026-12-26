@@ -1,4 +1,4 @@
-//! `read-only-uses.mts`: whether a use of a receiver only reads it.
+//! Whether a use of a receiver only reads it.
 use super::super::runs::method_call_on;
 use crate::typescript::rules::repeated_runs::{member_name, outer_of, unwrapped};
 use crate::typescript::rules::support::view::Node;

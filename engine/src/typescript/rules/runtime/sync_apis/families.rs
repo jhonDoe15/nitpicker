@@ -1,4 +1,4 @@
-//! `sync-node-apis.mts`: the modules whose synchronous functions block the event loop, and what to use instead.
+//! The modules whose synchronous functions block the event loop, and what to use instead.
 use crate::typescript::rules::module_values::Bindings;
 
 pub const FS_MODULES: &[&str] = &["fs", "node:fs", "graceful-fs"];

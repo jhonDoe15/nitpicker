@@ -1,7 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { typedTsProject } from '../../../test-support/projects/typed-ts-project.mts';
-import { rule } from '../no-unknown-in-domain.mts';
 
 const TYPES = [
   'export type Raw = unknown;',
@@ -33,7 +32,7 @@ function annotated(code: string) {
 
 const QUALIFIED = "import type * as types from './types'; export function f(value: ";
 
-tester.run('no-unknown-in-domain through imported aliases', rule, {
+tester.run('no-unknown-in-domain through imported aliases', {
   valid: [
     ...['Plain', 'Failure', 'Box', 'Broken', 'Nested', 'Thing', 'Generic'].map(use),
     annotated(`${QUALIFIED}types.Plain) { return value; }`),

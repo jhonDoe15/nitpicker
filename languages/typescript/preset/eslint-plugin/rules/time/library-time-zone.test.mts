@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-local-time-zone.mts';
 
 const tester = typescriptRuleTester();
 const LUXON = "import { DateTime } from 'luxon';\n";
@@ -16,7 +15,7 @@ function invalid(code: string, messageId: string, data?: Record<string, string>)
   return { code, errors: [{ messageId, ...(data === undefined ? {} : { data }) }] };
 }
 
-tester.run('no-local-time-zone on date libraries', rule, {
+tester.run('no-local-time-zone on date libraries', {
   valid: [
     `${LUXON}export const now = () => DateTime.utc();`,
     `${LUXON}export const now = () => DateTime.now().setZone('utc');`,
@@ -175,7 +174,6 @@ const LOCAL = [{ messageId: 'dateFnsLocal' }];
 
 typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: root }).run(
   'no-local-time-zone on date arguments that carry their zone in the type',
-  rule,
   {
     valid: [
       typed('', 'TZDate'),
@@ -192,7 +190,7 @@ typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: root }).run(
   },
 );
 
-tester.run('no-local-time-zone on the functional build of date-fns', rule, {
+tester.run('no-local-time-zone on the functional build of date-fns', {
   valid: ["import fp from 'date-fns/fp'; export const day = (date: Date) => fp(date);"],
   invalid: [],
 });

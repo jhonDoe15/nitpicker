@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-subtree-search-per-ancestor.mts';
 
 const tester = typescriptRuleTester();
 
@@ -8,7 +7,7 @@ const PER_LEVEL = (name: string, search: string) => ({
   data: { name, search },
 });
 
-tester.run('no-subtree-search-per-ancestor', rule, {
+tester.run('no-subtree-search-per-ancestor', {
   valid: [
     'export function f(start: N | undefined, name: string) { for (let at = start; at; at = at.parent) { switch (at.kind) { case "block": for (const child of at.children) { if (child.name === name) return child; } break; } } return undefined; }\ntype N = { kind: string; name: string; parent?: N; children: N[] };',
     'export function f(start: N | undefined, name: string) { for (let at = start; at && at.kind !== "root"; at = at.parent) { for (const child of at.children) { if (child.name === name) return child; } } return undefined; }\ntype N = { kind: string; name: string; parent?: N; children: N[] };',
@@ -49,7 +48,7 @@ tester.run('no-subtree-search-per-ancestor', rule, {
 const climbing = (body: string, update = 'el = el.parentElement') =>
   `export function f(start: any, other: any) { for (let el = start; el; ${update}) { ${body} } }`;
 
-tester.run('no-subtree-search-per-ancestor climbing shapes', rule, {
+tester.run('no-subtree-search-per-ancestor climbing shapes', {
   valid: [
     climbing('el.querySelector("a");', 'el = next()'),
     climbing('el.querySelector("a");', 'el += 1'),

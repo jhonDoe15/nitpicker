@@ -1,4 +1,3 @@
-import { rule as ioInLoop } from '../../../../rules/loops/no-io-in-loop.mts';
 import { ormProject } from '../../../../test-support/projects/orm-project.mts';
 import {
   TYPEORM_HEAD_WITH_IN,
@@ -41,7 +40,7 @@ const REWRITTEN = [
 `,
 ];
 
-project.tester.run('no-io-in-loop: typeorm lookups', ioInLoop, {
+project.tester.run('no-io-in-loop: typeorm lookups', {
   valid: REWRITTEN.map((code) => clean(code)),
   invalid: [
     ...[

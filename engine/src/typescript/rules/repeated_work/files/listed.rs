@@ -1,4 +1,4 @@
-//! `listed-entries.mts`: the entry name of a loop or callback over a directory listing of names.
+//! The entry name of a loop or callback over a directory listing of names.
 use crate::typescript::rules::repeated_runs::invariance::innermost_repeat;
 use crate::typescript::rules::repeated_runs::{called_member, member_name};
 use crate::typescript::rules::repeated_work::calls::is_fs_call;

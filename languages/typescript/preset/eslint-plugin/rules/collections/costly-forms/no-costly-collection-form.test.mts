@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-costly-collection-form.mts';
 
 const tester = typescriptRuleTester();
 const filename = '/repo/src/main/features/routing/adapters/routes.ts';
@@ -13,7 +12,7 @@ const MAP = (name: string, method: string, key: string) =>
   error('lookupInLoop', { name, method, key });
 const SORT = (method: string) => error('sortForExtreme', { method });
 
-tester.run('no-costly-collection-form', rule, {
+tester.run('no-costly-collection-form', {
   valid: [
     'const seen = new Set(); for (const x of xs) { if (!seen.has(x)) seen.add(x); }',
     'const parts = []; if (!parts.includes(a)) parts.push(a);',

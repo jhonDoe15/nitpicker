@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './time-unit-mismatch.mts';
 
 const tester = typescriptRuleTester();
 
@@ -21,7 +20,7 @@ const FULL = {
   example: 'Date.now() / 1000',
 };
 
-tester.run('time-unit-mismatch on arithmetic and comparisons', rule, {
+tester.run('time-unit-mismatch on arithmetic and comparisons', {
   valid: [
     'export const nowSeconds = () => (Date.now() / 1000) >>> 0;',
     'export const ahead = (user: { exp: number }, timeoutMs: number) => user.exp > timeoutMs;',
@@ -110,7 +109,7 @@ tester.run('time-unit-mismatch on arithmetic and comparisons', rule, {
   ],
 });
 
-tester.run('time-unit-mismatch on names, options and arguments', rule, {
+tester.run('time-unit-mismatch on names, options and arguments', {
   valid: [
     'export const config = (ttlSeconds: number) => ({ ttlMs: ttlSeconds * 1000 });',
     'export function wait(fn: () => void, delayMs: number) { setTimeout(fn, delayMs); }',
@@ -207,7 +206,7 @@ tester.run('time-unit-mismatch on names, options and arguments', rule, {
   ],
 });
 
-tester.run('time-unit-mismatch on epoch times cut to 32 bits', rule, {
+tester.run('time-unit-mismatch on epoch times cut to 32 bits', {
   valid: [
     'export const nowSeconds = () => Math.trunc(Date.now() / 1000);',
     'export const flags = (mask: number) => mask | 0;',
@@ -261,7 +260,6 @@ const LIBRARY =
 
 typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: root }).run(
   'time-unit-mismatch with parameter names from types',
-  rule,
   {
     valid: [
       typed(
@@ -283,7 +281,7 @@ typescriptRuleTester({ project: './tsconfig.json', tsconfigRootDir: root }).run(
 
 const LONG_KEY = `o["${'a'.repeat(33)}`;
 
-tester.run('time-unit-mismatch cuts long texts on a code point boundary', rule, {
+tester.run('time-unit-mismatch cuts long texts on a code point boundary', {
   valid: [],
   invalid: [
     invalid(

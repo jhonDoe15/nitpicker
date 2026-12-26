@@ -1,4 +1,3 @@
-import { rule as ioInLoop } from '../no-io-in-loop.mts';
 import { IO_PACKAGES } from '../../../test-support/projects/io-packages.mts';
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
 
@@ -154,7 +153,7 @@ function cased([name = '', statements = '']: readonly string[]) {
   return { name, ...typed(`${HEADER}\nexport async function run() { ${statements} }`) };
 }
 
-tester.run('no-io-in-loop with attempts that end on a returned answer', ioInLoop, {
+tester.run('no-io-in-loop with attempts that end on a returned answer', {
   valid: SILENT.map(cased),
   invalid: REPORTED.map((row) => ({ ...cased(row), errors: [{ messageId: 'query' }] })),
 });

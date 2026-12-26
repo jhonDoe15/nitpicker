@@ -1,4 +1,4 @@
-//! `tables/changes.mts`: whether anything may add to a list, take from it or order it anew, under any of its names.
+//! Whether anything may add to a list, take from it or order it anew, under any of its names.
 use super::super::lookup::read_only::is_assignment_target;
 use super::super::lookup::written::growth::handed_on::names_given;
 use super::super::lookup::written::growth::is_changed_through_names;

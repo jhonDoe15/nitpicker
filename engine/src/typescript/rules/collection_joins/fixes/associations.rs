@@ -1,4 +1,4 @@
-//! `sequelize-associations.mts`: the `hasMany` associations a project declares, by a call or by a decorator.
+//! The `hasMany` associations a project declares, by a call or by a decorator.
 use crate::engine::encoding::read_typescript;
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::typed::types::{Types, is_declaration_file};

@@ -4,9 +4,10 @@ import path from 'node:path';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { rule } from '../copied-constants/no-copied-constant.mts';
-import { ruleModule } from '../../test-support/rule-tester.mts';
 import { writeProjectFiles } from '../../../test-support/temporary-projects.mts';
+import { askedRule } from '../../test-support/engine-cases/asked/asked-rule.mts';
+
+const rule = askedRule('no-copied-constant');
 
 const FILES = {
   'src/names.ts':
@@ -27,7 +28,7 @@ function reportedLines(code: string): number[] {
   const config: Linter.Config = {
     files: ['**/*.ts'],
     languageOptions: { parser: tseslint.parser },
-    plugins: { local: { rules: { rule: ruleModule(rule) } } },
+    plugins: { local: { rules: { rule: rule } } },
     rules: { 'local/rule': 'error' },
   };
   const filename = path.join(root, 'test/names.test.ts');

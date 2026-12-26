@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-route-without-auth.mts';
 
 const common = "import { Controller, Get, Post } from '@nestjs/common';\n";
 const SHAPE = ['nest__Authenticated__permission'];
@@ -17,7 +16,7 @@ function invalid(code: string, entries: readonly string[], messageId: string) {
 const controller = (body: string, head = '') =>
   `${common}${head}@Controller('orders')\nclass OrdersController { ${body} }`;
 
-typescriptRuleTester().run('no-route-without-auth nest majority', rule, {
+typescriptRuleTester().run('no-route-without-auth nest majority', {
   valid: [
     valid(controller('@Get() @Authenticated({ permission: Permission.Read }) list() {}'), SHAPE),
     valid(controller('@Get() @Authenticated({ permission: false }) health() {}'), SHAPE),
@@ -45,7 +44,7 @@ typescriptRuleTester().run('no-route-without-auth nest majority', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-route-without-auth nest fallback', rule, {
+typescriptRuleTester().run('no-route-without-auth nest fallback', {
   valid: [
     valid(controller('@Get() @UseGuards(JwtGuard) list() {}'), FALLBACK),
     valid(
@@ -74,7 +73,7 @@ typescriptRuleTester().run('no-route-without-auth nest fallback', rule, {
 
 const express = "import express from 'express';\nconst app = express();\n";
 
-typescriptRuleTester().run('no-route-without-auth express and fastify', rule, {
+typescriptRuleTester().run('no-route-without-auth express and fastify', {
   valid: [
     valid(`${express}app.get('/orders', requireAuth, (req, res) => {});`, MIDDLEWARE),
     valid(`${express}getApp().get('/orders', (req, res) => {});`, MIDDLEWARE),

@@ -6,7 +6,7 @@ import { engineFindingsFile } from '../../../../../shared/engine/engine-findings
 import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
 import { NO_VAR_CONFIG, ruleIdsOf } from './test-support/lint-fixture.mts';
 import { readReply, replyPath, requestPath, writeAtomically } from '../worker-files.mts';
-import { replayFailureText, serve, type Worker, workerOf } from './serve.mts';
+import { serve, type Worker, workerOf } from './serve.mts';
 
 const scratchTree = scratchTrees('nitpicker-lint-serve-');
 
@@ -23,10 +23,6 @@ function project() {
   const directory = path.join(root, 'worker');
   mkdirSync(directory);
   return { root, directory };
-}
-
-function unexpectedReplayFailure(error: unknown): void {
-  throw new Error('unexpected replay failure', { cause: error });
 }
 
 function realEslint(root: string): ESLint {
@@ -58,7 +54,6 @@ describe('serve', () => {
       },
       replay: (files, pass) =>
         Promise.resolve(files.length > 1 ? path.join(pass, 'replay.jsonl') : undefined),
-      replayFailed: unexpectedReplayFailure,
     };
     const served = serve(worker);
 
@@ -77,9 +72,9 @@ describe('serve', () => {
     expect(engineFindingsFile()).toBeUndefined();
   });
 
-  it('runs the pass in JavaScript when the replay fails, and reports a lint crash', async () => {
+  it('reports a failed replay and a lint crash, and lints the next request', async () => {
     const { root, directory } = project();
-    const replayFailures: unknown[] = [];
+    const replays = [() => Promise.reject(new Error('engine crashed'))];
     const bare = new Error('bare');
     Reflect.deleteProperty(bare, 'stack');
     const failures: (() => Promise<ESLint.LintResult[]>)[] = [
@@ -101,14 +96,12 @@ describe('serve', () => {
           return fail === undefined ? eslint.lintFiles(files) : fail();
         },
       },
-      replay: () => Promise.reject(new Error('engine crashed')),
-      replayFailed: (error) => {
-        replayFailures.push(error);
-      },
+      replay: () => replays.shift()?.() ?? Promise.resolve(undefined),
     };
     const served = serve(worker);
 
     const crashes = [
+      await answer(worker, 'zero', ['a.js']),
       await answer(worker, 'one', ['a.js']),
       await answer(worker, 'two', ['a.js']),
       await answer(worker, 'three', ['a.js']),
@@ -121,14 +114,15 @@ describe('serve', () => {
       [2, ''],
       [2, ''],
       [2, ''],
+      [2, ''],
     ]);
     expect(crashes.map(({ stderr }) => stderr.split('\n').slice(0, 3))).toEqual([
+      ['Oops! Something went wrong! :(', '', 'Error: engine crashed'],
       ['Oops! Something went wrong! :(', '', 'Error: broken config'],
       ['Oops! Something went wrong! :(', '', 'bare'],
       ['Oops! Something went wrong! :(', '', 'not an error'],
     ]);
     expect([linted.status, ruleIdsOf(linted.stdout)]).toEqual([1, [['no-var']]]);
-    expect(replayFailures).toEqual([...crashes, linted].map(() => new Error('engine crashed')));
   });
 
   it('writes no reply when its folder goes while it lints', async () => {
@@ -141,20 +135,11 @@ describe('serve', () => {
         rmSync(directory, { recursive: true });
         return Promise.resolve(undefined);
       },
-      replayFailed: unexpectedReplayFailure,
     };
     writeAtomically(requestPath(directory, 'gone'), { files: ['a.js'] });
 
     expect(await serve(worker)).toBe(true);
     expect(readdirSync(root).sort()).toEqual(['a.js', 'b.js', 'eslint.config.mjs']);
-  });
-});
-
-describe('replayFailureText', () => {
-  it('says the pass falls back to JavaScript and why', () => {
-    expect(replayFailureText(new Error('engine crashed'))).toBe(
-      'The engine replay failed, so this pass runs every rule in JavaScript: Error: engine crashed\n',
-    );
   });
 });
 

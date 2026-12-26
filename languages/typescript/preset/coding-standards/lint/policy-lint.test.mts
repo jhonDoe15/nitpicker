@@ -1,10 +1,8 @@
 import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
-import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { createProject } from '../../../adapters/oxlint/test-support/oxlint-project.mts';
 import { withEngineNotices } from '../../../../../shared/engine/notices/notice-scope.mts';
-import { readHeadPolicy } from '../../head-policy.mts';
 import { headPolicyEnvironment } from '../../../../../shared/head-policy.mts';
 import { lintPolicy } from './policy-lint.mts';
 
@@ -49,21 +47,12 @@ function project(sources: Readonly<Record<string, string>>): Project {
 
 type Project = { readonly root: string; readonly files: readonly string[] };
 
-const ESLINT_ROUTE = {
-  engine: () => Promise.resolve(undefined),
-  headPolicy: () => {
-    const policy = readHeadPolicy();
-    return { ...policy, tools: { ...policy.tools, eslint: { engine: 'eslint' } } };
-  },
-};
-
-async function reported({ root, files }: Project, engine?: string) {
+async function reported({ root, files }: Project, environment: NodeJS.ProcessEnv = process.env) {
   const results = await lintPolicy({
     root,
     policyRoot,
     files,
-    environment: { ...process.env, NITPICKER_ENGINE: engine ?? 'off' },
-    ...(engine === undefined ? { routes: ESLINT_ROUTE } : {}),
+    environment,
   });
   return results
     .filter((result) => result.messages.length > 0)
@@ -85,10 +74,10 @@ async function reported({ root, files }: Project, engine?: string) {
 }
 
 describe('coding-standards policy lint', () => {
-  it('reports the expected rules through ESLint', async () => {
-    const eslint = await reported(project(SOURCES));
+  it('reports the expected rules', async () => {
+    const results = await reported(project(SOURCES));
     expect(
-      eslint.map(({ file, messages }) => [
+      results.map(({ file, messages }) => [
         file,
         messages
           .map(({ ruleId }) => ruleId ?? 'unparsed')
@@ -107,7 +96,7 @@ describe('coding-standards policy lint', () => {
 
   it('lints nothing and notes it when the engine is off', async () => {
     const { value, runNotes, failures } = await withEngineNotices(() =>
-      reported(project(SOURCES), 'off'),
+      reported(project(SOURCES), { ...process.env, NITPICKER_ENGINE: 'off' }),
     );
 
     expect([value, failures]).toEqual([[], []]);
@@ -121,21 +110,16 @@ describe('coding-standards policy lint', () => {
     ]);
   });
 
-  it.skipIf(findEngine(process.env) === undefined).each([
-    ['files the compiler accepts', SOURCES],
-    ['a file only the compiler rejects', REJECTED_BY_TYPESCRIPT],
-  ])(
-    'reports the same messages through the engine as through ESLint for %s',
-    async (_, sources) => {
-      const sample = project(sources);
-      const [engine, eslint] = await Promise.all([
-        reported(sample, String(findEngine(process.env))),
-        reported(sample),
-      ]);
+  it('reports findings beside a file that only the compiler rejects', async () => {
+    const results = await reported(project(REJECTED_BY_TYPESCRIPT));
 
-      expect(engine).toEqual(eslint);
-    },
-  );
+    expect(
+      results.map(({ file, messages }) => [file, messages.map(({ ruleId }) => ruleId)]),
+    ).toEqual([
+      ['src/main/parse.ts', ['nitpicker/preserve-error-cause']],
+      ['src/main/shape.ts', [undefined]],
+    ]);
+  });
 
   it('lints nothing for a project without code files', async () => {
     expect(await lintPolicy({ root: policyRoot, policyRoot, files: [], environment: {} })).toEqual(

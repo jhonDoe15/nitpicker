@@ -1,6 +1,5 @@
 import path from 'node:path';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-unbounded-query-array.mts';
 
 const DRIZZLE = `import { inArray } from 'drizzle-orm';
 import { db, orders } from './db.ts';
@@ -17,7 +16,7 @@ const typeorm = (body: string) =>
 const invalid = (name: string, codes: readonly string[]) =>
   codes.map((code) => ({ code, errors: [{ messageId: 'inList' as const, data: { name } }] }));
 
-typescriptRuleTester().run('no-unbounded-query-array: lists that grow', rule, {
+typescriptRuleTester().run('no-unbounded-query-array: lists that grow', {
   valid: [
     drizzle(`${LIMITED} all.push(id); ${find('all')}`),
     drizzle(`${LIMITED} all.push(...['a', 'b']); ${find('all')}`),
@@ -87,7 +86,7 @@ typescriptRuleTester().run('no-unbounded-query-array: lists that grow', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-unbounded-query-array: a choice between lists', rule, {
+typescriptRuleTester().run('no-unbounded-query-array: a choice between lists', {
   valid: [
     drizzle(find(`ids.length > 0 ? ids : ['']`)),
     drizzle(`const all = ids.length > 0 ? ids : ['']; ${find('all')}`),
@@ -123,7 +122,7 @@ const namedLoader = (options: string) =>
   `${LOADER}\nasync function load(ids: readonly string[]) { ${find('ids')} }\nexport const users = new DataLoader(load${options});`;
 const PAGED = 'find({ take: 50, order: { id: "ASC" } })';
 
-typescriptRuleTester().run('no-unbounded-query-array: chunks, pages and loaders', rule, {
+typescriptRuleTester().run('no-unbounded-query-array: chunks, pages and loaders', {
   valid: [
     `${KNEX}\nexport async function f(rows: { id: string }[]) { const parts = chunkArray(rows, 500); for (const part of parts) { const ids = part.map((row) => row.id); await knex.raw(\`update t set a = 1 where id in (\${${PLACEHOLDERS}})\`, ids); } }`,
     typeorm(
@@ -162,7 +161,7 @@ typescriptRuleTester().run('no-unbounded-query-array: chunks, pages and loaders'
 const parsed = (transform: string) =>
   `import { z } from 'zod';\n${drizzle(`const Ids = z.array(z.string()).max(100)${transform}; const all = Ids.parse(given); ${find('all')}`)}`;
 
-typescriptRuleTester().run('no-unbounded-query-array: schemas that change the list', rule, {
+typescriptRuleTester().run('no-unbounded-query-array: schemas that change the list', {
   valid: [
     parsed('.transform((list) => list.map((each) => each.trim()))'),
     parsed('.transform((list) => [...new Set(list)].sort())'),
@@ -188,7 +187,7 @@ const typed = (parameters: string, body: string) => ({
   code: `${KINDS}\nenum Own { A, B }\ntype Role = 'admin' | 'owner' | null;\nexport async function f(${parameters}) { ${body} }`,
 });
 
-typescriptRuleTester().run('no-unbounded-query-array: lists of a few values', rule, {
+typescriptRuleTester().run('no-unbounded-query-array: lists of a few values', {
   valid: [
     typed('list: Own[]', find('list')),
     typed('list: readonly Role[]', find('list')),

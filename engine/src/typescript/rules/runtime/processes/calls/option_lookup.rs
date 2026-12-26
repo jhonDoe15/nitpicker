@@ -1,4 +1,4 @@
-//! `process-options.mts`: what an options object of a child process call gives for a key.
+//! What an options object of a child process call gives for a key.
 use crate::typescript::rules::fan_out::resolve::{Env, static_key};
 use crate::typescript::rules::runtime::processes::resolve::wrapped_expression;
 use crate::typescript::rules::support::view::{Node, Value};

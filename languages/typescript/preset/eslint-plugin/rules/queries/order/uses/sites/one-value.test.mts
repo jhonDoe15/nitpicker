@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../../../test-support/rule-tester.mts';
-import { rule } from '../../no-unordered-query.mts';
 
 const HEAD = `import { count, eq, max, sql } from 'drizzle-orm';
 import { db, jobs } from './db.ts';`;
@@ -9,7 +8,7 @@ const knex = (chain: string) =>
   `import knex from 'knex';\nexport async function f(db, id) { return db('jobs').where({ team: id }).${chain}.limit(1); }`;
 const invalid = (codes: readonly string[]) => codes.map((code) => ({ code, errors: 1 }));
 
-typescriptRuleTester().run('no-unordered-query: one row that an aggregate gives', rule, {
+typescriptRuleTester().run('no-unordered-query: one row that an aggregate gives', {
   valid: [
     selecting('sql<number>`COALESCE(MAX(${jobs.version}), 0)`'),
     selecting('sql`SUM (${jobs.size})`, low: sql`MIN(${jobs.size})`'),

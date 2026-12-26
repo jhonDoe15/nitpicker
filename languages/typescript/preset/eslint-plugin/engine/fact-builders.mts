@@ -1,3 +1,4 @@
+import { isCompositionRootFile } from '../rules/boundaries/composition/composition-root-files.mts';
 import type { FileFacts } from './typed/rule-facts.mts';
 
 export function kebab(word: string): string {
@@ -26,4 +27,11 @@ export function jsonFacts(...names: readonly string[]): FileFacts {
         JSON.stringify(Reflect.get(Object(options[0]), name) ?? []),
       ]),
     );
+}
+
+export function compositionRootFacts(
+  filename: string,
+  options: readonly unknown[],
+): Record<string, string> {
+  return { 'composition-root': String(isCompositionRootFile({ filename, options })) };
 }

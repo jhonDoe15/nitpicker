@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-uncoerced-request-input.mts';
 import { expectedError } from './test-support/expected-error.mts';
 
 const tester = typescriptRuleTester();
@@ -15,7 +14,7 @@ const CASTS_ONLY = [{ castsOnly: true }];
 const QUERY_NUMBER =
   'export const list = (req) => z.object({ page: z.number() }).parse(req.query);';
 
-tester.run('no-uncoerced-request-input on the environment and search params', rule, {
+tester.run('no-uncoerced-request-input on the environment and search params', {
   valid: [
     { code: `${ZOD}${QUERY_NUMBER}`, options: CASTS_ONLY },
     `${ZOD}export const env = z.object({ PORT: z.number() }).parse(process.env);`,

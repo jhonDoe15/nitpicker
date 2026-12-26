@@ -1,4 +1,4 @@
-//! `react-components.mts`: the component functions of a file with the `if` statements they hold.
+//! The component functions of a file with the `if` statements they hold.
 use crate::typescript::rules::naming::forms::COMPONENT_NAME;
 use crate::typescript::rules::react::{is_function, name_of};
 use crate::typescript::rules::support::view::Node;

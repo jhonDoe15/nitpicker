@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-newline-only-line-split.mts';
 
 const tester = typescriptRuleTester();
 
@@ -10,7 +9,7 @@ function flagged(code: string) {
 const IMPORT =
   'import { readFileSync } from "node:fs";\nimport { readFile } from "node:fs/promises";\n';
 
-tester.run('no-newline-only-line-split', rule, {
+tester.run('no-newline-only-line-split', {
   valid: [
     `${IMPORT}export const lines = readFileSync("a.txt", "utf8").split(/\\r?\\n/);`,
     `${IMPORT}export const lines = readFileSync("a.txt", "utf8").split(/\\r\\n|\\r|\\n/);`,

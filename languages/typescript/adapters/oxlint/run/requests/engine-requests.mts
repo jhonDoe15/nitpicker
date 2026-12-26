@@ -179,15 +179,29 @@ export function thirdPartyRulesOnEngine(
   ];
 }
 
-/** The rules of nitpicker's plugin that the engine runs with the options every group gives them. */
+type Setting = readonly [string, unknown];
+
+/** Only the engine has nitpicker's own rules, so options that it does not know are an error. */
+export function assertKnownOptions(
+  settings: readonly Setting[],
+  runsOnEngine: (entry: Setting) => boolean,
+): void {
+  const refused = settings.find((entry) => !runsOnEngine(entry));
+  if (refused !== undefined) {
+    const [ruleId, setting] = refused;
+    throw new Error(
+      `nitpicker's engine does not know these options of ${ruleId}: ${JSON.stringify(setting)}`,
+    );
+  }
+}
+
+/** The core rules and the rules of nitpicker's plugin that the groups enable. */
 export function pluginRulesOnEngine(
   groups: readonly PlanGroup[],
-  { engineRuleName, runsOnEngine }: EngineRequests,
+  { engineRuleName, runsOnEngine }: Pick<EngineRequests, 'engineRuleName' | 'runsOnEngine'>,
 ): string[] {
   const settings = groups.flatMap((group) => Object.entries(group.rules));
   const named = settings.filter(([ruleId]) => engineRuleName(ruleId) !== ruleId);
-  const javascript = new Set(
-    named.filter((entry) => !runsOnEngine(entry)).map(([ruleId]) => ruleId),
-  );
-  return [...new Set(named.map(([ruleId]) => ruleId))].filter((id) => !javascript.has(id));
+  assertKnownOptions(named, runsOnEngine);
+  return [...new Set(named.map(([ruleId]) => ruleId))];
 }

@@ -1,5 +1,4 @@
-//! `reach/browser-hooks.mts`: whether a hook called in a file is a browser test, following imports and re-exports of
-//! project files.
+//! Whether a hook called in a file is a browser test, following imports and re-exports of project files.
 use super::hook_returns::declared_verdicts;
 use crate::typescript::resolve::Modules;
 use crate::typescript::rules::react::module_values::{Facts, Target, facts_of};

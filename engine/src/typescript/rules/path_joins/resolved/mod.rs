@@ -1,6 +1,6 @@
-//! `resolved-paths.mts`: `const real = realpathSync(joined)` followed, after nothing but path values, by a
-//! check that leaves when `real` is outside and reaches it in no other way first, or by an `if` that is the only
-//! place that uses it once it is known to be inside.
+//! `const real = realpathSync(joined)` followed, after nothing but path values, by a check that leaves when `real` is
+//! outside and reaches it in no other way first, or by an `if` that is the only place that uses it once it is known
+//! to be inside.
 mod bindings;
 
 use super::containment::{Check, Containment, EXITS};

@@ -1,4 +1,4 @@
-//! `accumulating-spread-messages.mts`: the message of each kind of accumulating spread, and the `domain/` variants.
+//! The message of each kind of accumulating spread, and the `domain/` variants.
 use regex::Regex;
 use std::sync::LazyLock;
 

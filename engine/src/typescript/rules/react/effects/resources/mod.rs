@@ -1,5 +1,5 @@
-//! `react-no-leaked-effect-resource` (= effect-resources.mts and the rule): sockets, workers, observers and position
-//! watches an effect opens and never closes, and `requestAnimationFrame` loops nothing cancels.
+//! `react-no-leaked-effect-resource`: sockets, workers, observers and position watches an effect opens and never
+//! closes, and `requestAnimationFrame` loops nothing cancels.
 mod frame_loops;
 mod opened;
 

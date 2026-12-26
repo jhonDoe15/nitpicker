@@ -1,12 +1,10 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule as preserveErrorCause } from '../../rules/errors/preserve-error-cause.mts';
-import { rule as structuredCatchLogging } from '../../rules/errors/structured-catch-logging.mts';
 
 const tester = typescriptRuleTester();
 const lost = [{ messageId: 'lostCause' }];
 const wrap = (statement: string) => `try { run(); } catch (error) { ${statement} }`;
 
-tester.run('preserve-error-cause fixes', preserveErrorCause, {
+tester.run('preserve-error-cause fixes', {
   valid: [],
   invalid: [
     {
@@ -70,7 +68,7 @@ tester.run('preserve-error-cause fixes', preserveErrorCause, {
 
 const shape = (statement: string) => `try { run(); } catch (error) { ${statement} }`;
 
-tester.run('structured-catch-logging fixes', structuredCatchLogging, {
+tester.run('structured-catch-logging fixes', {
   valid: [],
   invalid: [
     {

@@ -1,7 +1,5 @@
 import * as typescriptParser from '@typescript-eslint/parser';
 import { nitpickerRules } from '../../eslint-plugin/index.mts';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import loggingConfig from '../../eslint-config/policies/logging.config.mts';
 import { defaultResolvedLayout } from '../../layout.mts';
 import { strictPresetConfig, strictSyntaxConfig } from '../../eslint-config/strict.mts';
@@ -15,6 +13,7 @@ import { reactFailureMessageCases } from './react-cases.mts';
 import { testFailureMessageCases } from './test-cases.mts';
 import { signatureFailureMessageCases } from './signatures/signature-cases.mts';
 import { testHonestyFailureMessageCases } from './honesty/test-honesty-cases.mts';
+import { FIXTURE_ROOT } from './project/fixture-root.mts';
 
 const UNDEFINED_HINT = '`undefined`';
 const FIX_TYPE_HINT = 'fix the type error';
@@ -44,13 +43,12 @@ function strictCase([
   return { name, config: strictSyntaxConfig(), filename, banned, allowed };
 }
 
-export const TYPED_CASE_ROOT = path.join(tmpdir(), 'nitpicker-typed-cases');
-
-const typedFixture = path.join(TYPED_CASE_ROOT, 'src/fixture.ts');
+const typedFixture = 'src/fixture.ts';
 
 const typedStrictConfig = strictPresetConfig(defaultResolvedLayout, {
-  projectService: { allowDefaultProject: ['src/*.ts'] },
-  tsconfigRootDir: TYPED_CASE_ROOT,
+  project: 'tsconfig.json',
+  tsconfigRootDir: FIXTURE_ROOT,
+  disallowAutomaticSingleRunInference: true,
 });
 
 const failureMessageCases: FailureMessageCase[] = [

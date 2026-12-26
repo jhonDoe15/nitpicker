@@ -1,4 +1,4 @@
-//! `module-values/module-facts.mts` `moduleFactsOf`: the imports, constants and exports of one file's top level.
+//! The imports, constants and exports of one file's top level.
 use super::shapes::{Shape, shape_of};
 use oxc_ast::ast::{
     Declaration, Expression, ImportDeclarationSpecifier, ModuleExportName, Program, Statement, VariableDeclaration,

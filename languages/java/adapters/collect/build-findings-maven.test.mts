@@ -4,7 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { buildFindings } from './build-findings.mts';
 import { createReuseProjects } from '../reuse/test-support/reuse-projects.mts';
 import { fixtureGit } from '../../../../core/diff/git/test-support/git-repository.mts';
-import { NO_ENGINE_REASON } from '../../../../shared/engine/notices/engine-notices.mts';
+import {
+  ENGINE_UNAVAILABLE_RULE,
+  NO_ENGINE_REASON,
+} from '../../../../shared/engine/notices/engine-notices.mts';
 import {
   noteMissingEngine,
   noteFailedEngine,
@@ -122,7 +125,7 @@ describe('buildFindings engine notices of a Maven build', () => {
     expect(report.findings).toEqual([
       {
         tool: 'design',
-        rule: 'engine-unavailable',
+        rule: ENGINE_UNAVAILABLE_RULE,
         path: '.',
         identity: 'engine-unavailable:broken',
         message: `Broken rows did not run: the engine failed: nitpicker-engine ended with status 2: boom. ${instead}`,

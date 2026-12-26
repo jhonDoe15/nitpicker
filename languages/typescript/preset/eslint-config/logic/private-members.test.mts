@@ -8,8 +8,12 @@ import {
   createProject,
   lintProject,
 } from '../../../adapters/oxlint/test-support/oxlint-project.mts';
+import { linterConfigs } from '../typed/config-types.mts';
+import { logicConfigFor } from './logic-rules.mts';
+import { lintTextOnEngine } from '../../eslint-plugin/test-support/engine-cases/asked/asked-lint.mts';
 
 const PATTERNS = ['src/**/*.ts'];
+const FILE = 'src/shop.ts';
 const RULES = JSON.stringify(checkoutModuleUrl(new URL('./logic-rules.mjs', import.meta.url)).href);
 const CONFIG = `import { logicConfigFor } from ${RULES};
 
@@ -86,7 +90,7 @@ afterAll(() => {
 });
 
 function projectOf(source: string): string {
-  const files = { 'policy.mjs': CONFIG, 'tsconfig.json': TSCONFIG, 'src/shop.ts': source };
+  const files = { 'policy.mjs': CONFIG, 'tsconfig.json': TSCONFIG, [FILE]: source };
   const root = createProject('nitpicker-private-members-', files);
   roots.push(root);
   return root;
@@ -101,8 +105,16 @@ function linesIn(root: string, results: unknown): number[] {
 
 async function byTheOriginal(source: string): Promise<number[]> {
   const root = projectOf(source);
-  const eslint = new ESLint({ cwd: root, overrideConfigFile: path.join(root, 'policy.mjs') });
-  return linesIn(root, await eslint.lintFiles(PATTERNS));
+  const eslint = new ESLint({
+    cwd: root,
+    overrideConfigFile: true,
+    overrideConfig: linterConfigs(
+      logicConfigFor(PATTERNS, { project: './tsconfig.json', tsconfigRootDir: root }),
+    ),
+  });
+  const filename = path.join(root, FILE);
+  const messages = await lintTextOnEngine(eslint, { cwd: root, code: source, filename });
+  return linesIn(root, [{ filePath: filename, messages }]);
 }
 
 async function byARun(source: string): Promise<number[]> {

@@ -1,7 +1,6 @@
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { typedCases } from '../../../test-support/typed-cases.mts';
-import { rule } from './no-falsy-error-check.mts';
 
 const { tester, cleanup, typed } = typedCases('nitpicker-falsy-error-');
 afterAll(cleanup);
@@ -11,7 +10,7 @@ const TYPEOF = [{ messageId: 'typeofObject' }];
 const PRELUDE = 'declare function run(): Promise<void>; declare function log(v: unknown): void;\n';
 const code = (body: string) => `${PRELUDE}export {};\n${body}`;
 
-tester.run('no-falsy-error-check typed', rule, {
+tester.run('no-falsy-error-check typed', {
   valid: [
     typed(code('type P = { error?: Error | null }; function f(p: P) { return p.error ? 1 : 2; }')),
     typed(
@@ -67,7 +66,7 @@ tester.run('no-falsy-error-check typed', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-falsy-error-check', rule, {
+typescriptRuleTester().run('no-falsy-error-check', {
   valid: [
     { code: 'try { run(); } catch (e) { if (e !== undefined) { log(e); } }' },
     { code: 'if (error) { log(error); }' },
@@ -116,7 +115,7 @@ typescriptRuleTester().run('no-falsy-error-check', rule, {
   ],
 });
 
-tester.run('no-falsy-error-check: a tripled negation', rule, {
+tester.run('no-falsy-error-check: a tripled negation', {
   valid: [],
   invalid: [
     typed(code('type P = { error: unknown }; function f(p: P) { return !!!p.error; }'), TRUTHINESS),

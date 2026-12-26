@@ -1,4 +1,4 @@
-//! `filled-lists.mts`: a list filled with every input read, by a mapped read or by a loop that pushes reads.
+//! A list filled with every input read, by a mapped read or by a loop that pushes reads.
 use super::{is_input_read, is_literal_list, reads_per_element};
 use crate::typescript::rules::repeated_runs::member_name;
 use crate::typescript::rules::repeated_work::plain;

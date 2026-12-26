@@ -1,10 +1,9 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule as noUnsafeDeserialization } from './no-unsafe-deserialization.mts';
 
 const tester = typescriptRuleTester();
 const code = (messageId: string, name: string) => [{ messageId, data: { name } }];
 
-tester.run('no-unsafe-deserialization', noUnsafeDeserialization, {
+tester.run('no-unsafe-deserialization', {
   valid: [
     'export const data = JSON.parse(text);',
     'import yaml from "js-yaml"; export const data = yaml.load(text);',
@@ -83,7 +82,7 @@ tester.run('no-unsafe-deserialization', noUnsafeDeserialization, {
   ],
 });
 
-tester.run('no-unsafe-deserialization on indirect imports', noUnsafeDeserialization, {
+tester.run('no-unsafe-deserialization on indirect imports', {
   valid: [
     'import shapes = Models.Shapes; export const all = shapes;',
     'declare const { FULL_SCHEMA }: Schemas;',

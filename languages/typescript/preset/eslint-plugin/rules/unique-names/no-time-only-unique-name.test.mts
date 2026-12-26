@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-time-only-unique-name.mts';
 
 const tester = typescriptRuleTester();
 
@@ -7,7 +6,7 @@ function flagged(code: string, messageId: 'directory' | 'file' | 'id') {
   return { code, errors: [{ messageId }] };
 }
 
-tester.run('no-time-only-unique-name', rule, {
+tester.run('no-time-only-unique-name', {
   valid: [
     'const dir = pick()(tmpdir(), "pwa-fixed");',
     'const dir = await fsp.mkdtemp(join(tmpdir(), "pwa-"));',

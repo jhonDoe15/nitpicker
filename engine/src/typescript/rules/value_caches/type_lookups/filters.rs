@@ -1,5 +1,5 @@
 //! Where a lookup's answer goes: a name only checked against a collection built before the walk, and the places a
-//! lookup can sit. Ported from `type-lookups/name-filters.mts` and `lookup-sites.mts`.
+//! lookup can sit.
 use super::syntax_tests::{TestScope, is_kind_test};
 use crate::engine::nodes::highest;
 use crate::typescript::rules::support::nodes::{NULLISH_WRAPPERS, is_function};

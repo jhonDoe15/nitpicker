@@ -1,5 +1,5 @@
-//! `mapShape` (`map-shape.mts`) and `isStableReceiver` (`stable-receiver.mts`): `combinator(list.map(callback))`, and
-//! what makes the list and the callback the same when the calls start later.
+//! `mapShape` and `isStableReceiver`: `combinator(list.map(callback))`, and what makes the list and the callback the
+//! same when the calls start later.
 use crate::typescript::rules::fan_out::resolve::{Env, unwrapped};
 use crate::typescript::rules::patterns::syntax::string_value;
 use crate::typescript::rules::support::nodes::{holds, is_function, is_identifier, name_of};

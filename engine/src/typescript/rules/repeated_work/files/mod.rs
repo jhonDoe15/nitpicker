@@ -1,5 +1,4 @@
-//! `no-stat-per-listed-entry`, `no-read-all-before-pass` and `input-reads.mts`: reads of whole inputs from the file
-//! system.
+//! Reads of whole inputs from the file system.
 pub mod filled;
 pub mod listed;
 pub mod read_all;

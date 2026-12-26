@@ -1,7 +1,6 @@
-//! The ORM, query and listing rules on the engine against what their ESLint-plugin rules report for the same
-//! files. The expected rows come from `parity/typescript-lint-expected.mts <list> <out> <rules>`, and for the rules
-//! with options from the same script run once per variant of `typescript-data-rule-options/settings.tsv`, with the
-//! variant's options; the engine gets them as the settings that follow them on the line.
+//! The ORM, query and listing rules on the engine against what the ESLint version of the rules reported for the same
+//! files. The rules with options run once per variant of `typescript-data-rule-options/settings.tsv`; the engine gets
+//! them as the settings that follow them on the line.
 mod lint_rows;
 use std::path::Path;
 use std::process::Command;

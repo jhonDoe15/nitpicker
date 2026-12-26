@@ -25,8 +25,6 @@ const OPERATORS = new Set<string | undefined>([
   '>>>',
 ]);
 
-const NEVER_THROWING = new Set<string | undefined>(['!', 'typeof', '===', '!==']);
-
 const PURE_NAMESPACES = new Set<string | undefined>(['Math', 'Character', 'StrictMath']);
 
 const FLOAT_TESTS = ['isNaN', 'isFinite', 'isInfinite'];
@@ -91,15 +89,6 @@ export function isSideEffectFree(root: Term): boolean {
       children.every(Boolean) &&
       (isStableModel(node) || isPureCallee(node.children[0]))
     );
-  });
-}
-
-export function cannotThrow(root: Term): boolean {
-  return foldBeyondLeaves(root, (node, children) => {
-    if (node.kind === 'unary' || node.kind === 'binary') {
-      return NEVER_THROWING.has(node.value) && children.every(Boolean);
-    }
-    return (node.kind === 'logical' || node.kind === 'conditional') && children.every(Boolean);
   });
 }
 

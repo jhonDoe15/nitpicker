@@ -1,5 +1,4 @@
-//! `reach/browser-hooks.mts` `returnsTypeofTest`: whether every value a hook returns is a combination of `typeof`
-//! checks on browser globals.
+//! Whether every value a hook returns is a combination of `typeof` checks on browser globals.
 use oxc_ast::ast::{
     ArrowFunctionBody, ArrowFunctionExpression, Class, Declaration, ExportDefaultDeclarationKind, Expression, Function,
     FunctionBody, Program, ReturnStatement, Statement, VariableDeclaration,

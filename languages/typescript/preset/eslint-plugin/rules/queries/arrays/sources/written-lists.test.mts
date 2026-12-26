@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
-import { rule } from '../no-unbounded-query-array.mts';
 
 const plain = (body: string) => `export async function f(db, ids, row, n) { ${body} }`;
 const typeorm = (body: string) =>
@@ -7,7 +6,7 @@ const typeorm = (body: string) =>
 const invalid = (name: string, codes: readonly string[]) =>
   codes.map((code) => ({ code, errors: [{ messageId: 'inList' as const, data: { name } }] }));
 
-typescriptRuleTester().run('no-unbounded-query-array: placeholders built by hand', rule, {
+typescriptRuleTester().run('no-unbounded-query-array: placeholders built by hand', {
   valid: [
     plain('return db.all(`select 1 from a where id in (${ids.join(",")})`);'),
     plain('return db.all(`select 1 from a where id in (${ids.map((id) => id.x).join(",")})`);'),
@@ -52,7 +51,7 @@ typescriptRuleTester().run('no-unbounded-query-array: placeholders built by hand
   ],
 });
 
-typescriptRuleTester().run('no-unbounded-query-array: named lists of TypeORM', rule, {
+typescriptRuleTester().run('no-unbounded-query-array: named lists of TypeORM', {
   valid: [
     typeorm('return repo.createQueryBuilder("u").where("u.id = :id", { id: ids }).getMany();'),
     typeorm('return repo.createQueryBuilder("u").where("u.id IN (:...ids)", n).getMany();'),

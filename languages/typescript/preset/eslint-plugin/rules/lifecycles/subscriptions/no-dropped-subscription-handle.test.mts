@@ -1,6 +1,5 @@
 import { namedErrorProject } from '../../../test-support/projects/typed-ts-project.mts';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-dropped-subscription-handle.mts';
 
 const { tester, typed } = namedErrorProject('nitpicker-dropped-handle-', 'dropped');
 
@@ -33,7 +32,7 @@ const inClass = (body: string) => withPrelude(`class Widget { ${body} dispose() 
 const ok = (code: string) => typed(code);
 const bad = (code: string, name: string) => typed(code, name);
 
-tester.run('no-dropped-subscription-handle', rule, {
+tester.run('no-dropped-subscription-handle', {
   valid: [
     ok(
       inClass(
@@ -100,7 +99,7 @@ tester.run('no-dropped-subscription-handle', rule, {
   ],
 });
 
-typescriptRuleTester().run('no-dropped-subscription-handle without types', rule, {
+typescriptRuleTester().run('no-dropped-subscription-handle without types', {
   valid: ['input.onDidFocus(() => {});'],
   invalid: [],
 });

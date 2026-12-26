@@ -1,4 +1,4 @@
-//! `literalValue` (`fixes/reuse/literal-values.mts`): the value of an expression made of literals only.
+//! The value of an expression made of literals only.
 use crate::typescript::rules::patterns::syntax::string_value;
 use crate::typescript::rules::support::fixes::edits::key_name;
 use crate::typescript::rules::support::view::{Node, Value};

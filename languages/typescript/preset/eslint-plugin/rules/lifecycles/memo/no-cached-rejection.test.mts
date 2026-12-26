@@ -1,5 +1,4 @@
 import { typedTsProject } from '../../../test-support/projects/typed-ts-project.mts';
-import { rule } from './no-cached-rejection.mts';
 
 const { tester, write } = typedTsProject('nitpicker-cached-rejection-');
 
@@ -26,7 +25,7 @@ const inModule = (body: string) => `let conn: Promise<string> | undefined;\n${bo
 const SAFE_CATCH =
   'const attempt = connect(); this.conn = attempt; try { return await attempt; } catch (error) { if (this.conn === attempt) { this.conn = undefined; } throw error; }';
 
-tester.run('no-cached-rejection', rule, {
+tester.run('no-cached-rejection', {
   valid: [
     typed(inClass(`async get() { if (this.conn) { return this.conn; } ${SAFE_CATCH} }`)),
     typed(

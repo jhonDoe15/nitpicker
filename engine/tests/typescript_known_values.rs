@@ -1,8 +1,6 @@
 //! Rules of the untyped pass that ask for a type: one case or two per rule that they answered the wrong way before
-//! they asked, against a real TypeScript 7 compiler when one is installed. The expected rows are what the
-//! ESLint-plugin rules give (`node engine/parity/typescript-typed-rule-expected.mts <tsconfig> <list> <out> <rule>`,
-//! the rows of all rules in one file; the logger rule's row is the one its own test expects, since its libraries come
-//! from the project's policy).
+//! they asked, against a real TypeScript 7 compiler when one is installed. The expected rows are what the ESLint
+//! version of the rules reported.
 mod lint_rows;
 use std::collections::BTreeSet;
 use std::path::Path;

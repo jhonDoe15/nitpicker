@@ -1,4 +1,4 @@
-//! `mayBeDescriptor` (`descriptor-argument.mts`): the first argument may be a file descriptor instead of a path.
+//! The first argument may be a file descriptor instead of a path.
 use crate::typescript::rules::patterns::syntax::string_value;
 use crate::typescript::rules::security_values::unwrapped;
 use crate::typescript::rules::support::nodes::{is_identifier, name_of};

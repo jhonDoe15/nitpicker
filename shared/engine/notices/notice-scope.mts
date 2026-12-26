@@ -135,9 +135,9 @@ export function collectEngineNotices<Value>(run: () => Value): {
   return { value, notices: [...notices.values()] };
 }
 
-export function withEngineNoticesSync<Value>(run: () => Value, tool?: string): Noticed<Value> {
+export function withEngineNoticesSync<Value>(run: () => Value): Noticed<Value> {
   const notices = new Map<string, EngineNotice>();
-  return noticed(scopes.run(notices, run), notices, tool);
+  return noticed(scopes.run(notices, run), notices, undefined);
 }
 
 type RunnerReport<Row> = {
@@ -147,10 +147,9 @@ type RunnerReport<Row> = {
 
 /** A runner's report with what the engine did not check: run notes, and tool errors when it failed. */
 export function reportWithEngineNotices<Row = OpenFinding>(
-  tool: string,
   run: () => RunnerReport<Row>,
 ): RunnerReport<Finding | Row> {
-  const { value, runNotes, failures } = withEngineNoticesSync(run, tool);
+  const { value, runNotes, failures } = withEngineNoticesSync(run);
   return {
     ...value,
     findings: [...value.findings, ...failures],

@@ -1,6 +1,5 @@
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
 import { typedRegexProject } from '../regex/test-support/typed-project.mts';
-import { rule } from './no-unescaped-pattern-translation.mts';
 
 const tester = typescriptRuleTester();
 
@@ -12,7 +11,7 @@ function like(code: string) {
   return { code, errors: [{ messageId: 'likeTranslation' }] };
 }
 
-tester.run('no-unescaped-pattern-translation', rule, {
+tester.run('no-unescaped-pattern-translation', {
   valid: [
     `export function allow(value: string, path: string) { const source = escapeRegExp(value).replace(/\\\\\\*\\\\\\*/g, '.*').replace(/\\\\\\*/g, '[^/]*'); return new RegExp(\`^\${source}$\`).test(path); }`,
     `export function allow(value: string) { return new RegExp(\`^\${value.replace(/[.+^\${}()|[\\]\\\\]/g, '\\\\$&').replace(/\\*\\*/g, '.*').replace(/\\*/g, '[^/]*')}$\`); }`,
@@ -75,7 +74,7 @@ tester.run('no-unescaped-pattern-translation', rule, {
 
 const { tester: typedTester, typed } = typedRegexProject('nitpicker-pattern-translation-');
 
-typedTester.run('no-unescaped-pattern-translation with types', rule, {
+typedTester.run('no-unescaped-pattern-translation with types', {
   valid: [
     typed(
       `export function allow(value: string) { return new RegExp(\`^\${value.replace(/\\*\\*/g, '.*').replace(/\\*/g, '[^/]*')}$\`); }`,

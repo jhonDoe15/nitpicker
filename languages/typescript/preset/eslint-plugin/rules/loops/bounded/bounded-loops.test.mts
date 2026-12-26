@@ -1,4 +1,3 @@
-import { rule as ioInLoop } from '../no-io-in-loop.mts';
 import { IO_PACKAGES } from '../../../test-support/projects/io-packages.mts';
 import { typedIoProject } from '../../../test-support/projects/typed-io-project.mts';
 
@@ -67,7 +66,7 @@ function reported(name: string, statements: string, messageId = 'query') {
   return { name, ...body(statements), errors: [{ messageId }] };
 }
 
-tester.run('no-io-in-loop leaves a loop over chunks alone', ioInLoop, {
+tester.run('no-io-in-loop leaves a loop over chunks alone', {
   valid: [
     silent(
       'the chunk goes into an early step of the query',
@@ -114,7 +113,7 @@ tester.run('no-io-in-loop leaves a loop over chunks alone', ioInLoop, {
   ],
 });
 
-tester.run('no-io-in-loop leaves a walk over numbered pages alone', ioInLoop, {
+tester.run('no-io-in-loop leaves a walk over numbered pages alone', {
   valid: [
     silent(
       'the page number has no test and an empty page ends the walk',
@@ -145,7 +144,7 @@ tester.run('no-io-in-loop leaves a walk over numbered pages alone', ioInLoop, {
   ],
 });
 
-tester.run('no-io-in-loop leaves a worker loop alone', ioInLoop, {
+tester.run('no-io-in-loop leaves a worker loop alone', {
   valid: [
     silent(
       'the loop runs until it is aborted and claims its own work',
@@ -202,7 +201,7 @@ const IMPORT_JOB = [
   '}',
 ].join('\n');
 
-tester.run('no-io-in-loop in a job that mixes both kinds of loop', ioInLoop, {
+tester.run('no-io-in-loop in a job that mixes both kinds of loop', {
   valid: [],
   invalid: [
     {

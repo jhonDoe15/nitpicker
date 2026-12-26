@@ -1,5 +1,5 @@
 //! `release-listeners-on-close`: a listener or timer a long-lived scope registers that nothing in its close function
-//! releases. Ported from `release-listeners-on-close.mts`.
+//! releases.
 use super::releases::{
     clears_handle, container_with_closers, inside_promise_executor, is_one_shot, normalized, releases_listener,
     runs_once, timer_handle,

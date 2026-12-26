@@ -1,4 +1,4 @@
-//! `worklist-loops.mts` and the helpers of `file-calls.mts` it uses: the loops that drain a list they also append to.
+//! The loops that drain a list they also append to.
 use crate::typescript::rules::support::nodes::name_of;
 use crate::typescript::rules::support::view::Node;
 

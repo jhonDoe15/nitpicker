@@ -1,5 +1,5 @@
-//! `limits/project-calls.mts`: the remote call or the message that a function of the project makes, followed into
-//! other files as deep as the effects analysis goes.
+//! The remote call or the message that a function of the project makes, followed into other files as deep as the
+//! effects analysis goes.
 use crate::typescript::rules::effects::summaries::State;
 use crate::typescript::rules::effects::tags::get;
 use crate::typescript::rules::fan_out::bounds::ACQUIRES;

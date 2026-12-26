@@ -1,5 +1,4 @@
 import { cases, typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule as ioInLoop } from '../no-io-in-loop.mts';
 
 const ruleTester = typescriptRuleTester();
 
@@ -11,7 +10,7 @@ function reported(messageId: string) {
   return (code: string) => ({ code, errors: [{ messageId }] });
 }
 
-ruleTester.run('no-io-in-loop set queries', ioInLoop, {
+ruleTester.run('no-io-in-loop set queries', {
   valid: cases([
     'for (const part of chunk(ids, 100)) { await repo.find({ where: { id: In(part) } }); }',
     'for (const part of batches) { await prisma.user.findMany({ where: { id: { in: part } } }); }',

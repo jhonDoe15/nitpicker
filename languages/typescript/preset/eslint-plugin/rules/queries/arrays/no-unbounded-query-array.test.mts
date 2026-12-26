@@ -1,7 +1,6 @@
 import { afterAll } from 'vitest';
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
 import { typedCases } from '../../../test-support/typed-cases.mts';
-import { rule } from './no-unbounded-query-array.mts';
 
 const tester = typescriptRuleTester();
 const inList = (name: string) => [{ messageId: 'inList', data: { name } }];
@@ -11,7 +10,7 @@ const KNEX = 'import knex from "knex";';
 const DRIZZLE = 'import { inArray } from "drizzle-orm";';
 const TYPEORM = 'import { In, Repository } from "typeorm";';
 
-tester.run('no-unbounded-query-array', rule, {
+tester.run('no-unbounded-query-array', {
   valid: [
     `${KYSELY} export async function f(db, ids) { if (ids.length === 0) { return []; } return db.selectFrom("a").selectAll().where("id", "in", ids.map(String)).execute(); }`,
     `${KYSELY} export async function f(db, ids) { if (ids.length === 0) { return []; } return db.selectFrom("a").selectAll().where("id", "in", [...ids]).execute(); }`,
@@ -111,7 +110,7 @@ const inAssets = (args: string, list: string) =>
 const inserted = (args: string, rows: string) =>
   `${KYSELY} export const f = (${args}) => db.insertInto("asset").values(${rows}).execute();`;
 
-tester.run('no-unbounded-query-array shapes of the array and its guards', rule, {
+tester.run('no-unbounded-query-array shapes of the array and its guards', {
   valid: [
     inserted('db, rows: Row', 'rows'),
     inserted('db, { rows }', 'rows'),
@@ -168,7 +167,7 @@ tester.run('no-unbounded-query-array shapes of the array and its guards', rule, 
 const { tester: typedTester, typed, cleanup } = typedCases('nitpicker-unbounded-array-');
 afterAll(cleanup);
 
-typedTester.run('no-unbounded-query-array tuples and unions by type', rule, {
+typedTester.run('no-unbounded-query-array tuples and unions by type', {
   valid: [
     typed(inserted('db: any, pair: [string, string]', 'pair')),
     typed(inserted('db: any, row: { a: number }', 'row')),

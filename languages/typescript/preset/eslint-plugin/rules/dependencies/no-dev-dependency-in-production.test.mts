@@ -4,9 +4,8 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { exceptionHint } from '../../../../../../shared/hygiene/rules.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-dev-dependency-in-production.mts';
-import { packageNameOf } from './package-manifest.mts';
 import { isTestSupportFile } from './support-files.mts';
+import { ruleMessages } from '../../test-support/engine-cases/asked/asked-rule.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-dev-dependency-'));
 afterAll(() => {
@@ -113,7 +112,7 @@ const unreadable = (filename: string) => ({
 
 const ruleTester = typescriptRuleTester();
 
-ruleTester.run('no-dev-dependency-in-production', rule, {
+ruleTester.run('no-dev-dependency-in-production', {
   valid: [
     { code: "import { z } from 'zod';", filename: leftOut },
     { filename: app, code: "import express from 'express';" },
@@ -186,19 +185,6 @@ ruleTester.run('no-dev-dependency-in-production', rule, {
   ],
 });
 
-describe('packageNameOf', () => {
-  it('names the package behind a specifier and ignores local and built-in ones', () => {
-    expect(packageNameOf('zod')).toBe('zod');
-    expect(packageNameOf('zod/v4')).toBe('zod');
-    expect(packageNameOf('@scope/tool/dist/x.js')).toBe('@scope/tool');
-    expect(packageNameOf('./local')).toBeUndefined();
-    expect(packageNameOf('../up')).toBeUndefined();
-    expect(packageNameOf('/absolute')).toBeUndefined();
-    expect(packageNameOf('#alias')).toBeUndefined();
-    expect(packageNameOf('node:fs')).toBeUndefined();
-  });
-});
-
 describe('isTestSupportFile', () => {
   it('knows the test helpers, mocks and stories that live next to production code', () => {
     const paths = [
@@ -224,7 +210,7 @@ describe('isTestSupportFile', () => {
 
 describe('the messages', () => {
   it('name the allowed form and print the exception entry', () => {
-    expect(rule.meta.messages).toEqual({
+    expect(ruleMessages('no-dev-dependency-in-production')).toEqual({
       devDependency:
         '{{name}} is only a devDependency, but production code imports it. Move it to "dependencies" in package.json. {{hint}}',
       unreadableManifest:

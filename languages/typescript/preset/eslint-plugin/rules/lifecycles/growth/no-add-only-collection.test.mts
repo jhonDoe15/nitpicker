@@ -1,5 +1,4 @@
 import { typescriptRuleTester } from '../../../test-support/rule-tester.mts';
-import { rule } from './no-add-only-collection.mts';
 
 type Build = (body: string) => { filename: string; code: string };
 
@@ -9,7 +8,7 @@ const inClass = (body: string) => ({ filename, code: `class SessionService { ${b
 const factory = (body: string) => ({ filename, code: `function createSessions() { ${body} }` });
 const bad = (build: Build, body: string) => ({ ...build(body), errors: [{ messageId: 'grows' }] });
 
-tester.run('no-add-only-collection', rule, {
+tester.run('no-add-only-collection', {
   valid: [
     { filename, code: 'class Collector { parts = []; add(x) { this.parts.push(x); } }' },
     { filename, code: 'export default class { parts = []; add(x) { this.parts.push(x); } }' },
@@ -100,7 +99,7 @@ tester.run('no-add-only-collection', rule, {
   ],
 });
 
-tester.run('no-add-only-collection in a function expression that has a name', rule, {
+tester.run('no-add-only-collection in a function expression that has a name', {
   valid: [],
   invalid: ['function', 'function boot'].map((head) => ({
     filename,

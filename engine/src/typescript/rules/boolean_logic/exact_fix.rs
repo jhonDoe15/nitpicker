@@ -1,6 +1,5 @@
-//! `exactFixText` of `shared/logic/fixes/exact-fix.mts`: the source text of a simpler form, built from the source
-//! of the original leaves, when every leaf traces back to one original leaf and the operands with effects stay
-//! the same ones, in the same order.
+//! The source text of a simpler form, built from the source of the original leaves, when every leaf traces back to
+//! one original leaf and the operands with effects stay the same ones, in the same order.
 use crate::typescript::rules::logic_terms::print::print_with;
 use crate::typescript::rules::logic_terms::purity::is_side_effect_free;
 use crate::typescript::rules::logic_terms::{Term, is_statement, key};

@@ -1,5 +1,5 @@
 //! `no-constant-lookup-in-loop`: the same element looked up, or the same URL parsed, by constants on every pass of a
-//! loop. Ported from `no-constant-lookup-in-loop.mts`.
+//! loop.
 use super::constant_arguments;
 use super::dom::{is_document_lookup, leaves_page_alone};
 use super::urls::is_constant_url_read;

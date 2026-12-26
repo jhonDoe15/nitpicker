@@ -346,7 +346,6 @@ impl Scan<'_, '_> {
         kind.is_some_and(|kind| kinds.contains(&kind))
     }
 
-    /// `modelOf` of `value-models.mts`.
     pub fn model_of(&self, node: Node) -> Option<ValueModel> {
         self.types?;
         if node.is("MemberExpression") {

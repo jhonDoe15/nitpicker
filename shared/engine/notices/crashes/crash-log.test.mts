@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { troubleshootingSentence } from '../../../messages/troubleshooting.mts';
 import { findEngine } from '../../engine-binary.mts';
 import { runEngineSync } from '../../engine-run.mts';
-import { engineCrashedOn, openCrashLog } from './crash-log.mts';
+import { engineCrashedOn, openCrashLog, withoutEngineLog } from './crash-log.mts';
 
 const HELP = String(troubleshootingSentence('a-rule-crashes'));
 const binary = findEngine({});
@@ -80,5 +80,13 @@ describe('a file the engine handed back', () => {
 
     expect(known).toEqual([true, true, false, false]);
     expect(engineCrashedOn('src/a.rs')).toBe(false);
+  });
+});
+
+describe('the environment of a process that runs the code of the project', () => {
+  it('has no engine log and keeps the rest', () => {
+    expect(withoutEngineLog({ NITPICKER_ENGINE_CRASHES: '/log', PATH: '/bin' })).toEqual({
+      PATH: '/bin',
+    });
   });
 });

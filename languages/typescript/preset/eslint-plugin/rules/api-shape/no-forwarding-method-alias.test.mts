@@ -9,9 +9,10 @@ import { compareFindings as untypedCompareFindings } from '../../../../../../cor
 import { normalizeEslintResults } from '../../../../adapters/eslint/normalize.mts';
 import { strictPresetConfig } from '../../../eslint-config/strict.mts';
 import { resolveLayout } from '../../../layout.mts';
+import { linterConfigs } from '../../../eslint-config/typed/config-types.mts';
 import { nitpickerRules } from '../../index.mts';
+import { verifyOnEngine } from '../../test-support/engine-cases/asked/asked-lint.mts';
 import { typescriptRuleTester } from '../../test-support/rule-tester.mts';
-import { rule } from './no-forwarding-method-alias.mts';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-forwarding-method-')));
 writeFileSync(
@@ -156,7 +157,7 @@ const staticMembers =
 
 const classExpression = typed(`${HEADER}export const Cart = class {\n${SUM}\n${TOTAL}\n};\n`);
 
-tester.run('no-forwarding-method-alias', rule, {
+tester.run('no-forwarding-method-alias', {
   valid: [
     ...allowedMembers.map((members) => inClass(members)),
     ...inheritedMembers.map(([members, heritage]) => inClass(members, heritage)),
@@ -306,42 +307,26 @@ for (const file of LINTED_FILES) {
   writeFileSync(path.join(root, file), ALIAS_SOURCE);
 }
 
-function isLintMessage(value: unknown): value is Linter.LintMessage {
-  return typeof value === 'object' && value !== null && 'ruleId' in value;
-}
-
-function lintMessages(value: unknown): Linter.LintMessage[] {
-  if (!Array.isArray(value)) {
-    throw new TypeError('The linter did not return messages.');
-  }
-  return value.filter(isLintMessage);
-}
-
-function aliasMessages(code: string, file: string, config: unknown) {
+function aliasMessages(code: string, file: string, config: Linter.Config[]) {
   const filename = path.join(root, file);
   writeFileSync(filename, code);
-  const verified: unknown = Reflect.apply(linter.verify.bind(linter), undefined, [
-    code,
-    config,
-    { filename },
-  ]);
   return {
     filename,
-    messages: lintMessages(verified).filter(
+    messages: verifyOnEngine(linter, { code, config, filename }).filter(
       ({ ruleId }) => ruleId === 'nitpicker/no-forwarding-method-alias',
     ),
   };
 }
 
 describe('stable identity', () => {
-  const config = [
+  const config = linterConfigs([
     {
       files: ['**/*.ts'],
       languageOptions: { parser: tseslint.parser, parserOptions },
       plugins: { nitpicker: nitpickerRules },
       rules: { 'nitpicker/no-forwarding-method-alias': 'error' },
     },
-  ];
+  ]);
 
   function findingsOf(code: string) {
     const { filename, messages } = aliasMessages(code, 'src/identity.ts', config);
@@ -380,7 +365,7 @@ describe('stable identity', () => {
 
 describe('generated code', () => {
   const layout = resolveLayout({}, ['src/gen/**']);
-  const config = strictPresetConfig(layout, parserOptions);
+  const config = linterConfigs(strictPresetConfig(layout, parserOptions));
 
   it('is reported in a hand-written source file', () => {
     expect(aliasMessages(ALIAS_SOURCE, 'src/cart.ts', config).messages).toHaveLength(1);
@@ -394,7 +379,7 @@ describe('generated code', () => {
   );
 });
 
-typescriptRuleTester().run('no-forwarding-method-alias without type information', rule, {
+typescriptRuleTester().run('no-forwarding-method-alias without type information', {
   valid: [`export class Cart {\n${SUM}\n${TOTAL}\n}`],
   invalid: [],
 });

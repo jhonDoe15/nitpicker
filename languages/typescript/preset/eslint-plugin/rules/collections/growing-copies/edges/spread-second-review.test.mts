@@ -1,9 +1,8 @@
 import { typescriptRuleTester } from '../../../../test-support/rule-tester.mts';
-import { rule } from '../../no-accumulating-spread.mts';
 
 const tester = typescriptRuleTester();
 
-tester.run('no-accumulating-spread: what the second review found', rule, {
+tester.run('no-accumulating-spread: what the second review found', {
   valid: [
     {
       name: 'one name only',

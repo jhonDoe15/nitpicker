@@ -1,8 +1,11 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { chmodSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { temporaryRootMaker, writeFiles } from '../../../core/test-support/temporary-roots.mts';
 import { runRustCli } from './rust-runner.mts';
+import { ENGINE_UNAVAILABLE_RULE } from '../../../shared/engine/notices/engine-notices.mts';
+import { findEngine } from '../../../shared/engine/engine-binary.mts';
+import { fieldOf, listOf, parseJson } from '../../../shared/values/readers.mts';
 
 const temporaryRoot = temporaryRootMaker('rust-runner-cli-');
 const PART_ERROR =
@@ -63,6 +66,35 @@ describe('runRustCli', () => {
       ),
     ).toEqual([liveRoot]);
   });
+
+  it.skipIf(process.platform === 'win32' || findEngine({}) === undefined)(
+    "reports a failed helper step under the step's own tool",
+    () => {
+      const wrapper = path.join(temporaryRoot(), 'engine.sh');
+      writeFileSync(
+        wrapper,
+        `#!/bin/sh\ncase "$*" in *--test-files*) exit 9;; esac\nexec '${String(findEngine({}))}' "$@"\n`,
+      );
+      chmodSync(wrapper, 0o755);
+      const output: string[] = [];
+
+      runRustCli({
+        commandArguments: ['--project-root', project(), '--build', 'off'],
+        stdout: { write: (text) => output.push(text) },
+        stderr: { write: () => true },
+        environment: {
+          ...process.env,
+          NITPICKER_ENGINE: wrapper,
+          XDG_CACHE_HOME: temporaryRoot(),
+        },
+      });
+
+      const failed = listOf(fieldOf(parseJson(output.join('')), 'findings')).filter(
+        (found) => fieldOf(found, 'rule') === ENGINE_UNAVAILABLE_RULE,
+      );
+      expect(failed.map((found) => fieldOf(found, 'tool'))).toEqual(['structure']);
+    },
+  );
 
   it('needs a project root', () => {
     const { code, errors } = run([]);
