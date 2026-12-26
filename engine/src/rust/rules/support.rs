@@ -91,7 +91,7 @@ pub fn attributes<'f>(view: &View<'f>, item: u32) -> Vec<&'f str> {
         return Vec::new();
     };
     let siblings = view.children(holder);
-    let at = siblings.iter().position(|sibling| *sibling == item).unwrap_or_default();
+    let at = siblings.binary_search(&item).unwrap_or_default();
     siblings[..at]
         .iter()
         .rev()

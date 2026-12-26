@@ -36,6 +36,23 @@ fn all_of(root: Theirs<'_>) -> Vec<Theirs<'_>> {
     }
 }
 
+/// How many levels the deepest node lies below the root, by a walk of the library's tree.
+fn depth_of(root: Theirs<'_>) -> usize {
+    let mut cursor = root.walk();
+    let mut deepest = 0;
+    loop {
+        deepest = deepest.max(cursor.depth() as usize);
+        if cursor.goto_first_child() {
+            continue;
+        }
+        while !cursor.goto_next_sibling() {
+            if !cursor.goto_parent() {
+                return deepest;
+            }
+        }
+    }
+}
+
 impl<'t> Pair<'t> {
     fn new(root: Theirs<'t>, own_root: Node<'t>) -> Pair<'t> {
         let theirs = all_of(root);
@@ -162,6 +179,7 @@ fn compare(name: &str, text: &str, grammar: &library::Language) -> usize {
     own.set_language(grammar).expect("grammar");
     let flat = own.parse(text, None).expect("flat tree");
     let pair = Pair::new(tree.root_node(), flat.root_node());
+    assert_eq!(depth_of(tree.root_node()), flat.depth(), "{name}");
     let fields: Vec<&str> = (1..=grammar.field_count() as u16)
         .filter_map(|id| grammar.field_name_for_id(id))
         .collect();
@@ -258,4 +276,38 @@ fn missing_token_is_a_sibling() {
         their.next_sibling().is_none(),
         "the library now gives the missing token too"
     );
+}
+
+#[test]
+fn every_range_below_every_node_has_the_lowest_node_the_parser_library_gives() {
+    let rust = "fn f(a: u8) { let x = (a, 1) ; g!(x);\n // end\n}\n\nstruct S ;  ";
+    let languages: [(&str, &dyn Language); 3] = [
+        (MISSING_TOKEN, &crate::java::Java),
+        (rust, &crate::rust::Rust),
+        ("fn f( { let 1", &crate::rust::Rust),
+    ];
+    for (text, language) in languages {
+        let mut parser = library::Parser::new();
+        parser.set_language(&language.grammar()).expect("grammar");
+        let tree = parser.parse(text, None).expect("tree");
+        let mut own = Parser::new();
+        own.set_language(&language.grammar()).expect("grammar");
+        let flat = own.parse(text, None).expect("flat tree");
+        let pair = Pair::new(tree.root_node(), flat.root_node());
+        for (start, end) in (0..=text.len()).flat_map(|start| (start..=text.len()).map(move |end| (start, end))) {
+            for (their, our) in pair.theirs.iter().zip(&pair.ours) {
+                let at = format_args!("{start}..{end} below {our:?} of {text:?}");
+                pair.same(
+                    their.descendant_for_byte_range(start, end),
+                    our.descendant_for_byte_range(start, end),
+                    at,
+                );
+                pair.same(
+                    their.named_descendant_for_byte_range(start, end),
+                    our.named_descendant_for_byte_range(start, end),
+                    at,
+                );
+            }
+        }
+    }
 }

@@ -12,37 +12,13 @@ use crate::engine::{self, Language};
 use crate::rust::Rust;
 use crate::rust::test_modules::TestModules;
 use rayon::prelude::*;
-use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::path::Path;
 
+pub use crate::rust::crates::listed::Listed;
 pub use declarations::visibility;
 pub use items::Collected;
 
 const PASS: &str = "context";
-
-/// A file of the run. It is parsed when something first asks for it and kept for all that ask later.
-pub struct Listed {
-    pub path: PathBuf,
-    pub shown: String,
-    parsed: OnceLock<Option<SourceFile>>,
-}
-
-impl Listed {
-    pub fn new(path: PathBuf, shown: String) -> Listed {
-        Listed {
-            path,
-            shown,
-            parsed: OnceLock::new(),
-        }
-    }
-
-    /// `None` when the file cannot be read.
-    pub fn file(&self) -> Option<&SourceFile> {
-        self.parsed
-            .get_or_init(|| engine::runner::parse(&self.path, &Rust))
-            .as_ref()
-    }
-}
 
 type Read = Result<Vec<Collected>, (serde_json::Value, String)>;
 
