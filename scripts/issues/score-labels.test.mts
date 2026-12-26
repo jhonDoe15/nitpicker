@@ -100,7 +100,12 @@ describe('run', () => {
       expect.stringContaining('exact scores out of date'),
     ]);
     run(api, { repository, apply: true }, () => undefined);
-    expect(calls).toEqual(['add #1 score: 0.4+', 'remove #1 score: 0.1+']);
+    expect(calls).toEqual([
+      'add #1 score: 0.4+',
+      'remove #1 score: 0.1+',
+      'score #1 1',
+      'score #2 1',
+    ]);
   });
 
   it('reads blocked-by links and ignores closed and foreign blockers', () => {
@@ -172,7 +177,7 @@ describe('run on odd input', () => {
       '2 issues checked, 1 relabelled',
       expect.stringContaining('exact scores out of date'),
     ]);
-    expect(calls).toEqual(['remove #4 score: 0.2+']);
+    expect(calls).toEqual(['remove #4 score: 0.2+', 'score #5 1']);
   });
 
   it('reads a blocked-by page that is not a list as no blockers', () => {
